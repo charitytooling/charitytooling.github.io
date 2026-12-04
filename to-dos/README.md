@@ -1,0 +1,50 @@
+# To-dos
+
+The punch list for CharityTooling: work that was asked for, discussed or partly built but cannot be finished right away. Any editor, a person or an agent session, can pick a card up cold.
+
+Each to-do is one file here, `to-dos/<slug>.md`, or a folder `to-dos/<slug>/README.md` when it needs a mock-up or other files beside it. This folder is not part of the site build, so nothing here is published to charitytooling.com. The repo is public, so a card never carries a real person's details or live data.
+
+## What a card leaves behind
+
+Enough that the next session does not have to work the decision out again:
+
+- **The ask, in the owner's words**: what was wanted and why.
+- **The decision**: which option was picked, what was rejected, and the open questions.
+- **The mock-up or spec**: a file beside the card, not only a chat link.
+- **Where it plugs in**: the files, tables and functions already involved, and what is new.
+- **The plan**: an ordered run of pull requests, smallest shippable first.
+- **How to verify**: the live-test recipe and any gotchas met along the way.
+
+## Front matter
+
+Every card opens with this block. Each key is written once.
+
+```yaml
+---
+name: "One line saying what the work is"
+number: 1
+group: open
+status: asked 2026-12-04 by the owner · not designed
+summary: >
+  Two or three sentences a reader can take in without opening the rest.
+next: The one thing that has to happen next, and who does it.
+size: M
+blocker: What it waits on, or "none".
+---
+```
+
+- `number` is one past the highest number ever given out, and is never reused once a card is retired, so "#1" always means the same work.
+- `group` is one of `open` (ready to pick up), `gated` (waits on an answer or a look from a person), `building` (a branch is on it; put the branch name in `status`) or `parked` (set aside on purpose).
+- `size` is S, M or L for the whole card. A card built as several pull requests says so: `L as a train of three (S · M · M)`.
+
+## To add, change or retire a to-do
+
+- **Add**: write the file with the next free number, in a pull request like any other.
+- **Change**: edit the front matter (`status`, `next`, `group`) and the prose under it as the work moves.
+- **Retire**: delete the file when the work has shipped. The pull requests carry the record from then on.
+
+## Cards
+
+| # | Card | Group | Size |
+|---|------|-------|------|
+| 1 | [A tutorial for new users](new-user-tutorial.md) | gated | unsized |
