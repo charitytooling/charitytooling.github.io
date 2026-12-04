@@ -17,16 +17,16 @@ unless a rep accepts it, and nothing is ever archived automatically.
 |---|---|
 | Fix for typed letters being lost on the Update form | Merged and deployed (pull request 6) |
 | Database change: `customers.filing_phone`, `customers.website_phone`, `research_runs`, `research_findings` | **Applied** to the shared Supabase project on 4 Dec 2026 as migration `research_findings` (version `20261204203402`). Both tables are empty |
-| App: two phone fields, Suggested panel, loader script, pilot scripts | In pull request 5, **not merged** |
+| App: two phone fields, Suggested panel, loader script, pilot scripts | Merged (pull request 5) |
 | Suggestions loaded into the database | None |
 | Pilot output (public filing facts for every public DAF sponsor, pages for a sample of sites) | On one machine only, in `scripts/research-pilot/out/`, which is git-ignored. Can be regenerated (step 2) |
 
 ## What is left, in order
 
-1. **Merge pull request 5.** The database change it needs is already applied.
-   After the deploy, the Update page should show "Phone on the Form 990" and
-   "Phone on their website" under Website. The Suggested panel stays hidden
-   until suggestions are loaded.
+1. **Check the app.** The Update page should show "Phone on the Form 990" and
+   "Phone on their website" under Website, and saving a value in either
+   should stick. The Suggested panel stays hidden until suggestions are
+   loaded.
 
 2. **Get the pilot output.** If `scripts/research-pilot/out/tier1.json` is not
    on your machine, rebuild it with the run order in
