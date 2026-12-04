@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/BrandMark';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 
-const REASONS: Record<string, string> = {
+export const JOIN_REASONS: Record<string, string> = {
   'not-found': 'That code is not valid. Check it with your charity admin.',
   used: 'That code has already been used. Ask your charity admin for a new one.',
   expired: 'That code has expired. Ask your charity admin for a new one.',
@@ -13,14 +13,14 @@ const REASONS: Record<string, string> = {
   'invalid-email': 'Enter a valid email address.',
 };
 
-function normalise(raw: string): string {
+export function normaliseCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.+)$/, '$1-$2').slice(0, 9);
 }
 
 export function JoinPage() {
   const [params] = useSearchParams();
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState(normalise(params.get('code') ?? ''));
+  const [code, setCode] = useState(normaliseCode(params.get('code') ?? ''));
   const [check, setCheck] = useState<{ charity_name: string; role: string } | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -39,7 +39,7 @@ export function JoinPage() {
         const r = await edgeFunctions.checkCode({ code });
         if (cancelled) return;
         if (r.ok) setCheck({ charity_name: r.charity_name, role: r.role });
-        else setCheckError(REASONS[r.reason] ?? 'That code is not valid.');
+        else setCheckError(JOIN_REASONS[r.reason] ?? 'That code is not valid.');
       } catch {
         if (!cancelled) setCheckError('Could not check that code. Try again.');
       }
@@ -53,7 +53,7 @@ export function JoinPage() {
     setSubmitting(true);
     try {
       const r = await edgeFunctions.joinWithCode({ code, email: email.trim().toLowerCase() });
-      if (!r.ok) throw new Error(REASONS[r.reason] ?? 'Could not join with that code.');
+      if (!r.ok) throw new Error(JOIN_REASONS[r.reason] ?? 'Could not join with that code.');
       setDone({ existing: r.existing, charity_name: r.charity_name, role: r.role });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
@@ -95,7 +95,7 @@ export function JoinPage() {
           <form className="card space-y-4" onSubmit={onSubmit}>
             <div>
               <label className="label" htmlFor="join-code">Invite code</label>
-              <input id="join-code" className="field font-mono tracking-widest uppercase" value={code} onChange={(e) => setCode(normalise(e.target.value))} placeholder="ABCD-1234" autoCapitalize="characters" autoCorrect="off" spellCheck={false} required />
+              <input id="join-code" className="field font-mono tracking-widest uppercase" value={code} onChange={(e) => setCode(normaliseCode(e.target.value))} placeholder="ABCD-1234" autoCapitalize="characters" autoCorrect="off" spellCheck={false} required />
               {check && (
                 <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
                   You'll join <span className="font-medium">{check.charity_name}</span> as {check.role === 'admin' ? 'an admin' : 'a rep'}.

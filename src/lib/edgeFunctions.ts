@@ -23,6 +23,17 @@ export const edgeFunctions = {
   joinWithCode(args: { code: string; email: string }) {
     return invoke<JoinResult>('join-with-code', { action: 'join', code: args.code, email: args.email });
   },
+  // Sign-in requests. Both are best effort and safe to repeat: the function
+  // records each email on the request row and never sends one twice.
+  accessNotifyNew() {
+    return invoke<{ ok: boolean; sent: boolean; reason?: string }>('access-requests', { action: 'notify-new' });
+  },
+  accessNotifyApproved(args: { request_id: string }) {
+    return invoke<{ ok: boolean; sent: boolean; reason?: string }>('access-requests', {
+      action: 'notify-approved',
+      request_id: args.request_id,
+    });
+  },
   adminReset(args: { user_id: string; charity_id?: string; method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend' }) {
     return invoke<{ ok: true; link?: string | null; expires_minutes?: number; password?: string } | { error: string }>('admin-reset', args);
   },

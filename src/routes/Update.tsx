@@ -109,7 +109,30 @@ export function UpdatePage() {
     return <div className="mx-auto max-w-2xl px-4 py-6 text-ink-400 dark:text-ink-500">Loading...</div>;
   }
 
-  return <UpdateForm customer={customer.data} onNext={nextCustomer} />;
+  // Keyed by customer so each record gets its own form instance. Moving to
+  // another record unmounts the old form, which flushes any queued autosave
+  // against the record it was typed on, and the new form starts with an empty
+  // draft and an idle status footer.
+  return <UpdateForm key={customer.data.id} customer={customer.data} onNext={nextCustomer} />;
+}
+
+// Autosave drafts hold what the user typed until the saved row says the same.
+// Entries the row now agrees with are dropped, so a later change from
+// elsewhere (another device, an import) shows through; entries still ahead of
+// the row - letters typed while a save was in flight - are kept. Returns the
+// same object when nothing changed so callers can pass it straight to a state
+// setter without causing a render.
+function dropSaved<T extends object>(draft: Partial<T>, row: T): Partial<T> {
+  const keys = Object.keys(draft) as (keyof T)[];
+  const ahead = keys.filter((k) => (draft[k] ?? null) !== (row[k] ?? null));
+  if (ahead.length === keys.length) return draft;
+  return Object.fromEntries(ahead.map((k) => [k, draft[k]])) as Partial<T>;
+}
+
+// Queued autosave patches merge, so editing a second field inside the
+// debounce window adds to the pending write instead of replacing it.
+function mergePatch<T extends object>(queued: T, next: T): T {
+  return { ...queued, ...next };
 }
 
 // `K` defaults to `keyof CustomerRow` so existing call sites (FIELDS,
@@ -328,12 +351,13 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
   const profile = useProfile();
   const sort = profile.data?.contact_queue_sort ?? 'stalest_first';
   const [draft, setDraft] = useState<Partial<CustomerRow>>({});
-  const debounced = useDebouncedSave<{
-    key: keyof CustomerRow;
-    value: CustomerRow[keyof CustomerRow];
-  }>(async ({ key, value }) => {
-    await update.mutateAsync({ [key]: value } as Partial<CustomerRow>);
-  });
+  const debounced = useDebouncedSave<Partial<CustomerRow>>(
+    async (patch) => {
+      await update.mutateAsync(patch);
+    },
+    1000,
+    mergePatch,
+  );
   const [params, setParams] = useSearchParams();
 
   async function onArchive() {
@@ -346,23 +370,14 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
     }
   }
 
-  // Reset draft when we move to a new customer. The debounced helper's
-  // own unmount cleanup flushes any pending write before this fires
-  // (UpdateForm itself doesn't unmount on customer change; only the row
-  // editor flush is at risk). The setIdle call resets the status footer
-  // so the new customer starts on a clean "(idle)" indicator instead of
-  // inheriting the previous customer's "Saved".
+  // Once a save lands, stop overriding the row for the fields it covered.
+  // The form is keyed by customer (see UpdatePage), so there is no draft to
+  // reset when moving to another record.
   useEffect(() => {
-    setDraft({});
-    debounced.setIdle();
-  }, [customer.id, debounced]);
+    setDraft((d) => dropSaved(d, customer));
+  }, [customer]);
 
-  // Snap the scroll container back to the top on actual customer change.
-  // Kept in its own effect keyed strictly on customer.id; the reset effect
-  // above depends on `debounced`, which gets a fresh object identity on
-  // every render of UpdateForm (status reactive state + new object literal
-  // in useDebouncedSave). Bundling the scroll into that effect would fire
-  // it on every keystroke and save round-trip.
+  // Snap the scroll container back to the top when a record opens.
   useEffect(() => {
     scrollAppToTop();
   }, [customer.id]);
@@ -392,7 +407,7 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
 
   function setField<K extends keyof CustomerRow>(key: K, value: CustomerRow[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
-    debounced.schedule({ key, value });
+    debounced.schedule({ [key]: value } as Partial<CustomerRow>);
   }
 
   const currentValue = useMemo(
@@ -583,28 +598,25 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
   const setPrimary = useSetPrimaryContact();
 
   const [draft, setDraft] = useState<Partial<CustomerContactRow>>({});
-  const debounced = useDebouncedSave<{ key: ContactField; value: string | null }>(
-    async ({ key, value }) => {
-      await update.mutateAsync({
-        id: contact.id,
-        customer_id: contact.customer_id,
-        patch: { [key]: value } as Partial<CustomerContactRow>,
-      });
+  const debounced = useDebouncedSave<Partial<CustomerContactRow>>(
+    async (patch) => {
+      await update.mutateAsync({ id: contact.id, customer_id: contact.customer_id, patch });
     },
+    1000,
+    mergePatch,
   );
 
+  // Drop draft fields once the saved row agrees with them (the autosave
+  // round-trip returned). Letters typed while that save was in flight stay
+  // in the draft. Editors are keyed by contact id, so a different contact is
+  // a different editor; the helper's unmount-flush covers navigating away.
   useEffect(() => {
-    // Drop the local draft when the underlying row changes (e.g. after the
-    // autosave round-trip returns the updated row from the cache). The
-    // helper's own unmount-flush handles the navigate-away case; this
-    // effect only resets UI state on a confirmed save.
-    setDraft({});
-    debounced.setIdle();
-  }, [contact.id, contact.updated_at, debounced]);
+    setDraft((d) => dropSaved(d, contact));
+  }, [contact]);
 
   function setField(key: ContactField, value: string | null) {
     setDraft((d) => ({ ...d, [key]: value }));
-    debounced.schedule({ key, value });
+    debounced.schedule({ [key]: value });
   }
 
   function val(key: ContactField): string {

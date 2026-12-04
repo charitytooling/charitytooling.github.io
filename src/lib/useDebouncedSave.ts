@@ -8,7 +8,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // last keystrokes the user typed.
 //
 // Generic over the payload shape so each call site can encode its own
-// (key, value) pair, single string, etc. The save function captures the
+// patch object, single string, etc. One payload is queued at a time: by
+// default a newer one replaces the queued one. A form that saves several
+// fields through one helper must pass `merge`, or typing in a second field
+// inside the debounce window silently drops the first field's write.
+//
+// The returned object is a new identity on every render. Never list it as an
+// effect dependency: an effect that resets a draft would then run after every
+// keystroke and wipe what was just typed. `schedule`, `flushSync` and
+// `setIdle` are stable and safe to depend on individually.
+//
+// The save function captures the
 // up-to-date mutation closure each render via a ref, so the timer and
 // flush callbacks always see the freshest reference even though they are
 // installed once with `useCallback([])` deps.
@@ -25,11 +35,13 @@ export interface UseDebouncedSaveResult<T> {
 export function useDebouncedSave<T>(
   save: (value: T) => Promise<unknown>,
   ms: number = 1000,
+  merge?: (queued: T, next: T) => T,
 ): UseDebouncedSaveResult<T> {
   const [status, setStatus] = useState<DebouncedSaveStatus>('idle');
   const timerRef = useRef<number | null>(null);
   const pendingRef = useRef<T | null>(null);
   const saveRef = useRef(save);
+  const mergeRef = useRef(merge);
 
   // Keep the latest save fn in a ref so timer / flush callbacks always
   // see the freshest closure. The consumer's mutation function (e.g.
@@ -38,6 +50,7 @@ export function useDebouncedSave<T>(
   // `flushSync` referentially stable so they don't re-fire effects.
   useEffect(() => {
     saveRef.current = save;
+    mergeRef.current = merge;
   });
 
   const flushSync = useCallback(() => {
@@ -59,7 +72,10 @@ export function useDebouncedSave<T>(
 
   const schedule = useCallback(
     (value: T) => {
-      pendingRef.current = value;
+      pendingRef.current =
+        pendingRef.current !== null && mergeRef.current
+          ? mergeRef.current(pendingRef.current, value)
+          : value;
       setStatus('saving');
       if (timerRef.current != null) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(async () => {

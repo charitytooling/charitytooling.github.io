@@ -67,6 +67,11 @@ verify_jwt = true
 # The function asks the Auth server who is calling and answers a super admin only.
 verify_jwt = false
 
+[functions.access-requests]
+# The two emails behind sign-in requests: the super admin on a new request, the person on approval.
+# notify-new acts on the caller's own request; notify-approved needs a super admin.
+verify_jwt = true
+
 [functions.send-email]
 verify_jwt = true
 

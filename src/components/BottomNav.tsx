@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useIsAnyCharityAdmin } from '@/state/profile';
 import { useStickyCustomer } from '@/state/stickyCustomer';
+import { usePendingAccessCount } from '@/state/accessRequests';
 
 type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
 
@@ -10,12 +11,15 @@ interface NavItem {
   prefix: string;
   label: string;
   icon: IconComponent;
+  badge?: number;
 }
 
 export function BottomNav() {
   const { session } = useAuth();
   const showAdmin = useIsAnyCharityAdmin();
   const sticky = useStickyCustomer();
+  // Sign-in requests waiting for a super admin. Zero for everyone else.
+  const waiting = usePendingAccessCount();
   const { pathname } = useLocation();
   if (!session) return null;
 
@@ -36,13 +40,13 @@ export function BottomNav() {
     { to: '/search', prefix: '/search', label: 'Search', icon: SearchIcon },
   ];
   if (showAdmin) {
-    items.push({ to: '/admin', prefix: '/admin', label: 'Admin', icon: AdminIcon });
+    items.push({ to: '/admin', prefix: '/admin', label: 'Admin', icon: AdminIcon, badge: waiting });
   }
 
   return (
     <nav className="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-ink-900 border-t border-ink-100 dark:border-ink-800 shadow-nav safe-bottom">
       <ul className="mx-auto max-w-3xl flex">
-        {items.map(({ to, prefix, label, icon: Icon }) => {
+        {items.map(({ to, prefix, label, icon: Icon, badge }) => {
           // Use a pathname-prefix match so the Update/Contact tabs stay
           // highlighted even when their `to` carries a specific customer id
           // different from the one currently in the URL.
@@ -57,7 +61,15 @@ export function BottomNav() {
                   active ? 'text-accent' : 'text-ink-500 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-100',
                 ].join(' ')}
               >
-                <Icon className="h-6 w-6" />
+                <span className="relative">
+                  <Icon className="h-6 w-6" />
+                  {!!badge && (
+                    <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-red-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
+                      {badge > 9 ? '9+' : badge}
+                      <span className="sr-only"> sign-in {badge === 1 ? 'request' : 'requests'} waiting</span>
+                    </span>
+                  )}
+                </span>
                 <span>{label}</span>
               </NavLink>
             </li>
