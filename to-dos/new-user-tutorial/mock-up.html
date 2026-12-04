@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial walk: mock-up</title>
+<!--
+  Mock-up for to-do card #1 (to-dos/new-user-tutorial/README.md).
+  One self-contained file: open it in any browser. Nothing here is real data;
+  the charity and the rows in the list are made up.
+-->
+<style>
+  :root {
+    --ink-50:#f8fafc; --ink-100:#f1f5f9; --ink-200:#e2e8f0; --ink-300:#cbd5e1; --ink-400:#94a3b8;
+    --ink-500:#64748b; --ink-600:#475569; --ink-700:#334155; --ink-800:#1e293b; --ink-900:#0f172a; --ink-950:#020617;
+    --accent:#2563eb; --accent-hover:#1d4ed8;
+    --page:#eef2f7; --page-text:#0f172a; --page-muted:#475569; --page-card:#ffffff; --page-line:#dbe2ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#0b1220; --page-text:#e2e8f0; --page-muted:#94a3b8; --page-card:#111a2c; --page-line:#1e293b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--page-text); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:1040px; margin:0 auto; padding:24px 16px 56px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  h2 { font-size:1.05rem; margin:32px 0 8px; }
+  p.lead { margin:0 0 20px; color:var(--page-muted); max-width:64ch; }
+  .stage { display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start; }
+  .side { flex:1 1 320px; min-width:0; }
+  .controls { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:16px; }
+  .seg { display:inline-flex; border:1px solid var(--page-line); border-radius:10px; overflow:hidden; background:var(--page-card); }
+  .seg button { border:0; background:transparent; color:var(--page-muted); padding:8px 12px; font:inherit; font-size:.875rem; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+  .seg-label { display:block; font-size:.75rem; color:var(--page-muted); margin-bottom:4px; }
+  ul.notes { margin:0; padding-left:1.1rem; color:var(--page-muted); }
+  ul.notes li { margin:6px 0; }
+  ul.notes b { color:var(--page-text); font-weight:600; }
+  table { width:100%; border-collapse:collapse; background:var(--page-card); border:1px solid var(--page-line); border-radius:12px; overflow:hidden; font-size:.9rem; }
+  th, td { text-align:left; vertical-align:top; padding:10px 12px; border-top:1px solid var(--page-line); }
+  thead th { border-top:0; font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--page-muted); }
+  td.n { width:2.5rem; color:var(--page-muted); }
+  td.who { white-space:nowrap; color:var(--page-muted); }
+  .tablewrap { overflow-x:auto; }
+
+  /* ---- the phone ---- */
+  .phone { --bg:var(--ink-50); --surface:#fff; --line:var(--ink-100); --text:var(--ink-900); --muted:var(--ink-500); --chip:var(--ink-100); --chip-text:var(--ink-700);
+    position:relative; flex:0 0 auto; width:375px; max-width:100%; height:720px; border-radius:36px; border:10px solid #0f172a; background:var(--bg); color:var(--text); overflow:hidden; box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  .phone.dark { --bg:var(--ink-950); --surface:var(--ink-900); --line:var(--ink-800); --text:var(--ink-100); --muted:var(--ink-400); --chip:var(--ink-800); --chip-text:var(--ink-200); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--line); }
+  .topbar .left { display:flex; align-items:center; gap:8px; font-weight:600; font-size:.9rem; }
+  .topbar svg { width:20px; height:20px; color:var(--muted); }
+  .topbar .brand { width:28px; height:28px; color:var(--accent); }
+  .topbar .right { display:flex; gap:14px; }
+  .screen { padding:14px 16px; }
+  .row { display:flex; gap:8px; }
+  .field { flex:1; border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:11px 14px; color:var(--muted); font-size:.95rem; }
+  .chipbtn { border-radius:12px; padding:11px 12px; background:var(--chip); color:var(--chip-text); font-size:.85rem; font-weight:500; }
+  .list { margin-top:12px; display:grid; gap:8px; }
+  .item { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 14px; }
+  .item .t { font-weight:600; font-size:.95rem; }
+  .item .s { color:var(--muted); font-size:.78rem; }
+  .settings h3 { margin:0 0 12px; font-size:1.2rem; }
+  .settings .item h4 { margin:0; font-size:1rem; }
+  .settings .item p { margin:2px 0 10px; color:var(--muted); font-size:.78rem; }
+  .ghost { display:block; width:100%; border:0; border-radius:12px; padding:11px; background:var(--chip); color:var(--text); font:inherit; font-weight:500; cursor:pointer; }
+  .new { outline:2px dashed var(--accent); outline-offset:3px; }
+
+  .nav { position:absolute; left:0; right:0; bottom:0; z-index:30; display:flex; background:var(--surface); border-top:1px solid var(--line); padding-bottom:8px; }
+  .tab { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0; font-size:.75rem; font-weight:500; color:var(--muted); transition:opacity .15s; }
+  .tab svg { width:24px; height:24px; }
+  .tab.here { color:var(--accent); }
+  /* during the walk: the tab being described stands out, the others fade */
+  .touring .tab { opacity:.3; }
+  .touring .tab.lit { opacity:1; color:var(--accent); }
+  .touring .tab.lit .ico { background:color-mix(in srgb, var(--accent) 14%, transparent); box-shadow:0 0 0 2px var(--accent); }
+  .tab .ico { display:flex; padding:3px 12px; border-radius:999px; }
+
+  .dim { position:absolute; inset:0; z-index:25; background:rgba(15,23,42,.55); }
+  .walk { position:absolute; left:12px; right:12px; bottom:86px; z-index:40; background:var(--surface); color:var(--text); border-radius:18px; padding:16px; box-shadow:0 12px 32px rgba(2,6,23,.35); border:1px solid var(--line); }
+  .walk .caret { position:absolute; bottom:-7px; width:14px; height:14px; margin-left:-7px; background:var(--surface); border-right:1px solid var(--line); border-bottom:1px solid var(--line); transform:rotate(45deg); transition:left .2s; }
+  .walk .head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .walk .count { font-size:.75rem; color:var(--muted); }
+  .walk .skip { border:0; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; padding:4px; cursor:pointer; }
+  .walk h3 { margin:6px 0 4px; font-size:1.15rem; }
+  .walk p { margin:0; font-size:.92rem; color:var(--muted); }
+  .walk .foot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px; }
+  .dots { display:flex; gap:5px; }
+  .dots i { width:7px; height:7px; border-radius:50%; background:var(--ink-300); }
+  .phone.dark .dots i { background:var(--ink-700); }
+  .dots i.on, .phone.dark .dots i.on { background:var(--accent); }
+  .btns { display:flex; gap:8px; }
+  .b { border:0; border-radius:12px; padding:10px 16px; font:inherit; font-weight:500; cursor:pointer; }
+  .b.primary { background:var(--accent); color:#fff; }
+  .b.back { background:var(--chip); color:var(--text); }
+  [hidden] { display:none !important; }
+  @media (max-width:420px) { .phone { border-width:6px; border-radius:28px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>A tutorial for new users: the walk</h1>
+  <p class="lead">Mock-up for to-do card #1. The phone below works: press Next, Back and Skip, and switch between a rep and a charity admin. The charity and the list are made up.</p>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="topbar">
+        <div class="left">
+          <svg class="brand" viewBox="0 0 512 512" aria-hidden="true"><path d="M256 372s-120-72-120-168a76 76 0 0 1 120-62 76 76 0 0 1 120 62c0 96-120 168-120 168z" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="240" r="28" fill="currentColor"/></svg>
+          Riverbend Food Bank
+        </div>
+        <div class="right">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+        </div>
+      </div>
+
+      <!-- behind the walk on a first run: the Ledger -->
+      <div class="screen" id="ledger">
+        <div class="row"><div class="field">Search by name, email, phone...</div><div class="chipbtn">Filters</div></div>
+        <div class="list">
+          <div class="item"><div class="t">Harlow Family Foundation</div><div class="s">Last contact 12 days ago · follow-up due Friday</div></div>
+          <div class="item"><div class="t">Northgate Community Trust</div><div class="s">Never contacted</div></div>
+          <div class="item"><div class="t">Marlowe &amp; Finch Giving Fund</div><div class="s">Last contact 3 days ago</div></div>
+          <div class="item"><div class="t">Eastfield Rotary Charities</div><div class="s">Last contact 40 days ago</div></div>
+          <div class="item"><div class="t">Pine Hollow Credit Union</div><div class="s">Never contacted</div></div>
+          <div class="item"><div class="t">The Okafor Fund</div><div class="s">Last contact 8 days ago</div></div>
+        </div>
+      </div>
+
+      <!-- behind the walk when reopened: Settings, with the new card -->
+      <div class="screen settings" id="settings" hidden>
+        <h3>Settings</h3>
+        <div class="list">
+          <div class="item"><h4>Account</h4><p>pat@example.org</p><div class="ghost">Sign out</div></div>
+          <div class="item"><h4>Appearance</h4><p>System · Light · Dark</p></div>
+          <div class="item new"><h4>Tutorial</h4><p>A one-minute walk through the tabs. It changes nothing in your records.</p><button class="ghost" id="reopen" type="button">Show the tutorial</button></div>
+          <div class="item"><h4>Password</h4><p>Optional. Set a password to sign in without waiting for a magic-link email.</p></div>
+        </div>
+      </div>
+
+      <div class="dim" id="dim"></div>
+      <div class="walk" id="walk" role="dialog" aria-label="Tutorial">
+        <div class="head"><span class="count" id="count"></span><button class="skip" id="skip" type="button">Skip</button></div>
+        <h3 id="title"></h3>
+        <p id="body"></p>
+        <div class="foot">
+          <div class="dots" id="dots"></div>
+          <div class="btns"><button class="b back" id="back" type="button">Back</button><button class="b primary" id="next" type="button">Next</button></div>
+        </div>
+        <div class="caret" id="caret"></div>
+      </div>
+
+      <div class="nav" id="nav"></div>
+    </div>
+
+    <div class="side">
+      <div class="controls">
+        <div><span class="seg-label">Who is looking</span><div class="seg" id="role"><button type="button" data-v="rep" aria-pressed="true">Rep</button><button type="button" data-v="admin" aria-pressed="false">Charity admin</button></div></div>
+        <div><span class="seg-label">How it was opened</span><div class="seg" id="entry"><button type="button" data-v="first" aria-pressed="true">First time in</button><button type="button" data-v="settings" aria-pressed="false">From Settings</button></div></div>
+        <div><span class="seg-label">Theme</span><div class="seg" id="theme"><button type="button" data-v="light" aria-pressed="true">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div></div>
+      </div>
+      <ul class="notes">
+        <li><b>When it shows.</b> By itself, once, the first time a device sees a person let in: after approval, after an invite, or after joining with a code. A member on a device they already use does not get it.</li>
+        <li><b>Where it sits.</b> Over whatever page is open (the Ledger on a first run), just above the tabs. The tab being described lights up and the card points at it. The page behind does not move.</li>
+        <li><b>It only reads.</b> No record is opened or changed, and no timer starts.</li>
+        <li><b>Leaving it.</b> Skip on every card, or the Esc key. Closing the app part-way means it shows again next time; Skip or Done means it does not.</li>
+        <li><b>Seeing it again.</b> A new Tutorial card in Settings (dashed outline in "From Settings"). Anyone can use it, new or not.</li>
+        <li><b>A charity admin</b> gets one extra card, about the Admin tab.</li>
+        <li><b>What is remembered.</b> One flag in the browser per person per device. No database change and no change to the "You're in" email.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Every card, word for word</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>#</th><th>Points at</th><th>Title</th><th>Text</th><th>Seen by</th></tr></thead>
+      <tbody id="copy"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  var ICONS = {
+    update: '<path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 21v-5h5"/>',
+    contact: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.86 19.86 0 0 1 2.06 4.18 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8 9.91a16 16 0 0 0 6 6l1.28-1.28a2 2 0 0 1 2.11-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.92Z"/>',
+    ledger: '<path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2Z"/><path d="M4 4v14"/><path d="M8 8h6M8 12h6M8 16h4"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    admin: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+  };
+  var TABS = [['update', 'Update'], ['contact', 'Contact'], ['ledger', 'Ledger'], ['search', 'Search'], ['admin', 'Admin']];
+
+  // The cards, in order. `tab` is the tab the card points at (none on the first card).
+  var STEPS = [
+    { tab: null, title: 'Welcome to CharityTooling', who: 'Everyone',
+      body: 'This is where your charity keeps the list of organizations it asks for support, and what happened with each one. Here is what the tabs at the bottom do. It takes about a minute.' },
+    { tab: 'ledger', title: 'Ledger: your list', who: 'Everyone',
+      body: 'Every organization your charity works with, one row each. Search by name, email or phone, narrow the list with Filters, and tap a row to open it.' },
+    { tab: 'search', title: 'Search: find new ones', who: 'Everyone',
+      body: 'Look up nonprofits across the US by name, city or EIN. Swipe a row to the right to add it to your Ledger.' },
+    { tab: 'update', title: 'Update: fill in the gaps', who: 'Everyone',
+      body: 'Shows one record at a time that is missing details, such as a phone number or a person to ask for. Fill in what you can, then tap Next.' },
+    { tab: 'contact', title: 'Contact: make the call', who: 'Everyone',
+      body: 'One record at a time, in the order you pick in Settings. Call or email from here, log a note on what was said, set a follow-up, and record a donation.' },
+    { tab: 'admin', title: 'Admin: your team', who: 'Charity admins only', adminOnly: true,
+      body: 'You have this tab because you are a charity admin. Invite people, turn a member\'s access on or off, and edit your charity\'s details and email templates.' },
+    { tab: 'ledger', title: 'Start in the Ledger', who: 'Everyone',
+      body: 'Tap any row to open it. The calendar at the top shows follow-ups that are due. To see this again, open Settings (the gear at the top) and choose Show the tutorial.' }
+  ];
+
+  var state = { role: 'rep', entry: 'first', theme: 'light', i: 0, open: true };
+  var $ = function (id) { return document.getElementById(id); };
+  // mock-up.html#admin,dark,5 opens as a charity admin, in the dark theme, on card 5.
+  location.hash.slice(1).split(',').forEach(function (w) {
+    if (w === 'admin') state.role = 'admin';
+    else if (w === 'dark') state.theme = 'dark';
+    else if (/^\d+$/.test(w)) state.i = Number(w) - 1;
+    else return;
+    var b = document.querySelector('.seg [data-v="' + w + '"]');
+    if (b) Array.prototype.forEach.call(b.parentNode.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); });
+  });
+  var steps = function () { return STEPS.filter(function (s) { return !s.adminOnly || state.role === 'admin'; }); };
+  var tabs = function () { return TABS.filter(function (t) { return t[0] !== 'admin' || state.role === 'admin'; }); };
+
+  function render() {
+    var list = steps(), tabList = tabs();
+    if (state.i >= list.length) state.i = list.length - 1;
+    var step = list[state.i];
+    var here = state.entry === 'first' ? 'ledger' : null;
+
+    $('phone').className = 'phone' + (state.theme === 'dark' ? ' dark' : '') + (state.open ? ' touring' : '');
+    $('ledger').hidden = state.entry !== 'first';
+    $('settings').hidden = state.entry !== 'settings';
+    $('dim').hidden = $('walk').hidden = !state.open;
+
+    $('nav').innerHTML = tabList.map(function (t) {
+      // On the first card every tab stays bright: it talks about all of them.
+      var lit = state.open && (step.tab === t[0] || step.tab === null);
+      return '<div class="tab' + (lit ? ' lit' : '') + (!state.open && here === t[0] ? ' here' : '') + '">' +
+        '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[t[0]] + '</svg></span>' +
+        '<span>' + t[1] + '</span></div>';
+    }).join('');
+    if (step.tab === null) Array.prototype.forEach.call(document.querySelectorAll('.tab.lit .ico'), function (el) { el.style.boxShadow = 'none'; el.style.background = 'transparent'; });
+
+    if (!state.open) return;
+    $('count').textContent = (state.i + 1) + ' of ' + list.length;
+    $('title').textContent = step.title;
+    $('body').textContent = step.body;
+    $('dots').innerHTML = list.map(function (_, n) { return '<i' + (n === state.i ? ' class="on"' : '') + '></i>'; }).join('');
+    $('back').hidden = state.i === 0;
+    $('next').textContent = state.i === list.length - 1 ? 'Done' : 'Next';
+    $('skip').hidden = state.i === list.length - 1;
+
+    var at = tabList.map(function (t) { return t[0]; }).indexOf(step.tab);
+    $('caret').hidden = at < 0;
+    // The card is inset 12px on each side; the tabs span the full width.
+    if (at >= 0) $('caret').style.left = 'calc(' + ((at + 0.5) / tabList.length) + ' * (100% + 24px) - 12px)';
+  }
+
+  function seg(id, key) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      state[key] = b.dataset.v; state.i = 0; state.open = !(key === 'entry' && b.dataset.v === 'settings');
+      Array.prototype.forEach.call($(id).children, function (c) { c.setAttribute('aria-pressed', String(c === b)); });
+      render();
+    });
+  }
+  seg('role', 'role'); seg('entry', 'entry'); seg('theme', 'theme');
+  $('next').addEventListener('click', function () { if (state.i === steps().length - 1) state.open = false; else state.i++; render(); });
+  $('back').addEventListener('click', function () { state.i = Math.max(0, state.i - 1); render(); });
+  $('skip').addEventListener('click', function () { state.open = false; render(); });
+  $('reopen').addEventListener('click', function () { state.i = 0; state.open = true; render(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.open) { state.open = false; render(); } });
+
+  $('copy').innerHTML = STEPS.map(function (s, n) {
+    var tab = TABS.filter(function (t) { return t[0] === s.tab; })[0];
+    return '<tr><td class="n">' + (n + 1) + '</td><td>' + (tab ? tab[1] : 'all the tabs') + '</td><td><b>' + s.title + '</b></td><td>' + s.body + '</td><td class="who">' + s.who + '</td></tr>';
+  }).join('');
+  render();
+</script>
+</body>
+</html>

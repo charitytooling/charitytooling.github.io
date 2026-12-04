@@ -47,5 +47,5 @@ blocker: What it waits on, or "none".
 
 | # | Card | Group | Size |
 |---|------|-------|------|
-| 1 | [A tutorial for new users](new-user-tutorial.md) | gated | unsized |
+| 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
 | 2 | [Research backfill](research-backfill.md) | open | L |

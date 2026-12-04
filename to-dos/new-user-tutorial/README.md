@@ -1,0 +1,80 @@
+---
+name: "A tutorial for new users: what a person sees the first time they are let in"
+number: 1
+group: gated
+status: asked 2026-12-04 by the owner · the five questions answered the same day · mock-up drawn (mock-up.html), waiting on the owner's look · not built
+summary: >
+  Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
+  thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
+  The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
+  and reopenable from Settings, with one extra card for a charity admin. No database or email change.
+next: The owner looks at mock-up.html and agrees or asks for changes. The build follows on branch claude/new-user-tutorial-c4a521.
+size: M
+blocker: The owner's look at the mock-up.
+---
+
+# A tutorial for new users (#1)
+
+## The ask
+
+Typed by the owner on 2026-12-04, minutes after the first live test of Google sign-in with approval passed:
+
+> next I'll want to make a toutorial for new users but we don't have enough tokens to make that work, can you help me add a punchlist card for this?
+
+Nothing more was said about what the tutorial should hold. This card records the ask and what is true in the app today, so the work can start from the questions instead of from a reading of the code.
+
+## What is true today
+
+Read in the code on 2026-12-04, at commit `28f88cd`.
+
+- **How a new person arrives.** They choose Continue with Google on `/sign-in`, land on the waiting screen at `/access`, and stay there until a super admin approves them under Admin → Sign-in requests. The waiting screen re-checks every 60 seconds and whenever the tab comes back into view. The moment the check answers "member" it sends them to `/ledger` (`src/routes/Access.tsx`).
+- **What they see first.** The Ledger: a search box, filters and the charity's full list of records, with four tabs along the bottom (Update, Contact, Ledger, Search) and a fifth, Admin, for a charity admin. Nothing on the screen says what the app is for or where to start.
+- **The other way in is the same.** A person invited by email or by code goes through `/welcome` (`src/routes/Welcome.tsx`), which only offers to set a password and then also sends them to `/ledger`.
+- **A third way in passes neither screen.** Checked 2026-12-04 while answering the questions: the waiting screen tells a person they can close it, and the "You're in" email sends them to `/sign-in`, which goes straight to `/ledger`. A person who joins with a code at `/join` takes the same route. So the two moves above are not the only doors; the one place every member passes is the app shell (`src/components/Layout.tsx`, behind `src/auth/RequireAuth.tsx`).
+- **There is no first-run state.** Nothing records that a person is new or has seen an introduction. The nearest thing is the `ct.access.<user id>` hint in the browser's storage (`src/state/accessRequests.ts`), which remembers the last access answer and nothing else.
+- **They get one email.** On approval the `access-requests` function sends "You're in", with a button back to the sign-in screen and the line "Sign in the same way you did before." It says nothing about what to do once inside.
+
+## The decision
+
+The owner answered the five questions on 2026-12-04, taking the recommended option each time.
+
+1. **Who is it for?** Both a rep and a charity admin, with a different ending: everyone sees the same cards and a charity admin gets one more, about the Admin tab. Rejected: reps only, admins only.
+2. **What form?** A short step-by-step walk that points at each tab in turn. Rejected: one welcome screen (cannot explain four tabs), a Help page in Settings on its own (a new person has to find it), a guide outside the app linked from the email.
+3. **What does it cover?** The four tabs: what Update, Contact, Ledger and Search are each for, and where to start. Rejected: one first task done end to end, because a practice run would write a real contact or follow-up into the charity's live records.
+4. **Can it be seen again?** Yes, from Settings.
+5. **Does the approval email change?** No. The walk shows itself inside the app, so the email stays as it is and no Edge Function is deployed.
+
+Three choices followed from the answers and are shown in the mock-up for the owner to confirm:
+
+- **Remembered per device, in the browser.** One key per person, `ct.tutorial.<user id>`. No table and no migration. The cost: a new person who signs in on a second device sees the walk there once more, and can skip it.
+- **Who counts as new.** The walk shows by itself the first time a device sees an account answer "member" when that device had not seen it as a member before. The `ct.access.<user id>` hint already records that. An existing member on a device they already use has the hint and is left alone; anyone can still open the walk from Settings.
+- **The order of the cards** follows the work, not the tab bar: Ledger (where they are standing), Search, Update, Contact, then Admin for a charity admin, then "Start in the Ledger".
+
+## The mock-up
+
+[`mock-up.html`](mock-up.html), beside this card. One self-contained file; open it in any browser. The phone in it works: Next, Back and Skip, a switch between a rep and a charity admin, a switch between a first run (over the Ledger) and a reopen from Settings (which shows the new Tutorial card), and light and dark. Under the phone is every card word for word. `mock-up.html#admin,dark,5` opens it as a charity admin, in the dark theme, on card 5. The charity and the rows in it are made up.
+
+What it fixes:
+
+- The walk is a card just above the tab bar, over a dimmed page. The tab being described lights up, the others fade, and the card points at it. The page behind does not move, nothing is opened or changed, and the tabs cannot be tapped while it is up.
+- Six cards for a rep, seven for a charity admin. Skip on every card but the last; Esc also skips. Closed part-way (the app is shut), it shows again next time; after Skip or Done it does not.
+- Settings gains a Tutorial card with one button, "Show the tutorial".
+
+## Where it plugs in
+
+- **The walk itself.** New: `src/components/Tutorial.tsx` (the cards and their text) and `src/state/tutorial.ts` (the browser key, and whether the walk is open).
+- **Showing it.** `src/components/Layout.tsx` renders the walk over the app shell, which every member passes whichever door they came in by. `src/components/BottomNav.tsx` lights the tab being described and ignores taps while the walk is up.
+- **Knowing a person is new.** `src/state/accessRequests.ts`, where the `ct.access.<user id>` hint is written: when the answer becomes "member" and the hint was not "member" before, the walk is marked as due.
+- **Seeing it again.** `src/routes/Settings.tsx`, a Tutorial card.
+- **Not touched.** `src/routes/Access.tsx`, `src/routes/Welcome.tsx`, the database, and `supabase/functions/access-requests/index.ts`.
+
+## The plan
+
+1. The owner agrees the mock-up, or asks for changes.
+2. One pull request from `claude/new-user-tutorial-c4a521`: the walk, the Settings card, and this card retired or left with only what the owner still has to check.
+
+## How to verify
+
+A person who has never been let in is needed to see a first run. On 2026-12-04 the live test of sign-in with approval used a second Google account in Chrome whose membership had been removed for the test: signing in showed the waiting screen, and the owner's approval let it in. The same recipe shows a first run. A browser that had the site open before can serve the old build on its first load, so reload once before judging what a new person sees.
+
+Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.
