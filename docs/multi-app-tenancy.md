@@ -88,6 +88,52 @@ Say the new app is TakeoffTooling at takeofftooling.com with prefix `tt_`.
     codes and data cascade from the tenant row) but delete storage objects
     through the Storage API; direct deletes on `storage.objects` are blocked.
 
+## CharityTooling sign-in requests (Google sign-in with approval)
+
+CharityTooling has a Continue with Google button. Someone it already knows
+goes straight in. Anyone else gets an account and waits until a super admin
+approves them on Admin > Sign-in requests. This is CharityTooling-only, and it
+was built so that no other app sees it.
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| `public.charity_access_requests` | `supabase/migrations/20261204000000_charity_access_requests.sql` | One row per person: `pending`, `approved` or `rejected`, the charity and role granted, the admin's private note. Only a super admin can read it. |
+| `charity_access_state()` | same migration | What the signed-in person is: `member`, `off` (a charity admin turned them off), `none`, `pending` or `rejected`. The app's gate reads this and nothing else. |
+| `request_charity_access(note)` | same migration | The person asks, or changes their note. Creates the request only when they have no membership and have never asked. |
+| `decide_charity_access(request, decision, charity, role, note)` | same migration | Super admin only. Approving adds the `charity_members` row in the same transaction, under the admin's sign-in, so the existing membership audit trigger names the admin. |
+| Trigger `charity_access_on_membership` on `charity_members` | same migration | A membership that arrives another way (email invitation, invite code, team join code, the Members screen) marks a pending or rejected request approved. Its body is guarded: it can never fail the insert, which also runs inside `private.handle_new_user()`. |
+| Edge Function `access-requests` | `supabase/functions/access-requests/` | Emails every super admin once per new request (at most 5 requests an hour) and the person once on approval. Nothing is sent on rejection. |
+| Gate | `src/auth/RequireAuth.tsx`, `src/routes/Access.tsx` | Anyone whose state is not `member` sees `/access` instead of the app. If the check fails, the app behaves as it did before the gate. |
+| Admin page | `src/routes/admin/AccessRequests.tsx` | Pending, Approved and Rejected tabs, with each person's history read from `audit_log` (`entity_type = 'access_request'`). |
+
+Things to know:
+
+- **Rejected is only a status.** It is not a block. The Auth ban and
+  `profiles.suspended_at` are untouched, the person can still sign in, and the
+  Rejected tab approves them later. Use block on the accounts page for "off
+  everything".
+- **Rejected means "not let into CharityTooling".** A Google account created
+  at CharityTooling's door is an account on the whole project. Other apps
+  decide for themselves who gets in.
+- **Sign-ups must stay open in Supabase Auth**, and the Google provider on.
+  Row-level security is what keeps a new account out of every charity's data:
+  every CharityTooling policy asks `private.is_member_of()`, and a pending or
+  rejected person has no `charity_members` row.
+- **The shared sign-up triggers were not changed.** The check runs in
+  CharityTooling after sign-in.
+- **Audit rows for what the person does** (asked, changed their note, let in by
+  a code) name the person in `diff.user_id` and leave `actor_id` empty, so an
+  account that only asked to join can still be deleted. Rows for an admin's
+  decision carry the admin in `actor_id`. None carries a `charity_id`, so only
+  a super admin can read them.
+- **Releasing a change here**: apply the migration on its own (never
+  `supabase db push`, the repo's migration list does not match the live
+  database), deploy `access-requests` on its own
+  (`supabase functions deploy access-requests --project-ref cjwybuhogxyayjnuxpem`),
+  then merge the front end. The database and the function are invisible until
+  the site ships. To back out, revert the front-end change; the table and the
+  function can stay.
+
 ## Operating notes
 
 - Function secrets: `supabase secrets list --project-ref cjwybuhogxyayjnuxpem`

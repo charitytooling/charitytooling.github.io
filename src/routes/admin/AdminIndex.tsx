@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useIsSuperAdmin } from '@/state/profile';
 import { useMyCharities } from '@/state/charities';
+import { usePendingAccessCount } from '@/state/accessRequests';
 import { UsersOverview } from './UsersOverview';
 
 export function AdminIndex() {
   const isSuper = useIsSuperAdmin();
   const { data: charities, isLoading } = useMyCharities();
+  const waiting = usePendingAccessCount();
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
@@ -15,6 +17,30 @@ export function AdminIndex() {
           {isSuper ? 'Super-admin: manage all charities and members.' : 'Manage charities you administer.'}
         </p>
       </header>
+
+      {isSuper && (
+        <Link
+          to="/admin/requests"
+          className="card flex items-center justify-between hover:border-accent/40 transition"
+        >
+          <div>
+            <div className="font-semibold">Sign-in requests</div>
+            <div className="text-xs text-ink-500 dark:text-ink-400">
+              {waiting > 0
+                ? `${waiting} ${waiting === 1 ? 'person is' : 'people are'} waiting for your approval`
+                : 'Approve or reject people who signed in with Google'}
+            </div>
+          </div>
+          <span className="flex items-center gap-2">
+            {waiting > 0 && (
+              <span className="inline-flex min-w-[1.5rem] justify-center rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">
+                {waiting}
+              </span>
+            )}
+            <span className="text-ink-400 dark:text-ink-500">›</span>
+          </span>
+        </Link>
+      )}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

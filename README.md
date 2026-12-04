@@ -66,7 +66,7 @@ Numbered roughly in the order you'll need them.
 2. Note the **Project URL** and **anon/publishable key** for client-side use.
 3. Note the **service-role key** - it will be set as an Edge Function secret only.
 4. In **Auth -> Providers**: ensure **Email** is enabled and **Confirm email** is on.
-5. In **Auth -> Settings**: **disable "Allow new users to sign up"**. The app is invite-only; new users only enter via the `invite-user` Edge Function.
+5. In **Auth -> Settings**: leave **"Allow new users to sign up"** on, and in **Auth -> Providers** turn on **Google**. A new Google sign-in gets an account but is not let into the app until a super admin approves it on Admin > Sign-in requests (see `docs/multi-app-tenancy.md`). Row-level security keeps an unapproved account out of every charity's data. Email sign-up stays closed in the app itself: the sign-in screen never creates an email account.
 6. In **Auth -> URL configuration**: add `https://charitytooling.com` and `http://localhost:5173` to **Site URL** and **Redirect URLs**.
 
 ### 2. Apply the database schema

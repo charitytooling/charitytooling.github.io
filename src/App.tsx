@@ -9,6 +9,7 @@ import { WelcomePage } from './routes/Welcome';
 import { ForgotPasswordPage } from './routes/ForgotPassword';
 import { ResetPasswordPage } from './routes/ResetPassword';
 import { JoinPage } from './routes/Join';
+import { AccessPage } from './routes/Access';
 import { UpdatePage } from './routes/Update';
 import { ContactPage } from './routes/Contact';
 import { LedgerPage } from './routes/Ledger';
@@ -21,6 +22,14 @@ import { SettingsPage } from './routes/Settings';
 import { MePage } from './routes/Me';
 import { StripeCallback } from './routes/StripeCallback';
 
+// A failed or cancelled Google sign-in comes back with the error in the query
+// string and in the URL fragment, which this hash router reads as an unknown
+// route. Send that to the sign-in screen, which shows the message.
+function UnknownRoute() {
+  const authError = new URLSearchParams(window.location.search).has('error');
+  return <Navigate to={authError ? '/sign-in' : '/'} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -32,6 +41,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/join" element={<JoinPage />} />
+      <Route path="/access" element={<AccessPage />} />
       <Route
         element={
           <RequireAuth>
@@ -51,7 +61,7 @@ export default function App() {
         <Route path="/me" element={<MePage />} />
         <Route path="/charities/:id/stripe/callback" element={<StripeCallback />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<UnknownRoute />} />
     </Routes>
   );
 }
