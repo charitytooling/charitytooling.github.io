@@ -166,6 +166,8 @@ export interface Database {
           filing_income: number | null;
           filing_assets: number | null;
           filing_tax_period: string | null;
+          filing_phone: string | null;
+          website_phone: string | null;
           archived_at: string | null;
           archived_by: string | null;
           created_by: string | null;
@@ -366,6 +368,51 @@ export interface Database {
           duration_seconds: number;
         };
         Update: Partial<Database['public']['Tables']['customer_visits']['Row']>;
+        Relationships: [];
+      };
+      research_runs: {
+        Row: {
+          id: string;
+          charity_id: string;
+          label: string;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database['public']['Tables']['research_runs']['Row']> & {
+          charity_id: string;
+          label: string;
+        };
+        Update: Partial<Database['public']['Tables']['research_runs']['Row']>;
+        Relationships: [];
+      };
+      research_findings: {
+        Row: {
+          id: string;
+          run_id: string | null;
+          customer_id: string;
+          charity_id: string;
+          field: 'website' | 'filing_phone' | 'website_phone' | 'contact' | 'fit';
+          proposed_value: Json;
+          value_key: string;
+          source_kind: 'filing' | 'website' | 'web_search';
+          source_url: string | null;
+          evidence: string | null;
+          confidence: 'high' | 'medium' | 'low' | null;
+          fetched_at: string | null;
+          model: string | null;
+          status: 'pending' | 'accepted' | 'edited' | 'rejected' | 'superseded';
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          applied_value: Json | null;
+          created_at: string;
+        };
+        Insert: Partial<Database['public']['Tables']['research_findings']['Row']> & {
+          customer_id: string;
+          field: Database['public']['Tables']['research_findings']['Row']['field'];
+          proposed_value: Json;
+          source_kind: Database['public']['Tables']['research_findings']['Row']['source_kind'];
+        };
+        Update: Partial<Database['public']['Tables']['research_findings']['Row']>;
         Relationships: [];
       };
       call_script_items: {

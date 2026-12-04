@@ -16,6 +16,7 @@ import {
 } from '@/state/customers';
 import { CompletenessDisclosure } from '@/components/CompletenessDisclosure';
 import { ResearchChips } from '@/components/ResearchChips';
+import { SuggestedPanel } from '@/components/SuggestedPanel';
 import {
   useCreateContact,
   useDeleteContact,
@@ -157,6 +158,16 @@ export const FIELDS: FieldDef[] = [
   { key: 'state', label: 'State' },
   { key: 'postal_code', label: 'ZIP' },
   { key: 'preferred_contact_method', label: 'Preferred contact', type: 'select' },
+];
+
+// The sponsor's two general numbers, kept apart on purpose: the one on its
+// public Form 990 and the front-door number on its own website. A person's
+// direct line belongs on the contact, not here. Shown on the Update form
+// right after Website; not part of FIELDS because the DAF import form has no
+// phone to offer.
+export const PHONE_FIELDS: FieldDef[] = [
+  { key: 'filing_phone', label: 'Phone on the Form 990', type: 'tel' },
+  { key: 'website_phone', label: 'Phone on their website', type: 'tel' },
 ];
 
 export const FILING_FIELDS: FieldDef[] = [
@@ -446,8 +457,22 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
         </div>
       </header>
 
+      <SuggestedPanel
+        customer={customer}
+        onApplied={(field) =>
+          // The saved value is on the customer row now; a draft typed earlier
+          // for the same field would otherwise keep showing over it.
+          setDraft((d) => {
+            const { [field]: _dropped, ...rest } = d;
+            return rest;
+          })
+        }
+      />
+
       <section className="card space-y-3">
-        {FIELDS.map((f) => renderField(f))}
+        {FIELDS.flatMap((f) => (f.key === 'website' ? [f, ...PHONE_FIELDS] : [f])).map((f) =>
+          renderField(f),
+        )}
       </section>
 
       <CustomFieldsSection customer={customer} />
