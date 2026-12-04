@@ -463,6 +463,31 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['stripe_events']['Row']>;
         Relationships: [];
       };
+      charity_access_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          email: string;
+          full_name: string | null;
+          avatar_url: string | null;
+          provider: string | null;
+          note: string | null;
+          status: 'pending' | 'approved' | 'rejected';
+          requested_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decided_via: 'admin' | 'membership' | null;
+          charity_id: string | null;
+          role: 'admin' | 'rep' | null;
+          decision_note: string | null;
+          notified_at: string | null;
+          approval_emailed_at: string | null;
+        };
+        // Written only by the database functions and the access-requests Edge Function.
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       audit_log: {
         Row: {
           id: number;
@@ -675,6 +700,24 @@ export interface Database {
       rotate_join_code: {
         Args: { c_id: string; p_role?: 'admin' | 'rep'; p_max_uses?: number; p_days?: number };
         Returns: Database['public']['Tables']['join_codes']['Row'];
+      };
+      charity_access_state: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      request_charity_access: {
+        Args: { p_note?: string | null };
+        Returns: Json;
+      };
+      decide_charity_access: {
+        Args: {
+          p_request: string;
+          p_decision: 'approve' | 'reject';
+          p_charity?: string | null;
+          p_role?: 'admin' | 'rep';
+          p_note?: string | null;
+        };
+        Returns: Database['public']['Tables']['charity_access_requests']['Row'];
       };
       super_admin_user_overview: {
         Args: { since?: string };
