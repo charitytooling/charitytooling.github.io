@@ -1,9 +1,10 @@
 -- Research backfill: two general phone numbers per sponsor, and a holding
 -- area for facts found by the research scripts until a rep reviews them.
 --
--- Apply this file on its own (Supabase SQL editor or the MCP apply_migration
--- call). Do NOT run `supabase db push`: the repo's migration history does not
--- match the shared project.
+-- Applied to the shared project on 2026-12-04 as migration `research_findings`
+-- (version 20261204203402). It was applied on its own; do NOT run
+-- `supabase db push`: the repo's migration history does not match the shared
+-- project.
 --
 -- What it adds
 --   customers.filing_phone   the phone number on the sponsor's Form 990
