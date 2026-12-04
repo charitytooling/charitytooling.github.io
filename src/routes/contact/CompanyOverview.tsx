@@ -74,6 +74,20 @@ export function CompanyOverview({ customer }: { customer: CustomerRow }) {
             )}
           </Field>
         )}
+        {customer.website_phone && (
+          <Field label="Phone on their website">
+            <a href={`tel:${customer.website_phone}`} className="hover:text-accent">
+              {customer.website_phone}
+            </a>
+          </Field>
+        )}
+        {customer.filing_phone && (
+          <Field label="Phone on the Form 990">
+            <a href={`tel:${customer.filing_phone}`} className="hover:text-accent">
+              {customer.filing_phone}
+            </a>
+          </Field>
+        )}
         <Field label={givingLabel}>{givingValue}</Field>
         {preferred && <Field label="Preferred contact">{preferred}</Field>}
       </div>
