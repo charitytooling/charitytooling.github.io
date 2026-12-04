@@ -1,16 +1,16 @@
 ---
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
-group: open
-status: asked 2026-12-04 by the owner · pilot run, review panel and database change shipped the same day (pull request 5) · paused by the owner before anything was loaded
+group: building
+status: asked 2026-12-04 by the owner · pilot run, review panel and database change shipped the same day (pull request 5) · picked up again the same day on branch `claude/research-backfill-43e575` · code and tables re-checked, nothing loaded yet
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts can gather most of that from public sources and put each fact in front of a rep as a
   suggestion. The scripts, the two phone fields, the holding tables and the Suggested panel are
   built. No suggestions have been loaded yet, and four of the owner's decisions are open.
-next: Load the public-filing facts for a small batch of sponsors and have a rep work through them in the Suggested panel. Whoever picks this up, with the owner's OK to write to the database.
+next: The owner gives an OK to download the public filings and to write the first batch, puts the service role key in a git-ignored file, and picks the batch size. Then the session on the branch rebuilds `tier1.json`, dry-runs, loads the batch and checks the Suggested panel with a signed-in rep.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: None for loading filing facts. People and fit suggestions wait on a Claude API key and the owner's fit rule.
+blocker: For loading filing facts, the owner's OK and the service role key, which is not on the machine doing the work. People and fit suggestions wait on a Claude API key and the owner's fit rule.
 ---
 
 # Research backfill (#2)
@@ -97,6 +97,25 @@ In order. Only steps 3 and 7 need new code.
 
 8. **Reps review** in the Suggested panel.
 
+### What the first load needs (worked out 2026-12-04)
+
+Step 4 runs one script, `scripts/load-research-findings.mjs`, and needs three things.
+
+- **`tier1.json`.** It is not on the machine this was picked up on, so step 2 comes first: the three IRS index files (about 90 MB each), the public `daf_eins` list, then the filings (about 540 MB). All public, no AI.
+- **The service role key** for this app's Supabase project, and the charity's id for `--charity`. The key in `.env.local` is the publishable one and cannot insert suggestions. The owner puts the key in a git-ignored file outside the worktree (any name matching `.env.*.local`), and the command reads it into the environment; it is never pasted into a chat, printed or committed. The project is shared with other apps, so this key reaches their tables too: use it for this script and nothing else.
+- **A batch.** `--limit N` takes the first N matching sponsors in record-id order, which is as good as random. To choose the sponsors instead, cut `tier1.json` down to the chosen EINs in a second file kept outside the repo and pass that to `--tier1`; no code change is needed. Removing `contact_candidates` from that file the same way leaves out the Form 990 officer.
+
+With only `--tier1`, each sponsor gets at most three suggestions: a website, the phone on the filing, and one officer named on the filing (a person suggestion with no email or phone). The phone on their website needs step 5.
+
+To take a load back out, use the run id the loader prints. Run this as the service role (the SQL editor in the Supabase dashboard does):
+
+```sql
+delete from public.research_findings where run_id = '<run id>';
+delete from public.research_runs where id = '<run id>';
+```
+
+A value a rep already accepted stays on the record; deleting the suggestion only removes the row that proposed it.
+
 Rules agreed with the owner, which hold for every step:
 
 - Apply schema changes one migration at a time. Never run `supabase db push`: the repo's migration history does not match the shared project.
@@ -111,6 +130,8 @@ What was checked:
 
 - The Update and Contact pages were exercised in a browser against an in-memory stand-in for the database with one made-up record: accept a website, edit a phone, accept the second phone, accept two people (the first fills the empty primary contact, the second adds a row), disagree with a fit suggestion (nothing archived).
 - After the migration was applied, its columns, tables, policies, grants and triggers were read back from the database and match the file.
+
+- On 2026-12-04, before the first load: the files named under "Where it plugs in" are all on `main` as described. The loader's no-database dry run counted a made-up two-record file correctly, and it refuses to run without the key unless `--dry-run` is passed. Asked with the publishable key and no sign-in, the live database answers "permission denied" for `research_findings` and `research_runs` (so both exist and are closed to the public) and knows the two phone columns.
 
 What was not checked, and is the live-test recipe for whoever loads the first batch:
 
