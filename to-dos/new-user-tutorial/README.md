@@ -2,7 +2,7 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: gated
-status: asked 2026-12-04 by the owner · the five questions answered the same day · mock-up drawn (mock-up.html), waiting on the owner's look · not built
+status: asked 2026-12-04 by the owner · the five questions answered the same day · mock-up redrawn once on the owner's word (show, not tell), waiting on the owner's look at the second drawing · not built
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
@@ -52,17 +52,32 @@ Three choices followed from the answers and are shown in the mock-up for the own
 
 ## The mock-up
 
-[`mock-up.html`](mock-up.html), beside this card. One self-contained file; open it in any browser. The phone in it works: Next, Back and Skip, a switch between a rep and a charity admin, a switch between a first run (over the Ledger) and a reopen from Settings (which shows the new Tutorial card), and light and dark. Under the phone is every card word for word. `mock-up.html#admin,dark,5` opens it as a charity admin, in the dark theme, on card 5. The charity and the rows in it are made up.
+[`mock-up.html`](mock-up.html), beside this card. One self-contained file; open it in any browser. The phone in it works: Next, Back and Skip, a switch between a rep and a charity admin, a switch between a first run and a reopen from Settings (which shows the new Tutorial card), and light and dark. Under the phone is a row with every card in its finished state. `mock-up.html#admin,dark,5` opens it as a charity admin, in the dark theme, on card 5. The charity, the organizations and the people in it are made up.
+
+This is the second drawing. The first put a card of text over a dimmed Ledger, a paragraph per tab. The owner's answer to it, on 2026-12-04:
+
+> i think the mockup could do a much better job of showing instead of telling
+
+So each card now plays a short example of its tab being used, and the text is cut to a title and one line.
 
 What it fixes:
 
-- The walk is a card just above the tab bar, over a dimmed page. The tab being described lights up, the others fade, and the card points at it. The page behind does not move, nothing is opened or changed, and the tabs cannot be tapped while it is up.
-- Six cards for a rep, seven for a charity admin. Skip on every card but the last; Esc also skips. Closed part-way (the app is shut), it shows again next time; after Skip or Done it does not.
+- The walk fills the space between the top bar and the tabs. Most of it is the example, marked "Example"; under that a title, one line, the dots, and Back and Next. The tab the card is about lights up in the bar, the others fade, and a marker points down at it. The tabs cannot be tapped while the walk is up.
+- **The examples are drawn by the walk, not read from the charity's records.** They look the same for a charity whose list is still empty, and nothing real is opened, changed or timed. Each plays in a loop of about seven seconds. Where the device asks for reduced motion, the finished picture shows instead.
+- The seven cards and what each one plays:
+  1. Welcome (all tabs): the four jobs light up in order, Find, Keep, Fill in, Call, each named with its tab.
+  2. Ledger: "har" is typed in the search box, the list narrows to one row, a finger taps it.
+  3. Search: a result is swiped to the right over "＋ Add to ledger" and comes back marked "✓ In ledger".
+  4. Update: a phone number is typed into an empty field, the completeness bar goes from 60% to 80%, a finger taps Next.
+  5. Contact: a finger taps Call, a note is typed, the note lands in History with a follow-up on it.
+  6. Admin (charity admins only): an email is typed, Invite is tapped, the person appears under Members as Invited.
+  7. You're set (Ledger): three places to know. Start in the Ledger; the calendar at the top for follow-ups due; Settings at the top to see the walk again.
+- Skip on every card but the last; Esc also skips. Closed part-way (the app is shut), it shows again next time; after Skip or Done it does not.
 - Settings gains a Tutorial card with one button, "Show the tutorial".
 
 ## Where it plugs in
 
-- **The walk itself.** New: `src/components/Tutorial.tsx` (the cards and their text) and `src/state/tutorial.ts` (the browser key, and whether the walk is open).
+- **The walk itself.** New: `src/components/Tutorial.tsx` (the cards, their text and the examples they play; the animations go in `src/index.css`) and `src/state/tutorial.ts` (the browser key, and whether the walk is open).
 - **Showing it.** `src/components/Layout.tsx` renders the walk over the app shell, which every member passes whichever door they came in by. `src/components/BottomNav.tsx` lights the tab being described and ignores taps while the walk is up.
 - **Knowing a person is new.** `src/state/accessRequests.ts`, where the `ct.access.<user id>` hint is written: when the answer becomes "member" and the hint was not "member" before, the walk is marked as due.
 - **Seeing it again.** `src/routes/Settings.tsx`, a Tutorial card.
