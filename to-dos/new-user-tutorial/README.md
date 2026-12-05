@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · questions answered and the second mock-up agreed the same day · built 2026-12-05 on branch claude/new-user-tutorial-c4a521, not pushed · checked locally against a stand-in API, not yet with a real new person
+status: asked 2026-12-04 by the owner · questions answered and the second mock-up agreed the same day · built 2026-12-05 on branch claude/new-user-tutorial-c4a521, pull request 8 open · checked locally against a stand-in API, not yet with a real new person
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner says to push the branch and open the pull request, then runs the first-run recipe under "How to verify" on the live site. After that this card is deleted.
+next: The owner merges pull request 8, which deploys it, then runs the first-run recipe under "How to verify" on the live site. After that this card is deleted.
 size: M
-blocker: The owner's word to push, and a person who has never been let in for the live check.
+blocker: The owner's merge, and a person who has never been let in for the live check.
 ---
 
 # A tutorial for new users (#1)
@@ -90,7 +90,7 @@ One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and
 ## The plan
 
 1. Done: the owner's answers, the mock-up, the build, `npm run lint` and `npm run build`.
-2. The owner says to push and open the pull request. Merging to `main` deploys it.
+2. Done: pushed and opened as pull request 8 on the owner's word. Merging it to `main` deploys it.
 3. The owner runs the live check below, then this card is deleted.
 
 ## How to verify
