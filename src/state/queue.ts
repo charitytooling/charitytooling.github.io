@@ -6,6 +6,7 @@ import { useProfile, type ContactQueueSort } from './profile';
 // One queue definition shared by ContactNav (Prev/Next) and the bare /contact
 // landing redirect. The user's saved sort preference (profiles.contact_queue_sort)
 // chooses the comparator; the filter narrows to customers worth working through.
+// Sponsors marked not a fit come last whatever the preference (see notFitLast).
 export function useContactQueue(charityId: string | null) {
   const customers = useCustomers(charityId);
   const followUpIds = useCustomerIdsWithOpenFollowUps(charityId);
@@ -31,7 +32,7 @@ export function useContactQueue(charityId: string | null) {
         ? all.filter((c) => followSet.has(c.id))
         : all.filter((c) => (c.completeness_score ?? 0) < 100 || followSet.has(c.id));
 
-    return [...base].sort(getComparator(sort, due, seed));
+    return [...base].sort(notFitLast(getComparator(sort, due, seed)));
   }, [customers.data, followUpIds.data, dueByCustomer.data, sort, seed]);
 }
 
@@ -69,10 +70,25 @@ export function useUpdateQueue(charityId: string | null): {
         ? incomplete.filter((c) => followSet.has(c.id))
         : incomplete;
 
-    return [...base].sort(getComparator(sort, due, seed));
+    return [...base].sort(notFitLast(getComparator(sort, due, seed)));
   }, [customers.data, followUpIds.data, dueByCustomer.data, sort, seed]);
 
   return { data, isLoading: customers.isLoading };
+}
+
+// A sponsor a rep has marked not a fit drops to the end of the queue, behind
+// everything else, and keeps the chosen order among its own kind. Nothing is
+// hidden: it is still in the queue and still active until a rep archives it.
+// Fit, unsure and not-judged sponsors are not reordered.
+function notFitLast(
+  cmp: (a: CustomerRow, b: CustomerRow) => number,
+): (a: CustomerRow, b: CustomerRow) => number {
+  return (a, b) => {
+    const aLast = a.fit === 'not_fit' ? 1 : 0;
+    const bLast = b.fit === 'not_fit' ? 1 : 0;
+    if (aLast !== bLast) return aLast - bLast;
+    return cmp(a, b);
+  };
 }
 
 function getComparator(
