@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · a fix for a phone held sideways is on branch claude/tutorial-mobile-polish · not yet seen by a real new person or on a real phone
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar are on branch claude/tutorial-mobile-polish · not yet seen by a real new person or on a real phone
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner merges the sideways fix, then opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
+next: The owner merges the fixes on claude/tutorial-mobile-polish, then opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
 size: M
-blocker: The owner's merge of the fix, and a person who has never been let in for the live check.
+blocker: The owner's merge of the fixes, and a person who has never been let in for the live check.
 ---
 
 # A tutorial for new users (#1)
@@ -111,6 +111,14 @@ A wider check of the live site on 2026-12-05, in a browser set to behave like a 
 - A first run: with the two keys below removed and the page reloaded, the walk opened by itself over the Ledger; Skip closed it and left `seen`; a reload did not bring it back.
 - Two faults, fixed on `claude/tutorial-mobile-polish`. On a phone held sideways (667 by 375) the title, the line and Back and Next were below the bottom of the walk and had to be scrolled to; the example now sits on the left and the words and buttons on the right (the `flat` screen in `tailwind.config.ts`). And Skip was a 36 by 28 target; it is now 52 by 44 without making its row taller. Checked on this Mac against the stand-in API at 568 by 320, 667 by 375, 844 by 390 and 932 by 430 sideways, and again upright. At 568 by 320 the walk still scrolls by a few pixels when the "No charity selected" strip is showing.
 
-Still not checked: a real phone (the installed app, safe areas, a real finger), a screen reader, and a person the app has never let in.
+Checked on 2026-12-05 in the iPhone simulator (iPhone 17 Pro, iOS 26.4), a build of `claude/tutorial-mobile-polish` pointed at the stand-in API with a made-up person, in Safari and added to the Home Screen as the installed app:
+
+- The walk opens by itself on a first run. All seven cards are whole, the right tab is lit, and Back, Next, Skip and Done work by touch. In the installed app the top bar clears the camera cut-out, and Settings → Show the tutorial opens the walk.
+- One fault, fixed on the same branch. In the installed app the tab bar rose about 60 points off the bottom of the screen for as long as the walk was open, leaving an empty band under it. The cause was `overflow: hidden` on the page, which the walk set to stop the page behind it scrolling. The walk now turns away the swipe or the wheel itself (the `hold` listener in `Walk`), except inside its own box when a card is taller than the screen. Checked there: the tab bar stays put, a swipe on the walk does not move the page behind it, and Skip leaves the page where it was.
+- Sideways in Safari with its tab strip showing there are only about 155 points of height. The first sideways fix still cut the example and the buttons there; the layout was tightened and an example may now shrink to 40% of its size. Every card then fits without scrolling. The installed app is locked upright, so sideways only happens in a browser.
+
+Seen in the simulator and left alone, because they are in the app's shell and not the walk: in the installed app every page has an empty band about 60 points tall under the top bar (`safe-top` on `main` in `src/components/Layout.tsx`, although the top bar already covers that area), and the top bar shows the "No charity selected" strip for a moment while the charities load.
+
+Still not checked: a real phone (a real finger, a real installed app), a screen reader, and a person the app has never let in.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.
