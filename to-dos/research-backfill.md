@@ -53,9 +53,9 @@ Each fact lands in a holding table as a suggestion with its source, evidence and
 
 **Open questions.** These are the owner's to answer.
 
-1. **The fit rule.** One or two sentences on which sponsors are worth keeping. `FIT_RULE` in `scripts/research-pilot/tier2_judge.py` is a guess and agreed poorly with reps on kept sponsors. Until it is replaced, fit suggestions stay out (the loader only includes them with `--with-fit`).
+1. **The fit rule.** One or two sentences on which sponsors are worth keeping. `FIT_RULE` in `scripts/research-pilot/tier2_judge.py` is a guess and agreed poorly with reps on kept sponsors. Until it is replaced, fit suggestions stay out (the loader only includes them with `--with-fit`). On 2026-12-05 the owner said the website pass should judge fit as well; the rule itself has been asked for and not yet given.
 2. **Review everything, or bulk-accept filing facts?** One-by-one review is several clicks a sponsor. The alternative is to bulk-accept the website and the two phones where the record is blank, and keep people for rep review. Bulk-accept is not built.
-3. **Claude API key.** Who holds it and where the scripts run. Without one, the Claude step has to go through agent sessions, as it did in the pilot.
+3. **Claude API key.** Answered by the owner on 2026-12-05: no key for now. The Claude step runs through agent sessions on Fable 5.2, using `tier2_judge.py --write-prompts` and `--collect`, as it did in the pilot.
 4. **Web search for the remaining kept sponsors.** A first batch was done; whether to run the rest.
 
 ## Where it plugs in
@@ -168,5 +168,6 @@ Gotchas met along the way:
 - A sponsor with no public Form 990 e-filing gets no suggestions and needs a rep.
 - Some sponsor sites refuse automated readers; those sponsors get filing facts only.
 - The Form 990 has no email field. Emails only come from a sponsor's site or a web search, and only when the page lists one for that person.
+- `tier2_fetch_sites.py` and `tier2_judge.py` read the EIN as the first tab-separated column and do not trim the line, so a list with one bare EIN per line matches nothing and every sponsor is reported as "no website in filing". Give the list a second column (any word after a tab).
 - `verify_tier3.py` matches a person by the last word of the name, so a trailing credential ("Esq.", "CAP") can cause a false "name not on page".
 - The fix for typed letters being lost on the Update form (pull request 6) was checked the same way, not on the live site. Type a name letter by letter into a contact once to confirm.
