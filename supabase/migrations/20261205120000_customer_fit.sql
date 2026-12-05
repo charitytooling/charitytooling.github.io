@@ -1,9 +1,10 @@
 -- Fit on the sponsor record: whether a sponsor is worth a rep's time, held on
 -- the customer row itself instead of only on a research suggestion.
 --
--- NOT YET APPLIED to the shared project. Apply it on its own, with the
--- owner's explicit OK; do NOT run `supabase db push`: the repo's migration
--- history does not match the shared project.
+-- Applied to the shared project on 2026-12-05, on its own, through the SQL
+-- editor in the Supabase dashboard, so it has no row in the project's
+-- migration history table. Do NOT run `supabase db push`: the repo's
+-- migration history does not match the shared project.
 --
 -- What it adds
 --   customers.fit             fit | not_fit | unsure; null means not judged yet
