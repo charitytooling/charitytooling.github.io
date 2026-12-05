@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · questions answered and the second mock-up agreed the same day · built 2026-12-05 on branch claude/new-user-tutorial-c4a521, pull request 8 open · checked locally against a stand-in API, not yet with a real new person
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens is on branch claude/tutorial-fit-examples · not yet seen by a real new person
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner merges pull request 8, which deploys it, then runs the first-run recipe under "How to verify" on the live site. After that this card is deleted.
+next: The owner merges the short-screen fix, then runs the first-run recipe under "How to verify" on the live site. After that this card is deleted.
 size: M
-blocker: The owner's merge, and a person who has never been let in for the live check.
+blocker: The owner's merge of the fix, and a person who has never been let in for the live check.
 ---
 
 # A tutorial for new users (#1)
@@ -98,5 +98,9 @@ One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and
 A person who has never been let in is needed to see a first run. On 2026-12-04 the live test of sign-in with approval used a second Google account in Chrome whose membership had been removed for the test: signing in showed the waiting screen, and the owner's approval let it in. The same recipe shows a first run. A browser that had the site open before can serve the old build on its first load, so reload once before judging what a new person sees.
 
 Checked on 2026-12-05 without touching production: the dev server was pointed at a stand-in API on this Mac and given a made-up signed-in person. Seen working there, on a phone-sized and a wide window, light and dark: the waiting screen, then "approved", then the Ledger with the walk up by itself; all six cards for a rep and all seven for a charity admin with the right tab lit; Back, Next, Skip, Esc and the arrow keys; Done leaving the `seen` flag, after which a reload does not show the walk; and Settings → Show the tutorial. Not checked: a real new person on the live site, a real phone (safe areas, the installed app), and a screen reader.
+
+Checked on the live site on 2026-12-05, signed in as the owner (a charity admin), from Settings → Show the tutorial: all seven cards play and light the right tab, in the dark and the light theme, with no errors in the console. As designed, the walk did not open by itself for an account the device already knew. The first load after the deploy served the old build until the page was reloaded once.
+
+That check found one fault, fixed on `claude/tutorial-fit-examples`: on a short screen (a small phone with the browser's bars showing, about 550 pixels of height) the bottom of an example was cut off, so the Admin card never showed the invited person and the Contact card lost its follow-up. Each example is now drawn in a box of its own height (`SCENE_REM` in `src/components/Tutorial.tsx`), shrunk to fit when the screen is short and centred when it is tall. An example that grows needs its number there raised.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.

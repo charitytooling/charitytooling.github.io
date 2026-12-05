@@ -106,7 +106,7 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
       style={{ top: gap.top, bottom: gap.bottom }}
     >
       <div className="flex h-full overflow-y-auto overscroll-contain">
-        <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[27rem] w-full max-w-md flex-col px-4 pb-4 pt-2">
+        <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[22rem] w-full max-w-md flex-col px-4 pb-4 pt-2">
           <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
             <span className="rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200">
               Example
@@ -119,12 +119,9 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
             </button>
           </div>
 
-          <div
-            aria-hidden="true"
-            className="tut-stage relative my-2 min-h-0 flex-1 select-none overflow-hidden rounded-2xl border border-dashed border-ink-300 p-3 text-sm dark:border-ink-700"
-          >
+          <Stage rem={SCENE_REM[card.id]}>
             <Scene key={`${card.id}-${loop}`} id={card.id} />
-          </div>
+          </Stage>
 
           <div aria-live="polite">
             <h2 className="text-lg font-semibold">{card.title}</h2>
@@ -194,6 +191,61 @@ function useShellGap() {
 }
 
 // ---- The examples -----------------------------------------------------------
+
+// How tall each example is at its tallest, in rem. The stage draws the example
+// in a box of that height, shrinks the box to fit when the screen is short (a
+// small phone with the browser's bars showing) so the end of an example is
+// never cut off, and centres it when the screen is tall. An example that grows
+// needs its number here raised to match.
+const SCENE_REM: Record<TutorialCard['id'], number> = {
+  welcome: 16,
+  ledger: 17,
+  search: 15.5,
+  update: 17.5,
+  contact: 17.5,
+  admin: 18.5,
+  finish: 12,
+};
+
+function Stage({ rem, children }: { rem: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ scale: 1, height: rem * 16 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const height = rem * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const scale = Math.min(1, Math.max(0.5, room / height));
+      setFit((f) => (f.scale === scale && f.height === height ? f : { scale, height }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rem]);
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className="tut-stage relative my-2 flex min-h-0 flex-1 select-none flex-col justify-center overflow-hidden rounded-2xl border border-dashed border-ink-300 p-3 text-sm dark:border-ink-700"
+    >
+      <div className="shrink-0" style={{ height: fit.height * fit.scale }}>
+        <div
+          style={{
+            height: fit.height,
+            width: `${100 / fit.scale}%`,
+            transform: `scale(${fit.scale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // `d` is when a piece starts, in seconds from the top of the loop.
 const at = (d: number, vars: Record<string, string> = {}) => ({ '--d': `${d}s`, ...vars }) as CSSProperties;
@@ -271,7 +323,6 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
           </Row>
           <Row name="Northgate Community Trust" sub="Never contacted" className="tut-gone" style={at(1.5)} />
           <Row name="Marlowe & Finch Giving Fund" sub="Last contact 3 days ago" className="tut-gone" style={at(1.5)} />
-          <Row name="Eastfield Rotary Charities" sub="Last contact 40 days ago" className="tut-gone" style={at(1.5)} />
           <div className="tut-in mt-1.5 text-right text-xs font-semibold text-accent" style={at(3.5)}>
             Opens the record ›
           </div>
