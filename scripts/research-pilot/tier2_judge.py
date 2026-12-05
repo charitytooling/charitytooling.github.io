@@ -26,8 +26,8 @@ same .jsonl. Token counts and cost are not known for answers collected this way.
 import argparse, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
-# The fit rule is the charity's call. This default is only the pattern in the
-# reps' archive notes; replace it with the rule the team actually uses.
+# The fit rule is the charity's call. This one began as the pattern in the
+# reps' archive notes; the owner adopted it as the team's rule on 2026-12-05.
 FIT_RULE = (
     "Keep a sponsor when its donor-advised funds can send grants to charities outside the "
     "sponsor's own city, county or region, and it is not tied to a single institution or cause "

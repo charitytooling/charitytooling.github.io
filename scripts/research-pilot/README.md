@@ -79,8 +79,9 @@ A contact only gets a phone when a page lists a direct line for that person.
 
 ## Before the tier 2 run
 
-Edit `FIT_RULE` at the top of `tier2_judge.py`. The default is only the
-pattern in the reps' archive notes, not a rule the team has stated.
+Read `FIT_RULE` at the top of `tier2_judge.py`. It began as the pattern in
+the reps' archive notes and the owner adopted it as the team's rule on
+2026-12-05. Change it there if the team's rule changes.
 
 ## Loading results for review
 
