@@ -2,15 +2,16 @@
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
 group: open
-status: asked 2026-12-04 by the owner · pilot run, review panel and database change shipped the same day (pull request 5) · paused by the owner before anything was loaded
+status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04, still waiting for a rep · website pass for people and fit half done on 2026-12-05, slices 01 to 05 of 10 answered and checked, slices 06 to 10 not started · nothing from the website pass is loaded
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts can gather most of that from public sources and put each fact in front of a rep as a
   suggestion. The scripts, the two phone fields, the holding tables and the Suggested panel are
-  built. No suggestions have been loaded yet, and four of the owner's decisions are open.
-next: Load the public-filing facts for a small batch of sponsors and have a rep work through them in the Suggested panel. Whoever picks this up, with the owner's OK to write to the database.
+  built. A first batch of filing facts for 30 sponsors is loaded and waiting for a rep. A pass
+  over every active sponsor's website, for people and fit, is half answered.
+next: Whoever picks this up runs slices 06 to 10 of the website pass (see "The website pass"), collects all ten, and shows the owner a dry run before loading anything.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: None for loading filing facts. People and fit suggestions wait on a Claude API key and the owner's fit rule.
+blocker: None for answering slices 06 to 10 while the working files are still on the owner's Mac. Every load needs the owner's OK. A signed-in rep has still not looked at the first batch.
 ---
 
 # Research backfill (#2)
@@ -52,9 +53,9 @@ Each fact lands in a holding table as a suggestion with its source, evidence and
 
 **Open questions.** These are the owner's to answer.
 
-1. **The fit rule.** One or two sentences on which sponsors are worth keeping. `FIT_RULE` in `scripts/research-pilot/tier2_judge.py` is a guess and agreed poorly with reps on kept sponsors. Until it is replaced, fit suggestions stay out (the loader only includes them with `--with-fit`).
+1. **The fit rule.** Answered by the owner on 2026-12-05: use the rule already in `FIT_RULE` in `scripts/research-pilot/tier2_judge.py` (keep a sponsor whose funds can grant outside its own area and that is not tied to one institution or cause), and judge fit for every sponsor the charity works with, not only the ones with a readable website. So the website pass covers every active sponsor, and its results are loaded with `--with-fit`. In the pilot this rule agreed poorly with reps on the sponsors they kept, so watch how often reps disagree in the first batch. Fit as a field on the record is card #3 (`sponsor-fit.md`); until its migration is applied, a reviewed fit suggestion only lives in `research_findings`.
 2. **Review everything, or bulk-accept filing facts?** One-by-one review is several clicks a sponsor. The alternative is to bulk-accept the website and the two phones where the record is blank, and keep people for rep review. Bulk-accept is not built.
-3. **Claude API key.** Who holds it and where the scripts run. Without one, the Claude step has to go through agent sessions, as it did in the pilot.
+3. **Claude API key.** Answered by the owner on 2026-12-05: no key for now. The Claude step runs through agent sessions on Fable 5.2, using `tier2_judge.py --write-prompts` and `--collect`, as it did in the pilot.
 4. **Web search for the remaining kept sponsors.** A first batch was done; whether to run the rest.
 
 ## Where it plugs in
@@ -79,7 +80,7 @@ In order. Only steps 3 and 7 need new code.
 
 3. **Bulk-accept, if the owner picks it** (open question 2). New code: a way to accept the website and both phones for many records at once, where the record is blank.
 
-4. **Load the filing facts.** Dry-run first. With the database env set it reads customers, writes nothing and prints counts:
+4. **Load the filing facts.** A first batch of 30 is in (see "The first load" below); the rest waits on a rep's look and the owner's OK. Dry-run first. With the database env set it reads customers, writes nothing and prints counts:
 
    ```bash
    SUPABASE_URL=https://<project>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<key> \
@@ -89,13 +90,101 @@ In order. Only steps 3 and 7 need new code.
 
    Then load a small batch (`--limit 30`), have a rep work through it, and only then load the rest.
 
-5. **Read the rest of the sponsor websites** for the front-door phone: `scripts/research-pilot/tier2_fetch_sites.py`. It takes a file with one EIN per line (first tab-separated column), honours robots.txt, asks one page a second and reads at most six pages a site. No AI. Pass the pages folder to the loader with `--pages`.
+5. **Read the rest of the sponsor websites** for the front-door phone. Done on 2026-12-05 for every active sponsor (see "The website pass" below); not loaded. `scripts/research-pilot/tier2_fetch_sites.py`. It takes a file with one EIN per line (first tab-separated column), honours robots.txt, asks one page a second and reads at most six pages a site. No AI. Pass the pages folder to the loader with `--pages`.
 
-6. **Have Claude read those pages for people**, and for fit once there is a rule: `scripts/research-pilot/tier2_judge.py`. Needs Claude API credentials. Run it with `--dry-run` first to see the token count. Pass the result to the loader with `--tier2`.
+6. **Have Claude read those pages for people**, and for fit. Half done on 2026-12-05 through agent sessions (see "The website pass" below). With an API key it is one script: `scripts/research-pilot/tier2_judge.py`. Needs Claude API credentials. Run it with `--dry-run` first to see the token count. Pass the result to the loader with `--tier2`.
 
 7. **Web search for kept sponsors**, if the owner wants the rest. There is no API runner; the first batch ran through agent sessions using `tier3_inputs.py`, `read_page.py` and `verify_tier3.py`. A real runner should enforce the search and page limits in code: two agents in the first batch read more pages than they were told to. Pass verified results to the loader with `--tier3`.
 
 8. **Reps review** in the Suggested panel.
+
+### The first load (2026-12-04)
+
+Steps 2 and 4 were run for a first batch. Step 4 is one script, `scripts/load-research-findings.mjs`, and it needs three things.
+
+- **`tier1.json`.** Rebuilt with the tier 1 run order in the pilot README: the three IRS index files (about 250 MB together), the public `daf_eins` list (1,594 EINs), then one filing each for the 1,581 that have an e-filing (about 540 MB). The data lake had 1,328 of them and `fetch_from_irs.py` picked up the other 253; all 1,581 parsed. All public, no AI. A copy of `tier1.json` is in the git-ignored `scripts/research-pilot/out/` of the owner's main checkout.
+- **The service role key** for this app's Supabase project, and the charity's id for `--charity`. The key in `.env.local` is the publishable one and cannot insert suggestions. The owner put the key in `.env.research.local` in the main checkout (git-ignored), and each command reads it into the environment; it is never pasted into a chat, printed or committed. The project is shared with other apps, so this key reaches their tables too: use it for this script and nothing else. The charity id can be read from `charities` with the key.
+- **A batch.** `--limit N` takes the first N matching sponsors in record-id order, which is as good as random. To choose the sponsors instead, cut `tier1.json` down to the chosen EINs in a second file kept outside the repo and pass that to `--tier1`; no code change is needed. Removing `contact_candidates` from that file the same way leaves out the Form 990 officer.
+
+With only `--tier1`, each sponsor gets at most three suggestions: a website, the phone on the filing, and one officer named on the filing (a person suggestion with no email or phone). The phone on their website needs step 5.
+
+The commands, run from the repo root with `<main>` standing for the main checkout:
+
+```bash
+export SUPABASE_URL=$(grep -E '^VITE_SUPABASE_URL=' <main>/.env.local | cut -d= -f2-)
+export SUPABASE_SERVICE_ROLE_KEY=$(grep -E '^SUPABASE_SERVICE_ROLE_KEY=' <main>/.env.research.local | cut -d= -f2-)
+
+# reads customers, writes nothing, prints counts
+node scripts/load-research-findings.mjs --charity <charity uuid> \
+  --tier1 scripts/research-pilot/out/tier1.json --limit 30 --dry-run
+
+# the load itself, only after the owner has seen the dry-run counts
+node scripts/load-research-findings.mjs --charity <charity uuid> \
+  --tier1 scripts/research-pilot/out/tier1.json --limit 30 \
+  --label "first batch 2026-12-04, filing facts, 30 sponsors"
+```
+
+The load inserted exactly what the dry run counted. Read back from the database, every row is pending, carries the charity (set by the trigger) and a link to its source, and the run is in `research_runs` under that label. The row counts and the run id are with the owner, not in this repo.
+
+To load the rest, run the same command without `--limit`: the 30 already loaded are skipped by the table's unique key, so nothing is proposed twice.
+
+To take a load back out, use the run id the loader prints (or look it up by label in `research_runs`). Run this as the service role (the SQL editor in the Supabase dashboard does):
+
+```sql
+delete from public.research_findings where run_id = '<run id>';
+delete from public.research_runs where id = '<run id>';
+```
+
+A value a rep already accepted stays on the record; deleting the suggestion only removes the row that proposed it.
+
+### The website pass (steps 5 and 6), half done on 2026-12-05
+
+The owner decided three things that day: no API key, so the reading is done by agent sessions on Fable 5.2; fit is judged in the same read, by the rule in `FIT_RULE`; and it covers every active sponsor, including the ones with no readable website, which are judged from the filing alone.
+
+**Done.**
+
+- Every active sponsor's website was fetched (no AI) and a main phone picked where the site shows one.
+- One prompt per active sponsor was written and dealt into ten even slices.
+- A five-sponsor pilot and slices 01 to 05 were answered: one session per slice, each handing five sponsors at a time to subagents. Every answer passes `check_answers.py`, and `tier2_judge.py --collect` took them all with nothing dropped.
+- A dry run of the loader with `--pages`, `--tier2` and `--with-fit` ran against the database. Nothing was loaded.
+
+**Not done.** Slices 06 to 10. No session was started for them.
+
+**Where the files are.** In the git-ignored `scripts/research-pilot/out/` of the main checkout on the owner's Mac, about 50 MB: `pages/`, `prompts/`, `slices/` (`slice_01.txt` to `slice_10.txt`), `answers/` (one `<ein>.json` per finished sponsor), `notes/` (what each finished slice flagged for a reviewer, by identifier), `tier1.json`, `active_eins.tsv` and the collected `tier2_fable-5-2-sessions.jsonl`. None of it is in the repo, and none of it may be: the lists say which sponsors are customers. The counts are in `notes/` too.
+
+**To pick it up on the owner's Mac.**
+
+1. From `scripts/research-pilot` in the main checkout, see what is left. Slices 06 to 10 should say every answer is missing:
+
+   ```bash
+   for n in 06 07 08 09 10; do python3 -I check_answers.py out/slices/slice_$n.txt | head -1; done
+   ```
+
+2. Start one session per remaining slice, briefed from `scripts/research-pilot/session-brief.md`. They must run in the checkout that holds `out/`, not in worktrees of their own, because `out/` is git-ignored and a new worktree would not have it. The desktop app ran five such sessions at once, which is the number left. A slice took one session about 22 subagents, at roughly 100,000 tokens a subagent.
+3. When all five checkers are clean, collect everything and dry-run the load:
+
+   ```bash
+   python3 -I tier2_judge.py out/tier1.json out/active_eins.tsv out/pages out \
+     --collect out/answers --label fable-5-2-sessions
+
+   # from the repo root, with the env set as under "The first load"
+   node scripts/load-research-findings.mjs --charity <charity uuid> \
+     --tier1 scripts/research-pilot/out/tier1.json --pages scripts/research-pilot/out/pages \
+     --tier2 scripts/research-pilot/out/tier2_fable-5-2-sessions.jsonl --with-fit --dry-run
+   ```
+
+   The dry run counts the first batch's rows again; the insert skips them. Show the owner the counts and load only on their OK.
+
+**To pick it up anywhere else.** Ask the owner for a copy of that `out/` folder. Without it the whole pass starts again from the run order under "Tier 2 without an API key" in `scripts/research-pilot/README.md`: finished answers are checked against the pages they were read from, so they do not carry over to a fresh fetch.
+
+**Before loading, read `out/notes/`.** The checker cannot see these, and the first five slices met all of them:
+
+- **Emails paired with a person by inference.** Fetched pages end with a line listing every address on the page, without names. Some answers in slices 01 to 05 gave a person an address from that line because it resembled their name, and the slices did not all draw the line in the same place. The brief now says to leave such an email blank; the notes list the affected identifiers. Whether to blank those before loading, or let reps judge them, is the owner's call.
+- **A few website phones are the wrong number**: a fax, a third party's number quoted on the page, a staff member's line. `front_door()` in `tier2_fetch_sites.py` picked them, so they would be loaded as "Phone on their website" suggestions. The notes name the ones that were noticed.
+- **`geographic_scope` was used two ways** in the first five slices: where the sponsor is based, and where its grants reach. Card #3 stores scope as where the funds can go, and the brief now says so. Treat scope from slices 01 to 05 as soft.
+- **Some sites belong to a parent organization**, not the sponsor. Most such answers judged fit from the filing alone.
+- **Many keeps rest on the filing's grants-by-state line**, which covers all of a sponsor's grants, not only donor-advised ones. They are marked medium or low confidence.
+- **Names taken from a filing stay in capitals** in these answers; the loader only re-cases the officer it takes from tier 1 itself.
 
 Rules agreed with the owner, which hold for every step:
 
@@ -112,10 +201,13 @@ What was checked:
 - The Update and Contact pages were exercised in a browser against an in-memory stand-in for the database with one made-up record: accept a website, edit a phone, accept the second phone, accept two people (the first fills the empty primary contact, the second adds a row), disagree with a fit suggestion (nothing archived).
 - After the migration was applied, its columns, tables, policies, grants and triggers were read back from the database and match the file.
 
-What was not checked, and is the live-test recipe for whoever loads the first batch:
+- On 2026-12-04, before the first load: the files named under "Where it plugs in" are all on `main` as described. The loader's no-database dry run counted a made-up two-record file correctly, and it refuses to run without the key unless `--dry-run` is passed. Asked with the publishable key and no sign-in, the live database answers "permission denied" for `research_findings` and `research_runs` (so both exist and are closed to the public) and knows the two phone columns.
 
-- **The loader's insert path.** It has only run with `--dry-run` and no database. Run the dry-run with the database env, then `--limit 30`.
-- **The Suggested panel against the real backend.** After the first load, open one of the loaded sponsors on the Update page, accept one suggestion and reject another, and confirm the record changed and both suggestions left the panel.
+- **The loader's insert path**, on 2026-12-04: the dry run with the database env, then `--limit 30`. The inserted rows match the dry-run counts and were read back as described under "The first load".
+
+What was not checked, and is the live-test recipe now that the first batch is in:
+
+- **The Suggested panel against the real backend.** Nobody signed in has looked yet; the session that loaded the batch could not sign in. Open one of the loaded sponsors on the Update page (`/#/update?id=<customer id>`), accept one suggestion and reject another, and confirm the record changed and both suggestions left the panel.
 - **The access rules with a real member sign-in.** A member of another charity should see no suggestions for this one.
 
 Gotchas met along the way:
@@ -125,5 +217,6 @@ Gotchas met along the way:
 - A sponsor with no public Form 990 e-filing gets no suggestions and needs a rep.
 - Some sponsor sites refuse automated readers; those sponsors get filing facts only.
 - The Form 990 has no email field. Emails only come from a sponsor's site or a web search, and only when the page lists one for that person.
+- `tier2_fetch_sites.py` and `tier2_judge.py` read the EIN as the first tab-separated column and do not trim the line, so a list with one bare EIN per line matches nothing and every sponsor is reported as "no website in filing". Give the list a second column (any word after a tab).
 - `verify_tier3.py` matches a person by the last word of the name, so a trailing credential ("Esq.", "CAP") can cause a false "name not on page".
 - The fix for typed letters being lost on the Update form (pull request 6) was checked the same way, not on the live site. Type a name letter by letter into a contact once to confirm.
