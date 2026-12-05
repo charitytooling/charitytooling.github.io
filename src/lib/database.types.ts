@@ -168,6 +168,16 @@ export interface Database {
           filing_tax_period: string | null;
           filing_phone: string | null;
           website_phone: string | null;
+          // Fit: whether the sponsor is worth pursuing. Null means not judged.
+          // Added by 20261205120000_customer_fit.sql; until that migration is
+          // applied these keys are absent from the rows the API returns.
+          fit: 'fit' | 'not_fit' | 'unsure' | null;
+          fit_scope: 'local' | 'regional' | 'statewide' | 'national' | 'international' | null;
+          fit_note: string | null;
+          fit_source: 'rep' | 'suggestion' | null;
+          fit_finding_id: string | null;
+          fit_set_by: string | null;
+          fit_set_at: string | null;
           archived_at: string | null;
           archived_by: string | null;
           created_by: string | null;

@@ -4,6 +4,7 @@
 // loader's assumptions and the panel's rendering can be reasoned about (and
 // exercised) on their own.
 import type { Database, Json } from '@/lib/database.types';
+import { isFitScope, type Fit, type FitPatch } from '@/lib/fit';
 
 export type FindingRow = Database['public']['Tables']['research_findings']['Row'];
 export type FindingField = FindingRow['field'];
@@ -22,8 +23,9 @@ export type ContactValue = {
   background?: string | null;
 };
 
-// proposed_value for a fit suggestion. Never applied to the record: the rep
-// still archives (or not) by hand.
+// proposed_value for a fit suggestion. Agreeing saves it to the record as its
+// fit (see fitPatchFromSuggestion); it never archives anything, the rep still
+// does that by hand.
 export type FitValue = {
   suggestion: 'keep' | 'archive' | 'unsure';
   scope?: string | null;
@@ -90,6 +92,28 @@ export function fitValue(v: Json | null | undefined): FitValue {
     scope: str(o.scope),
     restriction: str(o.restriction),
     note: str(o.note),
+  };
+}
+
+// A suggestion speaks in actions (keep, archive); the record stores a
+// judgment (fit, not_fit), so nothing on a record reads like an instruction
+// to archive.
+export const FIT_FROM_SUGGESTION: Record<FitValue['suggestion'], Fit> = {
+  keep: 'fit',
+  archive: 'not_fit',
+  unsure: 'unsure',
+};
+
+// What agreeing with a fit suggestion writes to the customer. A scope the
+// record cannot hold ("unclear") is left empty; the note falls back to the
+// restriction when the suggestion has no note of its own.
+export function fitPatchFromSuggestion(v: FitValue, findingId: string): Required<FitPatch> {
+  return {
+    fit: FIT_FROM_SUGGESTION[v.suggestion],
+    fit_scope: isFitScope(v.scope) ? v.scope : null,
+    fit_note: v.note ?? v.restriction ?? null,
+    fit_source: 'suggestion',
+    fit_finding_id: findingId,
   };
 }
 

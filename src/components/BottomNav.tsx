@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useIsAnyCharityAdmin } from '@/state/profile';
 import { useStickyCustomer } from '@/state/stickyCustomer';
 import { usePendingAccessCount } from '@/state/accessRequests';
+import { useTutorialCard } from '@/state/tutorial';
 
 type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
 
@@ -21,6 +22,9 @@ export function BottomNav() {
   // Sign-in requests waiting for a super admin. Zero for everyone else.
   const waiting = usePendingAccessCount();
   const { pathname } = useLocation();
+  // While the tutorial is up, the tab its card is about is lit and the others
+  // fade. The walk itself makes the bar unreachable (see Tutorial.tsx).
+  const card = useTutorialCard(showAdmin);
   if (!session) return null;
 
   const items: NavItem[] = [
@@ -44,25 +48,43 @@ export function BottomNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-ink-900 border-t border-ink-100 dark:border-ink-800 shadow-nav safe-bottom">
+    <nav data-shell="nav" className="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-ink-900 border-t border-ink-100 dark:border-ink-800 shadow-nav safe-bottom">
       <ul className="mx-auto max-w-3xl flex">
         {items.map(({ to, prefix, label, icon: Icon, badge }) => {
           // Use a pathname-prefix match so the Update/Contact tabs stay
           // highlighted even when their `to` carries a specific customer id
           // different from the one currently in the URL.
           const active = pathname === prefix || pathname.startsWith(`${prefix}/`);
+          const lit = card !== null && card.tab === prefix.slice(1);
+          const idle = 'text-ink-500 dark:text-ink-400';
+          const tone =
+            card === null
+              ? active
+                ? 'text-accent'
+                : `${idle} hover:text-ink-800 dark:hover:text-ink-100`
+              : lit
+                ? 'text-accent'
+                : card.tab === null
+                  ? idle
+                  : `${idle} opacity-30`;
           return (
             <li key={prefix} className="flex-1">
               <NavLink
                 to={to}
                 end={false}
                 className={[
-                  'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium',
-                  active ? 'text-accent' : 'text-ink-500 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-100',
+                  'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-opacity',
+                  tone,
                 ].join(' ')}
               >
                 <span className="relative">
-                  <Icon className="h-6 w-6" />
+                  {lit && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -inset-x-3 -inset-y-0.5 rounded-full bg-accent/10 ring-2 ring-accent dark:bg-accent/20"
+                    />
+                  )}
+                  <Icon className="relative h-6 w-6" />
                   {!!badge && (
                     <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-red-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
                       {badge > 9 ? '9+' : badge}
@@ -80,7 +102,7 @@ export function BottomNav() {
   );
 }
 
-function SearchIcon(props: React.SVGProps<SVGSVGElement>) {
+export function SearchIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <circle cx="11" cy="11" r="7" />
@@ -89,7 +111,7 @@ function SearchIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-function UpdateIcon(props: React.SVGProps<SVGSVGElement>) {
+export function UpdateIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8" />
@@ -100,7 +122,7 @@ function UpdateIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-function ContactIcon(props: React.SVGProps<SVGSVGElement>) {
+export function ContactIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.86 19.86 0 0 1 2.06 4.18 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8 9.91a16 16 0 0 0 6 6l1.28-1.28a2 2 0 0 1 2.11-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.92Z" />
@@ -108,7 +130,7 @@ function ContactIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-function LedgerIcon(props: React.SVGProps<SVGSVGElement>) {
+export function LedgerIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2Z" />
