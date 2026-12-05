@@ -1,17 +1,17 @@
 ---
 name: "Fit on the sponsor record: store whether a sponsor is worth pursuing, and show it where reps work"
 number: 3
-group: open
-status: asked 2026-12-05 by the owner · design approved, first pull request merged (pull request 10) and migration applied, all the same day · the Ledger filter and queue order are not started
+group: gated
+status: asked 2026-12-05 by the owner · designed, built and the migration applied the same day (pull request 10, then the Ledger filter and queue order) · waits on one look at the live site
 summary: >
   A rep can agree or disagree with a fit suggestion today, but the answer stays on the suggestion
   and never reaches the sponsor's record. This card stores fit on the record (fit, not a fit,
   unsure, or not judged yet), with a scope, a one-line note, where the judgment came from and when.
   It is set by agreeing with a suggestion or by hand, shown on the Update and Contact pages, and
   never archives a sponsor or moves the completeness score.
-next: A member signs in to the live site and runs the short recipe under "How to verify". Then the second pull request (Ledger filter, queue order), whoever picks it up.
+next: A member signs in to the live site and runs the short recipe under "How to verify". If it holds, retire this card.
 size: M as a train of two (M · S)
-blocker: none
+blocker: A look at the live site by someone who can sign in. Nothing is left to build.
 ---
 
 # Fit on the sponsor record (#3)
@@ -67,8 +67,8 @@ The line under the fit card changes from "This only records whether you agree. A
 
 - **Update page.** The Fit block sits in its own card directly under the Suggested panel, above the other fields, because it is the question to settle before filling in the rest. Under the buttons, one line says where the value came from and when: "From a suggestion a rep agreed with · 5 Dec 2026" or "Set by a rep · 5 Dec 2026".
 - **Contact page.** A Fit entry in the overview under the sponsor's name (`CompanyOverview`): the verdict, the scope and the note. Read-only there; it is changed on the Update page, and a record nobody has judged carries a "Set it" link that opens the Fit block.
-- **Ledger** (second pull request). A Fit group in Filters with four choices: Fit, Not a fit, Unsure, Not judged. "Not judged" is how the owner gets fit onto every sponsor: filter to it and work down the list. Each row carries a small label once it is judged.
-- **The queues** (second pull request, see open question 2). Recommended: a sponsor marked not a fit drops to the end of the Update and Contact queues; nothing is hidden and the rep's chosen order is otherwise unchanged.
+- **Ledger.** A Fit group in Filters with four choices: Fit, Not a fit, Unsure, Not judged; more than one can be on at once. "Not judged" is how the owner gets fit onto every sponsor: filter to it and work down the list. Each row carries a small label once it is judged, and the search box also looks in the fit note.
+- **The queues.** A sponsor marked not a fit drops to the end of the Update and Contact queues; nothing is hidden and the rep's chosen order is otherwise unchanged. When the queue holds such sponsors, the line under Next reads "Order: ... Not a fit comes last."
 - **Search and Metrics: no change.** Neither lists the charity's own records.
 
 ### What it must not do
@@ -93,7 +93,7 @@ Decided in the design without asking, and easy to change: any member can set fit
 
 ## Where it plugs in
 
-The first pull request builds everything in this list except the last-but-one item.
+Everything in this list is built.
 
 - **Database.** `supabase/migrations/20261205120000_customer_fit.sql`: the seven columns, their checks, and a `private.stamp_customer_fit` trigger on `customers`. No change to `research_findings`, to the access policies, or to `private.compute_completeness`.
 - **Types.** `customers` in `src/lib/database.types.ts`, edited by hand like the rest of that file.
@@ -101,7 +101,7 @@ The first pull request builds everything in this list except the last-but-one it
 - **The fit card.** `FindingCard` in `src/components/SuggestedPanel.tsx`: the "What is it, then?" step after Disagree, and the new line under the buttons.
 - **Update page.** `FitEditor` in `src/components/FitField.tsx`, placed in `UpdateForm` in `src/routes/Update.tsx` and saving through the same autosave as the other fields.
 - **Contact page.** `FitSummary`, from the same file, in `src/routes/contact/CompanyOverview.tsx`.
-- **Second pull request.** The Fit filter and row label in `src/routes/Ledger.tsx`; the ordering in `getComparator` in `src/state/queue.ts`. No new sort choice in Settings, so `profiles`, which is shared with the other apps, is not touched.
+- **Ledger and queues.** The Fit filter and row label in `src/routes/Ledger.tsx`; the ordering is `notFitLast` in `src/state/queue.ts`, wrapped around whichever order the rep chose; the caption is in `src/routes/Update.tsx` and `src/routes/contact/ContactNav.tsx`. No new sort choice in Settings, so `profiles`, which is shared with the other apps, is not touched.
 
 For card #2, not part of this work: once fit is on the record, the loader (`scripts/load-research-findings.mjs`) should skip a fit suggestion for a sponsor a rep has already judged, as it does for a website the record already has.
 
@@ -109,7 +109,7 @@ For card #2, not part of this work: once fit is on the record, the loader (`scri
 
 1. **First pull request (M). Done: pull request 10, merged 2026-12-05.** The migration file, the types, the review change, the Fit block on the Update page and the Fit entry on the Contact page. The Fit block hides itself while the columns do not exist, so merging before the migration is applied breaks nothing.
 2. **Apply the migration. Done 2026-12-05**, by itself, with the owner's explicit OK, through the SQL editor in the Supabase dashboard (never `supabase db push`: the repo's migration history does not match the shared project). The SQL editor does not write to the project's migration history table, so this migration has no row there, unlike `research_findings`.
-3. **Second pull request (S). Not started.** The Ledger filter and row label, and the queue order (not-a-fit sponsors last, as the owner picked).
+3. **Second pull request (S). Done 2026-12-05.** The Ledger filter and row label, and the queue order (not-a-fit sponsors last, as the owner picked).
 
 ## How to verify
 
@@ -126,6 +126,8 @@ What was checked when the migration was applied, on 2026-12-05:
 - **The migration itself**, run byte for byte as merged. Read back afterwards: seven columns, three checks, two foreign keys, the seven column comments, the `customers_stamp_fit` trigger beside the three older triggers, and the function (security invoker, empty search path, same length as in the file). No record had a fit and none had been archived.
 - **The API** answers a request for the seven columns, and refuses a made-up column name.
 
+What was checked for the second pull request, on 2026-12-05: `npm run build` passes, and the Ledger and both queues were looked at in a browser at phone width against the in-memory stand-in with six made-up sponsors. The Fit chips filter alone and together and clear; judged rows carry their label; under "Last contacted, oldest first" the two not-a-fit sponsors came last, in that same order between themselves, and the caption said so; with no fit columns there is no Fit group, no label and the old order.
+
 What was not checked:
 
 - **The live site with a member signed in.** The browser used to apply the migration was not signed in to charitytooling.com. The recipe below is still to run.
@@ -139,6 +141,8 @@ The live recipe:
   - Note the completeness percentage before and after: it must not move.
   - Open the same sponsor on the Contact page: the Fit entry matches.
   - Mark it Not a fit: the sponsor is still in the Ledger's active list and is not under "Show archived".
+  - In the Ledger, open Filters and tap "Not a fit": that sponsor is listed, with its label. Tap "Not judged" instead: it is not.
+  - On the Update page, tap Next until the queue comes round: the sponsor marked not a fit comes after the others, and the line under Next says "Not a fit comes last."
   - Tap Clear and confirm: the record goes back to not judged and the scope and note are gone.
   - In the database, the row's `fit_set_by` is the person who made the change and `fit_set_at` is the time of the last one.
 - **With a fit suggestion loaded** (card #2, `--with-fit`): Agree on one sponsor and check the record took the verdict, scope and note; Disagree on another, pick a verdict, and check the record took only the verdict; Disagree and Skip on a third and check the record did not change. In all three the suggestion leaves the panel.

@@ -19,15 +19,29 @@ import { useLongPress } from '@/lib/useLongPress';
 import { compactMoney } from '@/lib/format';
 import { assetRevenueTier } from '@/lib/bmfLookups';
 import { Modal } from '@/components/Modal';
+import { FitPill } from '@/components/FitField';
+import { FIT_LABEL, FIT_OPTIONS, hasFitColumns, type Fit } from '@/lib/fit';
 import { AddCustomerModal } from './ledger/AddCustomerModal';
 import { CsvImportModal } from './ledger/CsvImportModal';
+
+// A record's fit as the filter sees it: one of the three verdicts, or 'none'
+// for a record nobody has judged yet.
+type FitFilter = Fit | 'none';
+
+const FIT_FILTER_OPTIONS: { value: FitFilter; label: string }[] = [
+  ...FIT_OPTIONS.map((f) => ({ value: f, label: FIT_LABEL[f] })),
+  { value: 'none', label: 'Not judged' },
+];
 
 type LedgerFilters = {
   tags: string[];
   states: string[];
+  fit: FitFilter[];
   contact: 'all' | 'never' | 'contacted';
   openFollowUp: boolean;
 };
+
+const NO_FILTERS: LedgerFilters = { tags: [], states: [], fit: [], contact: 'all', openFollowUp: false };
 
 export function LedgerPage() {
   const { activeCharityId } = useActiveCharity();
@@ -36,12 +50,7 @@ export function LedgerPage() {
   const [showImport, setShowImport] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState<LedgerFilters>({
-    tags: [],
-    states: [],
-    contact: 'all',
-    openFollowUp: false,
-  });
+  const [filters, setFilters] = useState<LedgerFilters>(NO_FILTERS);
   const isSuper = useIsSuperAdmin();
   const [pendingDelete, setPendingDelete] = useState<CustomerRow | null>(null);
   // useMutation regenerates the closure on each render, so passing the pending
@@ -83,9 +92,14 @@ export function LedgerPage() {
     return [...s].sort();
   }, [customers]);
 
+  // The Fit filter is offered once the records can hold a fit (the
+  // customer_fit migration).
+  const canFilterFit = !!customers?.length && hasFitColumns(customers[0]);
+
   const activeFilterCount =
     filters.tags.length +
     filters.states.length +
+    filters.fit.length +
     (filters.contact !== 'all' ? 1 : 0) +
     (filters.openFollowUp ? 1 : 0);
 
@@ -99,6 +113,9 @@ export function LedgerPage() {
     if (filters.states.length) {
       list = list.filter((c) => c.state != null && filters.states.includes(c.state));
     }
+    if (filters.fit.length) {
+      list = list.filter((c) => filters.fit.includes(c.fit ?? 'none'));
+    }
     if (filters.contact === 'never') list = list.filter((c) => c.last_contacted_at == null);
     else if (filters.contact === 'contacted') list = list.filter((c) => c.last_contacted_at != null);
     if (filters.openFollowUp) list = list.filter((c) => followUpDue?.has(c.id) ?? false);
@@ -110,7 +127,7 @@ export function LedgerPage() {
         for (const cc of c.customer_contacts ?? []) {
           contactParts.push(cc.first_name, cc.last_name, cc.email, cc.phone, cc.note);
         }
-        const haystack = [c.display_name, c.website, ...(c.tags ?? []), ...contactParts]
+        const haystack = [c.display_name, c.website, c.fit_note, ...(c.tags ?? []), ...contactParts]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
@@ -126,8 +143,14 @@ export function LedgerPage() {
       return { ...f, [key]: has ? f[key].filter((x) => x !== value) : [...f[key], value] };
     });
   }
+  function toggleFit(value: FitFilter) {
+    setFilters((f) => ({
+      ...f,
+      fit: f.fit.includes(value) ? f.fit.filter((x) => x !== value) : [...f.fit, value],
+    }));
+  }
   function clearFilters() {
-    setFilters({ tags: [], states: [], contact: 'all', openFollowUp: false });
+    setFilters(NO_FILTERS);
   }
 
   // Archived customers carry an "archive note" — the comment left when they were
@@ -196,6 +219,17 @@ export function LedgerPage() {
                   {stateOptions.map((s) => (
                     <Chip key={s} active={filters.states.includes(s)} onClick={() => toggleArr('states', s)}>
                       {s}
+                    </Chip>
+                  ))}
+                </div>
+              </FilterGroup>
+            )}
+            {canFilterFit && (
+              <FilterGroup label="Fit">
+                <div className="flex flex-wrap gap-1">
+                  {FIT_FILTER_OPTIONS.map((o) => (
+                    <Chip key={o.value} active={filters.fit.includes(o.value)} onClick={() => toggleFit(o.value)}>
+                      {o.label}
                     </Chip>
                   ))}
                 </div>
@@ -405,6 +439,7 @@ function CustomerRowItem({
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="font-medium truncate">{displayName(customer)}</span>
+            {customer.fit && <FitPill fit={customer.fit} />}
             {isArchived && !archivedView && (
               <span className="shrink-0 text-[10px] uppercase tracking-wide bg-ink-100 dark:bg-ink-800 text-ink-500 dark:text-ink-400 px-2 py-0.5 rounded-full">
                 Archived

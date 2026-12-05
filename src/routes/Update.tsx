@@ -115,7 +115,14 @@ export function UpdatePage() {
   // another record unmounts the old form, which flushes any queued autosave
   // against the record it was typed on, and the new form starts with an empty
   // draft and an idle status footer.
-  return <UpdateForm key={customer.data.id} customer={customer.data} onNext={nextCustomer} />;
+  return (
+    <UpdateForm
+      key={customer.data.id}
+      customer={customer.data}
+      onNext={nextCustomer}
+      notFitLast={queue.data.some((c) => c.fit === 'not_fit')}
+    />
+  );
 }
 
 // Autosave drafts hold what the user typed until the saved row says the same.
@@ -347,7 +354,17 @@ export function CustomerFieldInput<K extends string = keyof CustomerRow & string
   );
 }
 
-function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () => void }) {
+function UpdateForm({
+  customer,
+  onNext,
+  notFitLast,
+}: {
+  customer: CustomerRow;
+  onNext: () => void;
+  // True when the queue holds sponsors marked not a fit, which are kept at
+  // its end; the caption under Next says so.
+  notFitLast: boolean;
+}) {
   const update = useUpdateCustomer(customer.id);
   const archive = useArchiveCustomer(customer.id);
   const profile = useProfile();
@@ -530,7 +547,7 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
         Next
       </button>
       <p className="text-xs text-ink-500 dark:text-ink-400 text-center">
-        Order: {contactSortShortLabel(sort)}.{' '}
+        Order: {contactSortShortLabel(sort)}.{notFitLast ? ' Not a fit comes last.' : ''}{' '}
         <Link to="/settings" className="underline hover:text-accent">
           Change
         </Link>
