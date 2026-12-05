@@ -17,6 +17,8 @@ import {
 import { CompletenessDisclosure } from '@/components/CompletenessDisclosure';
 import { ResearchChips } from '@/components/ResearchChips';
 import { SuggestedPanel } from '@/components/SuggestedPanel';
+import { FitEditor } from '@/components/FitField';
+import { FIT_PATCH_KEYS, fitSourceLine, hasFitColumns, type FitPatch } from '@/lib/fit';
 import {
   useCreateContact,
   useDeleteContact,
@@ -415,6 +417,15 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
     [draft, customer],
   );
 
+  // Fit saves through the same autosave as the fields below. One tap can
+  // change several columns at once (a verdict also resets where it came
+  // from), so it takes a patch instead of a single key.
+  function setFit(patch: FitPatch) {
+    setDraft((d) => ({ ...d, ...patch }));
+    debounced.schedule(patch);
+  }
+  const fitUnsaved = FIT_PATCH_KEYS.some((k) => k in draft);
+
   function renderField(f: FieldDef) {
     return (
       <CustomerFieldInput
@@ -463,11 +474,26 @@ function UpdateForm({ customer, onNext }: { customer: CustomerRow; onNext: () =>
           // The saved value is on the customer row now; a draft typed earlier
           // for the same field would otherwise keep showing over it.
           setDraft((d) => {
-            const { [field]: _dropped, ...rest } = d;
+            const rest: Partial<CustomerRow> = { ...d };
+            for (const key of field === 'fit' ? FIT_PATCH_KEYS : [field]) delete rest[key];
             return rest;
           })
         }
       />
+
+      {/* Whether the sponsor is worth pursuing comes before filling in the
+          rest. Hidden until the record can hold it (customer_fit migration). */}
+      {hasFitColumns(customer) && (
+        <FitEditor
+          value={{
+            fit: currentValue('fit') as CustomerRow['fit'],
+            fit_scope: currentValue('fit_scope') as CustomerRow['fit_scope'],
+            fit_note: currentValue('fit_note') as CustomerRow['fit_note'],
+          }}
+          sourceLine={fitUnsaved ? null : fitSourceLine(customer)}
+          onChange={setFit}
+        />
+      )}
 
       <section className="card space-y-3">
         {FIELDS.flatMap((f) => (f.key === 'website' ? [f, ...PHONE_FIELDS] : [f])).map((f) =>

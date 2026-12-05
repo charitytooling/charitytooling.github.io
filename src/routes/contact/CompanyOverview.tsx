@@ -2,6 +2,7 @@ import { useDonations } from '@/state/donations';
 import { useMyCharities } from '@/state/charities';
 import type { CustomerRow } from '@/state/customers';
 import { compactMoney } from '@/lib/format';
+import { FitSummary } from '@/components/FitField';
 
 // Render the IRS tax period (stored as YYYYMM, e.g. "202412") as a phrase that
 // reads naturally on the customer overview, e.g. "990 for 2024". Falls back to
@@ -90,6 +91,7 @@ export function CompanyOverview({ customer }: { customer: CustomerRow }) {
         )}
         <Field label={givingLabel}>{givingValue}</Field>
         {preferred && <Field label="Preferred contact">{preferred}</Field>}
+        <FitSummary customer={customer} />
       </div>
 
       {tags.length > 0 && (
