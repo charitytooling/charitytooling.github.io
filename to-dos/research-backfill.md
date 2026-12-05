@@ -1,16 +1,17 @@
 ---
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
-group: building
-status: asked 2026-12-04 by the owner · pilot run, review panel and database change shipped the same day (pull request 5) · picked up again the same day on branch `claude/research-backfill-43e575` · code and tables re-checked, nothing loaded yet
+group: gated
+status: asked 2026-12-04 by the owner · pilot run, review panel and database change shipped the same day (pull request 5) · first batch loaded 2026-12-04 with the owner's OK, the filing facts for 30 sponsors, all waiting for review · the Suggested panel has not yet been seen on the live site · card edits are on branch `claude/research-backfill-43e575`
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts can gather most of that from public sources and put each fact in front of a rep as a
   suggestion. The scripts, the two phone fields, the holding tables and the Suggested panel are
-  built. No suggestions have been loaded yet, and four of the owner's decisions are open.
-next: The owner gives an OK to download the public filings and to write the first batch, puts the service role key in a git-ignored file, and picks the batch size. Then the session on the branch rebuilds `tier1.json`, dry-runs, loads the batch and checks the Suggested panel with a signed-in rep.
+  built. A first batch of filing facts for 30 sponsors is loaded and waiting for a rep, and four
+  of the owner's decisions are open.
+next: A signed-in rep opens one of the 30 loaded sponsors on the Update page, accepts one suggestion and rejects another, and says whether the panel behaved. Then the owner answers the four open questions, and the rest of the filing facts are loaded.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: For loading filing facts, the owner's OK and the service role key, which is not on the machine doing the work. People and fit suggestions wait on a Claude API key and the owner's fit rule.
+blocker: A rep's look at the first batch, then the owner's answers. Each further load needs the owner's OK. People and fit suggestions wait on a Claude API key and the owner's fit rule.
 ---
 
 # Research backfill (#2)
@@ -79,7 +80,7 @@ In order. Only steps 3 and 7 need new code.
 
 3. **Bulk-accept, if the owner picks it** (open question 2). New code: a way to accept the website and both phones for many records at once, where the record is blank.
 
-4. **Load the filing facts.** Dry-run first. With the database env set it reads customers, writes nothing and prints counts:
+4. **Load the filing facts.** A first batch of 30 is in (see "The first load" below); the rest waits on a rep's look and the owner's OK. Dry-run first. With the database env set it reads customers, writes nothing and prints counts:
 
    ```bash
    SUPABASE_URL=https://<project>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<key> \
@@ -97,17 +98,37 @@ In order. Only steps 3 and 7 need new code.
 
 8. **Reps review** in the Suggested panel.
 
-### What the first load needs (worked out 2026-12-04)
+### The first load (2026-12-04)
 
-Step 4 runs one script, `scripts/load-research-findings.mjs`, and needs three things.
+Steps 2 and 4 were run for a first batch. Step 4 is one script, `scripts/load-research-findings.mjs`, and it needs three things.
 
-- **`tier1.json`.** It is not on the machine this was picked up on, so step 2 comes first: the three IRS index files (about 90 MB each), the public `daf_eins` list, then the filings (about 540 MB). All public, no AI.
-- **The service role key** for this app's Supabase project, and the charity's id for `--charity`. The key in `.env.local` is the publishable one and cannot insert suggestions. The owner puts the key in a git-ignored file outside the worktree (any name matching `.env.*.local`), and the command reads it into the environment; it is never pasted into a chat, printed or committed. The project is shared with other apps, so this key reaches their tables too: use it for this script and nothing else.
+- **`tier1.json`.** Rebuilt with the tier 1 run order in the pilot README: the three IRS index files (about 250 MB together), the public `daf_eins` list (1,594 EINs), then one filing each for the 1,581 that have an e-filing (about 540 MB). The data lake had 1,328 of them and `fetch_from_irs.py` picked up the other 253; all 1,581 parsed. All public, no AI. A copy of `tier1.json` is in the git-ignored `scripts/research-pilot/out/` of the owner's main checkout.
+- **The service role key** for this app's Supabase project, and the charity's id for `--charity`. The key in `.env.local` is the publishable one and cannot insert suggestions. The owner put the key in `.env.research.local` in the main checkout (git-ignored), and each command reads it into the environment; it is never pasted into a chat, printed or committed. The project is shared with other apps, so this key reaches their tables too: use it for this script and nothing else. The charity id can be read from `charities` with the key.
 - **A batch.** `--limit N` takes the first N matching sponsors in record-id order, which is as good as random. To choose the sponsors instead, cut `tier1.json` down to the chosen EINs in a second file kept outside the repo and pass that to `--tier1`; no code change is needed. Removing `contact_candidates` from that file the same way leaves out the Form 990 officer.
 
 With only `--tier1`, each sponsor gets at most three suggestions: a website, the phone on the filing, and one officer named on the filing (a person suggestion with no email or phone). The phone on their website needs step 5.
 
-To take a load back out, use the run id the loader prints. Run this as the service role (the SQL editor in the Supabase dashboard does):
+The commands, run from the repo root with `<main>` standing for the main checkout:
+
+```bash
+export SUPABASE_URL=$(grep -E '^VITE_SUPABASE_URL=' <main>/.env.local | cut -d= -f2-)
+export SUPABASE_SERVICE_ROLE_KEY=$(grep -E '^SUPABASE_SERVICE_ROLE_KEY=' <main>/.env.research.local | cut -d= -f2-)
+
+# reads customers, writes nothing, prints counts
+node scripts/load-research-findings.mjs --charity <charity uuid> \
+  --tier1 scripts/research-pilot/out/tier1.json --limit 30 --dry-run
+
+# the load itself, only after the owner has seen the dry-run counts
+node scripts/load-research-findings.mjs --charity <charity uuid> \
+  --tier1 scripts/research-pilot/out/tier1.json --limit 30 \
+  --label "first batch 2026-12-04, filing facts, 30 sponsors"
+```
+
+The load inserted exactly what the dry run counted. Read back from the database, every row is pending, carries the charity (set by the trigger) and a link to its source, and the run is in `research_runs` under that label. The row counts and the run id are with the owner, not in this repo.
+
+To load the rest, run the same command without `--limit`: the 30 already loaded are skipped by the table's unique key, so nothing is proposed twice.
+
+To take a load back out, use the run id the loader prints (or look it up by label in `research_runs`). Run this as the service role (the SQL editor in the Supabase dashboard does):
 
 ```sql
 delete from public.research_findings where run_id = '<run id>';
@@ -133,10 +154,11 @@ What was checked:
 
 - On 2026-12-04, before the first load: the files named under "Where it plugs in" are all on `main` as described. The loader's no-database dry run counted a made-up two-record file correctly, and it refuses to run without the key unless `--dry-run` is passed. Asked with the publishable key and no sign-in, the live database answers "permission denied" for `research_findings` and `research_runs` (so both exist and are closed to the public) and knows the two phone columns.
 
-What was not checked, and is the live-test recipe for whoever loads the first batch:
+- **The loader's insert path**, on 2026-12-04: the dry run with the database env, then `--limit 30`. The inserted rows match the dry-run counts and were read back as described under "The first load".
 
-- **The loader's insert path.** It has only run with `--dry-run` and no database. Run the dry-run with the database env, then `--limit 30`.
-- **The Suggested panel against the real backend.** After the first load, open one of the loaded sponsors on the Update page, accept one suggestion and reject another, and confirm the record changed and both suggestions left the panel.
+What was not checked, and is the live-test recipe now that the first batch is in:
+
+- **The Suggested panel against the real backend.** Nobody signed in has looked yet; the session that loaded the batch could not sign in. Open one of the loaded sponsors on the Update page (`/#/update?id=<customer id>`), accept one suggestion and reject another, and confirm the record changed and both suggestions left the panel.
 - **The access rules with a real member sign-in.** A member of another charity should see no suggestions for this one.
 
 Gotchas met along the way:
