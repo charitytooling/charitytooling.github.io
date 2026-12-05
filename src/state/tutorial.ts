@@ -1,0 +1,115 @@
+// The tutorial: a short walk through the tabs, shown once to a new person and
+// reopenable from Settings. The cards are drawn by src/components/Tutorial.tsx;
+// this file holds the list of cards, whether the walk is open, and the flag in
+// the browser that remembers it.
+//
+// Remembered per person per device, in localStorage. There is no table for it:
+// a new person who signs in on a second device sees the walk there once more.
+
+import { useSyncExternalStore } from 'react';
+
+export type TutorialTab = 'update' | 'contact' | 'ledger' | 'search' | 'admin';
+
+export interface TutorialCard {
+  id: 'welcome' | 'ledger' | 'search' | 'update' | 'contact' | 'admin' | 'finish';
+  // The tab the card is about. null on the first card, which is about all of them.
+  tab: TutorialTab | null;
+  title: string;
+  body: string;
+  adminOnly?: boolean;
+}
+
+// In the order the work is done, not the order of the tab bar.
+const CARDS: TutorialCard[] = [
+  { id: 'welcome', tab: null, title: 'Welcome to CharityTooling', body: 'Four tabs, one for each part of the job.' },
+  { id: 'ledger', tab: 'ledger', title: 'Ledger: your list', body: 'Search it, then tap a row to open it.' },
+  { id: 'search', tab: 'search', title: 'Search: find new ones', body: 'Look up any US nonprofit. Swipe right to add it.' },
+  { id: 'update', tab: 'update', title: 'Update: fill in the gaps', body: 'Add what a record is missing, then tap Next.' },
+  { id: 'contact', tab: 'contact', title: 'Contact: make the call', body: 'Call or email, log a note, set a follow-up.' },
+  { id: 'admin', tab: 'admin', title: 'Admin: your team', body: 'Only charity admins have this tab. Invite people here.', adminOnly: true },
+  { id: 'finish', tab: 'ledger', title: "You're set", body: 'Three places to know before you start.' },
+];
+
+export function tutorialCards(isAdmin: boolean): TutorialCard[] {
+  return isAdmin ? CARDS : CARDS.filter((c) => !c.adminOnly);
+}
+
+// ---- Whether the walk is open, and on which card ----------------------------
+// A module-level store so the shell (Layout), the tab bar and Settings can all
+// read and change it without a provider. null means closed.
+
+let step: number | null = null;
+const listeners = new Set<() => void>();
+
+function setStep(next: number | null) {
+  if (next === step) return;
+  step = next;
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useTutorialStep(): number | null {
+  return useSyncExternalStore(subscribe, () => step);
+}
+
+export function openTutorial() {
+  setStep(0);
+}
+
+export function goToTutorialStep(n: number) {
+  if (step !== null) setStep(Math.max(0, n));
+}
+
+// Skip, Done or Esc: the walk goes away and does not show by itself again.
+export function closeTutorial(userId: string | undefined) {
+  if (userId) write(userId, 'seen');
+  setStep(null);
+}
+
+// The card the walk is on, or null when it is closed. The tab bar uses this to
+// light the tab the card is about.
+export function useTutorialCard(isAdmin: boolean): TutorialCard | null {
+  const at = useTutorialStep();
+  if (at === null) return null;
+  const cards = tutorialCards(isAdmin);
+  return cards[Math.min(at, cards.length - 1)];
+}
+
+// ---- The flag in the browser ------------------------------------------------
+// 'due'  this device has just seen the account let in: show the walk
+// 'seen' the person skipped or finished it here
+
+const key = (userId: string) => `ct.tutorial.${userId}`;
+
+function write(userId: string, value: 'due' | 'seen') {
+  try {
+    window.localStorage.setItem(key(userId), value);
+  } catch {
+    /* private mode: nothing is remembered, and the walk does not show by itself */
+  }
+}
+
+// Called from accessRequests.ts the first time this device sees the account
+// answer "member". Never overrides 'seen'.
+export function markTutorialDue(userId: string) {
+  try {
+    if (window.localStorage.getItem(key(userId)) === null) write(userId, 'due');
+  } catch {
+    /* see write() */
+  }
+}
+
+export function isTutorialDue(userId: string | undefined): boolean {
+  if (!userId) return false;
+  try {
+    return window.localStorage.getItem(key(userId)) === 'due';
+  } catch {
+    return false;
+  }
+}

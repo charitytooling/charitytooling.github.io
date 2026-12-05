@@ -14,6 +14,7 @@ import {
 import { useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state/profile';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
+import { openTutorial } from '@/state/tutorial';
 
 type Prefs = {
   followups_due: boolean;
@@ -118,6 +119,16 @@ export function SettingsPage() {
           <h2 className="font-semibold">Appearance</h2>
         </div>
         <ThemeToggle />
+      </section>
+
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">Tutorial</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">A one-minute walk through the tabs.</p>
+        </div>
+        <button type="button" className="btn-ghost w-full" onClick={() => openTutorial()}>
+          Show the tutorial
+        </button>
       </section>
 
       <section className="card space-y-3">
