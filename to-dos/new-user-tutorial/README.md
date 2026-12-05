@@ -1,16 +1,16 @@
 ---
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
-group: gated
-status: asked 2026-12-04 by the owner · the five questions answered the same day · mock-up redrawn once on the owner's word (show, not tell), waiting on the owner's look at the second drawing · not built
+group: building
+status: asked 2026-12-04 by the owner · questions answered and the second mock-up agreed the same day · built 2026-12-05 on branch claude/new-user-tutorial-c4a521, not pushed · checked locally against a stand-in API, not yet with a real new person
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner looks at mock-up.html and agrees or asks for changes. The build follows on branch claude/new-user-tutorial-c4a521.
+next: The owner says to push the branch and open the pull request, then runs the first-run recipe under "How to verify" on the live site. After that this card is deleted.
 size: M
-blocker: The owner's look at the mock-up.
+blocker: The owner's word to push, and a person who has never been let in for the live check.
 ---
 
 # A tutorial for new users (#1)
@@ -44,10 +44,10 @@ The owner answered the five questions on 2026-12-04, taking the recommended opti
 4. **Can it be seen again?** Yes, from Settings.
 5. **Does the approval email change?** No. The walk shows itself inside the app, so the email stays as it is and no Edge Function is deployed.
 
-Three choices followed from the answers and are shown in the mock-up for the owner to confirm:
+Three choices followed from the answers. They were put to the owner with the mock-up, and the owner's "Yes, build it" on 2026-12-05 covered them:
 
 - **Remembered per device, in the browser.** One key per person, `ct.tutorial.<user id>`. No table and no migration. The cost: a new person who signs in on a second device sees the walk there once more, and can skip it.
-- **Who counts as new.** The walk shows by itself the first time a device sees an account answer "member" when that device had not seen it as a member before. The `ct.access.<user id>` hint already records that. An existing member on a device they already use has the hint and is left alone; anyone can still open the walk from Settings.
+- **Who counts as new.** The walk shows by itself the first time a device sees an account answer "member" when that device had not seen it as a member before. The `ct.access.<user id>` hint already records that. An existing member on a device they already use has the hint and is left alone; anyone can still open the walk from Settings. The hint only exists since pull request 4 (2026-12-04), so a member who has not opened the app on a device since then gets the walk there once.
 - **The order of the cards** follows the work, not the tab bar: Ledger (where they are standing), Search, Update, Contact, then Admin for a charity admin, then "Start in the Ledger".
 
 ## The mock-up
@@ -75,21 +75,28 @@ What it fixes:
 - Skip on every card but the last; Esc also skips. Closed part-way (the app is shut), it shows again next time; after Skip or Done it does not.
 - Settings gains a Tutorial card with one button, "Show the tutorial".
 
-## Where it plugs in
+## What was built
 
-- **The walk itself.** New: `src/components/Tutorial.tsx` (the cards, their text and the examples they play; the animations go in `src/index.css`) and `src/state/tutorial.ts` (the browser key, and whether the walk is open).
-- **Showing it.** `src/components/Layout.tsx` renders the walk over the app shell, which every member passes whichever door they came in by. `src/components/BottomNav.tsx` lights the tab being described and ignores taps while the walk is up.
-- **Knowing a person is new.** `src/state/accessRequests.ts`, where the `ct.access.<user id>` hint is written: when the answer becomes "member" and the hint was not "member" before, the walk is marked as due.
-- **Seeing it again.** `src/routes/Settings.tsx`, a Tutorial card.
-- **Not touched.** `src/routes/Access.tsx`, `src/routes/Welcome.tsx`, the database, and `supabase/functions/access-requests/index.ts`.
+One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and the examples are the ones in the mock-up.
+
+- **`src/state/tutorial.ts`** (new): the list of cards, whether the walk is open and on which card, and the `ct.tutorial.<user id>` flag (`due`, then `seen`).
+- **`src/components/Tutorial.tsx`** (new): the walk and the seven examples. The animation classes (`tut-*`) are at the end of `src/index.css`.
+- **`src/state/accessRequests.ts`**: where the `ct.access.<user id>` hint is written, the walk is marked as due the first time the answer is "member" and the hint was not.
+- **`src/components/Layout.tsx`**: renders the walk over the app shell, which every member passes whichever door they came in by, and holds the install banner back while the walk is up.
+- **`src/components/BottomNav.tsx`**: lights the tab the card is about and fades the others. **`src/components/TopBar.tsx`**: only a marker so the walk can measure it. While the walk is up the top bar, the page and the tabs are set `inert`.
+- **`src/routes/Settings.tsx`**: the Tutorial card, between Appearance and Password.
+- **Not touched**: `src/routes/Access.tsx`, `src/routes/Welcome.tsx`, the database, and `supabase/functions/access-requests/index.ts`. Nothing to migrate and nothing to deploy by hand.
 
 ## The plan
 
-1. The owner agrees the mock-up, or asks for changes.
-2. One pull request from `claude/new-user-tutorial-c4a521`: the walk, the Settings card, and this card retired or left with only what the owner still has to check.
+1. Done: the owner's answers, the mock-up, the build, `npm run lint` and `npm run build`.
+2. The owner says to push and open the pull request. Merging to `main` deploys it.
+3. The owner runs the live check below, then this card is deleted.
 
 ## How to verify
 
 A person who has never been let in is needed to see a first run. On 2026-12-04 the live test of sign-in with approval used a second Google account in Chrome whose membership had been removed for the test: signing in showed the waiting screen, and the owner's approval let it in. The same recipe shows a first run. A browser that had the site open before can serve the old build on its first load, so reload once before judging what a new person sees.
+
+Checked on 2026-12-05 without touching production: the dev server was pointed at a stand-in API on this Mac and given a made-up signed-in person. Seen working there, on a phone-sized and a wide window, light and dark: the waiting screen, then "approved", then the Ledger with the walk up by itself; all six cards for a rep and all seven for a charity admin with the right tab lit; Back, Next, Skip, Esc and the arrow keys; Done leaving the `seen` flag, after which a reload does not show the walk; and Settings → Show the tutorial. Not checked: a real new person on the live site, a real phone (safe areas, the installed app), and a screen reader.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.

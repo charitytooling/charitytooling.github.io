@@ -9,7 +9,7 @@ export function TopBar() {
   const { data: next } = useNextFollowUpDays(activeCharityId);
 
   return (
-    <header className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
+    <header data-shell="top" className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
       <div className="mx-auto max-w-3xl flex items-center justify-between px-4 py-3 safe-top">
         <div className="flex items-center gap-2 min-w-0">
           <NavLink
@@ -89,7 +89,7 @@ function badgeLabel(d: number): string {
   return `in ${d} days`;
 }
 
-function CalendarIcon(props: React.SVGProps<SVGSVGElement>) {
+export function CalendarIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -98,7 +98,7 @@ function CalendarIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-function SettingsIcon(props: React.SVGProps<SVGSVGElement>) {
+export function SettingsIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <circle cx="12" cy="12" r="3" />

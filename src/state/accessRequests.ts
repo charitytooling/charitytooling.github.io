@@ -8,6 +8,7 @@ import { edgeFunctions } from '@/lib/edgeFunctions';
 import { supabase } from '@/lib/supabase';
 import type { Database, Json } from '@/lib/database.types';
 import { useIsSuperAdmin } from './profile';
+import { markTutorialDue } from './tutorial';
 
 // 'member'   super admin or active charity member: the app
 // 'off'      a charity admin turned their access off
@@ -52,6 +53,10 @@ export function readAccessHint(userId: string | undefined): AccessState | null {
   }
 }
 function writeAccessHint(userId: string, state: AccessState) {
+  // The first time this device sees the account let in (approved while it
+  // waited, an invite, a code, or a first sign-in here), the tutorial is due.
+  // A member this device already knew is left alone.
+  if (state === 'member' && readAccessHint(userId) !== 'member') markTutorialDue(userId);
   try {
     window.localStorage.setItem(hintKey(userId), state);
   } catch {
