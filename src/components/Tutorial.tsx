@@ -120,7 +120,10 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
             words and buttons the right. */}
         <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[22rem] w-full max-w-md flex-col px-4 pb-4 pt-2 flat:grid flat:min-h-[9.5rem] flat:max-w-3xl flat:grid-cols-[minmax(0,1fr)_17rem] flat:grid-rows-[auto_minmax(0,1fr)_auto] flat:gap-x-4 flat:pb-2 flat:pt-1">
           <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400 flat:col-start-2 flat:row-start-1">
-            <span className="rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200">
+            {/* The first and last cards are lists, not examples of a screen. */}
+            <span
+              className={`rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200 ${card.tab === null || last ? 'invisible' : ''}`}
+            >
               Example
             </span>
             <span>
@@ -277,7 +280,9 @@ const BADGE = 'inline-block rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font
 const CHIP = 'flex items-center rounded-xl bg-ink-100 px-3 text-xs font-medium text-ink-700 dark:bg-ink-800 dark:text-ink-200';
 const BTN = 'relative flex-1 rounded-xl py-2.5 text-center font-medium';
 const BTN_PLAIN = `${BTN} bg-ink-100 text-ink-800 dark:bg-ink-800 dark:text-ink-100`;
-const BTN_MAIN = `${BTN} bg-accent text-white`;
+// An example's own main button is drawn soft, so the walk's Next (or Done) is
+// the only solid blue button on the screen.
+const BTN_MAIN = `${BTN} bg-accent/10 text-accent ring-1 ring-inset ring-accent/40 dark:bg-accent/20`;
 
 function Typed({ text, d, t }: { text: string; d: number; t: number }) {
   return (

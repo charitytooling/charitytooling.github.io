@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar are on branch claude/tutorial-mobile-polish · not yet seen by a real new person or on a real phone
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged from branch claude/tutorial-mobile-polish · not yet seen by a real new person or on a real phone
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner merges the fixes on claude/tutorial-mobile-polish, then opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
+next: The owner opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
 size: M
-blocker: The owner's merge of the fixes, and a person who has never been let in for the live check.
+blocker: A person who has never been let in for the live check.
 ---
 
 # A tutorial for new users (#1)
@@ -116,6 +116,12 @@ Checked on 2026-12-05 in the iPhone simulator (iPhone 17 Pro, iOS 26.4), a build
 - The walk opens by itself on a first run. All seven cards are whole, the right tab is lit, and Back, Next, Skip and Done work by touch. In the installed app the top bar clears the camera cut-out, and Settings → Show the tutorial opens the walk.
 - One fault, fixed on the same branch. In the installed app the tab bar rose about 60 points off the bottom of the screen for as long as the walk was open, leaving an empty band under it. The cause was `overflow: hidden` on the page, which the walk set to stop the page behind it scrolling. The walk now turns away the swipe or the wheel itself (the `hold` listener in `Walk`), except inside its own box when a card is taller than the screen. Checked there: the tab bar stays put, a swipe on the walk does not move the page behind it, and Skip leaves the page where it was.
 - Sideways in Safari with its tab strip showing there are only about 155 points of height. The first sideways fix still cut the example and the buttons there; the layout was tightened and an example may now shrink to 40% of its size. Every card then fits without scrolling. The installed app is locked upright, so sideways only happens in a browser.
+
+Three changes for clarity followed that check, asked for by the owner on 2026-12-05 and checked in a phone-sized browser against the stand-in API:
+
+- An example's own main button (Next on the Update card, Donation, Invite) is drawn soft, so the walk's Next or Done is the only solid blue button on the screen.
+- The "Example" label is hidden on the first and last cards, which are lists and not examples of a screen.
+- While the last card is up, the Calendar and Settings icons in the top bar are lit the way the tab bar lights a card's tab (`src/components/TopBar.tsx`).
 
 Seen in the simulator and left alone, because they are in the app's shell and not the walk: in the installed app every page has an empty band about 60 points tall under the top bar (`safe-top` on `main` in `src/components/Layout.tsx`, although the top bar already covers that area), and the top bar shows the "No charity selected" strip for a moment while the charities load.
 
