@@ -66,20 +66,29 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
   }, [card.id]);
 
   // The app behind the walk is out of reach while it is up: no taps, no
-  // keyboard focus, and the page does not scroll.
+  // keyboard focus, and the page does not scroll. The page is held by turning
+  // away the swipe or the wheel itself. `overflow: hidden` on the page would do
+  // it too, but in the app installed on an iPhone that lifts the tab bar off
+  // the bottom of the screen for as long as it is set.
+  const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const shell = Array.from(document.querySelectorAll<HTMLElement>('[data-shell]'));
     shell.forEach((el) => el.setAttribute('inert', ''));
-    const html = document.documentElement;
-    const body = document.body;
-    const prev = [html.style.overflow, body.style.overflow];
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
+    const hold = (e: TouchEvent | WheelEvent) => {
+      // Two fingers, a trackpad pinch or Ctrl+wheel: the browser's zoom, left alone.
+      if (e.ctrlKey || ('touches' in e && e.touches.length > 1)) return;
+      // The walk's own box scrolls when the screen is too short for a card.
+      const box = boxRef.current;
+      if (box && box.scrollHeight > box.clientHeight && e.target instanceof Node && box.contains(e.target)) return;
+      if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener('touchmove', hold, { passive: false });
+    document.addEventListener('wheel', hold, { passive: false });
     nextRef.current?.focus();
     return () => {
       shell.forEach((el) => el.removeAttribute('inert'));
-      html.style.overflow = prev[0];
-      body.style.overflow = prev[1];
+      document.removeEventListener('touchmove', hold);
+      document.removeEventListener('wheel', hold);
     };
   }, []);
 
@@ -105,16 +114,28 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
       className="fixed inset-x-0 z-[25] bg-ink-50 dark:bg-ink-950"
       style={{ top: gap.top, bottom: gap.bottom }}
     >
-      <div className="flex h-full overflow-y-auto overscroll-contain">
-        <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[22rem] w-full max-w-md flex-col px-4 pb-4 pt-2">
-          <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
-            <span className="rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200">
+      <div ref={boxRef} className="flex h-full overflow-y-auto overscroll-contain">
+        {/* A column on a phone held upright. On a phone held sideways (`flat`)
+            there is no height for that, so the example takes the left and the
+            words and buttons the right. */}
+        <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[22rem] w-full max-w-md flex-col px-4 pb-4 pt-2 flat:grid flat:min-h-[9.5rem] flat:max-w-3xl flat:grid-cols-[minmax(0,1fr)_17rem] flat:grid-rows-[auto_minmax(0,1fr)_auto] flat:gap-x-4 flat:pb-2 flat:pt-1">
+          <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400 flat:col-start-2 flat:row-start-1">
+            {/* The first and last cards are lists, not examples of a screen. */}
+            <span
+              className={`rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200 ${card.tab === null || last ? 'invisible' : ''}`}
+            >
               Example
             </span>
             <span>
               {at + 1} of {cards.length}
             </span>
-            <button type="button" className={`p-1 text-sm ${last ? 'invisible' : ''}`} onClick={close} disabled={last}>
+            {/* The negative margins give a finger-sized target without making the row taller. */}
+            <button
+              type="button"
+              className={`-my-2 -mr-3 px-3 py-3 text-sm ${last ? 'invisible' : ''}`}
+              onClick={close}
+              disabled={last}
+            >
               Skip
             </button>
           </div>
@@ -123,12 +144,12 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
             <Scene key={`${card.id}-${loop}`} id={card.id} />
           </Stage>
 
-          <div aria-live="polite">
+          <div aria-live="polite" className="flat:col-start-2 flat:row-start-2 flat:self-center">
             <h2 className="text-lg font-semibold">{card.title}</h2>
             <p className="text-sm text-ink-500 dark:text-ink-400">{card.body}</p>
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="mt-3 flex items-center justify-between gap-3 flat:col-start-2 flat:row-start-3 flat:mt-2">
             <div className="flex gap-1.5" aria-hidden="true">
               {cards.map((c, n) => (
                 <span
@@ -217,7 +238,8 @@ function Stage({ rem, children }: { rem: number; children: ReactNode }) {
       const cs = getComputedStyle(el);
       const room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       const height = rem * parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const scale = Math.min(1, Math.max(0.5, room / height));
+      // 0.4 is only reached on a phone held sideways in a browser with its bars showing.
+      const scale = Math.min(1, Math.max(0.4, room / height));
       setFit((f) => (f.scale === scale && f.height === height ? f : { scale, height }));
     };
     measure();
@@ -229,7 +251,7 @@ function Stage({ rem, children }: { rem: number; children: ReactNode }) {
     <div
       ref={ref}
       aria-hidden="true"
-      className="tut-stage relative my-2 flex min-h-0 flex-1 select-none flex-col justify-center overflow-hidden rounded-2xl border border-dashed border-ink-300 p-3 text-sm dark:border-ink-700"
+      className="tut-stage relative my-2 flex min-h-0 flex-1 select-none flex-col justify-center overflow-hidden rounded-2xl border border-dashed border-ink-300 p-3 text-sm dark:border-ink-700 flat:col-start-1 flat:row-span-3 flat:row-start-1 flat:my-1 flat:p-2"
     >
       <div className="shrink-0" style={{ height: fit.height * fit.scale }}>
         <div
@@ -258,7 +280,9 @@ const BADGE = 'inline-block rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font
 const CHIP = 'flex items-center rounded-xl bg-ink-100 px-3 text-xs font-medium text-ink-700 dark:bg-ink-800 dark:text-ink-200';
 const BTN = 'relative flex-1 rounded-xl py-2.5 text-center font-medium';
 const BTN_PLAIN = `${BTN} bg-ink-100 text-ink-800 dark:bg-ink-800 dark:text-ink-100`;
-const BTN_MAIN = `${BTN} bg-accent text-white`;
+// An example's own main button is drawn soft, so the walk's Next (or Done) is
+// the only solid blue button on the screen.
+const BTN_MAIN = `${BTN} bg-accent/10 text-accent ring-1 ring-inset ring-accent/40 dark:bg-accent/20`;
 
 function Typed({ text, d, t }: { text: string; d: number; t: number }) {
   return (

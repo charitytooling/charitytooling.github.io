@@ -3,10 +3,18 @@ import { useActiveCharity } from '@/state/activeCharity';
 import { useNextFollowUpDays } from '@/state/notes';
 import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
+import { useIsAnyCharityAdmin } from '@/state/profile';
+import { useTutorialCard } from '@/state/tutorial';
 
 export function TopBar() {
   const { activeCharityId } = useActiveCharity();
   const { data: next } = useNextFollowUpDays(activeCharityId);
+  // The tutorial's last card names the Calendar and Settings: both are lit
+  // while it is up, the way the tab bar lights a card's tab.
+  const pointedAt = useTutorialCard(useIsAnyCharityAdmin())?.id === 'finish';
+  const lit = pointedAt ? (
+    <span aria-hidden="true" className="absolute inset-0 rounded-lg bg-accent/10 ring-2 ring-accent dark:bg-accent/20" />
+  ) : null;
 
   return (
     <header data-shell="top" className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
@@ -30,13 +38,14 @@ export function TopBar() {
           <NavLink
             to="/calendar"
             className={({ isActive }) =>
-              ['relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
+              ['relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive || pointedAt ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
             }
             aria-label={
               next ? `Calendar - next follow-up ${badgeLabel(next.daysUntil)}` : 'Calendar'
             }
           >
-            <CalendarIcon className="h-5 w-5" />
+            {lit}
+            <CalendarIcon className="relative h-5 w-5" />
             {next && (
               <span
                 aria-hidden="true"
@@ -59,11 +68,12 @@ export function TopBar() {
           <NavLink
             to="/settings"
             className={({ isActive }) =>
-              ['rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
+              ['relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive || pointedAt ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
             }
             aria-label="Settings"
           >
-            <SettingsIcon className="h-5 w-5" />
+            {lit}
+            <SettingsIcon className="relative h-5 w-5" />
           </NavLink>
         </div>
       </div>
