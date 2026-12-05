@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { Json } from '@/lib/database.types';
+import { hasFitColumns, isFit, verdictPatch } from '@/lib/fit';
 import {
   contactPatch,
   contactValue,
+  fitPatchFromSuggestion,
+  fitValue,
   isBlankContact,
   isScalarField,
   scalarValue,
@@ -43,7 +46,8 @@ export function usePendingFindings(customerId: string | undefined) {
 //   edit:   write the rep's corrected value instead
 //   reject: write nothing
 // `value` is required for edit: a string for website and the two phones, a
-// ContactPatch for a person.
+// ContactPatch for a person, and the rep's own verdict (fit, not_fit or
+// unsure) for a fit suggestion they disagreed with.
 export type ReviewDecision =
   | { finding: FindingRow; decision: 'accept' }
   | { finding: FindingRow; decision: 'edit'; value: string | ContactPatch }
@@ -52,8 +56,13 @@ export type ReviewDecision =
 // Review one finding. Accept and edit save through the same mutations the
 // Update form uses (useUpdateCustomer, useCreateContact, useUpdateContact),
 // so completeness, the audit log and cache invalidation behave exactly as
-// they do for a value a rep typed. A fit suggestion never changes the record:
-// accepting it only records that the rep agreed.
+// they do for a value a rep typed.
+//
+// Fit: agreeing saves the suggestion's verdict, scope and note to the record
+// as its fit. Disagreeing and picking another verdict saves that verdict as
+// the rep's own judgment. Neither archives anything, and fit is no part of
+// completeness. Until the customer_fit migration is applied the record has
+// nowhere to hold fit, and a review only records whether the rep agreed.
 export function useReviewFinding(customer: CustomerRow) {
   const qc = useQueryClient();
   const updateCustomer = useUpdateCustomer(customer.id);
@@ -93,6 +102,16 @@ export function useReviewFinding(customer: CustomerRow) {
             });
           }
           applied = patch;
+        } else if (finding.field === 'fit' && hasFitColumns(customer)) {
+          if (input.decision === 'edit') {
+            if (!isFit(input.value)) throw new Error('Pick fit, not a fit or unsure.');
+            await updateCustomer.mutateAsync(verdictPatch(input.value));
+            applied = { fit: input.value };
+          } else {
+            const patch = fitPatchFromSuggestion(fitValue(finding.proposed_value), finding.id);
+            await updateCustomer.mutateAsync(patch);
+            applied = { fit: patch.fit, fit_scope: patch.fit_scope, fit_note: patch.fit_note };
+          }
         }
       }
 

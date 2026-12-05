@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { FIT_LABEL, FIT_OPTIONS, fitDetail, hasFitColumns, type Fit } from '@/lib/fit';
 import {
   FIELD_LABEL,
+  FIT_FROM_SUGGESTION,
   SOURCE_LABEL,
   contactPatch,
   contactValue,
@@ -20,19 +22,25 @@ import type { CustomerRow } from '@/state/customers';
 // search) that nobody has reviewed yet. Nothing here is on the record until a
 // rep accepts it, and a fit suggestion never archives anything.
 
+// For a fit suggestion, `edit` carries the rep's own verdict (a Fit) after
+// they disagreed with the suggested one.
 export type Decide =
   | { decision: 'accept' }
   | { decision: 'edit'; value: string | ContactPatch }
   | { decision: 'reject' };
+
+// The fit already on the record, or null while the record has no fit columns
+// (the customer_fit migration is not applied yet).
+export type CurrentFit = Pick<CustomerRow, 'fit' | 'fit_scope' | 'fit_note'> | null;
 
 export function SuggestedPanel({
   customer,
   onApplied,
 }: {
   customer: CustomerRow;
-  // Called after a website or phone suggestion is saved, so the Update form
-  // can drop any stale draft it holds for that field.
-  onApplied?: (field: ScalarField) => void;
+  // Called after a website, phone or fit suggestion is saved, so the Update
+  // form can drop any stale draft it holds for that part of the record.
+  onApplied?: (field: ScalarField | 'fit') => void;
 }) {
   const findings = usePendingFindings(customer.id);
   const review = useReviewFinding(customer);
@@ -46,7 +54,9 @@ export function SuggestedPanel({
     setBusyId(finding.id);
     try {
       await review.mutateAsync({ finding, ...d });
-      if (d.decision !== 'reject' && isScalarField(finding.field)) onApplied?.(finding.field);
+      if (d.decision !== 'reject' && (isScalarField(finding.field) || finding.field === 'fit')) {
+        onApplied?.(finding.field);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -62,6 +72,11 @@ export function SuggestedPanel({
         filing_phone: customer.filing_phone,
         website_phone: customer.website_phone,
       }}
+      currentFit={
+        hasFitColumns(customer)
+          ? { fit: customer.fit, fit_scope: customer.fit_scope, fit_note: customer.fit_note }
+          : null
+      }
       busyId={busyId}
       error={error}
       onDecide={decide}
@@ -73,12 +88,14 @@ export function SuggestedPanel({
 export function SuggestedList({
   findings,
   current,
+  currentFit,
   busyId,
   error,
   onDecide,
 }: {
   findings: FindingRow[];
   current: Record<ScalarField, string | null>;
+  currentFit: CurrentFit;
   busyId: string | null;
   error: string | null;
   onDecide: (finding: FindingRow, d: Decide) => void;
@@ -97,6 +114,7 @@ export function SuggestedList({
             key={f.id}
             finding={f}
             currentValue={isScalarField(f.field) ? current[f.field] : null}
+            currentFit={currentFit}
             busy={busyId === f.id}
             disabled={busyId != null}
             onDecide={(d) => onDecide(f, d)}
@@ -111,18 +129,24 @@ export function SuggestedList({
 function FindingCard({
   finding,
   currentValue,
+  currentFit,
   busy,
   disabled,
   onDecide,
 }: {
   finding: FindingRow;
   currentValue: string | null;
+  currentFit: CurrentFit;
   busy: boolean;
   disabled: boolean;
   onDecide: (d: Decide) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  // Fit only: the rep disagreed and is being asked what the verdict is.
+  const [asking, setAsking] = useState(false);
   const isFit = finding.field === 'fit';
+  // The record can hold a fit once the customer_fit migration is applied.
+  const savesFit = isFit && currentFit != null;
 
   return (
     <div className="border border-ink-100 dark:border-ink-800 rounded-lg p-3 space-y-2 bg-ink-50 dark:bg-ink-950/30">
@@ -144,9 +168,21 @@ function FindingCard({
           onCancel={() => setEditing(false)}
           onSave={(value) => onDecide({ decision: 'edit', value })}
         />
+      ) : asking ? (
+        <>
+          <FindingValue finding={finding} currentValue={currentValue} currentFit={currentFit} />
+          <FitAsk
+            suggested={FIT_FROM_SUGGESTION[fitValue(finding.proposed_value).suggestion]}
+            busy={busy}
+            disabled={disabled}
+            onPick={(fit) => onDecide({ decision: 'edit', value: fit })}
+            onSkip={() => onDecide({ decision: 'reject' })}
+            onBack={() => setAsking(false)}
+          />
+        </>
       ) : (
         <>
-          <FindingValue finding={finding} currentValue={currentValue} />
+          <FindingValue finding={finding} currentValue={currentValue} currentFit={currentFit} />
           <Source finding={finding} />
           <div className="flex gap-2 pt-1">
             <button
@@ -171,14 +207,16 @@ function FindingCard({
               type="button"
               className="btn-ghost flex-1 py-2 text-sm"
               disabled={disabled}
-              onClick={() => onDecide({ decision: 'reject' })}
+              onClick={() => (savesFit ? setAsking(true) : onDecide({ decision: 'reject' }))}
             >
               {isFit ? 'Disagree' : 'Reject'}
             </button>
           </div>
           {isFit && (
             <p className="text-xs text-ink-500 dark:text-ink-400">
-              This only records whether you agree. Archiving stays your call.
+              {savesFit
+                ? 'Agreeing saves this to the record as its fit. Archiving stays your call.'
+                : 'This only records whether you agree. Archiving stays your call.'}
             </p>
           )}
         </>
@@ -187,7 +225,69 @@ function FindingCard({
   );
 }
 
-function FindingValue({ finding, currentValue }: { finding: FindingRow; currentValue: string | null }) {
+// Shown after Disagree on a fit suggestion: the rep says what the verdict is
+// instead. The opposite of the suggestion is offered first; "unsure" has no
+// opposite, so neither choice is singled out. Skip saves nothing to the
+// record.
+function FitAsk({
+  suggested,
+  busy,
+  disabled,
+  onPick,
+  onSkip,
+  onBack,
+}: {
+  suggested: Fit;
+  busy: boolean;
+  disabled: boolean;
+  onPick: (fit: Fit) => void;
+  onSkip: () => void;
+  onBack: () => void;
+}) {
+  const opposite: Fit | null = suggested === 'fit' ? 'not_fit' : suggested === 'not_fit' ? 'fit' : null;
+  const others = FIT_OPTIONS.filter((f) => f !== suggested).sort(
+    (a, b) => Number(b === opposite) - Number(a === opposite),
+  );
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium text-ink-800 dark:text-ink-100">
+        {busy ? 'Saving...' : 'What is it, then?'}
+      </p>
+      <div className="flex gap-2">
+        {others.map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={`${f === opposite ? 'btn-primary' : 'btn-ghost'} flex-1 py-2 text-sm`}
+            disabled={disabled}
+            onClick={() => onPick(f)}
+          >
+            {FIT_LABEL[f]}
+          </button>
+        ))}
+        <button type="button" className="btn-ghost flex-1 py-2 text-sm" disabled={disabled} onClick={onSkip}>
+          Skip
+        </button>
+      </div>
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        Your pick is saved to the record as its fit. Skip saves nothing. Archiving stays your call.{' '}
+        <button type="button" className="underline hover:text-accent" disabled={disabled} onClick={onBack}>
+          Back
+        </button>
+      </p>
+    </div>
+  );
+}
+
+function FindingValue({
+  finding,
+  currentValue,
+  currentFit,
+}: {
+  finding: FindingRow;
+  currentValue: string | null;
+  currentFit: CurrentFit;
+}) {
   if (isScalarField(finding.field)) {
     const proposed = scalarValue(finding.proposed_value);
     const differs = !!currentValue && currentValue.trim() !== proposed;
@@ -224,6 +324,9 @@ function FindingValue({ finding, currentValue }: { finding: FindingRow; currentV
   const fit = fitValue(finding.proposed_value);
   const verdict =
     fit.suggestion === 'keep' ? 'Looks like a fit' : fit.suggestion === 'archive' ? 'Looks like not a fit' : 'Unclear';
+  const onRecord = currentFit?.fit
+    ? [FIT_LABEL[currentFit.fit], fitDetail(currentFit)].filter(Boolean).join(' · ')
+    : null;
   return (
     <div className="space-y-0.5">
       <div className="text-base text-ink-800 dark:text-ink-100">{verdict}</div>
@@ -232,6 +335,11 @@ function FindingValue({ finding, currentValue }: { finding: FindingRow; currentV
           {line}
         </div>
       ))}
+      {onRecord && (
+        <div className="text-xs text-ink-500 dark:text-ink-400 break-words">
+          On the record now: {onRecord}
+        </div>
+      )}
     </div>
   );
 }
