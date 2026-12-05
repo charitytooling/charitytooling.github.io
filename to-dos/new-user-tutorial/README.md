@@ -2,13 +2,13 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens is on branch claude/tutorial-fit-examples · not yet seen by a real new person
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · not yet seen by a real new person
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner merges the short-screen fix, then runs the first-run recipe under "How to verify" on the live site. After that this card is deleted.
+next: The owner runs the first-run recipe under "How to verify" on the live site, with an account the app has never let in. After that this card is deleted.
 size: M
 blocker: The owner's merge of the fix, and a person who has never been let in for the live check.
 ---
@@ -101,6 +101,8 @@ Checked on 2026-12-05 without touching production: the dev server was pointed at
 
 Checked on the live site on 2026-12-05, signed in as the owner (a charity admin), from Settings → Show the tutorial: all seven cards play and light the right tab, in the dark and the light theme, with no errors in the console. As designed, the walk did not open by itself for an account the device already knew. The first load after the deploy served the old build until the page was reloaded once.
 
-That check found one fault, fixed on `claude/tutorial-fit-examples`: on a short screen (a small phone with the browser's bars showing, about 550 pixels of height) the bottom of an example was cut off, so the Admin card never showed the invited person and the Contact card lost its follow-up. Each example is now drawn in a box of its own height (`SCENE_REM` in `src/components/Tutorial.tsx`), shrunk to fit when the screen is short and centred when it is tall. An example that grows needs its number there raised.
+That check found one fault, fixed in pull request 9: on a short screen (a small phone with the browser's bars showing, about 550 pixels of height) the bottom of an example was cut off, so the Admin card never showed the invited person and the Contact card lost its follow-up. Each example is now drawn in a box of its own height (`SCENE_REM` in `src/components/Tutorial.tsx`), shrunk to fit when the screen is short and centred when it is tall. An example that grows needs its number there raised.
+
+The fix was checked on the live site on 2026-12-05, again as the owner from Settings: on a short phone screen (375 by 548) every example is whole (shrunk to between 76% and 90% of its size, the last card at full size), with the invited person and the follow-up both showing; on a tall one (375 by 812) every example is full size and centred in its box.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.
