@@ -49,3 +49,4 @@ blocker: What it waits on, or "none".
 |---|------|-------|------|
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | building | M |
 | 2 | [Research backfill](research-backfill.md) | open | L |
+| 3 | [Fit on the sponsor record](sponsor-fit.md) | gated | M |
