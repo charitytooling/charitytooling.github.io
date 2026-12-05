@@ -66,6 +66,36 @@ built from the IRS index files (`index_2024.csv` to `index_2026.csv`).
 Claude API credentials: `ant auth login`, or `ANTHROPIC_API_KEY` in the
 environment.
 
+## Tier 2 without an API key
+
+The same prompts can be answered by agent sessions. This is how the pass over
+every active sponsor was started on 2026-12-05.
+
+```bash
+# from the repo root: which sponsors (reads customers, writes nothing to the database)
+SUPABASE_URL=https://<project>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<key> \
+node scripts/research-pilot/active_eins.mjs <charity uuid> \
+  scripts/research-pilot/out/tier1.json scripts/research-pilot/out/active_eins.tsv
+
+# from scripts/research-pilot: pages, prompts, slices
+python3 -I tier2_fetch_sites.py out/tier1.json out/active_eins.tsv out/pages 8
+python3 -I tier2_judge.py out/tier1.json out/active_eins.tsv out/pages out --write-prompts out/prompts
+python3 -I make_slices.py out/prompts out/answers out/slices 10
+
+# one agent session per slice, briefed from session-brief.md; each runs
+python3 -I check_answers.py out/slices/slice_01.txt
+
+# when the slices are done: the same checks as an API run, into one .jsonl
+python3 -I tier2_judge.py out/tier1.json out/active_eins.tsv out/pages out \
+  --collect out/answers --label fable-5-2-sessions
+```
+
+`make_slices.py` leaves out any sponsor that already has an answer, so it can
+be run again to cut up what is left. `--collect` checks each answer against
+the prompt built from the pages on disk, so answer a sponsor from the same
+`out/pages` and `out/prompts` its answer will be collected against: do not
+fetch the sites again halfway through a pass.
+
 ## Two phone numbers
 
 A sponsor has two general numbers and they are kept apart:
