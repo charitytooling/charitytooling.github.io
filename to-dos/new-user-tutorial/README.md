@@ -2,13 +2,13 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · not yet seen by a real new person
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · a fix for a phone held sideways is on branch claude/tutorial-mobile-polish · not yet seen by a real new person or on a real phone
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner runs the first-run recipe under "How to verify" on the live site, with an account the app has never let in. After that this card is deleted.
+next: The owner merges the sideways fix, then opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
 size: M
 blocker: The owner's merge of the fix, and a person who has never been let in for the live check.
 ---
@@ -104,5 +104,13 @@ Checked on the live site on 2026-12-05, signed in as the owner (a charity admin)
 That check found one fault, fixed in pull request 9: on a short screen (a small phone with the browser's bars showing, about 550 pixels of height) the bottom of an example was cut off, so the Admin card never showed the invited person and the Contact card lost its follow-up. Each example is now drawn in a box of its own height (`SCENE_REM` in `src/components/Tutorial.tsx`), shrunk to fit when the screen is short and centred when it is tall. An example that grows needs its number there raised.
 
 The fix was checked on the live site on 2026-12-05, again as the owner from Settings: on a short phone screen (375 by 548) every example is whole (shrunk to between 76% and 90% of its size, the last card at full size), with the invited person and the follow-up both showing; on a tall one (375 by 812) every example is full size and centred in its box.
+
+A wider check of the live site on 2026-12-05, in a browser set to behave like a phone (a phone's size, touch and an Android browser's name; not a real phone), signed in as the owner:
+
+- Upright at 320 by 568, 360 by 640, 375 by 667, 390 by 844 and 430 by 932: all seven cards whole, nothing off the side, nothing under the bars, Done closes the walk.
+- A first run: with the two keys below removed and the page reloaded, the walk opened by itself over the Ledger; Skip closed it and left `seen`; a reload did not bring it back.
+- Two faults, fixed on `claude/tutorial-mobile-polish`. On a phone held sideways (667 by 375) the title, the line and Back and Next were below the bottom of the walk and had to be scrolled to; the example now sits on the left and the words and buttons on the right (the `flat` screen in `tailwind.config.ts`). And Skip was a 36 by 28 target; it is now 52 by 44 without making its row taller. Checked on this Mac against the stand-in API at 568 by 320, 667 by 375, 844 by 390 and 932 by 430 sideways, and again upright. At 568 by 320 the walk still scrolls by a few pixels when the "No charity selected" strip is showing.
+
+Still not checked: a real phone (the installed app, safe areas, a real finger), a screen reader, and a person the app has never let in.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.

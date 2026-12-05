@@ -5,6 +5,11 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      screens: {
+        // A phone held sideways, or any window that is wide but short. The
+        // tutorial puts its example beside its text there (Tutorial.tsx).
+        flat: { raw: '(orientation: landscape) and (max-height: 30rem)' },
+      },
       colors: {
         ink: {
           50: '#f8fafc',

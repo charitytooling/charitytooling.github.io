@@ -106,15 +106,24 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
       style={{ top: gap.top, bottom: gap.bottom }}
     >
       <div className="flex h-full overflow-y-auto overscroll-contain">
-        <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[22rem] w-full max-w-md flex-col px-4 pb-4 pt-2">
-          <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
+        {/* A column on a phone held upright. On a phone held sideways (`flat`)
+            there is no height for that, so the example takes the left and the
+            words and buttons the right. */}
+        <div className="mx-auto my-auto flex h-full max-h-[42rem] min-h-[22rem] w-full max-w-md flex-col px-4 pb-4 pt-2 flat:grid flat:min-h-[11rem] flat:max-w-3xl flat:grid-cols-[minmax(0,1fr)_17rem] flat:grid-rows-[auto_minmax(0,1fr)_auto] flat:gap-x-4 flat:pb-3">
+          <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400 flat:col-start-2 flat:row-start-1">
             <span className="rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200">
               Example
             </span>
             <span>
               {at + 1} of {cards.length}
             </span>
-            <button type="button" className={`p-1 text-sm ${last ? 'invisible' : ''}`} onClick={close} disabled={last}>
+            {/* The negative margins give a finger-sized target without making the row taller. */}
+            <button
+              type="button"
+              className={`-my-2 -mr-3 px-3 py-3 text-sm ${last ? 'invisible' : ''}`}
+              onClick={close}
+              disabled={last}
+            >
               Skip
             </button>
           </div>
@@ -123,12 +132,12 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
             <Scene key={`${card.id}-${loop}`} id={card.id} />
           </Stage>
 
-          <div aria-live="polite">
+          <div aria-live="polite" className="flat:col-start-2 flat:row-start-2 flat:self-center">
             <h2 className="text-lg font-semibold">{card.title}</h2>
             <p className="text-sm text-ink-500 dark:text-ink-400">{card.body}</p>
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="mt-3 flex items-center justify-between gap-3 flat:col-start-2 flat:row-start-3">
             <div className="flex gap-1.5" aria-hidden="true">
               {cards.map((c, n) => (
                 <span
@@ -229,7 +238,7 @@ function Stage({ rem, children }: { rem: number; children: ReactNode }) {
     <div
       ref={ref}
       aria-hidden="true"
-      className="tut-stage relative my-2 flex min-h-0 flex-1 select-none flex-col justify-center overflow-hidden rounded-2xl border border-dashed border-ink-300 p-3 text-sm dark:border-ink-700"
+      className="tut-stage relative my-2 flex min-h-0 flex-1 select-none flex-col justify-center overflow-hidden rounded-2xl border border-dashed border-ink-300 p-3 text-sm dark:border-ink-700 flat:col-start-1 flat:row-span-3 flat:row-start-1 flat:my-1 flat:p-2"
     >
       <div className="shrink-0" style={{ height: fit.height * fit.scale }}>
         <div
