@@ -1,17 +1,17 @@
 ---
 name: "Fit on the sponsor record: store whether a sponsor is worth pursuing, and show it where reps work"
 number: 3
-group: building
-status: asked 2026-12-05 by the owner · design approved the same day, all six recommendations accepted · first pull request on branch claude/compassionate-greider-1c7b5b · migration not applied
+group: open
+status: asked 2026-12-05 by the owner · design approved, first pull request merged (pull request 10) and migration applied, all the same day · the Ledger filter and queue order are not started
 summary: >
   A rep can agree or disagree with a fit suggestion today, but the answer stays on the suggestion
   and never reaches the sponsor's record. This card stores fit on the record (fit, not a fit,
   unsure, or not judged yet), with a scope, a one-line note, where the judgment came from and when.
   It is set by agreeing with a suggestion or by hand, shown on the Update and Contact pages, and
   never archives a sponsor or moves the completeness score.
-next: The owner looks at the first pull request and gives the explicit OK to apply the migration. Then the second pull request (Ledger filter, queue order).
+next: A member signs in to the live site and runs the short recipe under "How to verify". Then the second pull request (Ledger filter, queue order), whoever picks it up.
 size: M as a train of two (M · S)
-blocker: The owner's explicit OK to apply one migration to the shared database.
+blocker: none
 ---
 
 # Fit on the sponsor record (#3)
@@ -107,9 +107,9 @@ For card #2, not part of this work: once fit is on the record, the loader (`scri
 
 ## The plan
 
-1. **First pull request (M).** The migration file, the types, the review change, the Fit block on the Update page and the Fit entry on the Contact page. The Fit block hides itself while the columns do not exist, so merging before the migration is applied breaks nothing.
-2. **Apply the migration**, by itself, with the owner's explicit OK. Never `supabase db push`: the repo's migration history does not match the shared project. Read the columns and the trigger back afterwards.
-3. **Second pull request (S).** The Ledger filter and row label, and the queue order if the owner picks it.
+1. **First pull request (M). Done: pull request 10, merged 2026-12-05.** The migration file, the types, the review change, the Fit block on the Update page and the Fit entry on the Contact page. The Fit block hides itself while the columns do not exist, so merging before the migration is applied breaks nothing.
+2. **Apply the migration. Done 2026-12-05**, by itself, with the owner's explicit OK, through the SQL editor in the Supabase dashboard (never `supabase db push`: the repo's migration history does not match the shared project). The SQL editor does not write to the project's migration history table, so this migration has no row there, unlike `research_findings`.
+3. **Second pull request (S). Not started.** The Ledger filter and row label, and the queue order (not-a-fit sponsors last, as the owner picked).
 
 ## How to verify
 
@@ -120,15 +120,21 @@ What was checked for the first pull request, on 2026-12-05:
 - `npm run build` passes.
 - The Update page and the Contact overview were clicked through in a browser at phone width, against an in-memory stand-in for the database with one made-up record and three made-up fit suggestions. The stand-in copied the trigger's rules in JavaScript. Covered: setting a verdict, scope and note by hand; Agree (the record takes verdict, scope and note, source "suggestion"); Disagree then a verdict (the record takes only the verdict, source "rep", the suggestion is marked `edited`); Disagree then Skip (the record is untouched, the suggestion is `rejected`); Clear; the "Set it" link; and a record with no fit columns, where the Fit block and the Contact entry are absent and Agree and Disagree behave as before. In every case `archived_at` stayed empty and the completeness score did not move. The stand-in page was not committed.
 
+What was checked when the migration was applied, on 2026-12-05:
+
+- **A rehearsal on the real database, undone afterwards.** The migration and eleven checks of the trigger ran as one transaction that ended by raising on purpose, so nothing was kept; a query afterwards confirmed no fit columns and no leftover rows. The checks: a verdict by hand records "rep" and a time and leaves completeness and `archived_at` alone; scope and note save; the stamps and the source cannot be rewritten on their own; a verdict or scope outside the lists is refused; agreeing with a fit suggestion records "suggestion" and the link; editing the note keeps the source; a new verdict by hand drops the link and keeps scope and note; deleting the suggestion clears the link and keeps the fit; a suggestion that is not about fit cannot be linked; clearing the verdict clears the other six; an unrelated save touches nothing.
+- **The migration itself**, run byte for byte as merged. Read back afterwards: seven columns, three checks, two foreign keys, the seven column comments, the `customers_stamp_fit` trigger beside the three older triggers, and the function (security invoker, empty search path, same length as in the file). No record had a fit and none had been archived.
+- **The API** answers a request for the seven columns, and refuses a made-up column name.
+
 What was not checked:
 
-- **The migration's SQL has never run.** There is no Postgres on the machine that wrote it. The trigger in particular is unproven: read it once more before applying, and run the live recipe below straight after.
-- **Anything against the real database**: the columns, the trigger's stamps, the audit log entry, and the access rule with a second sign-in.
+- **The live site with a member signed in.** The browser used to apply the migration was not signed in to charitytooling.com. The recipe below is still to run.
+- **`fit_set_by` with a real person, and the audit log entry.** The rehearsal ran with nobody signed in, so the name was empty, as designed.
+- **The access rule with a second sign-in.**
 
 The live recipe:
 
-- **Before the migration.** The Update and Contact pages look as they do today (no Fit block).
-- **After the migration, on the live site, with one sponsor:**
+- **On the live site, with one sponsor** (reload once first, so the browser is not showing an older build):
   - Set Fit by hand on the Update page, add a scope and a note, reload: all three are still there, with today's date and "Set by a rep".
   - Note the completeness percentage before and after: it must not move.
   - Open the same sponsor on the Contact page: the Fit entry matches.
