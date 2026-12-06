@@ -1,8 +1,8 @@
 ---
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
-group: building
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged from branch claude/tutorial-mobile-polish · not yet seen by a real new person or on a real phone
+group: gated
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · not yet seen on a real phone or by a person the app has never let in
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
@@ -10,7 +10,7 @@ summary: >
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
 next: The owner opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
 size: M
-blocker: A person who has never been let in for the live check.
+blocker: A look on a real phone, and a person who has never been let in for the live check. Nothing is left to build.
 ---
 
 # A tutorial for new users (#1)
@@ -124,6 +124,14 @@ Three changes for clarity followed that check, asked for by the owner on 2026-12
 - While the last card is up, the Calendar and Settings icons in the top bar are lit the way the tab bar lights a card's tab (`src/components/TopBar.tsx`).
 
 Seen in the simulator and left alone, because they are in the app's shell and not the walk: in the installed app every page has an empty band about 60 points tall under the top bar (`safe-top` on `main` in `src/components/Layout.tsx`, although the top bar already covers that area), and the top bar shows the "No charity selected" strip for a moment while the charities load.
+
+A true first run on the live site, on 2026-12-06. A charity admin signed in, in a browser that had never opened the site with that account, set to a phone's size (375 by 812; not a real phone). Nothing was removed from storage to stage it:
+
+- The walk opened by itself over the Ledger, with the `ct.tutorial` key at `due`. Until then only a staged first run had been seen live.
+- All seven cards played whole with the right tab lit; the last card lit the Calendar and Settings icons. No errors in the console.
+- Done closed the walk and left the key at `seen`. A reload did not bring it back.
+
+This is the "second device" case from the decision: an existing member on a device that has not seen them gets the walk once. It is not a person the app has just let in, who comes through the waiting screen first.
 
 Still not checked: a real phone (a real finger, a real installed app), a screen reader, and a person the app has never let in.
 
