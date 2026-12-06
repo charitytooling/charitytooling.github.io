@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relationships and my calendar: mock-up</title>
+<!--
+  Mock-up for to-do card #4 (to-dos/relationships-and-my-calendar/README.md).
+  One self-contained file: open it in any browser. Nothing here is real data;
+  the charity, the sponsors and the people are made up.
+
+  mock-up.html#dark opens in the dark theme. mock-up.html#everyone opens the
+  calendar on Everyone.
+-->
+<style>
+  :root {
+    --ink-50:#f8fafc; --ink-100:#f1f5f9; --ink-200:#e2e8f0; --ink-300:#cbd5e1; --ink-400:#94a3b8;
+    --ink-500:#64748b; --ink-600:#475569; --ink-700:#334155; --ink-800:#1e293b; --ink-900:#0f172a; --ink-950:#020617;
+    --accent:#2563eb; --red:#dc2626; --amber:#b45309; --green:#15803d;
+    --page:#eef2f7; --page-text:#0f172a; --page-muted:#475569; --page-card:#ffffff; --page-line:#dbe2ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#0b1220; --page-text:#e2e8f0; --page-muted:#94a3b8; --page-card:#111a2c; --page-line:#1e293b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--page-text); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:1240px; margin:0 auto; padding:24px 16px 56px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.lead { margin:0 0 20px; color:var(--page-muted); max-width:70ch; }
+  .controls { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
+  .seg { display:inline-flex; border:1px solid var(--page-line); border-radius:10px; overflow:hidden; background:var(--page-card); }
+  .seg button { border:0; background:transparent; color:var(--page-muted); padding:8px 12px; font:inherit; font-size:.875rem; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+  .seg-label { display:block; font-size:.75rem; color:var(--page-muted); margin-bottom:4px; }
+  .phones { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; }
+  .col { flex:0 1 375px; min-width:0; }
+  .col h2 { font-size:1rem; margin:0 0 2px; }
+  .col p.note { margin:0 0 12px; color:var(--page-muted); font-size:.875rem; min-height:3.9em; }
+  .new { display:inline-block; font-size:.62rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 6px; border-radius:999px; background:#fde68a; color:#78350f; vertical-align:middle; }
+
+  /* ---- the app's look ---- */
+  .skin { --bg:var(--ink-50); --surface:#fff; --line:var(--ink-200); --text:var(--ink-900); --muted:var(--ink-500); --chip:var(--ink-100); --chip-text:var(--ink-700); --tint:rgba(37,99,235,.1); color:var(--text); }
+  .skin.dark { --bg:var(--ink-950); --surface:var(--ink-900); --line:var(--ink-800); --text:var(--ink-100); --muted:var(--ink-400); --chip:var(--ink-800); --chip-text:var(--ink-200); --tint:rgba(37,99,235,.22); }
+  .phone { display:flex; flex-direction:column; width:375px; max-width:100%; height:740px; border-radius:36px; border:10px solid #0f172a; background:var(--bg); overflow:hidden; box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--line); font-weight:600; font-size:.9rem; }
+  .topbar .right { display:flex; gap:12px; align-items:center; color:var(--muted); font-size:.8rem; font-weight:500; }
+  .badge { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--red); color:#fff; font-size:.7rem; font-weight:700; }
+  .middle { flex:1; min-height:0; overflow:auto; padding:12px 14px 16px; }
+  .tabs { display:flex; justify-content:space-around; padding:8px 4px 10px; background:var(--surface); border-top:1px solid var(--line); font-size:.68rem; color:var(--muted); }
+  .tabs b { color:var(--accent); font-weight:600; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:10px; }
+  .card.flush { padding:0; overflow:hidden; }
+  .h { font-weight:600; font-size:1.05rem; }
+  .s { color:var(--muted); font-size:.78rem; }
+  .lab { font-size:.72rem; font-weight:600; color:var(--muted); margin:10px 0 4px; text-transform:uppercase; letter-spacing:.03em; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .pill { border:1px solid var(--line); background:var(--surface); color:var(--chip-text); border-radius:999px; padding:5px 11px; font:inherit; font-size:.75rem; font-weight:500; cursor:pointer; }
+  .pill[aria-pressed="true"], .pill.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .dayhead { display:flex; justify-content:space-between; align-items:baseline; padding:7px 14px; background:var(--bg); border-bottom:1px solid var(--line); font-size:.82rem; font-weight:600; }
+  .dayhead.late { color:var(--red); }
+  .dayhead.today { color:var(--accent); }
+  .dayhead span { font-weight:400; color:var(--muted); font-size:.72rem; }
+  .fu { display:flex; gap:10px; align-items:flex-start; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .fu:last-child { border-bottom:0; }
+  .fu .who { font-weight:600; font-size:.9rem; }
+  .fu .who small { font-weight:400; color:var(--muted); font-size:.75rem; }
+  .fu .org { font-size:.78rem; color:var(--muted); }
+  .fu .why { font-size:.8rem; margin-top:2px; }
+  .fu .acts { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .fu.done .who, .fu.done .why { text-decoration:line-through; color:var(--muted); }
+  .fu.done .acts, .fu.done .laterbox { display:none; }
+  .fu[data-owner="other"] { display:none; }
+  .everyone .fu[data-owner="other"] { display:flex; }
+  .owner { display:none; font-size:.68rem; font-weight:600; padding:1px 7px; border-radius:999px; background:var(--chip); color:var(--chip-text); margin-left:6px; }
+  .everyone .owner { display:inline-block; }
+  .btn { border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:9px; padding:5px 10px; font:inherit; font-size:.75rem; font-weight:500; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.soft { background:var(--tint); border-color:transparent; color:var(--accent); }
+  .late-tag { color:var(--red); font-size:.72rem; font-weight:600; }
+  .month { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center; font-size:.7rem; margin-top:8px; }
+  .month .dow { color:var(--muted); font-weight:600; }
+  .month .d { position:relative; padding:4px 0 8px; border-radius:8px; }
+  .month .d.out { color:var(--ink-400); opacity:.5; }
+  .month .d.today { background:var(--accent); color:#fff; font-weight:700; }
+  .month .d i { position:absolute; left:50%; bottom:2px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:var(--accent); }
+  .month .d.today i { background:#fff; }
+  .month .d i.late { background:var(--red); }
+  .person { display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .person:last-child { border-bottom:0; padding-bottom:0; }
+  .avatar { flex:0 0 34px; height:34px; border-radius:50%; background:var(--tint); color:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.8rem; }
+  .person .n { font-weight:600; font-size:.9rem; }
+  .tag { font-size:.62rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:1px 6px; border-radius:999px; background:var(--tint); color:var(--accent); margin-left:4px; }
+  .next { display:inline-block; margin-top:4px; font-size:.72rem; font-weight:600; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; }
+  .skin.dark .next { background:rgba(180,83,9,.3); color:#fcd34d; }
+  .next.none, .skin.dark .next.none { background:var(--chip); color:var(--muted); font-weight:500; }
+  .field { width:100%; min-height:40px; border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:12px; padding:8px 12px; font:inherit; font-size:.85rem; }
+  .sheet { border:2px solid var(--accent); }
+  .hist { font-size:.8rem; padding:8px 0; border-bottom:1px solid var(--line); }
+  .hist:last-child { border-bottom:0; }
+  .hide { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Relationships and my calendar</h1>
+  <p class="lead">Mock-up for card #4. Three screens: a rep's own calendar, a sponsor's people with who to call next, and the question asked after every note. The yellow <span class="new">New</span> marks are what the app does not do today. Everything shown is made up.</p>
+
+  <div class="controls">
+    <div><span class="seg-label">Theme</span>
+      <div class="seg" id="theme"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div></div>
+    <div><span class="seg-label">Calendar shows</span>
+      <div class="seg" id="scope"><button data-v="mine" aria-pressed="true">Mine</button><button data-v="everyone" aria-pressed="false">Everyone</button></div></div>
+  </div>
+
+  <div class="phones">
+
+    <!-- 1. My calendar -->
+    <div class="col">
+      <h2>1. My calendar</h2>
+      <p class="note">Opens on the rep's own follow-ups. Each one names a person, not only a sponsor. Nothing overdue is ever hidden. Try Mine and Everyone, Done, and Later.</p>
+      <div class="phone skin" id="p1">
+        <div class="topbar"><span>Brightside Fund</span><span class="right"><span class="badge" id="badge">2</span> Calendar</span></div>
+        <div class="middle">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <span class="h">Calendar</span><span class="s" id="count">5 follow-ups</span>
+            </div>
+            <div class="pills" style="margin-top:8px">
+              <button class="pill scope on" data-v="mine">Mine <span class="new">New</span></button>
+              <button class="pill scope" data-v="everyone">Everyone</button>
+              <span class="s" style="margin-left:auto">December 2026</span>
+            </div>
+            <div class="month" aria-label="Month, with a dot on each day that has a follow-up">
+              <span class="dow">S</span><span class="dow">M</span><span class="dow">T</span><span class="dow">W</span><span class="dow">T</span><span class="dow">F</span><span class="dow">S</span>
+              <span class="d out">29</span><span class="d out">30</span><span class="d">1</span><span class="d">2<i class="late"></i></span><span class="d">3</span><span class="d">4<i class="late"></i></span><span class="d">5</span>
+              <span class="d today">6<i></i></span><span class="d">7</span><span class="d">8</span><span class="d">9<i></i></span><span class="d">10</span><span class="d">11</span><span class="d">12</span>
+              <span class="d">13</span><span class="d">14</span><span class="d">15</span><span class="d">16</span><span class="d">17</span><span class="d">18<i></i></span><span class="d">19</span>
+              <span class="d">20</span><span class="d">21</span><span class="d">22</span><span class="d">23</span><span class="d">24</span><span class="d">25</span><span class="d">26</span>
+            </div>
+          </div>
+
+          <div class="card flush">
+            <div class="dayhead late">Overdue <span>oldest first, never hidden <b class="new">New</b></span></div>
+            <div class="fu" data-owner="me">
+              <div style="flex:1;min-width:0">
+                <div class="who">Dana Whitfield <small>Donor Services Manager</small></div>
+                <div class="org">Harlow Family Foundation <span class="late-tag">· 4 days late</span></div>
+                <div class="why">Send the W-9 she asked for, then call.</div>
+                <div class="acts"><button class="btn soft">Call</button><button class="btn soft">Email</button><button class="btn later">Later ▾</button><button class="btn primary done">Done</button></div>
+                <div class="pills hide laterbox" style="margin-top:8px"><button class="pill">Tomorrow</button><button class="pill">1 week</button><button class="pill">1 month</button><button class="pill">Pick a date</button></div>
+              </div>
+            </div>
+            <div class="fu" data-owner="other">
+              <div style="flex:1;min-width:0">
+                <div class="who">Luis Ortega <small>Grants Officer</small><span class="owner">Sam</span></div>
+                <div class="org">Tolliver Family Fund <span class="late-tag">· 2 days late</span></div>
+                <div class="why">Ask if the giving guide is open for next year.</div>
+                <div class="acts"><button class="btn soft">Call</button><button class="btn soft">Email</button><button class="btn later">Later ▾</button><button class="btn primary done">Done</button></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card flush">
+            <div class="dayhead today">Today <span>Sun 6 Dec</span></div>
+            <div class="fu" data-owner="me">
+              <div style="flex:1;min-width:0">
+                <div class="who">Priya Nair <small>Philanthropy Advisor</small></div>
+                <div class="org">Northgate Community Trust</div>
+                <div class="why">Quarterly check-in.</div>
+                <div class="acts"><button class="btn soft">Call</button><button class="btn soft">Email</button><button class="btn later">Later ▾</button><button class="btn primary done">Done</button></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card flush">
+            <div class="dayhead">Wed 9 Dec <span>in 3 days</span></div>
+            <div class="fu" data-owner="me">
+              <div style="flex:1;min-width:0">
+                <div class="who">Ashgrove Family Fund <small>no person yet</small></div>
+                <div class="org">Front desk number only</div>
+                <div class="why">Find out who handles charity relations.</div>
+                <div class="acts"><button class="btn soft">Call</button><button class="btn later">Later ▾</button><button class="btn primary done">Done</button></div>
+              </div>
+            </div>
+            <div class="fu" data-owner="other">
+              <div style="flex:1;min-width:0">
+                <div class="who">Marcus Bell <small>Program Director</small><span class="owner">Sam</span></div>
+                <div class="org">Brightwater Family Fund</div>
+                <div class="why">He is back from leave on the 8th.</div>
+                <div class="acts"><button class="btn soft">Call</button><button class="btn soft">Email</button><button class="btn later">Later ▾</button><button class="btn primary done">Done</button></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card flush">
+            <div class="dayhead">Fri 18 Dec <span>in 12 days</span></div>
+            <div class="fu" data-owner="me">
+              <div style="flex:1;min-width:0">
+                <div class="who">Dana Whitfield <small>Donor Services Manager</small></div>
+                <div class="org">Harlow Family Foundation</div>
+                <div class="why">Year-end thank-you before their office closes.</div>
+                <div class="acts"><button class="btn soft">Call</button><button class="btn soft">Email</button><button class="btn later">Later ▾</button><button class="btn primary done">Done</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><span>Contact</span><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+    <!-- 2. People on a sponsor -->
+    <div class="col">
+      <h2>2. A sponsor's people</h2>
+      <p class="note">Each person shows a title, when someone last spoke to them, and their next follow-up. A follow-up is made from the person, for a rep.</p>
+      <div class="phone skin" id="p2">
+        <div class="topbar"><span>Brightside Fund</span><span class="right">Contact</span></div>
+        <div class="middle">
+          <div class="card">
+            <div class="h">Harlow Family Foundation</div>
+            <div class="s">Fit · National · Last contacted 2 Dec by Morgan</div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="h" style="font-size:.95rem">People (3)</span><span class="s">+ Add person</span></div>
+            <div class="person">
+              <div class="avatar">DW</div>
+              <div style="flex:1;min-width:0">
+                <div class="n">Dana Whitfield <span class="tag">Primary</span></div>
+                <div class="s">Donor Services Manager <span class="new">New</span> · (555) 010-0142</div>
+                <div class="s">Last spoke 2 Dec, call, Morgan <span class="new">New</span></div>
+                <span class="next">Next: 4 days late · Morgan <span class="new">New</span></span>
+              </div>
+            </div>
+            <div class="person">
+              <div class="avatar">RK</div>
+              <div style="flex:1;min-width:0">
+                <div class="n">Reggie Kline</div>
+                <div class="s">Executive Director · reggie@example.org</div>
+                <div class="s">Last spoke 14 Oct, email, Sam</div>
+                <span class="next">Next: 12 Jan · Sam</span>
+              </div>
+            </div>
+            <div class="person">
+              <div class="avatar">TA</div>
+              <div style="flex:1;min-width:0">
+                <div class="n">Tess Albright</div>
+                <div class="s">Front desk · (555) 010-0100</div>
+                <div class="s">Never spoken to</div>
+                <span class="next none">No follow-up set</span> <button class="btn" style="margin-left:4px">+ Follow-up</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card sheet">
+            <div class="h" style="font-size:.95rem">New follow-up <span class="new">New</span></div>
+            <div class="lab">With</div>
+            <div class="pills"><button class="pill on">Dana Whitfield</button><button class="pill">Reggie Kline</button><button class="pill">Tess Albright</button><button class="pill">Nobody yet</button></div>
+            <div class="lab">When</div>
+            <div class="pills"><button class="pill">Tomorrow</button><button class="pill on">1 week</button><button class="pill">1 month</button><button class="pill">3 months</button><button class="pill">Pick a date</button></div>
+            <div class="lab">Why</div>
+            <input class="field" value="Send the W-9 she asked for, then call." aria-label="Why">
+            <div class="lab">Whose</div>
+            <div class="pills"><button class="pill on">Me</button><button class="pill">Sam</button><button class="pill">Pat</button></div>
+            <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1">Cancel</button><button class="btn primary" style="flex:1">Save follow-up</button></div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><b>Contact</b><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+    <!-- 3. After a note -->
+    <div class="col">
+      <h2>3. After every note: when next?</h2>
+      <p class="note">A note says who it was with. Saving it asks for the next date, so a relationship never ends without one unless the rep says so.</p>
+      <div class="phone skin" id="p3">
+        <div class="topbar"><span>Brightside Fund</span><span class="right">Contact</span></div>
+        <div class="middle">
+          <div class="card">
+            <div class="h" style="font-size:.95rem">Log a note</div>
+            <div class="pills" style="margin-top:8px"><button class="pill on">Call</button><button class="pill">Email</button><button class="pill">Meeting</button><button class="pill">Research</button><button class="pill">Other</button></div>
+            <div class="lab">With <span class="new">New</span></div>
+            <div class="pills"><button class="pill on">Dana Whitfield</button><button class="pill">Reggie Kline</button><button class="pill">Tess Albright</button><button class="pill">Nobody</button></div>
+            <div class="lab">What happened?</div>
+            <input class="field" value="She will put us in the January donor newsletter." aria-label="What happened">
+            <div style="margin-top:10px"><button class="btn primary" style="width:100%">Save note</button></div>
+          </div>
+
+          <div class="card sheet">
+            <div class="h" style="font-size:.95rem">Saved. When do you speak to Dana next? <span class="new">New</span></div>
+            <div class="pills" style="margin-top:10px"><button class="pill">Tomorrow</button><button class="pill">1 week</button><button class="pill on">1 month</button><button class="pill">3 months</button><button class="pill">Pick a date</button></div>
+            <input class="field" style="margin-top:10px" value="Ask how the newsletter went." aria-label="Why">
+            <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1">No follow-up needed</button><button class="btn primary" style="flex:1">Set for 6 Jan</button></div>
+            <div class="s" style="margin-top:8px">It goes on your calendar, under Dana.</div>
+          </div>
+
+          <div class="card">
+            <div class="h" style="font-size:.95rem">History (3)</div>
+            <div class="hist"><b>Call</b> with Dana Whitfield <span class="new">New</span> · Morgan · today<br>She will put us in the January donor newsletter.</div>
+            <div class="hist"><b>Call</b> with Dana Whitfield · Morgan · 2 Dec<br>Asked for our W-9 and determination letter.</div>
+            <div class="hist"><b>Email</b> with Reggie Kline · Sam · 14 Oct<br>Introduced us. Said to speak to Dana.</div>
+          </div>
+
+          <div class="card">
+            <div class="h" style="font-size:.95rem">In the Ledger <span class="new">New</span></div>
+            <div class="s" style="margin:4px 0 8px">One more filter, for relationships going quiet.</div>
+            <div class="pills"><button class="pill">Never contacted</button><button class="pill">Contacted</button><button class="pill on">Contacted, no next date</button></div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><b>Contact</b><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  var skins = document.querySelectorAll('.skin');
+  var p1 = document.getElementById('p1');
+  function press(group, v) {
+    group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
+  }
+  function setTheme(v) {
+    skins.forEach(function (s) { s.classList.toggle('dark', v === 'dark'); });
+    press(document.getElementById('theme'), v);
+  }
+  function recount() {
+    var open = [].filter.call(p1.querySelectorAll('.fu'), function (f) {
+      return !f.classList.contains('done') && getComputedStyle(f).display !== 'none';
+    });
+    var late = open.filter(function (f) { return f.querySelector('.late-tag'); }).length;
+    document.getElementById('count').textContent = open.length + ' follow-up' + (open.length === 1 ? '' : 's');
+    var badge = document.getElementById('badge');
+    badge.textContent = late;
+    badge.classList.toggle('hide', late === 0);
+  }
+  function setScope(v) {
+    p1.classList.toggle('everyone', v === 'everyone');
+    press(document.getElementById('scope'), v);
+    p1.querySelectorAll('.pill.scope').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+    recount();
+  }
+  document.getElementById('theme').addEventListener('click', function (e) { if (e.target.dataset.v) setTheme(e.target.dataset.v); });
+  document.getElementById('scope').addEventListener('click', function (e) { if (e.target.dataset.v) setScope(e.target.dataset.v); });
+  p1.addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.classList.contains('scope')) setScope(t.dataset.v);
+    if (t.classList.contains('done')) { t.closest('.fu').classList.add('done'); recount(); }
+    if (t.classList.contains('later')) {
+      var box = t.closest('.fu').querySelector('.laterbox');
+      if (box) box.classList.toggle('hide');
+    }
+  });
+  // Chips inside a group act like a single choice.
+  document.querySelectorAll('#p2 .pills, #p3 .pills').forEach(function (g) {
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('.pill');
+      if (!b) return;
+      g.querySelectorAll('.pill').forEach(function (x) { x.classList.toggle('on', x === b); });
+    });
+  });
+  var hash = location.hash.toLowerCase();
+  setTheme(hash.indexOf('dark') > -1 ? 'dark' : 'light');
+  setScope(hash.indexOf('everyone') > -1 ? 'everyone' : 'mine');
+})();
+</script>
+</body>
+</html>
