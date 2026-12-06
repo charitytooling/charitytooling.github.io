@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useNextFollowUpDays } from '@/state/notes';
-import { useRelationshipColumns } from '@/state/relationships';
+import { canOwn } from '@/lib/relationships';
+import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useAuth } from '@/auth/AuthProvider';
 import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
@@ -11,8 +12,11 @@ import { useTutorialCard } from '@/state/tutorial';
 export function TopBar() {
   const { activeCharityId } = useActiveCharity();
   const { user } = useAuth();
-  // Once follow-ups have owners the badge is about the rep's own.
-  const mine = useRelationshipColumns();
+  // Once follow-ups have owners the badge is about the rep's own. Someone
+  // who is not a member of the charity owns none, so theirs stays the
+  // charity's.
+  const teammates = useTeammates(activeCharityId).data ?? [];
+  const mine = useRelationshipColumns() && canOwn(user?.id ?? null, teammates);
   const { data: next } = useNextFollowUpDays(activeCharityId, mine ? user?.id ?? null : null);
   // The tutorial's last card names the Calendar and Settings: both are lit
   // while it is up, the way the tab bar lights a card's tab.

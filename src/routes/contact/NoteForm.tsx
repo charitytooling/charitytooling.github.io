@@ -36,6 +36,7 @@ export function NoteForm({
   primaryId,
   followUps,
   withPeople,
+  ownsFollowUps,
 }: {
   customerId: string;
   charityId: string;
@@ -47,6 +48,9 @@ export function NoteForm({
   followUps: FollowUpRow[];
   // True once the database can say who a note was with.
   withPeople: boolean;
+  // False for someone who is not a member of this charity: a follow-up they
+  // set belongs to nobody.
+  ownsFollowUps: boolean;
 }) {
   const [kind, setKind] = useState<Kind>('call');
   const [body, setBody] = useState('');
@@ -87,6 +91,7 @@ export function NoteForm({
         person={asked.contactId ? people.find((p) => p.id === asked.contactId) ?? null : null}
         followUps={followUps}
         withPeople={withPeople}
+        ownsFollowUps={ownsFollowUps}
         onClose={() => setAsked(null)}
       />
     );
@@ -145,6 +150,7 @@ function WhenNext({
   person,
   followUps,
   withPeople,
+  ownsFollowUps,
   onClose,
 }: {
   customerId: string;
@@ -152,6 +158,7 @@ function WhenNext({
   person: PersonChoice | null;
   followUps: FollowUpRow[];
   withPeople: boolean;
+  ownsFollowUps: boolean;
   onClose: () => void;
 }) {
   const todayYmd = toYmd(new Date());
@@ -231,7 +238,9 @@ function WhenNext({
         </button>
       </div>
       <p className="text-xs text-ink-500 dark:text-ink-400">
-        It goes on your calendar{who ? `, under ${who}` : ''}.
+        {ownsFollowUps
+          ? `It goes on your calendar${who ? `, under ${who}` : ''}.`
+          : 'You are not a member of this charity, so it belongs to nobody until a member takes it under Everyone.'}
       </p>
     </div>
   );

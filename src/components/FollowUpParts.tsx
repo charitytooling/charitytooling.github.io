@@ -3,6 +3,7 @@ import {
   WHEN_LABEL,
   WHEN_LATER,
   WHEN_NEW,
+  canOwn,
   nameablePeople,
   personName,
   shortDate,
@@ -159,7 +160,7 @@ export function WhosePicker({
   const others = teammates.filter((t) => t.user_id !== myId);
   return (
     <div className="flex flex-wrap gap-1.5">
-      {myId && (
+      {myId && canOwn(myId, teammates) && (
         <Chip active={value === myId} disabled={disabled} onClick={() => onChange(myId)}>
           Me
         </Chip>
@@ -208,7 +209,11 @@ export function FollowUpForm({
   );
   const [dueDate, setDueDate] = useState(() => whenYmd('week', todayYmd));
   const [reason, setReason] = useState('');
-  const [whose, setWhose] = useState<string | null>(myId);
+  const [picked, setWhose] = useState<string | null>(myId);
+  // Someone who is not a member of this charity cannot own a follow-up.
+  // Theirs starts with nobody unless they pick a member.
+  const member = canOwn(myId, teammates);
+  const whose = picked === myId && !member ? null : picked;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -256,6 +261,11 @@ export function FollowUpForm({
         <div className="space-y-1.5">
           <GroupLabel>Whose</GroupLabel>
           <WhosePicker myId={myId} teammates={teammates} value={whose} onChange={setWhose} />
+          {!member && (
+            <p className="text-xs text-ink-500 dark:text-ink-400">
+              You are not a member of this charity, so it belongs to nobody unless you pick someone.
+            </p>
+          )}
         </div>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
