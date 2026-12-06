@@ -47,6 +47,7 @@ blocker: What it waits on, or "none".
 
 | # | Card | Group | Size |
 |---|------|-------|------|
-| 1 | [A tutorial for new users](new-user-tutorial/README.md) | building | M |
+| 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
 | 2 | [Research backfill](research-backfill.md) | open | L |
-| 3 | [Fit on the sponsor record](sponsor-fit.md) | gated | M |
+
+Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #4.
