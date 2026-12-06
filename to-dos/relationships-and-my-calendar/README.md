@@ -1,8 +1,8 @@
 ---
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
-group: building
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on branch `claude/followup-person-owner`, on the recommended answers, checked against a stand-in database, not merged · the migration is written and not applied · step 5 is its own branch, `claude/morning-reminder-per-rep` · the seven questions still wait on the owner
+group: gated
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the live site serves the new build with the new parts hidden · the migration is written and not applied · the reminder function is not deployed · the seven answers were not confirmed one by one
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
@@ -10,9 +10,9 @@ summary: >
   sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
   hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
   makes the Calendar open on the rep's own, and asks "when next?" after every note.
-next: The owner confirms or changes the seven answers and says to merge. Then the migration is applied in the SQL editor with the owner's OK, and the live check under "How to verify" is run.
+next: The owner applies the migration in the SQL editor. Then `cron-digest` is deployed by hand, and the live check under "How to verify" is run with a member signed in.
 size: L as a train of five (S · M · M · M · S)
-blocker: The owner's OK to merge, which deploys the live site, and to apply the migration. The seven answers, where any differs from the recommendation.
+blocker: The migration, which only the owner can apply, and a signed-in member for the live check.
 ---
 
 # Relationships and my calendar (#4)
@@ -143,19 +143,19 @@ Each screen hides its new parts while the columns do not exist, the way the Fit 
 
 ## The plan
 
-Smallest shippable first. Step 1 is merged. Steps 2 to 4 are built as one pull request, because all three change the same files, and are not merged.
+Smallest shippable first. All five steps are merged. Steps 2 to 4 went in as one pull request, 19, because all three change the same files. What is left is the migration, the function's deploy and the live check.
 
 1. **Overdue follow-ups stop disappearing (S). Done: pull request 18, merged 2026-12-06.** The Calendar shows every open overdue follow-up, oldest first, in its own section, and drops the 90-day limit ahead. On an overdue row +7d now counts from today. Front end only, no database change. The grouping is in `src/lib/followUpAgenda.ts`, and the query is `useCalendarFollowUps` in `src/state/notes.ts`.
-2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration. **Built 2026-12-06, not merged.** The migration is `supabase/migrations/20261206120000_follow_up_person_and_owner.sql`, not applied.
-3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine. **Built 2026-12-06, not merged.**
-4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date". **Built 2026-12-06, not merged.**
-5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge. **Built 2026-12-06 on branch `claude/morning-reminder-per-rep`, not merged and not deployed.** The wording is in `supabase/functions/_shared/followup_digest.ts`. A rep's push reads "2 follow-ups due today, 1 overdue" and then "First: a person at a sponsor." A follow-up that belongs to nobody is mentioned to every rep who asked for the reminder, since nobody else is told. A member who has been deactivated gets none. On a database without the migration the function sends what it sent before, one count for the whole charity, and writes a line in its log saying so.
+2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration. **Merged 2026-12-06 as pull request 19.** The migration is `supabase/migrations/20261206120000_follow_up_person_and_owner.sql`, not applied.
+3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine. **Merged 2026-12-06 in pull request 19.**
+4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date". **Merged 2026-12-06 in pull request 19.**
+5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge. **Merged 2026-12-06 as pull request 20, not deployed.** The wording is in `supabase/functions/_shared/followup_digest.ts`. A rep's push reads "2 follow-ups due today, 1 overdue" and then "First: a person at a sponsor." A follow-up that belongs to nobody is mentioned to every rep who asked for the reminder, since nobody else is told. A member who has been deactivated gets none. On a database without the migration the function sends what it sent before, one count for the whole charity, and writes a line in its log saying so.
 
 Parked, each its own card if asked for: an owner on the sponsor (question 3), a phone calendar feed (question 7), a time of day (question 6).
 
 ## Built on 2026-12-06
 
-Steps 2 to 4, on branch `claude/followup-person-owner`. The rules are in `src/lib/relationships.ts`, free of React and the database. The shared form pieces are in `src/components/FollowUpParts.tsx`.
+Steps 2 to 4, merged as pull request 19. The rules are in `src/lib/relationships.ts`, free of React and the database. The shared form pieces are in `src/components/FollowUpParts.tsx`.
 
 **The merge and the migration can happen in either order.** `useRelationshipColumns` in `src/state/relationships.ts` asks the database once whether `follow_ups` has the new columns. While it does not, the app shows no Mine and Everyone, no With, no Whose, no title and no owner, sends none of the new columns, and the badge counts the charity's as before. The question after a note is asked either way, since it needs no new column. After the migration is applied, a reload is enough.
 
@@ -172,7 +172,9 @@ Where the build differs from the design above, each easy to change:
 
 Checked on 2026-12-06: `npm run build`, and every screen at phone width in the dark theme against the stand-in, once with the new columns and once without. With them: Mine, Everyone, the notice, the month dots, Later, a hand-over, a new follow-up from a person's row, a note with a person, the question after it setting the next date and finishing the old one, the title field, Call and Email from a Calendar row. Without them: none of the new parts show, and moving a follow-up, adding one, saving a note and answering the question all still save.
 
-Not checked: the light theme, a real phone, the migration against a database, and the live site.
+After the merge, on 2026-12-06: the three deploys succeeded and the live site serves a build that holds the new screens. Nobody was signed in for that look.
+
+Not checked: the light theme, a real phone, the migration against a database, and any screen on the live site with a member signed in.
 
 ## How to verify
 
