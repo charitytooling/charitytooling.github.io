@@ -49,5 +49,6 @@ blocker: What it waits on, or "none".
 |---|------|-------|------|
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
 | 2 | [Research backfill](research-backfill.md) | open | L |
+| 4 | [Relationships and my calendar](relationships-and-my-calendar/README.md) | gated | L |
 
-Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #4.
+Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #5.
