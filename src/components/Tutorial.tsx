@@ -464,7 +464,7 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
       return (
         <div className="flex h-full flex-col justify-center gap-2">
           <Point icon={LedgerIcon} title="Start in the Ledger" sub="Tap any row to open it" d={0.4} />
-          <Point icon={CalendarIcon} title="Calendar, at the top" sub="Follow-ups that are due" d={1.4} />
+          <Point icon={CalendarIcon} title="Calendar, at the top" sub="Your follow-ups that are due" d={1.4} />
           <Point icon={SettingsIcon} title="Settings, at the top" sub="Show this tutorial again" d={2.4} />
         </div>
       );
