@@ -2,7 +2,7 @@
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
 group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the live site serves the new build with the new parts hidden · the migration is written and not applied · the reminder function is not deployed · the seven answers were not confirmed one by one
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site has not been looked at with a member signed in · the seven answers were not confirmed one by one
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
@@ -10,9 +10,9 @@ summary: >
   sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
   hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
   makes the Calendar open on the rep's own, and asks "when next?" after every note.
-next: The owner applies the migration in the SQL editor. Then `cron-digest` is deployed by hand, and the live check under "How to verify" is run with a member signed in.
+next: A member signs in and the live check under "How to verify" is run. The tutorial's last card is reworded to "your follow-ups". Then this card is retired.
 size: L as a train of five (S · M · M · M · S)
-blocker: The migration, which only the owner can apply, and a signed-in member for the live check.
+blocker: A signed-in member for the live check.
 ---
 
 # Relationships and my calendar (#4)
@@ -167,14 +167,16 @@ Where the build differs from the design above, each easy to change:
 - **Handing a follow-up over is inside Later**, under the dates, on the Calendar and on the Contact page. There is no separate button.
 - **Any member can take or hand over any follow-up.** The database checks only that the owner is a member of the same charity and that the person is on the same sponsor.
 - **A teammate is named by first name**, or by the start of their email when the profile has no name. A follow-up whose owner has left reads "A former teammate".
-- **The tutorial's last card is not reworded yet.** "Your follow-ups" is only true once the migration is applied.
+- **The tutorial's last card is not reworded yet.** "Your follow-ups" is true now that the migration is applied. It is one line in `src/components/Tutorial.tsx`.
 - **Existing open follow-ups go to the charity's admin.** The app never sent `created_by`, so the fill-in from it finds almost nothing. The owner chose on 2026-12-06 to have the migration give every open follow-up that still belongs to nobody to the admin, the one who joined first where there are several. A rep takes theirs from the admin under Everyone, Later, Whose. From the migration on, the database stamps `created_by` itself.
 
 Checked on 2026-12-06: `npm run build`, and every screen at phone width in the dark theme against the stand-in, once with the new columns and once without. With them: Mine, Everyone, the notice, the month dots, Later, a hand-over, a new follow-up from a person's row, a note with a person, the question after it setting the next date and finishing the old one, the title field, Call and Email from a Calendar row. Without them: none of the new parts show, and moving a follow-up, adding one, saving a note and answering the question all still save.
 
 After the merge, on 2026-12-06: the three deploys succeeded and the live site serves a build that holds the new screens. Nobody was signed in for that look.
 
-Not checked: the light theme, a real phone, the migration against a database, and any screen on the live site with a member signed in.
+The migration was applied on 2026-12-06 through the SQL editor, with the owner signed in. Before it ran, the text in the editor was compared with the file on `main` by checksum. Read back afterwards: the four columns, the two triggers and the three indexes exist, no open follow-up belongs to nobody, and each open one belongs to an active admin of its charity. Asked signed out, the live API knows the new columns and can join a follow-up to its person, which is the read the reminder makes. `cron-digest` was deployed the same day with the Supabase CLI.
+
+Not checked: the light theme, a real phone, any screen on the live site with a member signed in, and a push arriving at 8am.
 
 ## How to verify
 
@@ -192,7 +194,7 @@ For steps 2 to 4, on the live site with one sponsor that has two people:
 - Delete a person who has a follow-up. The follow-up stays, with no person.
 - The completeness percentage does not move through any of it.
 
-For step 5: a rep with two follow-ups due today and a teammate with none. At 8am the rep gets one push with their count and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Not checked: a deployed run, and a push arriving on a phone.
+For step 5: a rep with two follow-ups due today and a teammate with none. At 8am the rep gets one push with their count and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Deployed on 2026-12-06. Not checked: the 8am run itself, and a push arriving on a phone. If a rep still gets the old charity-wide count, the function's log says why.
 
 Gotchas already known:
 
