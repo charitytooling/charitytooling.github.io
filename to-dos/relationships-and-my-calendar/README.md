@@ -2,7 +2,7 @@
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
 group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed on branch `claude/not-a-member-follow-ups`, not merged · the seven answers were not confirmed one by one
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed in pull request 27 and seen fixed on the live site · the tutorial's last card says "your follow-ups" since pull request 26 · the seven answers were not confirmed one by one
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
@@ -10,9 +10,9 @@ summary: >
   sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
   hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
   makes the Calendar open on the rep's own, and asks "when next?" after every note.
-next: The owner says whether to merge two small pull requests: the fix for someone who is not a member, and the tutorial's last card saying "your follow-ups" (branch `claude/tutorial-your-follow-ups`). Then a member runs the steps under "How to verify" that change a record, and this card is retired.
+next: A member runs the steps under "How to verify" that change a record, on a real phone, and looks for the 8am push. Then this card is retired.
 size: L as a train of five (S · M · M · M · S)
-blocker: The owner's word on the two pull requests, and a member willing to make and move a real follow-up.
+blocker: A member willing to make and move a real follow-up.
 ---
 
 # Relationships and my calendar (#4)
@@ -167,7 +167,7 @@ Where the build differs from the design above, each easy to change:
 - **Handing a follow-up over is inside Later**, under the dates, on the Calendar and on the Contact page. There is no separate button.
 - **Any member can take or hand over any follow-up.** The database checks only that the owner is a member of the same charity and that the person is on the same sponsor.
 - **A teammate is named by first name**, or by the start of their email when the profile has no name. A follow-up whose owner has left reads "A former teammate".
-- **The tutorial's last card is not reworded yet.** "Your follow-ups" is true now that the migration is applied. It is one line in `src/components/Tutorial.tsx`.
+- **The tutorial's last card says "Your follow-ups that are due"** since pull request 26, merged once the migration was applied.
 - **Existing open follow-ups go to the charity's admin.** The app never sent `created_by`, so the fill-in from it finds almost nothing. The owner chose on 2026-12-06 to have the migration give every open follow-up that still belongs to nobody to the admin, the one who joined first where there are several. A rep takes theirs from the admin under Everyone, Later, Whose. From the migration on, the database stamps `created_by` itself.
 
 Checked on 2026-12-06: `npm run build`, and every screen at phone width in the dark theme against the stand-in, once with the new columns and once without. With them: Mine, Everyone, the notice, the month dots, Later, a hand-over, a new follow-up from a person's row, a note with a person, the question after it setting the next date and finishing the old one, the title field, Call and Email from a Calendar row. Without them: none of the new parts show, and moving a follow-up, adding one, saving a note and answering the question all still save.
@@ -183,7 +183,7 @@ Looked at on the live site on 2026-12-06, signed in, pressing nothing that chang
 - That sponsor's Contact page shows the follow-up with its owner, Later and Done, and the note form.
 - The Ledger's filters have "Contacted, no next date", and choosing it narrows the list.
 
-**Found by that look.** The account signed in could open the charity without being a member of it. For that account Mine was empty, and Whose offered "Me", which the database refuses because an owner must be a member. The fix is on branch `claude/not-a-member-follow-ups`: such a person sees everyone's with no Mine to choose, the badge counts the charity's, Whose offers members only, and the forms say the follow-up belongs to nobody unless a member is picked. Checked against the stand-in as a member and as a non-member. Not merged.
+**Found by that look.** The account signed in could open the charity without being a member of it. For that account Mine was empty, and Whose offered "Me", which the database refuses because an owner must be a member. The fix is on branch `claude/not-a-member-follow-ups`: such a person sees everyone's with no Mine to choose, the badge counts the charity's, Whose offers members only, and the forms say the follow-up belongs to nobody unless a member is picked. Checked against the stand-in as a member and as a non-member. Merged as pull request 27 on the owner's word, and seen on the live site the same day with that account: no Mine, the follow-up listed, the badge counting the charity's, and no "Me" under Whose.
 
 Not checked: the light theme, a real phone, anything on the live site that changes a record (making, moving, handing over and finishing a follow-up, a note with a person, the question after it, a person's title), and a push arriving at 8am.
 
