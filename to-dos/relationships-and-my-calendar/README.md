@@ -1,8 +1,8 @@
 ---
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
-group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · seven questions wait on the owner · steps 2 to 5 not started
+group: building
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on branch `claude/followup-person-owner`, on the recommended answers, checked against a stand-in database, not merged · the migration is written and not applied · step 5 is its own branch, `claude/morning-reminder-per-rep` · the seven questions still wait on the owner
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
@@ -10,9 +10,9 @@ summary: >
   sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
   hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
   makes the Calendar open on the rep's own, and asks "when next?" after every note.
-next: The owner looks at the mock-up and answers the seven questions under "Questions for the owner". Step 2 starts after that.
+next: The owner confirms or changes the seven answers and says to merge. Then the migration is applied in the SQL editor with the owner's OK, and the live check under "How to verify" is run.
 size: L as a train of five (S · M · M · M · S)
-blocker: The owner's answers.
+blocker: The owner's OK to merge, which deploys the live site, and to apply the migration. The seven answers, where any differs from the recommendation.
 ---
 
 # Relationships and my calendar (#4)
@@ -116,7 +116,7 @@ No new access rules. A member of the charity can read and change these like ever
 
 ## Questions for the owner
 
-Each has a recommendation. The design above assumes the recommendation.
+Each has a recommendation. The design above assumes the recommendation, and steps 2 to 5 were built on the recommendations on 2026-12-06: the owner asked for everything that could be built that day and said the questions would be answered afterwards. An answer that differs is a change to make to what is built.
 
 1. **Does a follow-up belong to a rep?** Recommended: yes. It goes to whoever made it, and the form can hand it to a teammate.
 2. **Does the Calendar open on Mine or on Everyone?** Recommended: Mine, for everyone, with Everyone one tap away. An admin who supervises taps Everyone.
@@ -143,15 +143,36 @@ Each screen hides its new parts while the columns do not exist, the way the Fit 
 
 ## The plan
 
-Smallest shippable first. Step 1 is done; the rest waits on the owner's answers.
+Smallest shippable first. Step 1 is merged. Steps 2 to 4 are built as one pull request, because all three change the same files, and are not merged.
 
 1. **Overdue follow-ups stop disappearing (S). Done: pull request 18, merged 2026-12-06.** The Calendar shows every open overdue follow-up, oldest first, in its own section, and drops the 90-day limit ahead. On an overdue row +7d now counts from today. Front end only, no database change. The grouping is in `src/lib/followUpAgenda.ts`, and the query is `useCalendarFollowUps` in `src/state/notes.ts`.
-2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration.
-3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine.
-4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date".
+2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration. **Built 2026-12-06, not merged.** The migration is `supabase/migrations/20261206120000_follow_up_person_and_owner.sql`, not applied.
+3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine. **Built 2026-12-06, not merged.**
+4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date". **Built 2026-12-06, not merged.**
 5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge.
 
 Parked, each its own card if asked for: an owner on the sponsor (question 3), a phone calendar feed (question 7), a time of day (question 6).
+
+## Built on 2026-12-06
+
+Steps 2 to 4, on branch `claude/followup-person-owner`. The rules are in `src/lib/relationships.ts`, free of React and the database. The shared form pieces are in `src/components/FollowUpParts.tsx`.
+
+**The merge and the migration can happen in either order.** `useRelationshipColumns` in `src/state/relationships.ts` asks the database once whether `follow_ups` has the new columns. While it does not, the app shows no Mine and Everyone, no With, no Whose, no title and no owner, sends none of the new columns, and the badge counts the charity's as before. The question after a note is asked either way, since it needs no new column. After the migration is applied, a reload is enough.
+
+Where the build differs from the design above, each easy to change:
+
+- **A moved follow-up is an open one with a new date.** The old +7d marked it snoozed, and the morning reminder skipped snoozed ones. Nothing sets snoozed now.
+- **The badge counts mine and nobody's.** Almost every existing follow-up will belong to nobody (see the last point), and a badge that counted only mine would go quiet on them.
+- **Mine says when follow-ups belong to nobody**, with a link to Everyone, for the same reason.
+- **Handing a follow-up over is inside Later**, under the dates, on the Calendar and on the Contact page. There is no separate button.
+- **Any member can take or hand over any follow-up.** The database checks only that the owner is a member of the same charity and that the person is on the same sponsor.
+- **A teammate is named by first name**, or by the start of their email when the profile has no name. A follow-up whose owner has left reads "A former teammate".
+- **The tutorial's last card is not reworded yet.** "Your follow-ups" is only true once the migration is applied.
+- **The fill-in will find almost nothing to copy.** The app never sent `created_by`, so existing follow-ups have none, and they stay unassigned after the migration. Each rep takes theirs under Everyone, Later, Whose. From the migration on, the database stamps `created_by` itself.
+
+Checked on 2026-12-06: `npm run build`, and every screen at phone width in the dark theme against the stand-in, once with the new columns and once without. With them: Mine, Everyone, the notice, the month dots, Later, a hand-over, a new follow-up from a person's row, a note with a person, the question after it setting the next date and finishing the old one, the title field, Call and Email from a Calendar row. Without them: none of the new parts show, and moving a follow-up, adding one, saving a note and answering the question all still save.
+
+Not checked: the light theme, a real phone, the migration against a database, and the live site.
 
 ## How to verify
 
@@ -175,4 +196,4 @@ Gotchas already known:
 
 - A browser that had the site open before can serve the old build on its first load. Reload once before judging.
 - The app's own windows use the browser's yes-or-no question for deletes. A browser that cannot answer yes cannot test those.
-- `created_by` on an old follow-up can be empty, so some existing follow-ups will be unassigned after the fill-in.
+- `created_by` on an old follow-up is empty, because the app never sent it. Expect existing follow-ups to be unassigned after the fill-in, the one that is 174 days late included.
