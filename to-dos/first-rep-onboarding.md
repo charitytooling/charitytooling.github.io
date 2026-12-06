@@ -18,11 +18,11 @@ blocker: Facts about the charity that only the owner has, and the owner's own si
 
 ## Pick up here
 
-This is where the sessions of 2026-12-06 stopped. The first session's work is on `main`. A second session the same day built ahead on three branches, each its own pull request, none merged: `claude/followup-person-owner`, `claude/morning-reminder-per-rep` on top of it, and `claude/loader-skips-judged-fit`. Take the work in this order.
+This is where the sessions of 2026-12-06 stopped. Everything both sessions built is on `main`: the second session's work is pull requests 19, 20 and 21, merged on the owner's word. Take the work in this order.
 
 1. **This card.** Get the owner's facts, add the held FAQ entries and the email template, and have the owner delete the test entries. Then the owner lets the rep in.
 2. **Card #1, the tutorial.** The new rep is the "person the app has never let in" that card is waiting for. Her first sign-in, on her phone, is its last check. After it, delete card #1.
-3. **Card #4, relationships and my calendar.** Step 1 is merged and checked live. Steps 2 to 5 are built on the recommended answers and wait on the owner: the seven answers, the OK to merge, the migration applied in the SQL editor, and the reminder function deployed by hand. The card's "Built on 2026-12-06" says what was assumed.
+3. **Card #4, relationships and my calendar.** Step 1 is merged and checked live. Steps 2 to 5 are merged, built on the recommended answers. Until the migration is applied in the SQL editor the live site hides the new parts. After it: deploy `cron-digest` by hand and run the card's live check. The card's "Built on 2026-12-06" says what was assumed.
 4. **Card #2, research backfill.** Slices 06 to 10 of the website pass. Its working files are only on the Mac that ran the pass, so a session on another machine needs a copy of `scripts/research-pilot/out/` first. The second session of 2026-12-06 ran on a machine without them and could not continue the slices. It also carries the three fit-suggestion checks and the database read passed on from card #3, which was retired. The loader now holds back a fit suggestion for a sponsor a rep has judged.
 
 One thing for the owner that is not a card: the Calendar now shows one real follow-up under Overdue, 174 days late, on a sponsor noted as a warm lead. It was hidden until pull request 18.
@@ -120,7 +120,7 @@ Seen along the way and not built. Each is small; make a card if the owner wants 
 - The FAQ and the call script open only from a sponsor's Contact page, and the tutorial never mentions them.
 - The FAQ is one flat list, newest first, with no order or pinning.
 - Any rep can edit or delete any FAQ entry or script step.
-- On a sponsor's Contact page, +7d on a follow-up still counts from the old date. Card #4's step 2 replaces that button, once its pull request merges.
+- On a sponsor's Contact page, +7d on a follow-up still counts from the old date. Fixed by pull request 19: the button is now Later, and it counts from today.
 
 ## Notes for the next session
 
