@@ -197,31 +197,58 @@ export type CalendarFollowUp = FollowUpRow & {
   };
 };
 
-export function useFollowUpsInRange(args: {
+// The Calendar's follow-ups.
+//
+// Open and snoozed follow-ups are never cut off by date: one that nobody has
+// done must stay on the Calendar however old it is, and one set a year out
+// must show too. `openFromYmd` is only for hiding what is overdue (the "Show
+// overdue" tick); null means no lower limit.
+//
+// Done follow-ups are history and grow without end, so they keep a window.
+export function useCalendarFollowUps(args: {
   charityId: string | null;
-  fromYmd: string;
-  toYmd: string;
   statuses: FollowUpRow['status'][];
+  openFromYmd: string | null;
+  doneFromYmd: string;
+  doneToYmd: string;
 }) {
   return useQuery({
     queryKey: [
       'follow_ups_calendar',
       args.charityId,
-      args.fromYmd,
-      args.toYmd,
       args.statuses.join(','),
+      args.openFromYmd,
+      args.doneFromYmd,
+      args.doneToYmd,
     ],
     enabled: !!args.charityId,
     queryFn: async (): Promise<CalendarFollowUp[]> => {
-      const { data, error } = await supabase
+      const wantsOpen = args.statuses.includes('open') || args.statuses.includes('snoozed');
+      const wantsDone = args.statuses.includes('done');
+      let q = supabase
         .from('follow_ups')
         .select(
           '*, customer:customers!inner(id, display_name, customer_contacts(first_name, last_name, email, is_primary, sort_order, created_at))',
         )
-        .eq('charity_id', args.charityId!)
-        .in('status', args.statuses)
-        .gte('due_date', args.fromYmd)
-        .lte('due_date', args.toYmd)
+        .eq('charity_id', args.charityId!);
+
+      if (wantsOpen && wantsDone) {
+        const open = ['status.in.(open,snoozed)'];
+        if (args.openFromYmd) open.push(`due_date.gte.${args.openFromYmd}`);
+        const done = [
+          'status.eq.done',
+          `due_date.gte.${args.doneFromYmd}`,
+          `due_date.lte.${args.doneToYmd}`,
+        ];
+        q = q.or(`and(${open.join(',')}),and(${done.join(',')})`);
+      } else if (wantsDone) {
+        q = q.eq('status', 'done').gte('due_date', args.doneFromYmd).lte('due_date', args.doneToYmd);
+      } else {
+        q = q.in('status', ['open', 'snoozed']);
+        if (args.openFromYmd) q = q.gte('due_date', args.openFromYmd);
+      }
+
+      const { data, error } = await q
         .order('due_date', { ascending: true })
         .order('created_at', { ascending: true });
       if (error) throw error;

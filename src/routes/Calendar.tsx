@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useActiveCharity } from '@/state/activeCharity';
 import { displayName } from '@/state/customers';
+import { daysLate, lateLabel, splitAgenda } from '@/lib/followUpAgenda';
 import {
-  useFollowUpsInRange,
+  useCalendarFollowUps,
   useUpdateFollowUp,
   type CalendarFollowUp,
   type FollowUpRow,
@@ -23,8 +24,7 @@ export function CalendarPage() {
   const [filter, setFilter] = useState<FilterMode>('open');
 
   const today = useMemo(() => startOfDay(new Date()), []);
-  const fromYmd = toYmd(showOverdue ? addDays(today, -30) : today);
-  const toYmdEnd = toYmd(addDays(today, 90));
+  const todayYmd = toYmd(today);
 
   const statuses: FollowUpRow['status'][] =
     filter === 'open'
@@ -33,14 +33,20 @@ export function CalendarPage() {
         ? ['done']
         : ['open', 'snoozed', 'done'];
 
-  const q = useFollowUpsInRange({
+  // Open follow-ups have no date limit: an overdue one stays until someone
+  // does it, however old, and one set far ahead still shows. Unticking "Show
+  // overdue" is the only thing that hides the past. Done follow-ups are
+  // history, so they keep a window of 30 days back and 90 ahead.
+  const q = useCalendarFollowUps({
     charityId: activeCharityId,
-    fromYmd,
-    toYmd: toYmdEnd,
     statuses,
+    openFromYmd: showOverdue ? null : todayYmd,
+    doneFromYmd: toYmd(showOverdue ? addDays(today, -30) : today),
+    doneToYmd: toYmd(addDays(today, 90)),
   });
 
-  const buckets = useMemo(() => groupByDay(q.data ?? []), [q.data]);
+  const agenda = useMemo(() => splitAgenda(q.data ?? [], todayYmd), [q.data, todayYmd]);
+  const isEmpty = agenda.overdue.length === 0 && agenda.days.length === 0;
 
   if (!activeCharityId) {
     return (
@@ -97,19 +103,46 @@ export function CalendarPage() {
         </div>
       )}
 
-      {!q.isLoading && !q.error && buckets.length === 0 && (
+      {!q.isLoading && !q.error && isEmpty && (
         <div className="card text-sm text-ink-500 dark:text-ink-400">
-          No follow-ups in this window. Open a customer from the{' '}
+          {filter === 'open'
+            ? showOverdue
+              ? 'No open follow-ups.'
+              : 'No open follow-ups from today on.'
+            : 'No follow-ups in this window.'}{' '}
+          Open a customer from the{' '}
           <Link to="/ledger" className="text-accent">Ledger</Link> to add one.
         </div>
       )}
 
       <div className="space-y-4">
-        {buckets.map((bucket) => (
+        {agenda.overdue.length > 0 && <OverdueSection items={agenda.overdue} todayYmd={todayYmd} />}
+        {agenda.days.map((bucket) => (
           <DaySection key={bucket.ymd} ymd={bucket.ymd} items={bucket.items} today={today} />
         ))}
       </div>
     </div>
+  );
+}
+
+// Every open follow-up due before today, oldest first. They are gathered here
+// instead of under their own days so that an old one cannot scroll out of
+// sight or fall outside a date window.
+function OverdueSection({ items, todayYmd }: { items: CalendarFollowUp[]; todayYmd: string }) {
+  return (
+    <section className="card !p-0 overflow-hidden">
+      <header className="flex items-baseline justify-between px-4 py-2 border-b border-ink-100 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 text-red-600">
+        <h2 className="font-semibold text-sm">Overdue</h2>
+        <span className="text-xs text-ink-500 dark:text-ink-400">
+          {items.length} item{items.length === 1 ? '' : 's'}, oldest first
+        </span>
+      </header>
+      <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+        {items.map((item) => (
+          <FollowUpRowItem key={item.id} item={item} late={daysLate(item.due_date, todayYmd)} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -124,7 +157,6 @@ function DaySection({
 }) {
   const date = parseYmd(ymd);
   const dayLabel = formatDayLabel(date, today);
-  const isPast = date.getTime() < today.getTime();
   const isToday = ymd === toYmd(today);
 
   return (
@@ -132,7 +164,7 @@ function DaySection({
       <header
         className={[
           'flex items-baseline justify-between px-4 py-2 border-b border-ink-100 dark:border-ink-800 bg-ink-50 dark:bg-ink-950',
-          isToday ? 'text-accent' : isPast ? 'text-red-600' : 'text-ink-800 dark:text-ink-100',
+          isToday ? 'text-accent' : 'text-ink-800 dark:text-ink-100',
         ].join(' ')}
       >
         <h2 className="font-semibold text-sm">{dayLabel}</h2>
@@ -149,7 +181,8 @@ function DaySection({
   );
 }
 
-function FollowUpRowItem({ item }: { item: CalendarFollowUp }) {
+// `late` is set for a row in the Overdue section: the days since it was due.
+function FollowUpRowItem({ item, late }: { item: CalendarFollowUp; late?: number }) {
   const update = useUpdateFollowUp();
   const name = displayName(item.customer);
   const isDone = item.status === 'done';
@@ -168,6 +201,14 @@ function FollowUpRowItem({ item }: { item: CalendarFollowUp }) {
           {item.status === 'snoozed' && ' - snoozed'}
           {isDone && ' - done'}
         </div>
+        {late !== undefined && (
+          <div className="text-xs truncate">
+            <span className="text-ink-500 dark:text-ink-400">
+              Due {formatDueDate(parseYmd(item.due_date))} ·{' '}
+            </span>
+            <span className="text-red-600 font-medium">{lateLabel(late)}</span>
+          </div>
+        )}
       </div>
       {!isDone && (
         <div className="flex gap-1 shrink-0">
@@ -178,7 +219,11 @@ function FollowUpRowItem({ item }: { item: CalendarFollowUp }) {
               update.mutate({
                 id: item.id,
                 status: 'snoozed',
-                due_date: toYmd(addDays(parseYmd(item.due_date), 7)),
+                // An overdue follow-up moves to a week from today. A week
+                // from its old date could still be in the past.
+                due_date: toYmd(
+                  addDays(late !== undefined ? startOfDay(new Date()) : parseYmd(item.due_date), 7),
+                ),
               })
             }
             disabled={update.isPending}
@@ -207,20 +252,6 @@ function FollowUpRowItem({ item }: { item: CalendarFollowUp }) {
       )}
     </li>
   );
-}
-
-type DayBucket = { ymd: string; items: CalendarFollowUp[] };
-
-function groupByDay(rows: CalendarFollowUp[]): DayBucket[] {
-  const map = new Map<string, CalendarFollowUp[]>();
-  for (const r of rows) {
-    const list = map.get(r.due_date) ?? [];
-    list.push(r);
-    map.set(r.due_date, list);
-  }
-  return [...map.entries()]
-    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([ymd, items]) => ({ ymd, items }));
 }
 
 function startOfDay(d: Date): Date {
@@ -256,6 +287,16 @@ function formatDayLabel(date: Date, today: Date): string {
   const sameYear = date.getFullYear() === today.getFullYear();
   return date.toLocaleDateString(undefined, {
     weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: sameYear ? undefined : 'numeric',
+  });
+}
+
+// A due date for the Overdue section, where rows from many days sit together.
+function formatDueDate(date: Date): string {
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
     year: sameYear ? undefined : 'numeric',
