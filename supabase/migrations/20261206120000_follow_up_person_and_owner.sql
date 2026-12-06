@@ -166,3 +166,23 @@ where f.assigned_to is null
     where m.charity_id = f.charity_id
       and m.user_id = f.created_by
   );
+
+-- Every follow-up still open and still belonging to nobody goes to the
+-- charity's admin, so no calendar starts with work nobody owns (the owner's
+-- answer, 2026-12-06). The app never sent created_by before this migration,
+-- so this is nearly all of them. With more than one admin it is the one who
+-- joined first. A charity with no active admin keeps its follow-ups unowned.
+-- A finished follow-up is left as it is.
+update public.follow_ups f
+set assigned_to = a.user_id
+from (
+  select distinct on (m.charity_id) m.charity_id, m.user_id
+  from public.charity_members m
+  where m.role = 'admin'
+    and m.accepted_at is not null
+    and m.deactivated_at is null
+  order by m.charity_id, m.accepted_at asc, m.user_id
+) a
+where a.charity_id = f.charity_id
+  and f.assigned_to is null
+  and f.status <> 'done';
