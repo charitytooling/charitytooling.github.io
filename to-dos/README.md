@@ -50,5 +50,8 @@ blocker: What it waits on, or "none".
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
 | 2 | [Research backfill](research-backfill.md) | open | L |
 | 4 | [Relationships and my calendar](relationships-and-my-calendar/README.md) | gated | L |
+| 5 | [Onboard the first rep](first-rep-onboarding.md) | gated | M |
 
-Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #5.
+Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #6.
+
+**Picking up cold?** Start at card #5's "Pick up here". It says where the last session stopped and the order to take the open cards in.
