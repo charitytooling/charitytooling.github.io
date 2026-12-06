@@ -17,7 +17,8 @@
 //   website_phone  only when the record has none
 //   contact        up to two people not already on the record; web search
 //                  first, then the sponsor's site, then the Form 990 officer
-//   fit            only with --with-fit (off until the team states its rule)
+//   fit            only with --with-fit, and only when no rep has judged the
+//                  sponsor yet (customers.fit is empty)
 //
 // Safe to run twice: a (customer, field, value) that was already proposed,
 // including one a rep rejected, is skipped by the table's unique key.
@@ -222,6 +223,9 @@ function people(ein) {
   });
 }
 
+// Fit suggestions held back because a rep has already judged the sponsor.
+let fitAlreadyJudged = 0;
+
 // `c` is a customer row, or a stand-in with every field empty.
 function findingsFor(c) {
   const ein = digits(c.ein);
@@ -276,8 +280,14 @@ function findingsFor(c) {
   }
 
   const fit = tier2.get(ein)?.result?.fit;
-  // Only a suggestion whose quoted evidence our own check found on the page.
+  // Only a suggestion whose quoted evidence our own check found on the page,
+  // and only for a sponsor nobody has judged: a rep's own verdict stands, the
+  // way a website the record already has is not proposed again.
   if (flags.withFit && fit && tier2.get(ein).checks?.quote_found) {
+    if (strOrNull(c.fit)) {
+      fitAlreadyJudged += 1;
+      return out;
+    }
     add('fit', {
       suggestion: ['keep', 'archive'].includes(fit.suggestion) ? fit.suggestion : 'unsure',
       scope: strOrNull(fit.geographic_scope),
@@ -301,6 +311,7 @@ function report(findings, customers) {
   const withAny = new Set(findings.map((f) => f.customer_id)).size;
   console.log(`Findings: ${findings.length} for ${withAny} of ${customers} records`);
   for (const [k, v] of Object.entries(byField).sort()) console.log(`  ${k}: ${v}`);
+  if (fitAlreadyJudged) console.log(`  fit held back, a rep has already judged the sponsor: ${fitAlreadyJudged}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -328,7 +339,7 @@ const customers = [];
 for (let from = 0; ; from += 1000) {
   const { data, error } = await supabase
     .from('customers')
-    .select('id, ein, website, filing_phone, website_phone, customer_contacts(first_name, last_name)')
+    .select('id, ein, website, filing_phone, website_phone, fit, customer_contacts(first_name, last_name)')
     .eq('charity_id', flags.charity)
     .is('archived_at', null)
     .not('ein', 'is', null)
