@@ -2,7 +2,7 @@
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
 group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site has not been looked at with a member signed in · the seven answers were not confirmed one by one
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed on branch `claude/not-a-member-follow-ups`, not merged · the seven answers were not confirmed one by one
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
@@ -10,9 +10,9 @@ summary: >
   sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
   hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
   makes the Calendar open on the rep's own, and asks "when next?" after every note.
-next: A member signs in and the live check under "How to verify" is run. The tutorial's last card is reworded to "your follow-ups". Then this card is retired.
+next: The owner says whether to merge two small pull requests: the fix for someone who is not a member, and the tutorial's last card saying "your follow-ups" (branch `claude/tutorial-your-follow-ups`). Then a member runs the steps under "How to verify" that change a record, and this card is retired.
 size: L as a train of five (S · M · M · M · S)
-blocker: A signed-in member for the live check.
+blocker: The owner's word on the two pull requests, and a member willing to make and move a real follow-up.
 ---
 
 # Relationships and my calendar (#4)
@@ -176,7 +176,16 @@ After the merge, on 2026-12-06: the three deploys succeeded and the live site se
 
 The migration was applied on 2026-12-06 through the SQL editor, with the owner signed in. Before it ran, the text in the editor was compared with the file on `main` by checksum. Read back afterwards: the four columns, the two triggers and the three indexes exist, no open follow-up belongs to nobody, and each open one belongs to an active admin of its charity. Asked signed out, the live API knows the new columns and can join a follow-up to its person, which is the read the reminder makes. `cron-digest` was deployed the same day with the Supabase CLI.
 
-Not checked: the light theme, a real phone, any screen on the live site with a member signed in, and a push arriving at 8am.
+Looked at on the live site on 2026-12-06, signed in, pressing nothing that changes a record:
+
+- The Calendar shows Mine and Everyone. Under Everyone the one open follow-up is listed under Overdue as "174 days late", with "no person yet", its owner's name, Call, Email, Later and Done, and the month above it.
+- Later opens with Tomorrow, 1 week, 1 month, Pick a date, and Whose listing the charity's members.
+- That sponsor's Contact page shows the follow-up with its owner, Later and Done, and the note form.
+- The Ledger's filters have "Contacted, no next date", and choosing it narrows the list.
+
+**Found by that look.** The account signed in could open the charity without being a member of it. For that account Mine was empty, and Whose offered "Me", which the database refuses because an owner must be a member. The fix is on branch `claude/not-a-member-follow-ups`: such a person sees everyone's with no Mine to choose, the badge counts the charity's, Whose offers members only, and the forms say the follow-up belongs to nobody unless a member is picked. Checked against the stand-in as a member and as a non-member. Not merged.
+
+Not checked: the light theme, a real phone, anything on the live site that changes a record (making, moving, handing over and finishing a follow-up, a note with a person, the question after it, a person's title), and a push arriving at 8am.
 
 ## How to verify
 
