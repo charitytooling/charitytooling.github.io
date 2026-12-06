@@ -168,7 +168,7 @@ Where the build differs from the design above, each easy to change:
 - **Any member can take or hand over any follow-up.** The database checks only that the owner is a member of the same charity and that the person is on the same sponsor.
 - **A teammate is named by first name**, or by the start of their email when the profile has no name. A follow-up whose owner has left reads "A former teammate".
 - **The tutorial's last card is not reworded yet.** "Your follow-ups" is only true once the migration is applied.
-- **The fill-in will find almost nothing to copy.** The app never sent `created_by`, so existing follow-ups have none, and they stay unassigned after the migration. Each rep takes theirs under Everyone, Later, Whose. From the migration on, the database stamps `created_by` itself.
+- **Existing open follow-ups go to the charity's admin.** The app never sent `created_by`, so the fill-in from it finds almost nothing. The owner chose on 2026-12-06 to have the migration give every open follow-up that still belongs to nobody to the admin, the one who joined first where there are several. A rep takes theirs from the admin under Everyone, Later, Whose. From the migration on, the database stamps `created_by` itself.
 
 Checked on 2026-12-06: `npm run build`, and every screen at phone width in the dark theme against the stand-in, once with the new columns and once without. With them: Mine, Everyone, the notice, the month dots, Later, a hand-over, a new follow-up from a person's row, a note with a person, the question after it setting the next date and finishing the old one, the title field, Call and Email from a Calendar row. Without them: none of the new parts show, and moving a follow-up, adding one, saving a note and answering the question all still save.
 
@@ -198,4 +198,4 @@ Gotchas already known:
 
 - A browser that had the site open before can serve the old build on its first load. Reload once before judging.
 - The app's own windows use the browser's yes-or-no question for deletes. A browser that cannot answer yes cannot test those.
-- `created_by` on an old follow-up is empty, because the app never sent it. Expect existing follow-ups to be unassigned after the fill-in, the one that is 174 days late included.
+- `created_by` on an old follow-up is empty, because the app never sent it. Expect existing open follow-ups to belong to the admin after the migration, the one that is 174 days late included.
