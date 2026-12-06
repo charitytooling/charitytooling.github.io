@@ -142,6 +142,15 @@ export function ownerLabel(
   return t ? teammateLabel(t) : 'A former teammate';
 }
 
+// Whether the signed-in person can own a follow-up in this charity. Someone
+// who can open a charity without being a member of it (a super admin) cannot:
+// the database refuses them as an owner. So they get no Mine and no "Me".
+// An empty list means the members have not loaded, and says nothing.
+export function canOwn(myId: string | null, teammates: Teammate[]): boolean {
+  if (!myId) return false;
+  return teammates.length === 0 || teammates.some((t) => t.user_id === myId);
+}
+
 // ---------------------------------------------------------------------------
 // Mine and Everyone
 // ---------------------------------------------------------------------------

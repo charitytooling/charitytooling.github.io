@@ -6,6 +6,7 @@ import { useActiveCharity } from '@/state/activeCharity';
 import { displayName, primaryContact } from '@/state/customers';
 import { daysLate, lateLabel, monthCells, shiftMonth, splitAgenda } from '@/lib/followUpAgenda';
 import {
+  canOwn,
   ownerLabel,
   parseYmd,
   personName,
@@ -89,7 +90,10 @@ export function CalendarPage() {
   // database: Everyone always shows everything.
   const all = q.data ?? [];
   const owned = useMemo(() => splitByOwner(all, myId), [all, myId]);
-  const showingMine = withPeople && scope === 'mine';
+  // Someone who is not a member of this charity has no Mine: they see
+  // Everyone, with no choice to make.
+  const hasMine = withPeople && canOwn(myId, teammates);
+  const showingMine = hasMine && scope === 'mine';
   const rows = showingMine ? owned.mine : all;
 
   const agenda = useMemo(() => splitAgenda(rows, todayYmd), [rows, todayYmd]);
@@ -113,7 +117,7 @@ export function CalendarPage() {
             {rows.length} follow-up{rows.length === 1 ? '' : 's'}
           </span>
         </div>
-        {withPeople && (
+        {hasMine && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Whose follow-ups">
             <Chip active={scope === 'mine'} onClick={() => setScope('mine')}>
               Mine

@@ -35,6 +35,7 @@ import { FaqModal } from './contact/FaqModal';
 import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
 import { scrollAppToTop } from '@/lib/scrollToTop';
 import {
+  canOwn,
   dueLabel,
   lastSpoke,
   nextFollowUpFor,
@@ -373,6 +374,7 @@ export function ContactPage() {
             primaryId={primary?.id ?? null}
             followUps={followUpList}
             withPeople={withPeople}
+            ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
           />
         </section>
       )}
