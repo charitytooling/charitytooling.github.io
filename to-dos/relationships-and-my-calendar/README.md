@@ -149,7 +149,7 @@ Smallest shippable first. Step 1 is merged. Steps 2 to 4 are built as one pull r
 2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration. **Built 2026-12-06, not merged.** The migration is `supabase/migrations/20261206120000_follow_up_person_and_owner.sql`, not applied.
 3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine. **Built 2026-12-06, not merged.**
 4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date". **Built 2026-12-06, not merged.**
-5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge.
+5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge. **Built 2026-12-06 on branch `claude/morning-reminder-per-rep`, not merged and not deployed.** The wording is in `supabase/functions/_shared/followup_digest.ts`. A rep's push reads "2 follow-ups due today, 1 overdue" and then "First: a person at a sponsor." A follow-up that belongs to nobody is mentioned to every rep who asked for the reminder, since nobody else is told. A member who has been deactivated gets none. On a database without the migration the function sends what it sent before, one count for the whole charity, and writes a line in its log saying so.
 
 Parked, each its own card if asked for: an owner on the sponsor (question 3), a phone calendar feed (question 7), a time of day (question 6).
 
@@ -190,7 +190,7 @@ For steps 2 to 4, on the live site with one sponsor that has two people:
 - Delete a person who has a follow-up. The follow-up stays, with no person.
 - The completeness percentage does not move through any of it.
 
-For step 5: a rep with two follow-ups due today and a teammate with none. At 8am the rep gets one push with their count and the teammate gets none.
+For step 5: a rep with two follow-ups due today and a teammate with none. At 8am the rep gets one push with their count and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Not checked: a deployed run, and a push arriving on a phone.
 
 Gotchas already known:
 
