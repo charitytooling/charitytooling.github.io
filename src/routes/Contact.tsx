@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   displayName,
   hasAnyInfo,
@@ -11,7 +11,7 @@ import {
   type CustomerContactRow,
   type CustomerRow,
 } from '@/state/customers';
-import { useCreateNote, useFollowUps, useNotes } from '@/state/notes';
+import { useCreateNote, useFollowUps, useNotes, type FollowUpRow, type NoteRow } from '@/state/notes';
 import {
   useDeleteContact,
   useSetPrimaryContact,
@@ -21,6 +21,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
+import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { NoteForm } from './contact/NoteForm';
 import { NoteList } from './contact/NoteList';
 import { FollowUpList } from './contact/FollowUpList';
@@ -33,6 +34,16 @@ import { CallScriptModal } from './contact/CallScriptModal';
 import { FaqModal } from './contact/FaqModal';
 import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
 import { scrollAppToTop } from '@/lib/scrollToTop';
+import {
+  dueLabel,
+  lastSpoke,
+  nextFollowUpFor,
+  ownerLabel,
+  shortDate,
+  teammateLabel,
+  toYmd,
+  type Teammate,
+} from '@/lib/relationships';
 
 export function ContactPage() {
   const { id } = useParams<{ id?: string }>();
@@ -50,8 +61,17 @@ export function ContactPage() {
   const navigate = useNavigate();
   const setSticky = useSetStickyCustomer();
   const [composerOpen, setComposerOpen] = useState(false);
+  // Who the composer starts on when it was opened from a Calendar row
+  // (/contact/<id>?compose=<person id>); null means the primary person.
+  const [composeTo, setComposeTo] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [donationOpen, setDonationOpen] = useState(false);
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
+  // Who a new follow-up starts on: a person's id, or null for nobody yet.
+  const [newFollowUpWith, setNewFollowUpWith] = useState<string | null>(null);
+  // Card #4: a follow-up's person and owner, once the database can hold them.
+  const withPeople = useRelationshipColumns();
+  const teammates = useTeammates(customer.data?.charity_id ?? null);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [archiveNoteOpen, setArchiveNoteOpen] = useState(false);
@@ -78,6 +98,19 @@ export function ContactPage() {
   useEffect(() => {
     if (loadedId) scrollAppToTop();
   }, [loadedId]);
+
+  // Email on a Calendar row lands here with ?compose=<person id>. Open the
+  // composer on that person once, then drop the parameter so a reload or the
+  // back button does not open it again.
+  const composeParam = searchParams.get('compose');
+  useEffect(() => {
+    if (!loadedId || !composeParam) return;
+    setComposeTo(composeParam);
+    setComposerOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('compose');
+    setSearchParams(next, { replace: true });
+  }, [loadedId, composeParam, searchParams, setSearchParams]);
 
   // If the customer in the URL no longer exists (e.g. sticky points at a
   // deleted row), drop the sticky so the next landing falls back to the queue
@@ -255,6 +288,7 @@ export function ContactPage() {
                   customer_id: c.id,
                   kind: 'call',
                   body: 'Initiated call',
+                  ...(withPeople && primary ? { contact_id: primary.id } : {}),
                 });
               }}
             >
@@ -263,7 +297,10 @@ export function ContactPage() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => setComposerOpen(true)}
+              onClick={() => {
+                setComposeTo(null);
+                setComposerOpen(true);
+              }}
               disabled={!primaryEmail}
             >
               Email
@@ -273,15 +310,36 @@ export function ContactPage() {
             </button>
           </div>
 
-          <PeopleSection customer={c} contacts={allContacts} />
+          <PeopleSection
+            customer={c}
+            contacts={allContacts}
+            notes={notes.data ?? []}
+            followUps={followUpList}
+            myId={user?.id ?? null}
+            teammates={teammates.data ?? []}
+            withPeople={withPeople}
+            onFollowUp={(personId) => {
+              setNewFollowUpWith(personId);
+              setNewFollowUpOpen(true);
+            }}
+          />
 
           {showFollowUpsCard && (
             <FollowUpList
               customerId={c.id}
               charityId={c.charity_id}
               followUps={followUpList}
+              people={allContacts}
+              myId={user?.id ?? null}
+              teammates={teammates.data ?? []}
+              withPeople={withPeople}
               showNew={newFollowUpOpen}
-              onShowNewChange={setNewFollowUpOpen}
+              newContactId={newFollowUpWith}
+              onShowNewChange={(next) => {
+                // The card's own "+ Add" starts on the primary person.
+                if (next) setNewFollowUpWith(primary?.id ?? null);
+                setNewFollowUpOpen(next);
+              }}
             />
           )}
         </>
@@ -296,14 +354,26 @@ export function ContactPage() {
             {!showFollowUpsCard && (
               <button
                 type="button"
-                onClick={() => setNewFollowUpOpen(true)}
+                onClick={() => {
+                  setNewFollowUpWith(primary?.id ?? null);
+                  setNewFollowUpOpen(true);
+                }}
                 className="text-accent text-sm"
               >
                 + Follow-up
               </button>
             )}
           </div>
-          <NoteForm customerId={c.id} charityId={c.charity_id} />
+          <NoteForm
+            // A different sponsor starts the form again, on its own people.
+            key={c.id}
+            customerId={c.id}
+            charityId={c.charity_id}
+            people={allContacts}
+            primaryId={primary?.id ?? null}
+            followUps={followUpList}
+            withPeople={withPeople}
+          />
         </section>
       )}
 
@@ -333,15 +403,17 @@ export function ContactPage() {
             userId={user?.id ?? null}
             isAdmin={isCharityAdmin}
             customerId={c.id}
+            people={allContacts}
           />
         )}
       </section>
 
       <ContactNav currentId={c.id} charityId={c.charity_id} />
 
-      {composerOpen && primaryEmail && !isArchived && (
+      {composerOpen && (primaryEmail || composeTo) && !isArchived && (
         <EmailComposer
           customer={c}
+          initialContactId={composeTo}
           onClose={() => setComposerOpen(false)}
         />
       )}
@@ -429,9 +501,22 @@ function ensureProtocol(url: string): string {
 function PeopleSection({
   customer,
   contacts,
+  notes,
+  followUps,
+  myId,
+  teammates,
+  withPeople,
+  onFollowUp,
 }: {
   customer: CustomerRow;
   contacts: CustomerContactRow[];
+  notes: NoteRow[];
+  followUps: FollowUpRow[];
+  myId: string | null;
+  teammates: Teammate[];
+  // True once the database can tie a note and a follow-up to a person.
+  withPeople: boolean;
+  onFollowUp: (personId: string) => void;
 }) {
   return (
     <section className="card space-y-3">
@@ -452,7 +537,16 @@ function PeopleSection({
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800 -mx-4 px-4">
           {contacts.map((p) => (
-            <PersonRow key={p.id} person={p} />
+            <PersonRow
+              key={p.id}
+              person={p}
+              notes={notes}
+              followUps={followUps}
+              myId={myId}
+              teammates={teammates}
+              withPeople={withPeople}
+              onFollowUp={onFollowUp}
+            />
           ))}
         </ul>
       )}
@@ -460,10 +554,30 @@ function PeopleSection({
   );
 }
 
-function PersonRow({ person }: { person: CustomerContactRow }) {
+function PersonRow({
+  person,
+  notes,
+  followUps,
+  myId,
+  teammates,
+  withPeople,
+  onFollowUp,
+}: {
+  person: CustomerContactRow;
+  notes: NoteRow[];
+  followUps: FollowUpRow[];
+  myId: string | null;
+  teammates: Teammate[];
+  withPeople: boolean;
+  onFollowUp: (personId: string) => void;
+}) {
   const setPrimary = useSetPrimaryContact();
   const del = useDeleteContact();
   const name = `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim() || '(unnamed)';
+  const todayYmd = toYmd(new Date());
+  const spoke = withPeople ? lastSpoke(notes, person.id) : null;
+  const next = withPeople ? nextFollowUpFor(followUps, person.id) : null;
+  const nextDue = next ? dueLabel(next.due_date, todayYmd) : null;
 
   async function onMakePrimary() {
     try {
@@ -493,6 +607,7 @@ function PersonRow({ person }: { person: CustomerContactRow }) {
             </span>
           )}
         </div>
+        {person.title && <div className="text-sm text-ink-700 dark:text-ink-200 truncate">{person.title}</div>}
         <div className="text-sm text-ink-500 dark:text-ink-400 truncate">
           {person.email && (
             <a href={`mailto:${person.email}`} className="hover:text-accent">
@@ -508,6 +623,40 @@ function PersonRow({ person }: { person: CustomerContactRow }) {
         </div>
         {person.note && (
           <p className="text-xs text-ink-500 dark:text-ink-400 mt-1 whitespace-pre-wrap">{person.note}</p>
+        )}
+        {withPeople && (
+          <>
+            <div className="text-xs text-ink-500 dark:text-ink-400 mt-1">
+              {spoke
+                ? `Last spoke ${shortDate(toYmd(new Date(spoke.created_at)), todayYmd)}, ${spoke.kind}, ${authorLabel(spoke, myId, teammates)}`
+                : 'Never spoken to'}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              {next && nextDue ? (
+                <span
+                  className={[
+                    'rounded-full px-2 py-0.5 font-medium',
+                    nextDue.late
+                      ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
+                      : 'bg-accent/10 text-accent',
+                  ].join(' ')}
+                >
+                  Next: {nextDue.text} · {ownerLabel(next.assigned_to ?? null, myId, teammates)}
+                </span>
+              ) : (
+                <>
+                  <span className="text-ink-500 dark:text-ink-400">No follow-up set</span>
+                  <button
+                    type="button"
+                    className="rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-2 py-0.5 font-medium text-accent"
+                    onClick={() => onFollowUp(person.id)}
+                  >
+                    + Follow-up
+                  </button>
+                </>
+              )}
+            </div>
+          </>
         )}
       </div>
       <div className="flex flex-col gap-1 shrink-0 text-xs">
@@ -532,6 +681,16 @@ function PersonRow({ person }: { person: CustomerContactRow }) {
       </div>
     </li>
   );
+}
+
+// Who wrote a note, for "Last spoke ... , Morgan": "you", a teammate's name,
+// or the part of the author's email before the @.
+function authorLabel(note: NoteRow, myId: string | null, teammates: Teammate[]): string {
+  if (note.created_by && note.created_by === myId) return 'you';
+  const t = teammates.find((x) => x.user_id === note.created_by);
+  if (t) return teammateLabel(t);
+  if (note.author?.email) return note.author.email.split('@')[0];
+  return 'a teammate';
 }
 
 function relativeDays(iso: string): string {

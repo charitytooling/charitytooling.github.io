@@ -55,3 +55,34 @@ function ymdToLocalMs(ymd: string): number {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, (m ?? 1) - 1, d ?? 1).getTime();
 }
+
+// The small month on the Calendar: whole weeks, Sunday first, covering the
+// month `cursorYmd` falls in. Days of the months either side fill the first
+// and last week and are marked so they can be drawn faint.
+export type MonthCell = { ymd: string; day: number; inMonth: boolean };
+
+export function monthCells(cursorYmd: string): MonthCell[] {
+  const [y, m] = cursorYmd.split('-').map(Number);
+  const first = new Date(y, (m ?? 1) - 1, 1);
+  const start = new Date(first);
+  start.setDate(1 - first.getDay());
+  const last = new Date(y, m ?? 1, 0);
+  const end = new Date(last);
+  end.setDate(last.getDate() + (6 - last.getDay()));
+  const cells: MonthCell[] = [];
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    cells.push({
+      ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+      day: d.getDate(),
+      inMonth: d.getMonth() === first.getMonth(),
+    });
+  }
+  return cells;
+}
+
+// The first day of the month `months` on from the one `cursorYmd` is in.
+export function shiftMonth(cursorYmd: string, months: number): string {
+  const [y, m] = cursorYmd.split('-').map(Number);
+  const d = new Date(y, (m ?? 1) - 1 + months, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}

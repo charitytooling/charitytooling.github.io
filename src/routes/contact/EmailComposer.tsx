@@ -7,7 +7,18 @@ import { renderTemplate, useTemplates } from '@/state/templates';
 import type { CustomerRow } from '@/state/customers';
 import { displayName, primaryContact, sortedContacts } from '@/state/customers';
 
-export function EmailComposer({ customer, onClose }: { customer: CustomerRow; onClose: () => void }) {
+export function EmailComposer({
+  customer,
+  initialContactId,
+  onClose,
+}: {
+  customer: CustomerRow;
+  // The person to start on, when the composer was opened for someone other
+  // than the primary person (Email on a Calendar row). Ignored when that
+  // person has no email address.
+  initialContactId?: string | null;
+  onClose: () => void;
+}) {
   const templates = useTemplates(customer.charity_id);
   const usable = (templates.data ?? []).filter((t) => t.kind !== 'donation_receipt');
   const [templateId, setTemplateId] = useState<string | null>(null);
@@ -25,6 +36,7 @@ export function EmailComposer({ customer, onClose }: { customer: CustomerRow; on
   );
   const primary = primaryContact(customer);
   const [contactId, setContactId] = useState<string>(() => {
+    if (initialContactId && emailContacts.some((c) => c.id === initialContactId)) return initialContactId;
     if (primary?.email) return primary.id;
     return emailContacts[0]?.id ?? '';
   });

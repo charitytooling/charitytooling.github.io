@@ -37,7 +37,8 @@ type LedgerFilters = {
   tags: string[];
   states: string[];
   fit: FitFilter[];
-  contact: 'all' | 'never' | 'contacted';
+  // 'quiet': contacted, with no open follow-up. A relationship going quiet.
+  contact: 'all' | 'never' | 'contacted' | 'quiet';
   openFollowUp: boolean;
 };
 
@@ -118,6 +119,8 @@ export function LedgerPage() {
     }
     if (filters.contact === 'never') list = list.filter((c) => c.last_contacted_at == null);
     else if (filters.contact === 'contacted') list = list.filter((c) => c.last_contacted_at != null);
+    else if (filters.contact === 'quiet')
+      list = list.filter((c) => c.last_contacted_at != null && !(followUpDue?.has(c.id) ?? false));
     if (filters.openFollowUp) list = list.filter((c) => followUpDue?.has(c.id) ?? false);
 
     const q = search.trim().toLowerCase();
@@ -125,7 +128,7 @@ export function LedgerPage() {
       list = list.filter((c) => {
         const contactParts: (string | null | undefined)[] = [];
         for (const cc of c.customer_contacts ?? []) {
-          contactParts.push(cc.first_name, cc.last_name, cc.email, cc.phone, cc.note);
+          contactParts.push(cc.first_name, cc.last_name, cc.title, cc.email, cc.phone, cc.note);
         }
         const haystack = [c.display_name, c.website, c.fit_note, ...(c.tags ?? []), ...contactParts]
           .filter(Boolean)
@@ -241,6 +244,7 @@ export function LedgerPage() {
                   { label: 'All', value: 'all' },
                   { label: 'Never contacted', value: 'never' },
                   { label: 'Contacted', value: 'contacted' },
+                  { label: 'Contacted, no next date', value: 'quiet' },
                 ]}
                 value={filters.contact}
                 onChange={(v) => setFilters((f) => ({ ...f, contact: v as LedgerFilters['contact'] }))}

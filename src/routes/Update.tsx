@@ -633,7 +633,7 @@ export function ContactsSection({ customer }: { customer: CustomerRow }) {
   );
 }
 
-type ContactField = 'first_name' | 'last_name' | 'email' | 'phone' | 'note';
+type ContactField = 'first_name' | 'last_name' | 'title' | 'email' | 'phone' | 'note';
 
 function ContactEditor({ contact }: { contact: CustomerContactRow }) {
   const update = useUpdateContact();
@@ -739,6 +739,21 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
           />
         </div>
       </div>
+
+      {/* The person's job at the sponsor: who to ask for. Hidden until the
+          record can hold it (follow_up_person_and_owner migration). It is no
+          part of the completeness score. */}
+      {'title' in contact && (
+        <div>
+          <label className="label">Title</label>
+          <input
+            className="field"
+            value={val('title')}
+            onChange={(e) => setField('title', e.target.value || null)}
+            placeholder="e.g. Donor Services Manager"
+          />
+        </div>
+      )}
 
       <div>
         <label className="label" htmlFor={contact.is_primary ? 'field-email' : undefined}>Email</label>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { personName } from '@/lib/relationships';
 import { useDeleteNote, useUpdateNote, type NoteRow } from '@/state/notes';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -9,12 +10,15 @@ export function NoteList({
   userId,
   isAdmin,
   customerId,
+  people,
 }: {
   notes: NoteRow[];
   loading: boolean;
   userId: string | null;
   isAdmin: boolean;
   customerId: string;
+  // The people on this sponsor, to say who a call, email or meeting was with.
+  people: { id: string; first_name: string | null; last_name: string | null; email: string | null }[];
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -42,6 +46,7 @@ export function NoteList({
         const canEdit = isAuthor && withinWindow;
         const canDelete = canEdit || isAdmin;
         const isEditing = editingId === n.id;
+        const withPerson = n.contact_id ? people.find((p) => p.id === n.contact_id) : null;
 
         return (
           <li key={n.id} className="py-3">
@@ -78,7 +83,12 @@ export function NoteList({
                 onDone={() => setEditingId(null)}
               />
             ) : (
-              <p className="text-sm whitespace-pre-wrap">{n.body}</p>
+              <>
+                {withPerson && (
+                  <p className="text-xs text-ink-500 dark:text-ink-400">With {personName(withPerson)}</p>
+                )}
+                <p className="text-sm whitespace-pre-wrap">{n.body}</p>
+              </>
             )}
           </li>
         );

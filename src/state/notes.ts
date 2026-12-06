@@ -188,12 +188,12 @@ export function useFollowUps(customerId: string | undefined) {
   });
 }
 
+// A follow-up with its sponsor and the sponsor's people. The person a
+// follow-up is with is looked up among those people by contact_id, so the
+// query needs no embed the database might not have yet.
 export type CalendarFollowUp = FollowUpRow & {
-  customer: Pick<Database['public']['Tables']['customers']['Row'], 'id' | 'display_name'> & {
-    customer_contacts: Pick<
-      Database['public']['Tables']['customer_contacts']['Row'],
-      'first_name' | 'last_name' | 'email' | 'is_primary' | 'sort_order' | 'created_at'
-    >[];
+  customer: Database['public']['Tables']['customers']['Row'] & {
+    customer_contacts: Database['public']['Tables']['customer_contacts']['Row'][];
   };
 };
 
@@ -228,7 +228,7 @@ export function useCalendarFollowUps(args: {
       let q = supabase
         .from('follow_ups')
         .select(
-          '*, customer:customers!inner(id, display_name, customer_contacts(first_name, last_name, email, is_primary, sort_order, created_at))',
+          '*, customer:customers!inner(*, customer_contacts(*))',
         )
         .eq('charity_id', args.charityId!);
 
@@ -301,17 +301,25 @@ export function useOpenFollowUpsByCustomer(charityId: string | null) {
   });
 }
 
-export function useNextFollowUpDays(charityId: string | null) {
+// The top bar's badge: days until the next open follow-up.
+//
+// With `mineFor` set (the signed-in rep, once follow-ups have owners) it is
+// the rep's own next one, or one that belongs to nobody: an unassigned
+// follow-up is everyone's to notice until someone takes it. Without it, the
+// charity's next one, as before.
+export function useNextFollowUpDays(charityId: string | null, mineFor: string | null = null) {
   return useQuery({
-    queryKey: ['next_follow_up', charityId],
+    queryKey: ['next_follow_up', charityId, mineFor],
     enabled: !!charityId,
     queryFn: async (): Promise<{ dueYmd: string; daysUntil: number } | null> => {
       const todayYmd = toLocalYmd(new Date());
-      const { data, error } = await supabase
+      let q = supabase
         .from('follow_ups')
         .select('id, due_date')
         .eq('charity_id', charityId!)
-        .in('status', ['open', 'snoozed'])
+        .in('status', ['open', 'snoozed']);
+      if (mineFor) q = q.or(`assigned_to.eq.${mineFor},assigned_to.is.null`);
+      const { data, error } = await q
         .order('due_date', { ascending: true })
         .limit(1)
         .maybeSingle();
