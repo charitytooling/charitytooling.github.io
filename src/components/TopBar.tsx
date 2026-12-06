@@ -1,6 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useNextFollowUpDays } from '@/state/notes';
+import { useRelationshipColumns } from '@/state/relationships';
+import { useAuth } from '@/auth/AuthProvider';
 import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
 import { useIsAnyCharityAdmin } from '@/state/profile';
@@ -8,7 +10,10 @@ import { useTutorialCard } from '@/state/tutorial';
 
 export function TopBar() {
   const { activeCharityId } = useActiveCharity();
-  const { data: next } = useNextFollowUpDays(activeCharityId);
+  const { user } = useAuth();
+  // Once follow-ups have owners the badge is about the rep's own.
+  const mine = useRelationshipColumns();
+  const { data: next } = useNextFollowUpDays(activeCharityId, mine ? user?.id ?? null : null);
   // The tutorial's last card names the Calendar and Settings: both are lit
   // while it is up, the way the tab bar lights a card's tab.
   const pointedAt = useTutorialCard(useIsAnyCharityAdmin())?.id === 'finish';
@@ -41,7 +46,9 @@ export function TopBar() {
               ['relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive || pointedAt ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
             }
             aria-label={
-              next ? `Calendar - next follow-up ${badgeLabel(next.daysUntil)}` : 'Calendar'
+              next
+                ? `Calendar - ${mine ? 'your next' : 'next'} follow-up ${badgeLabel(next.daysUntil)}`
+                : 'Calendar'
             }
           >
             {lit}

@@ -198,6 +198,9 @@ export interface Database {
           email: string | null;
           phone: string | null;
           note: string | null;
+          // The person's job at the sponsor. Arrives with the
+          // follow_up_person_and_owner migration; see src/lib/relationships.ts.
+          title: string | null;
           is_primary: boolean;
           sort_order: number;
           created_by: string | null;
@@ -254,6 +257,8 @@ export interface Database {
           charity_id: string;
           kind: 'call' | 'email' | 'meeting' | 'research' | 'other';
           body: string;
+          // The person the call, email or meeting was with (same migration).
+          contact_id: string | null;
           created_by: string | null;
           created_at: string;
         };
@@ -274,6 +279,10 @@ export interface Database {
           due_date: string;
           status: 'open' | 'done' | 'snoozed';
           reason: string | null;
+          // The person to follow up with, and the rep whose follow-up it is
+          // (same migration). Null: no person yet / belongs to nobody.
+          contact_id: string | null;
+          assigned_to: string | null;
           created_by: string | null;
           created_at: string;
         };
