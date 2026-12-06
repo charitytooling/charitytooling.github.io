@@ -2,7 +2,7 @@
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
 group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · seven questions wait on the owner · nothing built
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · seven questions wait on the owner · steps 2 to 5 not started
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
@@ -10,9 +10,9 @@ summary: >
   sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
   hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
   makes the Calendar open on the rep's own, and asks "when next?" after every note.
-next: The owner looks at the mock-up and answers the seven questions under "Questions for the owner". The first pull request (the hidden overdue follow-ups) needs no answer and can go ahead.
+next: The owner looks at the mock-up and answers the seven questions under "Questions for the owner". Step 2 starts after that.
 size: L as a train of five (S · M · M · M · S)
-blocker: The owner's answers, for everything after the first pull request.
+blocker: The owner's answers.
 ---
 
 # Relationships and my calendar (#4)
@@ -143,9 +143,9 @@ Each screen hides its new parts while the columns do not exist, the way the Fit 
 
 ## The plan
 
-Smallest shippable first. Only step 1 can go before the owner answers.
+Smallest shippable first. Step 1 is done; the rest waits on the owner's answers.
 
-1. **Overdue follow-ups stop disappearing (S).** The Calendar shows every open overdue follow-up, oldest first, in its own section, and drops the 90-day limit ahead. Front end only, no database change. This is a fault on the live site today.
+1. **Overdue follow-ups stop disappearing (S). Done: pull request 18, merged 2026-12-06.** The Calendar shows every open overdue follow-up, oldest first, in its own section, and drops the 90-day limit ahead. On an overdue row +7d now counts from today. Front end only, no database change. The grouping is in `src/lib/followUpAgenda.ts`, and the query is `useCalendarFollowUps` in `src/state/notes.ts`.
 2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration.
 3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine.
 4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date".
@@ -157,7 +157,7 @@ Parked, each its own card if asked for: an owner on the sponsor (question 3), a 
 
 There is no test database and no test framework; everything is production. Use the way card #3 was checked: `npm run build`, then each screen clicked through at phone width against an in-memory stand-in for the database with made-up records, then one look on the live site with a member signed in.
 
-For step 1, on the live site: the Calendar lists the follow-up that the top bar's badge is counting, however old it is.
+Step 1 was checked on the live site on 2026-12-06, signed in as a charity admin, after reloading twice to get the new build: the Calendar lists the follow-up the top bar's badge is counting, under Overdue, with its due date and "174 days late". All shows the same row with no error, Done shows the empty message, and unticking "Show overdue" hides it. Not pressed, because the follow-up is real: +7d and Done on that row. The follow-up list on a sponsor's Contact page still counts +7d from the old date; step 2 replaces that button.
 
 For steps 2 to 4, on the live site with one sponsor that has two people:
 
