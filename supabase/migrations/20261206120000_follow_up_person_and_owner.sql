@@ -30,9 +30,9 @@
 --
 -- Existing rows
 --   A follow-up made before this migration gets assigned_to from created_by.
---   The app never sent created_by, so most old follow-ups have none and stay
---   unassigned. The Calendar shows those under Everyone, where anyone can
---   take one.
+--   The app never sent created_by, so most old follow-ups have none. One
+--   still open and still unowned after that goes to the charity's admin. A
+--   finished one stays unassigned.
 
 alter table public.follow_ups
   add column if not exists contact_id  uuid references public.customer_contacts(id) on delete set null,
