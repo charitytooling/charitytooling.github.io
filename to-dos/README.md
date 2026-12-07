@@ -48,7 +48,7 @@ blocker: What it waits on, or "none".
 | # | Card | Group | Size |
 |---|------|-------|------|
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
-| 2 | [Research backfill](research-backfill.md) | open | L |
+| 2 | [Research backfill](research-backfill.md) | gated | L |
 | 4 | [Relationships and my calendar](relationships-and-my-calendar/README.md) | gated | L |
 | 5 | [Onboard the first rep](first-rep-onboarding.md) | gated | M |
 | 6 | [Locked in: one rep, one charity, one sponsor](locked-in-approach/README.md) | gated | L |

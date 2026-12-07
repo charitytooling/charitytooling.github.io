@@ -1,17 +1,18 @@
 ---
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
-group: open
-status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04, still waiting for a rep · website pass for people and fit half done on 2026-12-05, slices 01 to 05 of 10 answered and checked, slices 06 to 10 not started · nothing from the website pass is loaded
+group: gated
+status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04, still waiting for a rep · the website pass for people and fit was run again from the start on 2026-12-07, on a second Mac that did not have the first pass's files · every active sponsor is answered, all ten slices pass the checker and are collected · the loader's dry run ran against the database · nothing from the website pass is loaded
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts can gather most of that from public sources and put each fact in front of a rep as a
   suggestion. The scripts, the two phone fields, the holding tables and the Suggested panel are
   built. A first batch of filing facts for 30 sponsors is loaded and waiting for a rep. A pass
-  over every active sponsor's website, for people and fit, is half answered.
-next: Whoever picks this up runs slices 06 to 10 of the website pass (see "The website pass"), collects all ten, and shows the owner a dry run before loading anything.
+  over every active sponsor's website, for people and fit, is answered and checked. It waits for
+  the owner's word to load.
+next: The owner reads the dry-run counts and the reviewer notes (see "The website pass"), and says whether to load. A session then loads a small batch first, and a rep works through it before the rest goes in.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: None for answering slices 06 to 10 while the working files are still on the owner's Mac. Every load needs the owner's OK. A signed-in rep has still not looked at the first batch.
+blocker: The owner's OK, which every load needs. A signed-in rep has still not looked at the first batch. The working files are only on the Mac that ran the pass on 2026-12-07.
 ---
 
 # Research backfill (#2)
@@ -90,9 +91,9 @@ In order. Only steps 3 and 7 need new code.
 
    Then load a small batch (`--limit 30`), have a rep work through it, and only then load the rest.
 
-5. **Read the rest of the sponsor websites** for the front-door phone. Done on 2026-12-05 for every active sponsor (see "The website pass" below); not loaded. `scripts/research-pilot/tier2_fetch_sites.py`. It takes a file with one EIN per line (first tab-separated column), honours robots.txt, asks one page a second and reads at most six pages a site. No AI. Pass the pages folder to the loader with `--pages`.
+5. **Read the rest of the sponsor websites** for the front-door phone. Done for every active sponsor, most recently on 2026-12-07 (see "The website pass" below); not loaded. `scripts/research-pilot/tier2_fetch_sites.py`. It takes a file with one EIN per line (first tab-separated column), honours robots.txt, asks one page a second and reads at most six pages a site. No AI. Pass the pages folder to the loader with `--pages`.
 
-6. **Have Claude read those pages for people**, and for fit. Half done on 2026-12-05 through agent sessions (see "The website pass" below). With an API key it is one script: `scripts/research-pilot/tier2_judge.py`. Needs Claude API credentials. Run it with `--dry-run` first to see the token count. Pass the result to the loader with `--tier2`.
+6. **Have Claude read those pages for people**, and for fit. Done on 2026-12-07 for every active sponsor, through subagents (see "The website pass" below); not loaded. With an API key it is one script: `scripts/research-pilot/tier2_judge.py`. Needs Claude API credentials. Run it with `--dry-run` first to see the token count. Pass the result to the loader with `--tier2`.
 
 7. **Web search for kept sponsors**, if the owner wants the rest. There is no API runner; the first batch ran through agent sessions using `tier3_inputs.py`, `read_page.py` and `verify_tier3.py`. A real runner should enforce the search and page limits in code: two agents in the first batch read more pages than they were told to. Pass verified results to the loader with `--tier3`.
 
@@ -137,54 +138,52 @@ delete from public.research_runs where id = '<run id>';
 
 A value a rep already accepted stays on the record; deleting the suggestion only removes the row that proposed it.
 
-### The website pass (steps 5 and 6), half done on 2026-12-05
+### The website pass (steps 5 and 6), answered on 2026-12-07
 
-The owner decided three things that day: no API key, so the reading is done by agent sessions on Fable 5.2; fit is judged in the same read, by the rule in `FIT_RULE`; and it covers every active sponsor, including the ones with no readable website, which are judged from the filing alone.
+The owner decided three things on 2026-12-05: no API key, so the reading is done by agents on Fable 5.2; fit is judged in the same read, by the rule in `FIT_RULE`; and it covers every active sponsor, including the ones with no readable website, which are judged from the filing alone.
 
-**Done.**
+**Two passes were made, and only the second counts.**
 
-- Every active sponsor's website was fetched (no AI) and a main phone picked where the site shows one.
-- One prompt per active sponsor was written and dealt into ten even slices.
-- A five-sponsor pilot and slices 01 to 05 were answered: one session per slice, each handing five sponsors at a time to subagents. Every answer passes `check_answers.py`, and `tier2_judge.py --collect` took them all with nothing dropped.
-- A dry run of the loader with `--pages`, `--tier2` and `--with-fit` ran against the database. Nothing was loaded.
+- **The first, on 2026-12-05,** answered slices 01 to 05 of 10 on the Mac that ran the pilot, and stopped. Its files never left that Mac.
+- **The second, on 2026-12-07,** was run from the start on a second Mac, because the first pass's `out/` was not there. The owner chose to rebuild it there. An answer is checked against the pages it was read from, so the first pass's answers do not carry over to a fresh fetch. Never mix the two folders.
 
-**Not done.** Slices 06 to 10. No session was started for them.
+**What the second pass did.**
 
-**Where the files are.** In the git-ignored `scripts/research-pilot/out/` of the main checkout on the owner's Mac, about 50 MB: `pages/`, `prompts/`, `slices/` (`slice_01.txt` to `slice_10.txt`), `answers/` (one `<ein>.json` per finished sponsor), `notes/` (what each finished slice flagged for a reviewer, by identifier), `tier1.json`, `active_eins.tsv` and the collected `tier2_fable-5-2-sessions.jsonl`. None of it is in the repo, and none of it may be: the lists say which sponsors are customers. The counts are in `notes/` too.
+- **Rebuilt `tier1.json`** with the tier 1 run order. The public list still has 1,594 sponsors, 1,581 have an e-filing, and all 1,581 parsed. The data lake had 1,328 and `fetch_from_irs.py` picked up the other 253, the same as on 2026-12-04.
+- **Listed the charity's active sponsors** with `active_eins.mjs`.
+- **Fetched every active sponsor's website** (no AI) and picked a main phone where the site shows one. The fetch was first started over the whole public list and then cut down to the active sponsors. So `pages/` also holds pages for some sponsors that are not customers. The loader matches by customer and ignores them.
+- **Wrote one prompt per active sponsor**, dealt them into ten even slices, and cut each slice into chunks of five. A chunk is one file in `out/chunks/`, named `s<slice>_c<chunk>.txt`.
+- **Answered every chunk.** One subagent took one chunk file. It was briefed with all ten rules in `session-brief.md` from the start, and it ran `check_answers.py` on its own chunk file until that was clean. A one-chunk pilot ran first. The rest ran as one workflow in a single session, ten subagents at a time. It took about 35 minutes and about 30 million tokens.
+- **Checked and collected.** Every slice passes `check_answers.py` with nothing missing or invalid. `tier2_judge.py --collect` took every answer, with no email or phone dropped.
+- **Wrote reviewer notes.** See "Before loading" below.
+- **Ran the loader's dry run** with `--pages`, `--tier2` and `--with-fit` against the database. Nothing was loaded.
 
-**To pick it up on the owner's Mac.**
+**Where the files are.** In the git-ignored `scripts/research-pilot/out/` of the checkout on the Mac that ran the second pass. It is about 830 MB, of which the downloaded filings in `xml/` and `irs/` are about 780 MB and can be fetched again. The rest: `pages/`, `prompts/`, `slices/`, `chunks/`, `answers/` (one `<ein>.json` per sponsor), `notes/`, `tier1.json`, `active_eins.tsv` and the collected `tier2_fable-5-2-sessions.jsonl`. None of it is in the repo, and none of it may be: the lists say which sponsors are customers. The counts are in `notes/README.md`.
 
-1. From `scripts/research-pilot` in the main checkout, see what is left. Slices 06 to 10 should say every answer is missing:
+That checkout also holds the two git-ignored files the commands read: `.env.local` with the project's address, and `.env.research.local` with the service role key, which the owner pasted in.
 
-   ```bash
-   for n in 06 07 08 09 10; do python3 -I check_answers.py out/slices/slice_$n.txt | head -1; done
-   ```
+**To load, on that Mac.** From the repo root, with the env set as under "The first load". Dry-run again first, because records change:
 
-2. Start one session per remaining slice, briefed from `scripts/research-pilot/session-brief.md`. They must run in the checkout that holds `out/`, not in worktrees of their own, because `out/` is git-ignored and a new worktree would not have it. The desktop app ran five such sessions at once, which is the number left. A slice took one session about 22 subagents, at roughly 100,000 tokens a subagent.
-3. When all five checkers are clean, collect everything and dry-run the load:
+```bash
+node scripts/load-research-findings.mjs --charity <charity uuid> \
+  --tier1 scripts/research-pilot/out/tier1.json --pages scripts/research-pilot/out/pages \
+  --tier2 scripts/research-pilot/out/tier2_fable-5-2-sessions.jsonl --with-fit --dry-run
+```
 
-   ```bash
-   python3 -I tier2_judge.py out/tier1.json out/active_eins.tsv out/pages out \
-     --collect out/answers --label fable-5-2-sessions
+The dry run counts the first batch's rows again; the insert skips them. Show the owner the counts and load only on their OK. Load a small batch first: add `--limit 30` and a `--label`, and drop `--dry-run`. `--limit` takes sponsors in record-id order, so those 30 are the same sponsors as the first batch, and they gain the website phone, the people and the fit suggestion. A rep works through them before the rest goes in.
 
-   # from the repo root, with the env set as under "The first load"
-   node scripts/load-research-findings.mjs --charity <charity uuid> \
-     --tier1 scripts/research-pilot/out/tier1.json --pages scripts/research-pilot/out/pages \
-     --tier2 scripts/research-pilot/out/tier2_fable-5-2-sessions.jsonl --with-fit --dry-run
-   ```
+**To pick it up anywhere else.** Ask the owner for a copy of that `out/` folder, without `xml/` and `irs/`. Without it the whole pass starts again from the run order under "Tier 2 without an API key" in `scripts/research-pilot/README.md`. The second pass took one evening that way: the downloads and the site fetch ran about an hour, the answering about 35 minutes. It needs the service role key, which only the owner has.
 
-   The dry run counts the first batch's rows again; the insert skips them. Show the owner the counts and load only on their OK.
+**Before loading, read `out/notes/`.** There is one file per slice, by identifier only, and a `README.md` with the counts. A line is one of two kinds. Most are what the answering subagent reported, as a code and a few plain words. Lines marked `[code check]` were found in code over every answer, by `make_notes.py` beside them. The checker cannot see any of these:
 
-**To pick it up anywhere else.** Ask the owner for a copy of that `out/` folder. Without it the whole pass starts again from the run order under "Tier 2 without an API key" in `scripts/research-pilot/README.md`: finished answers are checked against the pages they were read from, so they do not carry over to a fresh fetch.
-
-**Before loading, read `out/notes/`.** The checker cannot see these, and the first five slices met all of them:
-
-- **Emails paired with a person by inference.** Fetched pages end with a line listing every address on the page, without names. Some answers in slices 01 to 05 gave a person an address from that line because it resembled their name, and the slices did not all draw the line in the same place. The brief now says to leave such an email blank; the notes list the affected identifiers. Whether to blank those before loading, or let reps judge them, is the owner's call.
-- **A few website phones are the wrong number**: a fax, a third party's number quoted on the page, a staff member's line. `front_door()` in `tier2_fetch_sites.py` picked them, so they would be loaded as "Phone on their website" suggestions. The notes name the ones that were noticed.
-- **`geographic_scope` was used two ways** in the first five slices: where the sponsor is based, and where its grants reach. The record's `fit_scope` stores scope as where the funds can go, and the brief now says so. Treat scope from slices 01 to 05 as soft.
-- **Some sites belong to a parent organization**, not the sponsor. Most such answers judged fit from the filing alone.
+- **Emails paired with a person by inference: none this time.** The first pass met these. The second was briefed against them from the start, and a code check looked for any email that appears in the prompt only on a page's unnamed "Linked addresses and numbers" line. It found none.
+- **Some website phones are the wrong number**: a fax, a branch office, a third party's number quoted on the page. `front_door()` in `tier2_fetch_sites.py` picked them, so they would be loaded as "Phone on their website" suggestions. The notes carry them as `website_phone_looks_wrong`. Whether to drop those before loading, or let reps judge them, is the owner's call.
+- **A few answers give a person the sponsor's general number.** The code check `phone_is_general_number` lists them. They were left as written.
+- **`geographic_scope` means one thing this time**: where the sponsor's grants can go. The rule was in the brief from the start.
+- **Some sites belong to a parent organization**, not the sponsor. Those answers judged fit from the filing alone, and so did the answers for sponsors with no site text.
 - **Many keeps rest on the filing's grants-by-state line**, which covers all of a sponsor's grants, not only donor-advised ones. They are marked medium or low confidence.
-- **Names taken from a filing stay in capitals** in these answers; the loader only re-cases the officer it takes from tier 1 itself.
+- **Names taken from a filing stay in capitals** in these answers; the loader only re-cases the officer it takes from tier 1 itself. The code check `name_in_capitals` lists them.
+- **A few pages carry text addressed to a reader or a page editor**: a form's hidden-field label, a site-builder placeholder. They are flagged as `page_text_reads_like_instructions`. None was followed.
 
 Rules agreed with the owner, which hold for every step:
 
