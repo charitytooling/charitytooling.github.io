@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · the phone steps are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, is built and waits in pull request 52, not merged and not switched on · steps 2, 4 and 5 are not built
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -10,9 +10,9 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: For the phone steps, start at "Pick up here". The owner finishes Twilio's compliance profile, picks a number and answers the seven questions left under "Questions for the owner". A session can build step 1 before the number exists. For step 3, an admin adds the first real link and file to the library and sends one email with them.
+next: For the phone steps, start at "Pick up here". Step 1 is built in pull request 52. The owner reads it and says whether to merge it. Then, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. For step 3, an admin adds the first real link and file to the library and sends one email with them.
 size: L as a train of five (L · M · M · S · M)
-blocker: Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number and on the account's id and secret being put in the functions' secrets. Building step 1 waits on the owner's answers to questions 2 to 8, or on the words "the recommended ones". Step 3 waits on nothing.
+blocker: Step 1 waits on the owner's word to merge pull request 52 and to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing.
 ---
 
 # Calls, texts and meetings from the app (#7)
@@ -22,6 +22,13 @@ The mock-up is `mock-up.html` beside this card. Every name and number in it is m
 ## Pick up here
 
 This is where the session of 2026-12-06 stopped on the phone steps. It drove the owner's own browser, with the owner signed in to Twilio. Nothing was bought.
+
+A session on 2026-12-07 did not sign in to Twilio and changed nothing there. It did three things:
+
+- **It checked this card against the repo.** Pull requests 33 to 37 are merged and none is open. The materials migration, `send-email`, `check-link` and the library's screens are in `main` as this card describes them. `npm ci` and `npm run build` pass on `main`.
+- **It read Twilio's public pages** for items 2 and 4 of "The order from here". What they say is under "What Twilio's own pages say".
+- **It put questions 2 to 8 to the owner**, each with its recommended answer. The owner answered "the recommended ones" the same day.
+- **It built step 1**, calls from the app, in pull request 52. It is not merged, its migration is not applied and its functions are not deployed. "Step 1 as built" says what is in it, how it was checked and how to switch it on.
 
 ### What is done at Twilio
 
@@ -52,13 +59,46 @@ Read from Twilio's console on 2026-12-06, after the upgrade. Stock changes by th
 - **The number search is called Buy a Number.** Tick Voice and SMS, pick Local as the number type, then search by Number or by Locality. A Number search takes the area code alone, with no 1 in front, and "First part of number".
 - **The account signs out when it sits idle.** It was signed in during the evening and signed out by the next morning. The owner signs in again each time.
 
+### What Twilio's own pages say
+
+Read on 2026-12-07 from Twilio's documentation and help centre, signed in to nothing. Pages change, so open the link again before acting on a line. "Not said" means no Twilio page was found that says it either way.
+
+#### Buying a number in a sub-account
+
+- **A sub-account cannot have a primary profile.** The primary profile is made once, in the main account. A sub-account that stands for a different legal body gets a secondary profile, linked to the main one, and only after the main one is approved. See [making a primary profile](https://www.twilio.com/docs/trust-hub/trusthub-rest-api/console-create-a-primary-customer-profile) and [profiles](https://www.twilio.com/docs/trust-hub/profiles).
+- **Not said: whether a sub-account may buy a US local number on the main account's approved profile, or needs a secondary profile first.** Also not said: the rule the console showed, that no local number is sold without a primary profile. The pages say that of toll-free numbers only. Trying it once the main profile is approved, or asking Twilio's support, is the only way to know.
+- **A US local number needs no address and no regulatory bundle.** See [phone number senders](https://www.twilio.com/docs/numbers-and-senders/phone-number-senders).
+- **A number bought in the main account can be moved into a sub-account later, and back.** Only through the API, not in the console: one request to the number, naming the account that takes it, made with the main account's own credentials. See [subaccounts](https://www.twilio.com/docs/iam/api/subaccounts) and [moving numbers](https://help.twilio.com/articles/360038163473-Move-Phone-Numbers-Between-Twilio-Accounts-and-their-Subaccounts).
+- **What a move loses.** The number's settings may need setting again, so its voice address is set again after a move. A texting registration, a toll-free verification or a Trust Hub enrolment on the number does not come with it and is made again. Whether a move is instant is not said.
+- **So a first number bought in the main account is not a dead end**, as long as it is moved before the charity's texting registration is made. Texting is the last step of the plan.
+- **Making a sub-account.** In the console under Settings, Account settings, Subaccount management, or through the API. A main account may have 1,000. Their use is billed to the main account's one balance and can be read apart for each. Closing a sub-account gives up its numbers. See [how do I](https://www.twilio.com/docs/usage/how-do-i), [what is a subaccount](https://help.twilio.com/articles/223136587-What-is-a-subaccount-) and [usage records](https://www.twilio.com/docs/usage/api/usage-record).
+
+#### The profile matters for calls, not only for buying
+
+- **Voice is blocked on a new or newly upgraded account until the business is verified.** Twilio's page puts the review at about a week. See [the help page](https://help.twilio.com/articles/53744874081307). So a first real call most likely waits on the profile's approval, not only on a number.
+- **Without an approved business profile, an account upgraded since 2026-02-03 may hold two calls at once.** See [how fast can I place calls](https://help.twilio.com/articles/223180028-How-fast-can-I-place-or-receive-phone-calls-with-Twilio-). A call the app places is two calls joined, so one rep on one call may already be the limit. Whether the limit is counted for each sub-account is not said.
+- **The profile asks whether the business is a direct customer or a reseller.** One sub-account for each charity, each a different legal body, is what Twilio calls the ISV model, and its guide for that model says the main profile should say "ISV Reseller or Partner". See [the ISV guide](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc/onboarding-isv). The owner answers the form. Read that page first.
+
+#### Whose secret signs a message
+
+- **The account that owns the number signs with its own auth token.** For a sub-account's number that is the sub-account's token, by one [help page](https://help.twilio.com/articles/50535649249307). The main page, [webhooks security](https://www.twilio.com/docs/usage/webhooks/webhooks-security), says only that the account's auth token signs, and never mentions sub-accounts. No page says the main account's token signs for a sub-account.
+- **The main account can read a sub-account's token.** Each sub-account has its own id and token. Asking Twilio for the sub-account, with the main account's id and auth token, returns it. See [subaccounts](https://www.twilio.com/docs/iam/api/subaccounts) and [the account resource](https://www.twilio.com/docs/iam/api/account).
+- **So the functions' secrets hold the main account's id and auth token and nothing else.** No secret is added for each charity, and no token is ever kept in the database. `phone-webhook` reads a sub-account's token from Twilio when it needs it and keeps it in memory.
+- **It must be the account's id and auth token, not an API key.** A standard API key cannot read accounts at all. Whether a main API key can read a sub-account's token is not said.
+- **Every message names the account it is for**, in a field called `AccountSid`. That tells `phone-webhook` which token to check against.
+- **A call placed with the main account's credentials at the sub-account's address belongs to the sub-account.** That is Twilio's own example. Which token signs that call's messages is not said. Until one real call shows it, check against the sub-account's token, then the main account's, and take either.
+- **Only the primary token signs, and a changed token stops working at once.** See [the help page](https://help.twilio.com/articles/223136027). On a failed check, read the token again once before refusing.
+- **How the check is made.** For an ordinary form post: the full address Twilio was given, query string included, with every field's name and value added in name order, then HMAC-SHA1 with the token. For a JSON body, Twilio adds the body's hash to the address as `bodySHA256` and signs the address alone. For a voice message over https any port is dropped from the address first. See [security](https://www.twilio.com/docs/usage/security).
+- **Twilio has a newer way to sign, with shared keys in place of the auth token**, general since October 2026 and now the one it recommends. Its rules apply to one account, and whether a main account's keys cover its sub-accounts is not said. Without a rule the auth token still signs, so step 1 starts there. See [the change](https://www.twilio.com/en-us/changelog/webhook-configuration-api-is-now-generally-available).
+- **This bears on question 7.** Twilio's older transcript product lives at an address of its own, which is reached only with the sub-account's own credentials, and its pages do not say its messages are signed. See [its service page](https://www.twilio.com/docs/conversation-intelligence-classic/api/service-resource). [Batch Transcription](https://www.twilio.com/docs/voice/api/batch-transcription-resource) says its messages are signed, the JSON way. Neither page gave a price.
+
 ### The order from here
 
-1. **The owner signs in to Twilio and finishes the compliance profile.** A session can open the page and read what it asks. The owner fills it in and presses its buttons: its first page says that going on confirms the information is accurate, and it may ask for a government or business ID.
-2. **Find out how a charity's sub-account buys a number** before buying anything. Not checked: whether a sub-account needs a compliance profile of its own, and whether a number bought in the main account can be moved into a sub-account afterwards. Read Twilio's own pages. If the answer costs days, buy the first number in the main account and say so here.
+1. **The owner signs in to Twilio and finishes the compliance profile.** A session can open the page and read what it asks. The owner fills it in and presses its buttons: its first page says that going on confirms the information is accurate, and it may ask for a government or business ID. Two things to know before filling it in, both under "What Twilio's own pages say": the direct customer or reseller choice, and the review of about a week before calls flow.
+2. **Find out how a charity's sub-account buys a number.** Read on 2026-12-07, as far as the pages go. What is left can only be tried: once the main profile is approved, make the first charity's sub-account and search for the number there. If Twilio will not sell it in the sub-account, buy it in the main account, say so here, and move it later through the API.
 3. **Search the codes the owner asks for and show the list with the monthly price.** Buy one only on the owner's yes to that number and that price.
-4. **The owner puts the account's id and its secret in the functions' secrets.** Not checked: Twilio signs each message with the secret of the account that owns the number. If that is the sub-account, `phone-webhook` needs each sub-account's secret, not only the main one. Settle this before writing the signature check.
-5. **Build step 1 of "The plan".** It does not need the number: a probe hides every screen until the tables exist, and Twilio's messages can be replayed from saved samples. It does need the owner's answers to questions 2 to 8, or the words "the recommended ones". The owner has said neither.
+4. **The owner puts the main account's id and its auth token in the functions' secrets.** Not an API key. Whose token signs is settled as far as the pages go: see "Whose secret signs a message". No secret is needed for each sub-account.
+5. **Step 1 of "The plan" is built**, in pull request 52, on 2026-12-07. It did not need the number. What is left is the owner's: the list under "Step 1 as built".
 
 ### What a session may not do here
 
@@ -84,12 +124,59 @@ And, asked whether to write it up:
   - **`check-link` and `send-email` are deployed.** Called on the real server as a signed-in member, `check-link` said a public page opens, a Drive page asks for a sign-in, and a local address is not fetched. `send-email` starts and refuses a request with nothing in it.
   - **The live site was looked at, signed in, without changing a record.** The charity's page shows the Materials card, empty, and both of its forms open. The email composer shows Add material and says the library is empty.
   - **Not checked.** No material has been added and no email has been sent with one. The first real one is the first real test: see "How to verify".
-- **Steps 1, 2, 4 and 5 are not built.** Steps 1, 2 and 5 need the Twilio account, which is open but has no number yet. "Pick up here" says how far it got.
+- **Step 1, calls from the app, is built and not switched on.** Pull request 52, opened 2026-12-07, not merged. See "Step 1 as built".
+- **Steps 2, 4 and 5 are not built.** Steps 2 and 5 need a number, and the Twilio account has none yet. "Pick up here" says how far it got.
+
+### Step 1 as built
+
+Pull request 52. Merging it changes nothing a rep can see: a probe hides the new screens until the tables exist, and Call stays the rep's own dialer until the charity has a line and the rep has proved a phone.
+
+What is in it:
+
+- **Settings, "Your phone".** The rep types the phone they answer on. The charity's line calls it and reads a six-digit code out twice. Typing the code proves the phone. Only the rep can read their own number.
+- **Call**, on a sponsor's page and on a Calendar row. The rep's phone rings. When the rep picks up and presses 1, the line dials the sponsor from the charity's number, says the recording notice to the sponsor before the two are connected, and records each side on its own channel. A bar above the bottom tabs follows the call to its end.
+- **History.** The call writes its own call note: "Call through the app, 14 min. Recorded." Under it are the two folds, **Read the transcript** and **Play the recording**. A call nobody answered, a busy line and a call the rep hung up early are filed too, in a line each. A call the rep never picked up writes nothing.
+- **The lock.** A rep locked in with the sponsor for another charity is refused before anything rings, with that charity's name.
+- **The migration** `supabase/migrations/20261207150000_phone_calls.sql`: `phone_lines`, `rep_phones`, `calls`, a private bucket `call-recordings`, and a daily job that deletes audio a year old. Members read their own charity's line and calls, a rep reads their own phone, and only the functions write. Twilio's ids and the code fields are granted to nobody signed in. It is safe to run twice.
+- **Two functions.** `phone-call` starts a call, proves a phone and runs the daily sweep. `phone-webhook` takes Twilio's messages, checks the signature on each, writes the note, copies the audio to storage, deletes Twilio's copy, and asks for and saves the transcript.
+
+To switch it on, in this order. Each is the owner's, or a session's on the owner's word:
+
+1. Merge pull request 52.
+2. Apply the migration through the SQL editor.
+3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
+4. Deploy `phone-call` and `phone-webhook`.
+5. Once a number is bought, add one row to `phone_lines` in the SQL editor: the charity, the number, and the id of the Twilio account that holds it. The pull request shows the statement with placeholders. The real values never go in this repo.
+6. Prove a phone in Settings, then place one real call: see "How to verify".
+
+How it was checked:
+
+- **`npm run build`** passes.
+- **`node scripts/phone-replay.mjs`** runs both functions against a stand-in database and a stand-in Twilio, with signed messages replayed in order. Thirteen checks pass. Among them: the signature example Twilio publishes, a whole answered call, no answer, a rep who never presses 1, a forged signature, a message for another account, the lock, the limits on codes, and the yearly sweep.
+- **The migration** was run twice on a throwaway local database with a stub of the tables it leans on. As a member, a signed-in user read their own charity's line, calls and audio and their own phone, and was refused Twilio's ids, the code fields and every write. Another charity's member saw nothing. A signed-out visitor was refused.
+- **The screens** were clicked through at phone width against a stand-in with made-up records: proving a phone with a wrong code and the right one, a call from the press of Call to its row in History, and the transcript fold.
+
+Not checked, because it cannot be from here: anything against Twilio itself. The first real call is that test. Two points are the least certain:
+
+- **The transcript request.** It was written from Twilio's pages on batch transcription and has never been run. If it fails, the call, its note and its recording are still filed, and History says no transcript could be written.
+- **Which token signs a message for a call placed through the API.** The function takes the sub-account's token or the main account's, so either answer works.
+
+### Decided while building step 1, and easy to change
+
+- **Press 1.** The line dials the sponsor only after the rep presses 1. Without it, a rep's voicemail picking up would connect the sponsor to a voicemail greeting.
+- **The code is spoken, not texted.** A text needs the registration that step 5 waits on. A call needs nothing more.
+- **US numbers only**, for the rep and for the sponsor. Any other number keeps the rep's own dialer.
+- **Twilio writes the transcript after the call**, from the recording. There is no summary yet, so the note's words are the plain line above.
+- **The notice** is "This call from" the charity's name "is recorded.", unless the line's row carries other wording. The lawyer has not heard it.
+- **Audio is kept one year.** The transcript is kept for good. Twilio's copy of the audio is deleted once ours is stored.
+- **A line is added in the SQL editor.** There is no screen for it yet.
+- **One call at a time for each rep.**
+- **The number called** is the person's phone when the follow-up or the page names a person, then the phone on the sponsor's website, then the one on its filing.
 
 ### Decided while building step 3, and easy to change
 
 - **Admins keep the library, every member uses it.** The same split as email templates.
-- **A link must start with https.** A file is at most 10 MB, and one email carries at most 15 MB of files.
+- **A link must start with https.** A file is at most 10 MB, and one email carries at most ten materials and 15 MB of files.
 - **Removing a material deletes it.** Emails already sent keep its title in their History note.
 - **The link check can say "not checked".** When a page neither opens nor asks for a sign-in, the app says nothing rather than guess.
 - **`send-email` now checks the lock.** A rep locked in for another charity is refused before the email goes. This closes the gap card #6 recorded.
@@ -131,7 +218,7 @@ The app stays what it is: screens, a database and a few small functions. Nothing
 - **A phone line belongs to a charity.** New table `phone_lines`: the charity, the number, and Twilio's ids for the sub-account and the number.
 - **A rep saves the phone they answer on.** New table `rep_phones`: the member and their own mobile number, proved once with a code sent to it. There is no seat to buy and no app to install.
 - **The app places the call.** New function `phone-call`. It checks that the caller is a member, that the sponsor has a number, and that the rep is not locked in for another charity. Then it asks Twilio to ring the rep's phone and, when the rep answers, to dial the sponsor from the charity's number.
-- **One function answers Twilio.** New function `phone-webhook`. Twilio asks it what to do with a call, and tells it when a call ends, when the recording is ready and when the transcript is ready. It checks Twilio's signature on every message and keeps each call's id, so a repeat is ignored. A call is one row in a new table `calls`, and each message fills in more of the same row.
+- **One function answers Twilio.** New function `phone-webhook`. Twilio asks it what to do with a call, and tells it when a call ends, when the recording is ready and when the transcript is ready. It checks Twilio's signature on every message, with the token of the account the message names, and keeps each call's id, so a repeat is ignored. The functions' secrets hold the main account's id and auth token only: see "Whose secret signs a message". A call is one row in a new table `calls`, and each message fills in more of the same row.
 - **Matching.** The other party's number is compared with the phones of the charity's sponsors and their contacts, digits only. One match files the call. No match, or more than one, puts it in **Calls to file**.
 - **The note.** A filed call that was answered writes one call note for the rep, with the summary as its words. That note is what History shows and what opens the approach. The transcript and the recording link stay on the `calls` row and are read only when a fold is opened.
 - **The transcript and the summary.** Twilio can write the transcript itself. The three line summary is a second, small step: the transcript is sent to a language model and the answer is saved. Both are questions for the owner below.
@@ -191,7 +278,7 @@ Ten hours of calls placed from the app in a month come to about $17 to talk and 
 
 ## Questions for the owner
 
-Question 1 is answered. Each of the rest has a recommended answer, and the build goes ahead on these if the owner says "the recommended ones".
+Every question is answered. Question 1 on 2026-12-06. Questions 2 to 8 on 2026-12-07, when the owner said "the recommended ones": each recommended answer below is the answer, and step 1 is built on them.
 
 1. **Which phone service?** Answered 2026-12-06: Twilio.
 2. **Whose number is it?** One number per charity, or one per rep. Recommended: one per charity. The sponsor sees the charity. The number and its whole history stay when a rep leaves, which is the same idea as Hand over in card #6.
@@ -207,17 +294,20 @@ Answered by building step 3: Google starts with pasted links. Picking from Drive
 ### What only the owner can do
 
 - **Open the Twilio account**, with a card on it. Done on 2026-12-06.
-- **Finish Twilio's compliance profile.** Started, not finished.
+- **Finish Twilio's compliance profile.** Started, not finished. It asks whether the business is a direct customer or a reseller: see "The profile matters for calls, not only for buying".
 - **Make a sub-account for the first charity.** Not done.
 - **Say yes to one local number** in that sub-account. Not done. A session can search and press the buttons, on that yes.
-- **Put the account's id and its secret in the functions' secrets**, on the command line or in the Supabase dashboard. They never go in this repo, a card or a chat.
-- **Read the recording notice to a lawyer.**
+- **Put the main account's id and its auth token in the functions' secrets**, on the command line or in the Supabase dashboard. Not an API key. They never go in this repo, a card or a chat.
+- **Say whether to merge pull request 52**, and apply its migration through the SQL editor.
+- **Deploy `phone-call` and `phone-webhook`**, or say that a session may.
+- **Add the charity's line** to `phone_lines` once the number is bought.
+- **Read the recording notice to a lawyer.** The wording is under "Decided while building step 1".
 
 ## The plan
 
 Smallest shippable first. Each step is one pull request. A step that changes `src/` waits for the owner's word before it is merged, and each migration goes through the SQL editor with the owner's OK.
 
-1. **Calls from the app (L).** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
+1. **Calls from the app (L). Built 2026-12-07, pull request 52, not merged.** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
 2. **Calls coming in (M).** Ringing the rep who is locked in. Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message for a missed call.
 3. **Materials (M). Live since 2026-12-06, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
 4. **A meeting link (S).** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. A fresh link for every meeting, with a calendar invite, comes after Google's review.
@@ -229,11 +319,11 @@ There is no test database and no test framework. As with cards #4 and #6: `npm r
 
 For step 3, still to do on the live site: add a real Google Doc link, shared and then unshared, and press Check again each time. Then send an email with one link and one PDF to an address the owner holds, open the attachment, and read the email's History note.
 
-For the phone half, Twilio's messages can be replayed from saved samples with the numbers changed, so the functions are tried without a real call. Then, on the live site, one real call between two phones the owner holds:
+For the phone half, Twilio's messages are replayed with made-up numbers by `node scripts/phone-replay.mjs`, so the functions are tried without a real call. Then, on the live site, one real call between two phones the owner holds. The fourth and fifth lines are step 2. The rest are step 1.
 
-- Press Call on a test sponsor whose phone is the second phone. The first phone rings. Answer it, and the second phone rings showing the charity's number.
+- Press Call on a test sponsor whose phone is the second phone. The first phone rings. Answer it and press 1, and the second phone rings showing the charity's number.
 - Answer the second phone. It hears the notice. Talk for a minute, hang up.
-- Within a few minutes the sponsor's History shows the call, then its summary, then its transcript.
+- Within a few minutes the sponsor's History shows the call, then its recording and its transcript. The summary is not built.
 - Call the charity's number from the second phone and do not answer. The missed call and the voicemail show on the same page.
 - Call from a phone no sponsor has. It shows under **Calls to file**.
 - Sign in as a member of another charity. None of it can be seen.
@@ -245,4 +335,4 @@ Gotchas already known:
 - A rep can belong to two charities. The line the call went out on says which charity the call was for.
 - Twilio charges each month for a recording it keeps, and reading one needs the account's secret. Copy the audio to storage when it arrives, serve it from there, and delete Twilio's copy.
 - A call the app places is two calls joined. The recording must be taken on the joined call, with each side on its own channel, or the transcript cannot tell the speakers apart.
-- `send-email` checks the lock since step 3. The other functions that send an email, for receipts and payment instructions, still do not.
+- `send-email` checks the lock since step 3, and the two functions that send payment instructions since pull request 42. The function that sends a receipt does not.
