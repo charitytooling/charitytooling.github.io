@@ -61,6 +61,11 @@ export function useCreateNote() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['notes', vars.customer_id] });
       qc.invalidateQueries({ queryKey: ['customer', vars.customer_id] });
+      // A call, email or meeting can open an approach (card #6).
+      if (['call', 'email', 'meeting'].includes(vars.kind)) {
+        qc.invalidateQueries({ queryKey: ['approaches'] });
+        qc.invalidateQueries({ queryKey: ['approach_signals'] });
+      }
     },
   });
 }

@@ -23,6 +23,8 @@ import {
   type FollowUpRow,
 } from '@/state/notes';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
+import { useApproachSignals, useApproachesTable } from '@/state/approaches';
+import { normEin } from '@/lib/approaches';
 
 type FilterMode = 'open' | 'done' | 'all';
 
@@ -50,6 +52,11 @@ export function CalendarPage() {
   // Card #4: once follow-ups have owners the Calendar opens on the rep's own.
   const withPeople = useRelationshipColumns();
   const teammates = useTeammates(activeCharityId).data ?? [];
+  // Card #6: sponsors where this rep is locked in for another charity.
+  const hasApproaches = useApproachesTable();
+  const signals = useApproachSignals(activeCharityId, hasApproaches);
+  const lockedFor = (item: CalendarFollowUp): string | null =>
+    signals.data?.get(normEin(item.customer.ein) ?? '')?.mine_charity_name ?? null;
   const [showOverdue, setShowOverdue] = useState(true);
   const [filter, setFilter] = useState<FilterMode>('open');
   const [scope, setScopeState] = useState<CalendarScope>(readScope);
@@ -203,6 +210,7 @@ export function CalendarPage() {
                   teammates={teammates}
                   withPeople={withPeople}
                   showOwner={withPeople && !showingMine}
+                  lockedFor={lockedFor(item)}
                 />
               ))}
             </ul>
@@ -230,6 +238,7 @@ export function CalendarPage() {
                   teammates={teammates}
                   withPeople={withPeople}
                   showOwner={withPeople && !showingMine}
+                  lockedFor={lockedFor(item)}
                 />
               ))}
             </ul>
@@ -341,6 +350,7 @@ function FollowUpRowItem({
   teammates,
   withPeople,
   showOwner,
+  lockedFor,
 }: {
   item: CalendarFollowUp;
   late?: number;
@@ -349,6 +359,9 @@ function FollowUpRowItem({
   withPeople: boolean;
   // Under Everyone each row says whose it is.
   showOwner: boolean;
+  // Card #6. The other charity the rep is locked in for at this sponsor: no
+  // call or email from here. Null when they are free.
+  lockedFor: string | null;
 }) {
   const update = useUpdateFollowUp();
   const createNote = useCreateNote();
@@ -415,11 +428,11 @@ function FollowUpRowItem({
           <>
             <a
               className={ROW_BTN}
-              href={phone ? `tel:${phone}` : undefined}
-              aria-disabled={!phone}
-              title={phone ?? 'No phone number on record'}
+              href={phone && !lockedFor ? `tel:${phone}` : undefined}
+              aria-disabled={!phone || !!lockedFor}
+              title={lockedFor ? `You are locked in here for ${lockedFor}` : phone ?? 'No phone number on record'}
               onClick={(e) => {
-                if (!phone) {
+                if (!phone || lockedFor) {
                   e.preventDefault();
                   return;
                 }
@@ -436,12 +449,16 @@ function FollowUpRowItem({
             >
               Call
             </a>
-            {emailTo ? (
+            {emailTo && !lockedFor ? (
               <Link className={ROW_BTN} to={`/contact/${item.customer.id}?compose=${emailTo.id}`}>
                 Email
               </Link>
             ) : (
-              <span className={ROW_BTN} aria-disabled="true" title="No email address on record">
+              <span
+                className={ROW_BTN}
+                aria-disabled="true"
+                title={lockedFor ? `You are locked in here for ${lockedFor}` : 'No email address on record'}
+              >
                 Email
               </span>
             )}

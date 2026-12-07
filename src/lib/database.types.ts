@@ -294,6 +294,37 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['follow_ups']['Row']>;
         Relationships: [];
       };
+      // Locked in (card #6): one rep approaching one sponsor for one charity.
+      // Added by 20261206180000_approaches.sql; until that migration is
+      // applied the table does not exist. Rows are written by the database
+      // only: the note trigger, close_approach and hand_over_approach.
+      approaches: {
+        Row: {
+          id: string;
+          charity_id: string;
+          customer_id: string;
+          // The sponsor's EIN as digits. Null for a sponsor with none.
+          ein: string | null;
+          rep_id: string | null;
+          opened_at: string;
+          opened_by: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
+          outcome: 'declined' | 'withdrawn' | 'handed_over' | null;
+          outcome_note: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'approaches_customer_id_fkey';
+            columns: ['customer_id'];
+            isOneToOne: false;
+            referencedRelation: 'customers';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       email_templates: {
         Row: {
           id: string;
@@ -725,6 +756,24 @@ export interface Database {
       };
     };
     Functions: {
+      close_approach: {
+        Args: { p_id: string; p_outcome: 'declined' | 'withdrawn'; p_note?: string | null };
+        Returns: Database['public']['Tables']['approaches']['Row'];
+      };
+      hand_over_approach: {
+        Args: { p_id: string; p_to: string };
+        Returns: Database['public']['Tables']['approaches']['Row'];
+      };
+      // The one window between charities: see the migration's header.
+      approach_signals: {
+        Args: { p_charity: string; p_eins?: string[] | null };
+        Returns: Array<{
+          ein: string;
+          mine_charity_id: string | null;
+          mine_charity_name: string | null;
+          others_open: boolean;
+        }>;
+      };
       search_bmf: {
         Args: {
           _states?: string[] | null;

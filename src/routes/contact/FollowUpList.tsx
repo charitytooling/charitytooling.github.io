@@ -13,6 +13,7 @@ export function FollowUpList({
   myId,
   teammates,
   withPeople,
+  canAdd = true,
   showNew,
   newContactId,
   onShowNewChange,
@@ -26,6 +27,9 @@ export function FollowUpList({
   teammates: Teammate[];
   // True once the database can hold a follow-up's person and owner.
   withPeople: boolean;
+  // False for a rep locked in at this sponsor for another charity (card #6):
+  // the ones already here can still be moved and finished.
+  canAdd?: boolean;
   // Controlled by the parent so an outside button (e.g. the "+ Follow-up"
   // shortcut next to the Log a note header, or the one beside a person) can
   // deep-link straight into the new-follow-up form.
@@ -45,12 +49,14 @@ export function FollowUpList({
     <section className="card space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Follow-ups</h2>
-        <button type="button" onClick={() => onShowNewChange(!showNew)} className="text-accent text-sm">
-          {showNew ? 'Cancel' : '+ Add'}
-        </button>
+        {canAdd && (
+          <button type="button" onClick={() => onShowNewChange(!showNew)} className="text-accent text-sm">
+            {showNew ? 'Cancel' : '+ Add'}
+          </button>
+        )}
       </div>
 
-      {showNew && (
+      {showNew && canAdd && (
         <FollowUpForm
           // A different person pressed while the form is open starts it again.
           key={newContactId ?? 'nobody'}

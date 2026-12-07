@@ -37,6 +37,8 @@ export function NoteForm({
   followUps,
   withPeople,
   ownsFollowUps,
+  lockedFor = null,
+  heldBy = null,
 }: {
   customerId: string;
   charityId: string;
@@ -51,6 +53,11 @@ export function NoteForm({
   // False for someone who is not a member of this charity: a follow-up they
   // set belongs to nobody.
   ownsFollowUps: boolean;
+  // Card #6. The other charity this rep is locked in for at this sponsor: a
+  // call, email or meeting will not save here. Null when they are free.
+  lockedFor?: string | null;
+  // The teammate whose approach this is, when it is not the rep's own.
+  heldBy?: string | null;
 }) {
   const [kind, setKind] = useState<Kind>('call');
   const [body, setBody] = useState('');
@@ -66,9 +73,10 @@ export function NoteForm({
   // sponsor, so it names nobody and asks for no next date.
   const spoken = asksWhenNext(kind);
   const showWith = withPeople && spoken && nameable.length > 0;
+  const blocked = !!lockedFor && spoken;
 
   async function submit() {
-    if (!body.trim()) return;
+    if (!body.trim() || blocked) return;
     const contactId = showWith ? withId : null;
     await create.mutateAsync({
       charity_id: charityId,
@@ -131,11 +139,20 @@ export function NoteForm({
       <button
         type="button"
         className="btn-primary w-full"
-        disabled={create.isPending || !body.trim()}
+        disabled={create.isPending || !body.trim() || blocked}
         onClick={submit}
       >
         {create.isPending ? 'Saving...' : 'Save note'}
       </button>
+      {lockedFor ? (
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          A call, email or meeting will not save here. A research note still does.
+        </p>
+      ) : heldBy && spoken ? (
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          Saved under your name. The lock stays {heldBy.charAt(0).toUpperCase() + heldBy.slice(1)}'s.
+        </p>
+      ) : null}
     </div>
   );
 }
