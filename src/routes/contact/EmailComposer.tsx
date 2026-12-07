@@ -435,6 +435,12 @@ function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | nul
   if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
   if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';
   if (refusal.error === 'customer-missing-email') return 'This person has no email address.';
+  if (refusal.error === 'unfilled-field') {
+    const names = Array.isArray(refusal.fields) ? refusal.fields.filter((f): f is string => typeof f === 'string') : [];
+    return names.length > 0
+      ? `This email was not sent: ${listWords(names)} ${names.length === 1 ? 'is' : 'are'} not filled in. Type over the gap, or fill the fact in, and send again.`
+      : 'This email was not sent: a fill-in field in it is not filled in.';
+  }
   return null;
 }
 
