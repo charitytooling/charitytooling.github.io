@@ -9,7 +9,7 @@ summary: >
   was drafted and the part with no blanks was added. This card holds what is left before she
   starts, and it is the pick-up point for the next session: it lists every open card in the order
   to take them.
-next: The owner supplies the ten facts listed under "What the owner is asked for" and deletes the three test entries. A session then adds the held FAQ entries and the email template, with the owner signed in.
+next: The owner deletes the three test entries and picks a route for the ten facts under "What the owner is asked for": type them into card #8's Charity facts form once that card is switched on, or give them to a session, which adds the held FAQ entries and the email template by hand with the owner signed in. Then the owner lets the rep in.
 size: M
 blocker: Facts about the charity that only the owner has, and the owner's own sign-in.
 ---
@@ -18,12 +18,34 @@ blocker: Facts about the charity that only the owner has, and the owner's own si
 
 ## Pick up here
 
+### Where every card stopped on 2026-12-07
+
+The sessions of 2026-12-07 were wound down that evening and archived. Nothing is half-built: every branch with work on it is merged or in one open pull request. This list is newer than the ordered list under it; where they differ, this one is right.
+
+| Card | Left to do | Who |
+|---|---|---|
+| #8 charity facts | All five steps are merged and hidden. Run its two migrations in the SQL editor, confirm `send-email` carries step 5, type the first charity's facts into the form, walk its "How to verify". | Owner, then a session |
+| #5 this card | Delete the three test entries. Put the ten facts in, through card #8's form or by hand. Let the rep in, give her a slice of the list, turn on a digest. | Owner |
+| #1 tutorial | Part 1 of its phone check, in the iPhone simulator against the live site, signed in as the owner. Part 2 is the rep's first sign-in. Then delete the card. | Session with the owner's sign-in; then the rep |
+| #4 relationships | Eight of ten steps passed in the simulator, as an account that is not a member. Left: Mine and "Me" as a member, the hand-over to a teammate, one email sent, the 8am push, and the owner's word on seven answers. The made-up sponsors from that run are deleted. | Owner signs in as a member; a session walks it |
+| #6 locked in | The owner's word on five answers, then the live check by two people who are each a member of the same two charities. | Owner and one other person |
+| #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Steps 2, 4 and 5 are not built; step 4 has a brief on the card. | Owner at Twilio; then a session |
+| #2 research backfill | Find the answered website pass or answer it again; see that card's "Where this stopped". Nothing is loaded. | Owner's choice first |
+
+Three things that are easy to lose:
+
+- **Test data on the live site.** Three test entries in the FAQ and call script (this card). Only the owner can delete them through the app. Card #4's two made-up sponsors were deleted on 2026-12-07.
+- **Phone checks are done in the iPhone simulator.** The rule, and what the simulator cannot stand in for, is in the to-dos README. The owner signs in inside the simulator each time; a session never types a password.
+- **A session could not merge to `main` that evening.** The app refused it. The owner merges, or says so plainly at the start of the next session.
+
+### The order, as written earlier
+
 This is where the sessions of 2026-12-06 stopped. Everything both sessions built is on `main`: the second session's work is pull requests 19, 20 and 21, merged on the owner's word. Take the work in this order.
 
 A session early on 2026-12-07 worked on card #2 only, and changed nothing on the live site or in the database. Later that day the repo was cloned fresh onto another Mac and each open card was given a session of its own. This card's session checked the list below against `main` as of pull request 38, the merged pull requests and the code: each line matched its card's own front matter, and no pull request was open. If a card has moved since, its own front matter is the one to believe. The owner's moves, shortest first: delete the three test entries and supply the facts on this card; say whether to load card #2's suggestions, a small batch first; finish Twilio's compliance profile for card #7.
 
 1. **This card.** Get the owner's facts, add the held FAQ entries and the email template, and have the owner delete the test entries. Then the owner lets the rep in.
-2. **Card #1, the tutorial.** The new rep is the "person the app has never let in" that card is waiting for. Her first sign-in, on her phone, is its last check. After it, delete card #1.
+2. **Card #1, the tutorial.** The new rep is the "person the app has never let in" that card is waiting for. Her first sign-in is its last check; the phone half of that card is done in the iPhone simulator, by the owner's word on 2026-12-07. After it, delete card #1.
 3. **Card #4, relationships and my calendar.** Step 1 is merged and checked live. Steps 2 to 5 are merged, built on the recommended answers. The migration is applied and `cron-digest` is deployed. What is left is the part of the card's live check that changes a record, done by a member. The card's "Built on 2026-12-06" says what was assumed.
 4. **Card #2, research backfill.** The website pass was run again from the start on 2026-12-07, on a second Mac, and every active sponsor is answered, checked and collected. Nothing from it is loaded: the owner reads the dry-run counts and the reviewer notes, then says whether to load, a small batch first. Its working files are only on the Mac that ran that pass. It also carries the three fit-suggestion checks and the database read passed on from card #3, which was retired. The loader now holds back a fit suggestion for a sponsor a rep has judged.
 5. **Card #6, locked in.** Built, merged as pull request 31 and live since 2026-12-06, with its migration applied. Nobody has an approach yet: each relationship gets one with its next call, email or meeting note. It waits on a rep who belongs to two charities to run its live check.
@@ -132,7 +154,7 @@ For the owner:
 - **Delete three test entries.** In the FAQ: "contact-us-drop" and the test entry. In the Call script, under Edit: the test line at the top. A session cannot do this; see "Notes for the next session".
 - **Supply the facts** above, in chat or by editing the draft file.
 - **Let her in as a Rep.** Either Admin, the charity, Invite a new member; or she presses Continue with Google and the owner approves her under Admin, Sign-in requests.
-- **Have her make that first sign-in on her phone**, and watch the tutorial open by itself. That closes card #1.
+- **Have her make that first sign-in**, on her phone or a computer, and watch the tutorial open by itself. That closes card #1, whose phone check is otherwise done in the iPhone simulator.
 - **Give her a starting slice**, not all 1,078: a tag or a state in the Ledger's Filters.
 - **Check Donation instructions** are filled in, and pick her queue order in Settings.
 - **Turn on an activity digest** under Admin, Activity digests, to see her calls and notes.
