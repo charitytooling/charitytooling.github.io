@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: gated
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · not yet seen on a real phone or by a person the app has never let in
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day and not yet seen on screen · card, mock-up and code checked against `main` on 2026-12-07 · not yet seen on a real phone or by a person the app has never let in
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner opens the walk on a real phone (Settings → Show the tutorial) and runs the first-run recipe under "How to verify" with an account the app has never let in. After that this card is deleted.
+next: The owner runs "The phone check" at the end of this card when the charity's first rep makes her first sign-in on her phone, which is a step of card 5. The owner can do its first part, Settings → Show the tutorial on a real phone, any time before. After that this card is deleted.
 size: M
-blocker: A look on a real phone, and a person who has never been let in for the live check. Nothing is left to build.
+blocker: A look on a real phone, and a person who has never been let in for the live check, who is to be the first rep of card 5. Nothing is left to build.
 ---
 
 # A tutorial for new users (#1)
@@ -71,7 +71,7 @@ What it fixes:
   4. Update: a phone number is typed into an empty field, the completeness bar goes from 60% to 80%, a finger taps Next.
   5. Contact: a finger taps Call, a note is typed, the note lands in History with a follow-up on it.
   6. Admin (charity admins only): an email is typed, Invite is tapped, the person appears under Members as Invited.
-  7. You're set (Ledger): three places to know. Start in the Ledger; the calendar at the top for follow-ups due; Settings at the top to see the walk again.
+  7. You're set (Ledger): three places to know. Start in the Ledger; the calendar at the top for your follow-ups that are due; Settings at the top to see the walk again.
 - Skip on every card but the last; Esc also skips. Closed part-way (the app is shut), it shows again next time; after Skip or Done it does not.
 - Settings gains a Tutorial card with one button, "Show the tutorial".
 
@@ -87,15 +87,20 @@ One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and
 - **`src/routes/Settings.tsx`**: the Tutorial card, between Appearance and Password.
 - **Not touched**: `src/routes/Access.tsx`, `src/routes/Welcome.tsx`, the database, and `supabase/functions/access-requests/index.ts`. Nothing to migrate and nothing to deploy by hand.
 
+Three pull requests have changed the walk since, and nothing else has touched `src/components/Tutorial.tsx` or `src/state/tutorial.ts`:
+
+- **Pull request 9**: each example fits a short screen. **Pull request 15**: a phone held sideways, the installed app's tab bar, and three changes for clarity. Both are told under "How to verify".
+- **Pull request 26** (2026-12-06, from card #4): one line. Since follow-ups have owners the Calendar opens on Mine, so the last card's Calendar line went from "Follow-ups that are due" to "Your follow-ups that are due". The mock-up was brought level with it on 2026-12-07. Its type check passed; the new line has not been looked at on screen.
+
 ## The plan
 
 1. Done: the owner's answers, the mock-up, the build, `npm run lint` and `npm run build`.
 2. Done: pushed and opened as pull request 8 on the owner's word. Merging it to `main` deploys it.
-3. The owner runs the live check below, then this card is deleted.
+3. The owner runs "The phone check" at the end of this card, then this card is deleted: the folder goes, its row comes out of the table in `to-dos/README.md`, and #1 joins the retired numbers there.
 
 ## How to verify
 
-A person who has never been let in is needed to see a first run. On 2026-12-04 the live test of sign-in with approval used a second Google account in Chrome whose membership had been removed for the test: signing in showed the waiting screen, and the owner's approval let it in. The same recipe shows a first run. A browser that had the site open before can serve the old build on its first load, so reload once before judging what a new person sees.
+A person who has never been let in is needed to see a first run. On 2026-12-04 the live test of sign-in with approval used a second Google account in Chrome whose membership had been removed for the test: signing in showed the waiting screen, and the owner's approval let it in. The same recipe shows a first run. So does an invite: Admin, the charity, Invite a new member. Every door ends at the app shell, which is where the walk is shown. A browser that had the site open before can serve the old build on its first load, so reload once before judging what a new person sees.
 
 Checked on 2026-12-05 without touching production: the dev server was pointed at a stand-in API on this Mac and given a made-up signed-in person. Seen working there, on a phone-sized and a wide window, light and dark: the waiting screen, then "approved", then the Ledger with the walk up by itself; all six cards for a rep and all seven for a charity admin with the right tab lit; Back, Next, Skip, Esc and the arrow keys; Done leaving the `seen` flag, after which a reload does not show the walk; and Settings → Show the tutorial. Not checked: a real new person on the live site, a real phone (safe areas, the installed app), and a screen reader.
 
@@ -136,3 +141,41 @@ This is the "second device" case from the decision: an existing member on a devi
 Still not checked: a real phone (a real finger, a real installed app), a screen reader, and a person the app has never let in.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.
+
+Checked on 2026-12-07 against `main` at `d96da77`, by reading the code and building it; nothing was opened on the live site:
+
+- `npm ci` and `npm run build` pass.
+- The seven cards in `src/state/tutorial.ts` and the seven examples in `src/components/Tutorial.tsx` are the ones listed under "The mock-up", word for word, with the last card's Calendar line as pull request 26 left it. The mock-up still had the older line and was corrected.
+- Pull requests 18 to 34 renamed nothing the walk shows. The tab bar is still Update, Contact, Ledger, Search, and Admin for a charity admin. The real screens still carry what the examples draw: Filters beside the Ledger's search box; "＋ Add to ledger" and "✓ In ledger" on Search; "% complete" and Next on Update; Call, Email, Donation, "Log a note" and History on Contact; "Invite a new member" and Members under Admin. Calendar and Settings are still the two icons at the top right, and Settings still has the Tutorial card between Appearance and Password.
+- The Calendar does open on Mine for a member of the charity (`src/routes/Calendar.tsx`), so "Your follow-ups" is true for a rep.
+
+## The phone check
+
+What is left, written as a list to follow with the phone in hand. Part 1 needs only the owner. Part 2 needs the first rep and is the same moment as card #5's "Have her make that first sign-in on her phone".
+
+**Part 1. The owner's own phone, any time.**
+
+1. Open charitytooling.com on the phone and sign in. Reload once, so the phone is not showing an old build.
+2. Settings (the gear at the top right) → Tutorial → Show the tutorial.
+3. Step through with Next. A charity admin gets seven cards, and the counter at the top says "1 of 7". On each card look for: the example whole, with nothing cut off at the bottom; the card's tab lit in the bar with the marker pointing at it and the other tabs faded; nothing hidden under the camera cut-out or the bar at the bottom of the screen.
+4. Try a finger on things: Back and Next answer on the first tap, a swipe on the walk does not move the page behind it, and the tabs do nothing while the walk is up.
+5. On the last card, "You're set": the Calendar line reads "Your follow-ups that are due", and the Calendar and Settings icons at the top are lit. Done closes the walk.
+6. If the app is on the Home Screen, do steps 2 to 5 there too. The tab bar should stay at the bottom of the screen the whole time.
+
+**Part 2. The first rep's first sign-in, on her phone.**
+
+1. Let her in as a Rep by either door: Admin, the charity, Invite a new member; or she presses Continue with Google and the owner approves her under Admin → Sign-in requests. If she is on the waiting screen when she is approved, it moves on by itself within a minute.
+2. She lands on the Ledger with the walk already up, without touching anything. This is the one thing never yet seen: the walk opening for a person the app has just let in.
+3. The counter says "1 of 6". A rep gets six cards and no Admin card.
+4. She goes through it herself. Watch for the same things as part 1, steps 3 to 5, and for anything she stops at or asks about.
+5. After Done she is on the Ledger and can use it. She closes the site and opens it again: the walk does not come back.
+6. Settings → Tutorial → Show the tutorial brings it back when asked.
+
+Good to know while doing it:
+
+- The walk is remembered per device. If her very first sign-in happens on a computer, the walk shows there, and still shows once on her phone.
+- On an iPhone the app added to the Home Screen keeps its own storage, apart from Safari's. She signs in again there and should expect the walk once more. That is the design, not a fault.
+- In a private browsing window nothing is remembered, so do not use one for this.
+- A screen reader has still not been tried. It does not hold the card open.
+
+If something is off, note the phone, the browser and the card number, and a screenshot if possible; that is enough for a session to fix it. If nothing is, this card is deleted.
