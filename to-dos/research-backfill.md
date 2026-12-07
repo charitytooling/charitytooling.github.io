@@ -2,7 +2,7 @@
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
 group: gated
-status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04, still waiting for a rep · the website pass for people and fit was run again from the start on 2026-12-07, on a second Mac that did not have the first pass's files · every active sponsor is answered, all ten slices pass the checker and are collected · the loader's dry run ran against the database · nothing from the website pass is loaded
+status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04, still waiting for a rep · the website pass for people and fit was run again from the start on 2026-12-07, on a second Mac that did not have the first pass's files · every active sponsor is answered, all ten slices pass the checker and are collected · the loader's dry run ran against the database · nothing from the website pass is loaded · checked against the repo on 2026-12-07 from a fresh clone on a third Mac, which has none of the pass's files
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts can gather most of that from public sources and put each fact in front of a rep as a
@@ -12,7 +12,7 @@ summary: >
   the owner's word to load.
 next: The owner reads the dry-run counts and the reviewer notes (see "The website pass"), and says whether to load. A session then loads a small batch first, and a rep works through it before the rest goes in.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: The owner's OK, which every load needs. A signed-in rep has still not looked at the first batch. The working files are only on the Mac that ran the pass on 2026-12-07.
+blocker: The owner's OK, which every load needs. A signed-in rep has still not looked at the first batch. The working files and the service role key are only on the second Mac, the one that ran the pass on 2026-12-07. A third Mac, cloned fresh that day, was searched and has neither.
 ---
 
 # Research backfill (#2)
@@ -66,7 +66,7 @@ Built and merged in pull request 5:
 - **Database.** `customers.filing_phone` and `customers.website_phone`; `research_runs` and `research_findings`. The file is `supabase/migrations/20261204200000_research_findings.sql`. It was applied to the shared project on 2026-12-04 as migration `research_findings` (version `20261204203402`). Members can read their charity's suggestions and change only `status` and `applied_value`; only the service role can insert. Neither phone counts toward the completeness score.
 - **The Suggested panel.** `src/components/SuggestedPanel.tsx`, with `src/state/research.ts` and `src/lib/research.ts`. Accept and Edit save through the same mutations as a value a rep types. A suggested person fills the empty primary contact before adding a new row.
 - **The two phone fields.** On the Update form (`PHONE_FIELDS` in `src/routes/Update.tsx`) and on the Contact page (`src/routes/contact/CompanyOverview.tsx`).
-- **The loader.** `scripts/load-research-findings.mjs`. Its header explains every flag. It proposes a value only where the record has none, and never repeats a value already proposed or rejected. With `--with-fit` it makes no fit suggestion for a sponsor a rep has already judged (`customers.fit` is set), the way it skips a website the record already has, and its report counts how many it held back. That was merged on 2026-12-06 as pull request 21, checked with a made-up two-sponsor file and no database; it has not run against the real one.
+- **The loader.** `scripts/load-research-findings.mjs`. Its header explains every flag. It proposes a value only where the record has none, and never repeats a value already proposed or rejected. With `--with-fit` it makes no fit suggestion for a sponsor a rep has already judged (`customers.fit` is set), the way it skips a website the record already has, and its report counts how many it held back. That was merged on 2026-12-06 as pull request 21, checked with a made-up two-sponsor file and no database. On 2026-12-07 the dry run with `--with-fit` read the real database (see "The website pass"). An insert with `--with-fit` has not run.
 - **The pilot scripts.** `scripts/research-pilot/`; the README there has what each one does, the run order and what leaves the machine.
 
 Not in the repo: the pilot output. It sits in `scripts/research-pilot/out/` on the machine that ran the pilot, which is git-ignored. It can be rebuilt (step 2 of the plan). The measurements and pilot results are in a private write-up, "Research backfill: findings and plan"; ask the owner for access.
@@ -103,9 +103,9 @@ In order. Only steps 3 and 7 need new code.
 
 Steps 2 and 4 were run for a first batch. Step 4 is one script, `scripts/load-research-findings.mjs`, and it needs three things.
 
-- **`tier1.json`.** Rebuilt with the tier 1 run order in the pilot README: the three IRS index files (about 250 MB together), the public `daf_eins` list (1,594 EINs), then one filing each for the 1,581 that have an e-filing (about 540 MB). The data lake had 1,328 of them and `fetch_from_irs.py` picked up the other 253; all 1,581 parsed. All public, no AI. A copy of `tier1.json` is in the git-ignored `scripts/research-pilot/out/` of the owner's main checkout.
-- **The service role key** for this app's Supabase project, and the charity's id for `--charity`. The key in `.env.local` is the publishable one and cannot insert suggestions. The owner put the key in `.env.research.local` in the main checkout (git-ignored), and each command reads it into the environment; it is never pasted into a chat, printed or committed. The project is shared with other apps, so this key reaches their tables too: use it for this script and nothing else. The charity id can be read from `charities` with the key.
-- **A batch.** `--limit N` takes the first N matching sponsors in record-id order, which is as good as random. To choose the sponsors instead, cut `tier1.json` down to the chosen EINs in a second file kept outside the repo and pass that to `--tier1`; no code change is needed. Removing `contact_candidates` from that file the same way leaves out the Form 990 officer.
+- **`tier1.json`.** Rebuilt with the tier 1 run order in the pilot README: the three IRS index files (about 250 MB together), the public `daf_eins` list (1,594 EINs), then one filing each for the 1,581 that have an e-filing (about 540 MB). The data lake had 1,328 of them and `fetch_from_irs.py` picked up the other 253; all 1,581 parsed. All public, no AI. A copy of `tier1.json` is in the git-ignored `scripts/research-pilot/out/` of the owner's main checkout on the Mac that ran this load. The second Mac has its own, rebuilt on 2026-12-07.
+- **The service role key** for this app's Supabase project, and the charity's id for `--charity`. The key in `.env.local` is the publishable one and cannot insert suggestions. The owner put the key in `.env.research.local` in the main checkout (git-ignored) on each Mac that has run a load or a dry run, and each command reads it into the environment; it is never pasted into a chat, printed or committed. The project is shared with other apps, so this key reaches their tables too: use it for this script and nothing else. The charity id can be read from `charities` with the key.
+- **A batch.** `--limit N` takes the first N active sponsors that have a filing in `tier1.json`, in record-id order, which is as good as random. To choose the sponsors instead, cut `tier1.json` down to the chosen EINs in a second file kept outside the repo and pass that to `--tier1`; no code change is needed. Removing `contact_candidates` from that file the same way leaves out the Form 990 officer.
 
 With only `--tier1`, each sponsor gets at most three suggestions: a website, the phone on the filing, and one officer named on the filing (a person suggestion with no email or phone). The phone on their website needs step 5.
 
@@ -170,11 +170,29 @@ node scripts/load-research-findings.mjs --charity <charity uuid> \
   --tier2 scripts/research-pilot/out/tier2_fable-5-2-sessions.jsonl --with-fit --dry-run
 ```
 
-The dry run counts the first batch's rows again; the insert skips them. Show the owner the counts and load only on their OK. Load a small batch first: add `--limit 30` and a `--label`, and drop `--dry-run`. `--limit` takes sponsors in record-id order, so those 30 are the same sponsors as the first batch, and they gain the website phone, the people and the fit suggestion. A rep works through them before the rest goes in.
+The dry run counts the first batch's rows again; the insert skips them. Show the owner the counts and load only on their OK. Load a small batch first: add `--limit 30` and a `--label`, and drop `--dry-run`. `--limit` takes the first 30 active sponsors with a filing, in record-id order. Those are the same sponsors as the first batch, unless one has been archived or a sponsor whose id sorts earlier has been added since. They gain the website phone, the people and the fit suggestion. A rep works through them before the rest goes in.
 
-**To pick it up anywhere else.** Ask the owner for a copy of that `out/` folder, without `xml/` and `irs/`. Without it the whole pass starts again from the run order under "Tier 2 without an API key" in `scripts/research-pilot/README.md`. The second pass took one evening that way: the downloads and the site fetch ran about an hour, the answering about 35 minutes. It needs the service role key, which only the owner has.
+The small batch, in full. Run the same line with `--dry-run` added first, and show the owner its counts:
 
-**Before loading, read `out/notes/`.** There is one file per slice, by identifier only, and a `README.md` with the counts. A line is one of two kinds. Most are what the answering subagent reported, as a code and a few plain words. Lines marked `[code check]` were found in code over every answer, by `make_notes.py` beside them. The checker cannot see any of these:
+```bash
+node scripts/load-research-findings.mjs --charity <charity uuid> \
+  --tier1 scripts/research-pilot/out/tier1.json --pages scripts/research-pilot/out/pages \
+  --tier2 scripts/research-pilot/out/tier2_fable-5-2-sessions.jsonl --with-fit --limit 30 \
+  --label "website pass 2026-12-07, first 30 sponsors"
+```
+
+What the loader does with the pass, read from its code on 2026-12-07:
+
+- **People.** At most two per sponsor, and none already on the record. People from the site are taken only when the answer says the site is the sponsor's own; otherwise the Form 990 officer is the only one offered.
+- **Fit.** One suggestion per sponsor, only when the quoted reason was found in the material, and none for a sponsor a rep has already judged.
+- **The website phone.** Taken from `pages/<ein>.json` whenever the fetch picked one. It is not checked against the answer, so a sponsor whose site turned out to be a parent organization's still gets that site's number as a suggestion.
+- **No flag leaves a sponsor or a field out.** To drop the phones marked `website_phone_looks_wrong`, pass `--pages` a copy of the folder, kept outside the repo, with `website_phone` removed from those files.
+
+**To pick it up anywhere else.** Ask the owner for a copy of that `out/` folder, without `xml/` and `irs/` (about 50 MB), put into `scripts/research-pilot/out/` of the checkout. The loader itself reads only `tier1.json`, `pages/` and `tier2_fable-5-2-sessions.jsonl`; `notes/` is what the owner reads first. Keep `prompts/` and `answers/` with them, so an answer can still be checked. The owner also puts the service role key in `.env.research.local` and the project's address in `.env.local` there, by hand and never through a chat, and the checkout needs `npm ci`. Without the folder the whole pass starts again from the run order under "Tier 2 without an API key" in `scripts/research-pilot/README.md`. The second pass took one evening that way: the downloads and the site fetch ran about an hour, the answering about 35 minutes and about 30 million tokens. It needs the service role key, which only the owner has, to list the active sponsors and again to load. Two things the second pass used are not in the repo and would be written again: the cut of each slice into chunks of five, and `make_notes.py`.
+
+A third Mac was checked on 2026-12-07. Its checkout was cloned that day. It has no `out/`, no `.env.local` and no `.env.research.local`, and a search of its Documents, Downloads, Desktop and `.claude` folders found no copy of any of the pass's files. The Trash could not be read. So this card was brought up to date there, and nothing was run.
+
+**Before loading, read `out/notes/`.** There is one file per slice, by identifier only, and a `README.md` with the counts. A line is one of two kinds. Most are what the answering subagent reported, as a code and a few plain words. Lines marked `[code check]` were found in code over every answer, by `make_notes.py`, which sits in `out/notes/` beside them and is not in the repo. The checker cannot see any of these:
 
 - **Emails paired with a person by inference: none this time.** The first pass met these. The second was briefed against them from the start, and a code check looked for any email that appears in the prompt only on a page's unnamed "Linked addresses and numbers" line. It found none.
 - **Some website phones are the wrong number**: a fax, a branch office, a third party's number quoted on the page. `front_door()` in `tier2_fetch_sites.py` picked them, so they would be loaded as "Phone on their website" suggestions. The notes carry them as `website_phone_looks_wrong`. Whether to drop those before loading, or let reps judge them, is the owner's call.
