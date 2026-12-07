@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -11,6 +11,10 @@ import {
   pushSupported,
   saveSubscription,
 } from '@/lib/push';
+import { InsertFact } from '@/components/InsertFact';
+import { signatureValue } from '@/lib/fields';
+import { useActiveCharity } from '@/state/activeCharity';
+import { useEmailSignature, useFieldValues } from '@/state/fields';
 import { useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state/profile';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
@@ -143,6 +147,8 @@ export function SettingsPage() {
         <PasswordForm />
       </section>
 
+      <EmailSignatureCard />
+
       <section className="card space-y-3">
         <h2 className="font-semibold">Contact queue order</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
@@ -270,6 +276,83 @@ function ToggleRow({
         onChange={(e) => onChange(e.target.checked)}
       />
     </label>
+  );
+}
+
+// How this person signs an email (to-do card #8). Saved once, on their own
+// profile. Hidden until the database has the column for it.
+function EmailSignatureCard() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const saved = useEmailSignature();
+  const { activeCharityId } = useActiveCharity();
+  const fields = useFieldValues(activeCharityId);
+  const [text, setText] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  // Start from what is saved, once it has arrived.
+  useEffect(() => {
+    if (loaded || !saved.data) return;
+    setText(saved.data.signature);
+    setLoaded(true);
+  }, [saved.data, loaded]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ email_signature: text.trim() || null })
+        .eq('id', user!.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['email_signature', user?.id] }),
+  });
+
+  if (!saved.data?.available) return null;
+
+  const dirty = text.trim() !== saved.data.signature.trim();
+  const preview = signatureValue(text, fields.values);
+
+  return (
+    <section className="card space-y-3">
+      <div>
+        <h2 className="font-semibold">Email signature</h2>
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          Goes at the foot of an email you write from nothing, and wherever a template places it. Name, title and
+          phone are usual.
+        </p>
+      </div>
+      <textarea
+        ref={boxRef}
+        className="field"
+        rows={4}
+        aria-label="Email signature"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <InsertFact
+        targetRef={boxRef}
+        value={text}
+        onChange={setText}
+        scope="charity"
+        only={['charity.name', 'rep.name']}
+        label="Insert"
+      />
+      {preview && (
+        <div>
+          <div className="label">As it reads now</div>
+          <p className="whitespace-pre-wrap rounded-lg border border-ink-100 p-3 text-sm dark:border-ink-800">{preview}</p>
+          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+            The charity's name follows the charity you are working in.
+          </p>
+        </div>
+      )}
+      {save.error && <p className="text-red-600 text-sm">{(save.error as Error).message}</p>}
+      <button type="button" className="btn-primary w-full" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+        {save.isPending ? 'Saving...' : save.isSuccess && !dirty ? 'Saved' : 'Save signature'}
+      </button>
+    </section>
   );
 }
 

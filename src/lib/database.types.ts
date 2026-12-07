@@ -22,6 +22,10 @@ export interface Database {
             | 'name_az'
             | 'newest_added'
             | 'random';
+          // How this person signs an email (to-do card #8). Arrives with the
+          // profile_email_signature migration; read by its own query, never
+          // by the profile's, so the app runs before the column exists.
+          email_signature: string | null;
           created_at: string;
         };
         Insert: Partial<Database['public']['Tables']['profiles']['Row']> & { id: string };
