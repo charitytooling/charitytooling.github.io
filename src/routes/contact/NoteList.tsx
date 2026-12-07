@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { personName } from '@/lib/relationships';
 import { useDeleteNote, useUpdateNote, type NoteRow } from '@/state/notes';
+import type { Call } from '@/lib/phone';
+import { CallDetails } from './CallDetails';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
@@ -11,6 +13,7 @@ export function NoteList({
   isAdmin,
   customerId,
   people,
+  callsByNote,
 }: {
   notes: NoteRow[];
   loading: boolean;
@@ -19,6 +22,8 @@ export function NoteList({
   customerId: string;
   // The people on this sponsor, to say who a call, email or meeting was with.
   people: { id: string; first_name: string | null; last_name: string | null; email: string | null }[];
+  // Card #7: the call a note stands for, when it went through the app.
+  callsByNote?: Map<string, Call>;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -47,6 +52,7 @@ export function NoteList({
         const canDelete = canEdit || isAdmin;
         const isEditing = editingId === n.id;
         const withPerson = n.contact_id ? people.find((p) => p.id === n.contact_id) : null;
+        const call = callsByNote?.get(n.id) ?? null;
 
         return (
           <li key={n.id} className="py-3">
@@ -88,6 +94,13 @@ export function NoteList({
                   <p className="text-xs text-ink-500 dark:text-ink-400">With {personName(withPerson)}</p>
                 )}
                 <p className="text-sm whitespace-pre-wrap">{n.body}</p>
+                {call && (
+                  <CallDetails
+                    call={call}
+                    repLabel={isAuthor ? 'You' : localPart ?? 'The rep'}
+                    otherLabel={withPerson ? personName(withPerson) : 'the sponsor'}
+                  />
+                )}
               </>
             )}
           </li>

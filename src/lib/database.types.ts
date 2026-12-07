@@ -349,6 +349,74 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['materials']['Row']>;
         Relationships: [];
       };
+      // Calls from the app (card #7). Written only by the phone functions.
+      // Twilio's own ids, and the code a rep is proving a phone with, are not
+      // granted to anyone signed in, so they are not listed here and every
+      // read names its columns.
+      phone_lines: {
+        Row: {
+          id: string;
+          charity_id: string;
+          phone_number: string;
+          recording_notice: string | null;
+          active: boolean;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      rep_phones: {
+        Row: {
+          user_id: string;
+          phone_number: string;
+          verified_at: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      calls: {
+        Row: {
+          id: string;
+          charity_id: string;
+          line_id: string | null;
+          customer_id: string | null;
+          contact_id: string | null;
+          rep_id: string | null;
+          direction: 'outbound' | 'inbound';
+          status:
+            | 'starting'
+            | 'ringing_rep'
+            | 'rep_answered'
+            | 'dialing'
+            | 'answered'
+            | 'completed'
+            | 'no_answer'
+            | 'busy'
+            | 'failed'
+            | 'rep_missed'
+            | 'canceled';
+          other_number: string | null;
+          started_at: string;
+          answered_at: string | null;
+          ended_at: string | null;
+          duration_seconds: number | null;
+          notice_played_at: string | null;
+          recording_status: 'pending' | 'stored' | 'failed' | 'none' | 'expired' | null;
+          recording_path: string | null;
+          recording_seconds: number | null;
+          transcript_status: 'pending' | 'ready' | 'failed' | 'none' | null;
+          transcript: unknown;
+          summary: string | null;
+          note_id: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       email_templates: {
         Row: {
           id: string;

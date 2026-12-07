@@ -1,0 +1,246 @@
+import { useSyncExternalStore } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { edgeFunctions } from '@/lib/edgeFunctions';
+import { supabase } from '@/lib/supabase';
+import {
+  CALL_COLUMNS,
+  LINE_COLUMNS,
+  REP_PHONE_COLUMNS,
+  isLive,
+  type Call,
+  type PhoneLine,
+  type RepPhone,
+  type TranscriptTurn,
+} from '@/lib/phone';
+
+const BUCKET = 'call-recordings';
+
+// Whether the database has the phone tables (the phone_calls migration).
+// Asking for the table is refused by the API while it does not exist, which is
+// the answer. Until it is yes, every screen shows what it did before: Call
+// opens the rep's own dialer.
+export function usePhoneTables(): boolean {
+  const q = useQuery({
+    queryKey: ['phone_tables'],
+    queryFn: async (): Promise<boolean> => {
+      const { error } = await supabase.from('calls').select('id').limit(1);
+      return !error;
+    },
+    // Once the tables exist they stay. While they do not, look again now and
+    // then so an open tab picks the migration up without a reload.
+    staleTime: (query) => (query.state.data ? Infinity : 5 * 60_000),
+    retry: false,
+  });
+  return q.data === true;
+}
+
+// The charity's live line, or null when it has none.
+export function usePhoneLine(charityId: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['phone_line', charityId],
+    enabled: enabled && !!charityId,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<PhoneLine | null> => {
+      const { data, error } = await supabase
+        .from('phone_lines')
+        .select(LINE_COLUMNS)
+        .eq('charity_id', charityId!)
+        .eq('active', true)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as unknown as PhoneLine | null) ?? null;
+    },
+  });
+}
+
+// The phone the signed-in rep answers on, proved or not, or null.
+export function useMyRepPhone(userId: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['rep_phone', userId],
+    enabled: enabled && !!userId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<RepPhone | null> => {
+      const { data, error } = await supabase
+        .from('rep_phones')
+        .select(REP_PHONE_COLUMNS)
+        .eq('user_id', userId!)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as unknown as RepPhone | null) ?? null;
+    },
+  });
+}
+
+// Everything the Call button needs to know: whether this charity has a line
+// and this rep has a proved phone. `ready` is false until the tables exist.
+export function useAppCalling(charityId: string | null | undefined, userId: string | null | undefined) {
+  const hasTables = usePhoneTables();
+  const line = usePhoneLine(charityId, hasTables);
+  const mine = useMyRepPhone(userId, hasTables && !!line.data);
+  return {
+    hasTables,
+    line: line.data ?? null,
+    myPhone: mine.data ?? null,
+    ready: hasTables && !!line.data && !!mine.data?.verified_at,
+  };
+}
+
+export function useVerifyStart() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { charityId: string; phone: string }) =>
+      edgeFunctions.phoneVerifyStart({ charity_id: vars.charityId, phone: vars.phone }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['rep_phone'] }),
+  });
+}
+
+export function useVerifyCheck() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { code: string }) => edgeFunctions.phoneVerifyCheck({ code: vars.code }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['rep_phone'] }),
+  });
+}
+
+export function useForgetPhone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => edgeFunctions.phoneForget(),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['rep_phone'] }),
+  });
+}
+
+// --- The call that is going on ------------------------------------------------
+//
+// One at a time, for the whole app, so the bar that follows it stays on
+// screen when the rep moves from the Calendar to the sponsor's page.
+
+// `over` is set once the call has ended: the bar still says how it ended, and
+// Call is free again.
+export type ActiveCall = { callId: string; customerId: string; who: string; over?: boolean };
+
+let active: ActiveCall | null = null;
+const listeners = new Set<() => void>();
+
+function setActive(next: ActiveCall | null) {
+  active = next;
+  for (const l of listeners) l();
+}
+
+export function useActiveCall(): ActiveCall | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => active,
+  );
+}
+
+export function dismissActiveCall() {
+  setActive(null);
+}
+
+// The call the bar follows has ended.
+export function endActiveCall(callId: string) {
+  if (active && active.callId === callId && !active.over) setActive({ ...active, over: true });
+}
+
+// Picks up a call that is already going, for example after a reload.
+export function followCall(call: ActiveCall) {
+  setActive(call);
+}
+
+export function useStartCall() {
+  return useMutation({
+    mutationFn: async (vars: { charityId: string; customerId: string; contactId?: string | null; who: string }) => {
+      const res = await edgeFunctions.phoneStart({
+        charity_id: vars.charityId,
+        customer_id: vars.customerId,
+        ...(vars.contactId ? { contact_id: vars.contactId } : {}),
+      });
+      setActive({ callId: res.call_id, customerId: vars.customerId, who: vars.who });
+      return res;
+    },
+  });
+}
+
+// One call, read again every few seconds while it is going on.
+export function useCall(callId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['call', callId],
+    enabled: !!callId,
+    queryFn: async (): Promise<Call | null> => {
+      const { data, error } = await supabase.from('calls').select(CALL_COLUMNS).eq('id', callId!).maybeSingle();
+      if (error) throw error;
+      return (data as unknown as Call | null) ?? null;
+    },
+    refetchInterval: (query) => {
+      const c = query.state.data;
+      return !c || isLive(c.status) ? 2500 : false;
+    },
+  });
+}
+
+// A sponsor's calls, to hang on their notes in History. Read again now and
+// then while a recording or a transcript is still on its way.
+export function useCustomerCalls(customerId: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['calls', 'customer', customerId],
+    enabled: enabled && !!customerId,
+    queryFn: async (): Promise<Call[]> => {
+      const { data, error } = await supabase
+        .from('calls')
+        .select(CALL_COLUMNS)
+        .eq('customer_id', customerId!)
+        .order('started_at', { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return (data ?? []) as unknown as Call[];
+    },
+    refetchInterval: (query) => {
+      const HOUR = 60 * 60_000;
+      const waiting = (query.state.data ?? []).some(
+        (c) =>
+          Date.now() - new Date(c.started_at).getTime() < 3 * HOUR &&
+          (isLive(c.status) || c.recording_status === 'pending' || c.transcript_status === 'pending'),
+      );
+      return waiting ? 10_000 : false;
+    },
+  });
+}
+
+// A call's transcript, read when its fold is opened.
+export function useCallTranscript(callId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['call_transcript', callId],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<TranscriptTurn[]> => {
+      const { data, error } = await supabase.from('calls').select('transcript').eq('id', callId).maybeSingle();
+      if (error) throw error;
+      const t = (data as unknown as { transcript: unknown } | null)?.transcript;
+      if (!Array.isArray(t)) return [];
+      return t.filter(
+        (x): x is TranscriptTurn =>
+          !!x && typeof x.text === 'string' && typeof x.at === 'number' && (x.who === 'rep' || x.who === 'other'),
+      );
+    },
+  });
+}
+
+// A link to a call's audio that works for an hour, made when its fold is
+// opened. Only a member of the charity can make one.
+export function useRecordingUrl(path: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['call_recording_url', path],
+    enabled: enabled && !!path,
+    staleTime: 50 * 60_000,
+    gcTime: 50 * 60_000,
+    queryFn: async (): Promise<string> => {
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path!, 60 * 60);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+}

@@ -1,0 +1,601 @@
+// Tries the phone functions (to-do card #7, step 1) without Twilio, without a
+// database and without a real call.
+//
+//   node scripts/phone-replay.mjs
+//
+// It bundles supabase/functions/phone-call and phone-webhook as they are,
+// swaps the Supabase client for a small one that keeps its rows in memory,
+// answers Twilio's addresses itself, and then plays a call through: the
+// messages Twilio would send, signed the way Twilio signs them, in order, out
+// of order and twice. Every number, id and token in here is made up.
+//
+// It proves the functions' own logic. It cannot prove that Twilio behaves as
+// its documentation says: one real call does that.
+
+import { build } from 'esbuild';
+import { createHmac, createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// --- Made-up fixtures ---------------------------------------------------------
+
+const MAIN = { sid: 'AC' + 'a'.repeat(32), token: 'main-token-made-up' };
+const SUB = { sid: 'AC' + 'b'.repeat(32), token: 'sub-token-made-up' };
+const BASE = 'https://project.example.test';
+const HOOK = `${BASE}/functions/v1/phone-webhook`;
+const LINE_NUMBER = '+15550100100';
+const REP_NUMBER = '+15552010142';
+const SPONSOR_NUMBER = '+15553010177';
+const CHARITY = randomUUID();
+const OTHER_CHARITY = randomUUID();
+const REP = randomUUID();
+const CUSTOMER = randomUUID();
+const CONTACT = randomUUID();
+const LINE = randomUUID();
+
+// --- A Supabase client that keeps its rows in memory --------------------------
+
+const db = { tables: {}, files: new Map(), signals: [] };
+const table = (name) => (db.tables[name] ??= []);
+
+class Query {
+  constructor(name) {
+    this.name = name;
+    this.op = 'select';
+    this.filters = [];
+    this.returning = false;
+    this.one = null;
+    this.max = null;
+    this.sort = null;
+  }
+  select() {
+    if (this.op !== 'select') this.returning = true;
+    return this;
+  }
+  insert(rows) {
+    this.op = 'insert';
+    this.rows = Array.isArray(rows) ? rows : [rows];
+    return this;
+  }
+  upsert(row, opts) {
+    this.op = 'upsert';
+    this.rows = [row];
+    this.conflict = opts?.onConflict ?? 'id';
+    return this;
+  }
+  update(patch) {
+    this.op = 'update';
+    this.patch = patch;
+    return this;
+  }
+  delete() {
+    this.op = 'delete';
+    return this;
+  }
+  // SQL's rules: a comparison with an empty value is never true.
+  eq(c, v) { this.filters.push((r) => r[c] != null && r[c] === v); return this; }
+  neq(c, v) { this.filters.push((r) => r[c] != null && r[c] !== v); return this; }
+  in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
+  is(c, v) { assert.equal(v, null); this.filters.push((r) => r[c] == null); return this; }
+  not(c, op, v) { assert.equal(op, 'is'); assert.equal(v, null); this.filters.push((r) => r[c] != null); return this; }
+  lt(c, v) { this.filters.push((r) => r[c] != null && r[c] < v); return this; }
+  gte(c, v) { this.filters.push((r) => r[c] != null && r[c] >= v); return this; }
+  order(c, o) { this.sort = [c, o?.ascending !== false]; return this; }
+  limit(n) { this.max = n; return this; }
+  maybeSingle() { this.one = 'maybe'; return this; }
+  single() { this.one = 'single'; return this; }
+  then(resolve, reject) {
+    return Promise.resolve(this.run()).then(resolve, reject);
+  }
+  run() {
+    const rows = table(this.name);
+    const match = (r) => this.filters.every((f) => f(r));
+    let out = [];
+    if (this.op === 'insert') {
+      for (const r of this.rows) {
+        if (this.name === 'notes' && db.refuseNotes) return { data: null, error: { message: 'locked in elsewhere' } };
+        // The columns the database fills in by itself.
+        const now = new Date().toISOString();
+        const row = { id: randomUUID(), created_at: now, ...(this.name === 'calls' ? { started_at: now } : {}), ...r };
+        rows.push(row);
+        out.push(row);
+      }
+    } else if (this.op === 'upsert') {
+      const r = this.rows[0];
+      const had = rows.find((x) => x[this.conflict] === r[this.conflict]);
+      if (had) Object.assign(had, r);
+      else rows.push({ ...r });
+      out = [had ?? r];
+    } else if (this.op === 'update') {
+      out = rows.filter(match);
+      for (const r of out) Object.assign(r, this.patch);
+    } else if (this.op === 'delete') {
+      out = rows.filter(match);
+      db.tables[this.name] = rows.filter((r) => !match(r));
+    } else {
+      out = rows.filter(match);
+      if (this.sort) {
+        const [c, asc] = this.sort;
+        out = [...out].sort((a, b) => (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0) * (asc ? 1 : -1));
+      }
+      if (this.max != null) out = out.slice(0, this.max);
+    }
+    const copy = out.map((r) => ({ ...r }));
+    if (this.one) {
+      if (copy.length > 1) return { data: null, error: { message: 'more than one row' } };
+      if (copy.length === 0) {
+        return this.one === 'single' ? { data: null, error: { message: 'no row' } } : { data: null, error: null };
+      }
+      return { data: copy[0], error: null };
+    }
+    return { data: this.op === 'select' || this.returning ? copy : null, error: null };
+  }
+}
+
+function fakeClient(_url, key, opts) {
+  const bearer = opts?.global?.headers?.Authorization ?? '';
+  return {
+    from: (name) => new Query(name),
+    rpc: async (fn) => (fn === 'approach_signals' ? { data: db.signals, error: null } : { data: null, error: { message: 'no such function' } }),
+    auth: {
+      getUser: async () => {
+        const id = bearer.startsWith('Bearer user:') ? bearer.slice('Bearer user:'.length) : null;
+        return id ? { data: { user: { id } }, error: null } : { data: { user: null }, error: { message: 'no user' } };
+      },
+    },
+    storage: {
+      from: (bucket) => ({
+        upload: async (path, bytes) => {
+          assert.equal(key, 'service-key', 'only the service role stores audio');
+          db.files.set(`${bucket}/${path}`, bytes);
+          return { data: { path }, error: null };
+        },
+        remove: async (paths) => {
+          for (const p of paths) db.files.delete(`${bucket}/${p}`);
+          return { data: [], error: null };
+        },
+      }),
+    },
+  };
+}
+
+// --- Twilio, answered here -----------------------------------------------------
+
+const twilio = { requests: [], failCalls: false };
+const basicOf = (a) => 'Basic ' + Buffer.from(`${a.sid}:${a.token}`).toString('base64');
+const jsonAnswer = (status, body) =>
+  new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+globalThis.fetch = async (input, init = {}) => {
+  const url = String(input);
+  const method = init.method ?? 'GET';
+  const auth = init.headers?.Authorization ?? '';
+  const body = init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : init.body ? JSON.parse(init.body) : null;
+  twilio.requests.push({ url, method, auth, body });
+
+  if (url.startsWith('https://api.twilio.com/2010-04-01/')) {
+    // The main account's credentials reach every account's calls and recordings.
+    if (auth !== basicOf(MAIN)) return jsonAnswer(401, { code: 20003, message: 'Authenticate' });
+    if (method === 'GET' && url.endsWith(`/Accounts/${SUB.sid}.json`)) return jsonAnswer(200, { sid: SUB.sid, auth_token: SUB.token });
+    if (method === 'POST' && url.endsWith('/Calls.json')) {
+      if (twilio.failCalls) return jsonAnswer(400, { code: 21215, message: 'Not allowed' });
+      return jsonAnswer(201, { sid: 'CA' + randomUUID().replace(/-/g, ''), status: 'queued' });
+    }
+    if (method === 'GET' && /\/Recordings\/RE[0-9a-f]{32}\.mp3/.test(url)) return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
+    if (method === 'DELETE' && /\/Recordings\/RE[0-9a-f]{32}\.json$/.test(url)) return new Response(null, { status: 204 });
+    return jsonAnswer(404, { code: 20404, message: 'Not found' });
+  }
+  if (url.startsWith('https://voice.twilio.com/')) {
+    // This address takes the owning account's own credentials.
+    if (auth !== basicOf(SUB) && auth !== basicOf(MAIN)) return jsonAnswer(401, { code: 20003 });
+    if (url.endsWith('/v2/Configurations/Transcription')) return jsonAnswer(201, { id: 'voice_transcriptionconfiguration_madeup' });
+    if (url.endsWith('/v3/Transcriptions')) return jsonAnswer(202, { status: 'PENDING', transcription: { id: 'voice_transcription_madeup' } });
+  }
+  throw new Error(`unexpected request: ${method} ${url}`);
+};
+
+// --- Load the functions as they are --------------------------------------------
+
+const handlers = {};
+let loading = '';
+const env = {
+  SUPABASE_URL: BASE,
+  SUPABASE_ANON_KEY: 'anon-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+  TWILIO_ACCOUNT_SID: MAIN.sid,
+  TWILIO_AUTH_TOKEN: MAIN.token,
+};
+globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handlers[loading] = h; } };
+const background = [];
+globalThis.EdgeRuntime = { waitUntil: (p) => background.push(p) };
+globalThis.__fakeSupabase = { createClient: fakeClient };
+const settle = async () => { while (background.length) await background.pop(); };
+
+const out = mkdtempSync(join(tmpdir(), 'phone-replay-'));
+for (const name of ['phone-call', 'phone-webhook']) {
+  const file = join(out, `${name}.mjs`);
+  await build({
+    entryPoints: [join(root, 'supabase/functions', name, 'index.ts')],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    outfile: file,
+    logLevel: 'silent',
+    plugins: [{
+      name: 'fake-supabase',
+      setup(b) {
+        b.onResolve({ filter: /^npm:@supabase\/supabase-js/ }, () => ({ path: 'fake', namespace: 'fake' }));
+        b.onLoad({ filter: /.*/, namespace: 'fake' }, () => ({
+          contents: 'export const createClient = (...a) => globalThis.__fakeSupabase.createClient(...a);',
+        }));
+      },
+    }],
+  });
+  loading = name;
+  await import(pathToFileURL(file).href);
+}
+const sharedFile = join(out, 'twilio.mjs');
+await build({ entryPoints: [join(root, 'supabase/functions/_shared/twilio.ts')], bundle: true, format: 'esm', platform: 'node', outfile: sharedFile, logLevel: 'silent' });
+const shared = await import(pathToFileURL(sharedFile).href);
+rmSync(out, { recursive: true, force: true });
+
+// --- Helpers --------------------------------------------------------------------
+
+// Twilio's signature, worked out here on its own and not with the code under test.
+function sign(token, url, fields) {
+  let data = url;
+  if (fields) for (const k of Object.keys(fields).sort()) data += k + fields[k];
+  return createHmac('sha1', token).update(data).digest('base64');
+}
+
+// A message from Twilio about a call. It arrives at an inside address; the
+// signature is over the public one.
+async function hook(step, callId, fields, { token = SUB.token, account = SUB.sid, signature } = {}) {
+  const all = { AccountSid: account, ...fields };
+  const query = `?call=${callId}&step=${step}`;
+  const res = await handlers['phone-webhook'](new Request(`http://inside.local/phone-webhook${query}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': signature ?? sign(token, HOOK + query, all) },
+    body: new URLSearchParams(all).toString(),
+  }));
+  return { status: res.status, text: await res.text() };
+}
+
+async function transcriptHook(payload, { token = SUB.token, tamper = false } = {}) {
+  const raw = JSON.stringify(payload);
+  const hash = createHash('sha256').update(raw).digest('hex');
+  const query = `?step=transcript&bodySHA256=${hash}`;
+  const res = await handlers['phone-webhook'](new Request(`http://inside.local/phone-webhook${query}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-twilio-signature': sign(token, HOOK + query, null) },
+    body: tamper ? raw.replace('spring', 'autumn') : raw,
+  }));
+  return res.status;
+}
+
+async function fn(body, { user = REP, bearer } = {}) {
+  const res = await handlers['phone-call'](new Request('http://inside.local/phone-call', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: bearer ?? `Bearer user:${user}` },
+    body: JSON.stringify(body),
+  }));
+  // A refusal for not being a member is one plain word, not JSON.
+  const text = await res.text();
+  let parsed = {};
+  try { parsed = JSON.parse(text); } catch { parsed = { error: text }; }
+  return { status: res.status, body: parsed };
+}
+
+const theCall = (id) => table('calls').find((c) => c.id === id);
+const notesFor = () => table('notes').filter((n) => n.customer_id === CUSTOMER);
+const requestsTo = (part) => twilio.requests.filter((r) => r.url.includes(part));
+
+function reset({ lineAccount = SUB.sid } = {}) {
+  db.tables = {};
+  db.files = new Map();
+  db.signals = [];
+  db.refuseNotes = false;
+  twilio.requests = [];
+  twilio.failCalls = false;
+  table('profiles').push({ id: REP, is_super_admin: false });
+  table('charities').push({ id: CHARITY, name: 'Brightside Fund' });
+  table('charity_members').push({ charity_id: CHARITY, user_id: REP, role: 'rep' });
+  table('customers').push({ id: CUSTOMER, charity_id: CHARITY, display_name: 'Harlow Community Foundation', ein: '12-3456789', archived_at: null, website_phone: null, filing_phone: null });
+  table('customer_contacts').push({ id: CONTACT, customer_id: CUSTOMER, phone: '(555) 301-0177', is_primary: true });
+  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null });
+  table('rep_phones').push({ user_id: REP, phone_number: REP_NUMBER, verified_at: new Date().toISOString() });
+}
+
+async function startCall() {
+  const r = await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body.call_id;
+}
+
+let passed = 0;
+async function check(name, run) {
+  await run();
+  passed += 1;
+  console.log(`ok  ${name}`);
+}
+
+// --- The checks -------------------------------------------------------------------
+
+await check("the signature matches the worked example in Twilio's documentation", async () => {
+  const sig = await shared.signatureFor('12345', 'https://example.com/myapp.php?foo=1&bar=2', [
+    ['To', '+18005551212'], ['From', '+14158675310'], ['Digits', '1234'], ['Caller', '+14158675310'], ['CallSid', 'CA1234567890ABCDE'],
+  ]);
+  assert.equal(sig, 'L/OH5YylLD5NRKLltdqwSvS0BnU=');
+});
+
+await check('only a ten-digit US number is dialled', async () => {
+  assert.equal(shared.usNumber('(555) 301-0177'), '+15553010177');
+  assert.equal(shared.usNumber('1-555-301-0177 ext. 12'), '+15553010177');
+  assert.equal(shared.usNumber('555 301 017'), null);
+  assert.equal(shared.usNumber('+44 20 7946 0958'), null);
+  assert.equal(shared.usNumber('900-555-0100'), null);
+  assert.equal(shared.usNumber('155-301-0177'), null);
+});
+
+await check('a rep proves a phone with the code a call reads out', async () => {
+  reset();
+  db.tables.rep_phones = [];
+  let r = await fn({ action: 'verify-start', charity_id: CHARITY, phone: 'not a number' });
+  assert.equal(r.body.error, 'not-us-number');
+  r = await fn({ action: 'verify-start', charity_id: CHARITY, phone: '555-201-0142' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const placed = requestsTo('/Calls.json').at(-1);
+  assert.ok(placed.url.includes(SUB.sid), 'the call is placed in the account that holds the line');
+  assert.equal(placed.body.To, REP_NUMBER);
+  assert.equal(placed.body.From, LINE_NUMBER);
+  const code = placed.body.Twiml.match(/(\d(?:, \d){5})/)[1].replace(/, /g, '');
+  const row = table('rep_phones')[0];
+  assert.equal(row.verified_at, null);
+  assert.ok(row.code_hash && !JSON.stringify(row).includes(code), 'the code itself is never stored');
+  assert.ok(!JSON.stringify(r.body).includes(code), 'the code is never sent back to the screen');
+
+  assert.equal((await fn({ action: 'verify-start', charity_id: CHARITY, phone: '555-201-0142' })).body.error, 'too-soon');
+  const wrong = code === '000000' ? '000001' : '000000';
+  assert.equal((await fn({ action: 'verify-check', code: wrong })).body.error, 'wrong-code');
+  assert.equal((await fn({ action: 'verify-check', code })).status, 200);
+  assert.ok(table('rep_phones')[0].verified_at);
+  assert.equal(table('rep_phones')[0].code_hash, null);
+
+  // Somebody who is not a member of the charity cannot ring anything.
+  assert.equal((await fn({ action: 'verify-start', charity_id: CHARITY, phone: '555-201-0142' }, { user: randomUUID() })).status, 403);
+});
+
+await check('a call is refused before anything rings when it should be', async () => {
+  reset();
+  table('rep_phones')[0].verified_at = null;
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-rep-phone');
+  reset();
+  db.signals = [{ ein: '123456789', mine_charity_id: OTHER_CHARITY, mine_charity_name: 'Another Fund' }];
+  const locked = await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(locked.body.error, 'locked-elsewhere');
+  assert.equal(locked.body.charity_name, 'Another Fund');
+  reset();
+  db.tables.phone_lines = [];
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-line');
+  reset();
+  table('customer_contacts')[0].phone = '+44 20 7946 0958';
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'not-us-number');
+  reset();
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER }, { user: randomUUID() })).status, 403);
+  assert.equal(requestsTo('/Calls.json').length, 0, 'Twilio was never asked');
+  assert.equal(table('calls').length, 0);
+});
+
+await check('a call that Twilio will not take is marked failed and tells the rep', async () => {
+  reset();
+  twilio.failCalls = true;
+  const r = await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(r.body.error, 'twilio-failed');
+  assert.equal(table('calls')[0].status, 'failed');
+  assert.ok(table('calls')[0].ended_at);
+  assert.ok(!JSON.stringify(r.body).includes('AC'), 'no account id goes back to the screen');
+});
+
+await check('an answered call, start to finish', async () => {
+  reset();
+  const id = await startCall();
+  const placed = requestsTo('/Calls.json').at(-1);
+  assert.equal(placed.body.To, REP_NUMBER, "the rep's own phone rings first");
+  assert.equal(placed.body.From, LINE_NUMBER);
+  assert.equal(placed.body.Url, `${HOOK}?call=${id}&step=answer`);
+  assert.equal(theCall(id).status, 'ringing_rep');
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'call-in-progress');
+
+  // A message nobody signed, one signed with the wrong token, one for another account.
+  assert.equal((await hook('answer', id, { CallSid: 'CAx', CallStatus: 'in-progress' }, { signature: 'nonsense' })).status, 403);
+  assert.equal((await hook('answer', id, { CallSid: 'CAx', CallStatus: 'in-progress' }, { token: 'someone-else' })).status, 403);
+  assert.equal((await hook('answer', id, { CallSid: 'CAx', CallStatus: 'in-progress' }, { account: 'AC' + 'c'.repeat(32) })).status, 403);
+  assert.equal(theCall(id).status, 'ringing_rep');
+
+  let r = await hook('answer', id, { CallSid: 'CAx', CallStatus: 'in-progress' });
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<Gather numDigits="1"/);
+  assert.match(r.text, /Press 1 to call Harlow Community Foundation\./);
+  assert.ok(!r.text.includes('<Dial'), 'nobody is dialled until the rep presses 1');
+  assert.equal(theCall(id).status, 'rep_answered');
+
+  r = await hook('go', id, { Digits: '1' });
+  assert.match(r.text, new RegExp(`<Dial callerId="\\${LINE_NUMBER}"`));
+  assert.match(r.text, /record="record-from-answer-dual"/);
+  assert.match(r.text, new RegExp(`<Number url="[^"]*step=whisper"[^>]*>\\${SPONSOR_NUMBER}</Number>`));
+  assert.ok(r.text.includes('&amp;step=after'), 'an address inside the instructions is written safely');
+  assert.equal(theCall(id).status, 'dialing');
+
+  r = await hook('whisper', id, { CallSid: 'CAchild' });
+  assert.match(r.text, /<Say>This call from Brightside Fund is recorded\.<\/Say>/);
+  assert.equal(theCall(id).status, 'answered');
+  assert.ok(theCall(id).notice_played_at, 'the notice is on record');
+
+  r = await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '840', DialCallSid: 'CAchild' });
+  assert.match(r.text, /<Hangup\/>/);
+  let c = theCall(id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.duration_seconds, 840);
+  assert.equal(c.recording_status, 'pending');
+  assert.equal(notesFor().length, 1);
+  const note = notesFor()[0];
+  assert.deepEqual([note.kind, note.created_by, note.contact_id, note.charity_id], ['call', REP, CONTACT, CHARITY]);
+  assert.equal(note.body, 'Call through the app, 14 min. Recorded.');
+  assert.equal(c.note_id, note.id);
+  assert.ok(table('customers')[0].last_contacted_at);
+
+  // The same messages again, and the rep's side ending: still one note.
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '840', DialCallSid: 'CAchild' });
+  await hook('status', id, { CallStatus: 'completed', CallDuration: '871' });
+  assert.equal(notesFor().length, 1);
+  assert.equal(theCall(id).status, 'completed');
+
+  // The recording.
+  const RE = 'RE' + 'd'.repeat(32);
+  assert.equal((await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '838', CallSid: 'CAx' })).status, 204);
+  await settle();
+  c = theCall(id);
+  assert.equal(c.recording_status, 'stored');
+  assert.equal(c.recording_path, `${CHARITY}/${id}.mp3`);
+  assert.ok(db.files.has(`call-recordings/${CHARITY}/${id}.mp3`));
+  assert.equal(c.transcript_status, 'pending');
+  const config = requestsTo('/v2/Configurations/Transcription').at(-1);
+  assert.equal(config.auth, basicOf(SUB), "the sub-account's own credentials, read from Twilio");
+  assert.equal(config.body.configuration.transcriptionStatusCallback.url, `${HOOK}?step=transcript`);
+  assert.deepEqual(config.body.configuration.participantDefaults[0], { audioChannelIndex: 1, type: 'HUMAN_AGENT' });
+  assert.equal(requestsTo('/v3/Transcriptions').at(-1).body.sourceId, RE);
+  assert.equal(table('phone_lines')[0].twilio_transcription_config, 'voice_transcriptionconfiguration_madeup');
+  assert.equal(requestsTo(`/Recordings/${RE}.json`).length, 0, "Twilio's copy stays until the transcript is in");
+
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '838', CallSid: 'CAx' });
+  await settle();
+  assert.equal(requestsTo('/v3/Transcriptions').length, 1, 'a repeat asks for nothing twice');
+
+  // The transcript.
+  const payload = {
+    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE,
+    sentences: [
+      { audioChannelIndex: 2, startTimeSeconds: 9.2, text: 'Of course.' },
+      { audioChannelIndex: 1, startTimeSeconds: 2.1, text: 'Hi, thank you for taking the call.' },
+      { audioChannelIndex: 2, startTimeSeconds: 11.0, text: 'The spring round opens on the first of March.' },
+    ],
+  };
+  assert.equal(await transcriptHook(payload, { tamper: true }), 403, 'a body that was changed on the way is refused');
+  assert.equal(await transcriptHook(payload, { token: 'someone-else' }), 403);
+  assert.equal(theCall(id).transcript_status, 'pending');
+  assert.equal(await transcriptHook(payload), 204);
+  c = theCall(id);
+  assert.equal(c.transcript_status, 'ready');
+  assert.deepEqual(c.transcript, [
+    { who: 'rep', at: 2, text: 'Hi, thank you for taking the call.' },
+    { who: 'other', at: 9, text: 'Of course. The spring round opens on the first of March.' },
+  ]);
+  assert.equal(requestsTo(`/Recordings/${RE}.json`).filter((q) => q.method === 'DELETE').length, 1, "Twilio's copy is deleted");
+  assert.equal(c.twilio_recording_sid, null);
+  assert.equal(await transcriptHook(payload), 204, 'a repeat finds nothing to do');
+});
+
+await check('no answer: a note, and nothing recorded', async () => {
+  reset();
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  // The rep's side can be reported first.
+  await hook('after', id, { DialCallStatus: 'no-answer', DialCallSid: 'CAchild' });
+  await hook('status', id, { CallStatus: 'completed' });
+  const c = theCall(id);
+  assert.equal(c.status, 'no_answer');
+  assert.equal(c.recording_status, 'none');
+  assert.equal(c.notice_played_at ?? null, null);
+  assert.equal(notesFor()[0].body, 'Called through the app. No answer.');
+});
+
+await check('the rep never picks up, or presses nothing: nobody is called and no note is written', async () => {
+  reset();
+  let id = await startCall();
+  await hook('status', id, { CallStatus: 'no-answer' });
+  assert.equal(theCall(id).status, 'rep_missed');
+  assert.equal(notesFor().length, 0);
+
+  reset();
+  id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  const r = await hook('go', id, { Digits: '5' });
+  assert.ok(!r.text.includes('<Dial'));
+  await hook('status', id, { CallStatus: 'completed' });
+  assert.equal(theCall(id).status, 'rep_missed');
+  assert.equal(notesFor().length, 0);
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).status, 200, 'the next call is free to start');
+});
+
+await check("the rep hangs up while it rings, and only the rep's side is ever reported", async () => {
+  reset();
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  await hook('status', id, { CallStatus: 'completed' });
+  assert.equal(theCall(id).status, 'canceled');
+  assert.equal(notesFor()[0].body, 'Called through the app. Hung up before an answer.');
+  // The sponsor's side is reported late after all, and it had been answered.
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  assert.equal(theCall(id).status, 'completed');
+  assert.equal(notesFor().length, 1);
+  assert.equal(notesFor()[0].body, 'Call through the app, 1 min. Recorded.');
+});
+
+await check('a rep who became locked in elsewhere during the call: the call stays, the note is refused', async () => {
+  reset();
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  await hook('whisper', id, { CallSid: 'CAchild' });
+  db.refuseNotes = true;
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '30', DialCallSid: 'CAchild' });
+  const c = theCall(id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.note_id ?? null, null);
+  assert.match(c.last_error, /^note:/);
+});
+
+await check("a line held in the main account is signed with the main account's token", async () => {
+  reset({ lineAccount: MAIN.sid });
+  const id = await startCall();
+  assert.equal((await hook('answer', id, { CallSid: 'CAx' }, { account: MAIN.sid, token: SUB.token })).status, 403);
+  assert.equal((await hook('answer', id, { CallSid: 'CAx' }, { account: MAIN.sid, token: MAIN.token })).status, 200);
+});
+
+await check("a sub-account's call signed with the main account's token is taken too", async () => {
+  // Twilio's pages do not say which of the two signs a call the main account placed.
+  reset();
+  const id = await startCall();
+  assert.equal((await hook('answer', id, { CallSid: 'CAx' }, { token: MAIN.token })).status, 200);
+});
+
+await check('the daily sweep deletes audio a year old, and only for the service role', async () => {
+  reset();
+  const old = randomUUID();
+  const fresh = randomUUID();
+  const longAgo = new Date(Date.now() - 400 * 86_400_000).toISOString();
+  table('calls').push(
+    { id: old, charity_id: CHARITY, started_at: longAgo, recording_path: `${CHARITY}/${old}.mp3`, recording_status: 'stored', transcript: [{ who: 'rep', at: 0, text: 'kept' }] },
+    { id: fresh, charity_id: CHARITY, started_at: new Date().toISOString(), recording_path: `${CHARITY}/${fresh}.mp3`, recording_status: 'stored' },
+  );
+  db.files.set(`call-recordings/${CHARITY}/${old}.mp3`, new Uint8Array([1]));
+  db.files.set(`call-recordings/${CHARITY}/${fresh}.mp3`, new Uint8Array([1]));
+  assert.equal((await fn({ action: 'sweep' })).status, 403);
+  const token = (role) => `Bearer x.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.y`;
+  assert.equal((await fn({ action: 'sweep' }, { bearer: token('authenticated') })).status, 403);
+  const r = await fn({ action: 'sweep' }, { bearer: token('service_role') });
+  assert.equal(r.body.removed, 1);
+  assert.ok(!db.files.has(`call-recordings/${CHARITY}/${old}.mp3`));
+  assert.ok(db.files.has(`call-recordings/${CHARITY}/${fresh}.mp3`));
+  assert.equal(theCall(old).recording_status, 'expired');
+  assert.ok(theCall(old).transcript, 'the transcript stays');
+});
+
+console.log(`\n${passed} checks passed.`);
