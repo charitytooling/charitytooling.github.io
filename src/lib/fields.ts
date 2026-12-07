@@ -27,6 +27,9 @@ export interface FieldDef {
   // Kept in a `fact_*` column, which is there only once the charity_facts
   // migration has run. Not offered before then.
   fact?: boolean;
+  // Kept in `profiles.email_signature`, which is there only once the
+  // profile_email_signature migration has run. Not offered before then.
+  signature?: boolean;
 }
 
 // Where a piece of wording is shown. An email knows the sponsor and the
@@ -56,6 +59,7 @@ export const FIELDS: FieldDef[] = [
   { key: 'charity.tax_receipt_answer', label: 'Tax-receipt answer', group: 'charity', fact: true },
   { key: 'charity.reporting_promise', label: 'Reporting promise', group: 'charity', fact: true },
   { key: 'rep.name', label: 'Your name', group: 'rep' },
+  { key: 'rep.signature', label: 'Your signature', group: 'rep', signature: true },
   { key: 'contact.first_name', label: 'First name', group: 'person' },
   { key: 'contact.last_name', label: 'Last name', group: 'person' },
   { key: 'contact.email', label: 'Their email', group: 'person' },
@@ -76,10 +80,15 @@ function inScope(f: FieldDef, scope: FieldScope): boolean {
 }
 
 // The fields to offer on the "Insert a fact" buttons for a piece of wording.
-// `withFacts` is whether the database has the fact columns yet.
-export function fieldsFor(scope: FieldScope, withFacts: boolean): FieldDef[] {
-  return FIELDS.filter((f) => !f.hidden && inScope(f, scope) && (withFacts || !f.fact));
+// `has` is which of the later columns the database has yet.
+export function fieldsFor(scope: FieldScope, has: { facts: boolean; signature: boolean }): FieldDef[] {
+  return FIELDS.filter(
+    (f) => !f.hidden && inScope(f, scope) && (has.facts || !f.fact) && (has.signature || !f.signature),
+  );
 }
+
+// The label a gap shows for the signature, so a screen can point at Settings.
+export const SIGNATURE_LABEL = 'Your signature';
 
 export function fieldToken(key: string): string {
   return `{{${key}}}`;
@@ -213,6 +222,14 @@ export function grantAddressLine(c: Partial<CharityRow>): string {
 
 export function repFieldValues(profile: { full_name?: string | null } | null | undefined): FieldValues {
   return { 'rep.name': trimmed(profile?.full_name) };
+}
+
+// A signature as it reads under one charity. It may name the charity or the
+// rep, so one signature serves a rep who works for two charities. A field
+// that cannot be filled stays as a marker, and the email will not send.
+export function signatureValue(signature: string | null | undefined, values: FieldValues): string {
+  const text = trimmed(signature);
+  return text ? fillFields(text, values, 'charity').text : '';
 }
 
 // A stretch of filled wording: words as typed, a value that came from a

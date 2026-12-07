@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { Link } from 'react-router-dom';
@@ -14,7 +14,7 @@ import {
   totalFileBytes,
   type Material,
 } from '@/lib/materials';
-import { listWords, openGaps } from '@/lib/fields';
+import { SIGNATURE_LABEL, listWords, openGaps } from '@/lib/fields';
 import { supabase } from '@/lib/supabase';
 import { useFieldValues } from '@/state/fields';
 import { useMaterials, useMaterialsTable } from '@/state/materials';
@@ -127,6 +127,16 @@ export function EmailComposer({
     setSubject(renderTemplate(t.subject, vars));
     setBody(renderTemplate(t.body_md, vars));
   }, [templateId, contactId]);
+
+  // An email written from nothing is signed too: once the rep's signature has
+  // loaded, an untouched blank message starts with it under an empty line.
+  const signature = fields.values['rep.signature'] ?? '';
+  const signed = useRef(false);
+  useEffect(() => {
+    if (signed.current || !fields.ready) return;
+    signed.current = true;
+    if (signature) setBody((b) => (b === '' ? `\n\n${signature}` : b));
+  }, [fields.ready, signature]);
 
   // A fact that was empty when the template was filled is a `[[...]]` marker
   // in the message. While one is left the email does not send: the rep types
@@ -259,12 +269,21 @@ export function EmailComposer({
             <p>
               {listWords(gaps)} {gaps.length === 1 ? 'is' : 'are'} still open. Type over each [[...]] marker for this
               email.{' '}
-              {isAdmin ? (
-                <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
-                  Or fill the fact in on the charity's page.
-                </Link>
-              ) : (
-                "Or ask an admin to fill the fact in on the charity's page."
+              {gaps.some((g) => g !== SIGNATURE_LABEL) &&
+                (isAdmin ? (
+                  <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
+                    Or fill the fact in on the charity's page.
+                  </Link>
+                ) : (
+                  "Or ask an admin to fill the fact in on the charity's page."
+                ))}
+              {gaps.includes(SIGNATURE_LABEL) && (
+                <>
+                  {' '}
+                  <Link to="/settings" className="font-semibold text-accent underline">
+                    Your signature is set in Settings.
+                  </Link>
+                </>
               )}
             </p>
           </div>
