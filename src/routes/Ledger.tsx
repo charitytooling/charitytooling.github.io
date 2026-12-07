@@ -21,6 +21,19 @@ import { assetRevenueTier } from '@/lib/bmfLookups';
 import { Modal } from '@/components/Modal';
 import { FitPill } from '@/components/FitField';
 import { FIT_LABEL, FIT_OPTIONS, hasFitColumns, type Fit } from '@/lib/fit';
+import { useAuth } from '@/auth/AuthProvider';
+import { useTeammates } from '@/state/relationships';
+import { useApproachSignals, useApproachesTable, useCharityApproaches } from '@/state/approaches';
+import {
+  approachView,
+  ledgerLockLine,
+  matchesLockFilter,
+  normEin,
+  type Approach,
+  type ApproachView,
+  type LockFilter,
+} from '@/lib/approaches';
+import { toYmd } from '@/lib/relationships';
 import { AddCustomerModal } from './ledger/AddCustomerModal';
 import { CsvImportModal } from './ledger/CsvImportModal';
 
@@ -40,9 +53,20 @@ type LedgerFilters = {
   // 'quiet': contacted, with no open follow-up. A relationship going quiet.
   contact: 'all' | 'never' | 'contacted' | 'quiet';
   openFollowUp: boolean;
+  // Card #6: who is approaching the sponsor.
+  lock: LockFilter;
 };
 
-const NO_FILTERS: LedgerFilters = { tags: [], states: [], fit: [], contact: 'all', openFollowUp: false };
+const NO_FILTERS: LedgerFilters = {
+  tags: [],
+  states: [],
+  fit: [],
+  contact: 'all',
+  openFollowUp: false,
+  lock: 'all',
+};
+
+const NO_APPROACHES: Approach[] = [];
 
 export function LedgerPage() {
   const { activeCharityId } = useActiveCharity();
@@ -62,6 +86,31 @@ export function LedgerPage() {
     includeArchived: showArchived,
   });
   const { data: followUpDue } = useOpenFollowUpsByCustomer(activeCharityId);
+
+  // Card #6: who is approaching each sponsor, once the database can say.
+  const { user } = useAuth();
+  const myId = user?.id ?? null;
+  const hasApproaches = useApproachesTable();
+  const { data: approaches } = useCharityApproaches(activeCharityId, hasApproaches);
+  const { data: signals } = useApproachSignals(activeCharityId, hasApproaches);
+  const teammates = useTeammates(hasApproaches ? activeCharityId : null).data ?? [];
+  const approachesByCustomer = useMemo(() => {
+    const m = new Map<string, Approach[]>();
+    for (const a of approaches ?? []) {
+      const list = m.get(a.customer_id);
+      if (list) list.push(a);
+      else m.set(a.customer_id, [a]);
+    }
+    return m;
+  }, [approaches]);
+  const viewFor = useMemo(() => {
+    return (c: CustomerRow): ApproachView =>
+      approachView(
+        approachesByCustomer.get(c.id) ?? NO_APPROACHES,
+        signals?.get(normEin(c.ein) ?? '') ?? null,
+        myId,
+      );
+  }, [approachesByCustomer, signals, myId]);
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -102,7 +151,8 @@ export function LedgerPage() {
     filters.states.length +
     filters.fit.length +
     (filters.contact !== 'all' ? 1 : 0) +
-    (filters.openFollowUp ? 1 : 0);
+    (filters.openFollowUp ? 1 : 0) +
+    (hasApproaches && filters.lock !== 'all' ? 1 : 0);
 
   const filtered = useMemo(() => {
     let list = customers ?? [];
@@ -122,6 +172,9 @@ export function LedgerPage() {
     else if (filters.contact === 'quiet')
       list = list.filter((c) => c.last_contacted_at != null && !(followUpDue?.has(c.id) ?? false));
     if (filters.openFollowUp) list = list.filter((c) => followUpDue?.has(c.id) ?? false);
+    if (hasApproaches && filters.lock !== 'all') {
+      list = list.filter((c) => matchesLockFilter(viewFor(c), filters.lock));
+    }
 
     const q = search.trim().toLowerCase();
     if (q) {
@@ -138,7 +191,7 @@ export function LedgerPage() {
       });
     }
     return list;
-  }, [customers, search, filters, followUpDue, showArchived]);
+  }, [customers, search, filters, followUpDue, showArchived, hasApproaches, viewFor]);
 
   function toggleArr(key: 'tags' | 'states', value: string) {
     setFilters((f) => {
@@ -169,6 +222,7 @@ export function LedgerPage() {
   );
   const { data: archiveNotes } = useArchiveNotes(activeCharityId, archived);
 
+  const todayYmd = toYmd(new Date());
   const parentRef = useRef<HTMLDivElement>(null);
   const rowVirtualizer = useVirtualizer({
     count: filtered.length,
@@ -250,6 +304,20 @@ export function LedgerPage() {
                 onChange={(v) => setFilters((f) => ({ ...f, contact: v as LedgerFilters['contact'] }))}
               />
             </FilterGroup>
+            {hasApproaches && (
+              <FilterGroup label="Locked in">
+                <Segmented
+                  options={[
+                    { label: 'All', value: 'all' },
+                    { label: 'Locked in: mine', value: 'mine' },
+                    { label: "A teammate's", value: 'teammate' },
+                    { label: "Nobody's", value: 'nobody' },
+                  ]}
+                  value={filters.lock}
+                  onChange={(v) => setFilters((f) => ({ ...f, lock: v as LockFilter }))}
+                />
+              </FilterGroup>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -341,6 +409,17 @@ export function LedgerPage() {
                     customer={c}
                     archiveNote={archiveNotes?.get(c.id)}
                     followUpDueMs={followUpDue?.get(c.id)}
+                    lock={
+                      hasApproaches && c.archived_at == null
+                        ? ledgerLockLine(
+                            viewFor(c),
+                            approachesByCustomer.get(c.id) ?? NO_APPROACHES,
+                            myId,
+                            teammates,
+                            todayYmd,
+                          )
+                        : null
+                    }
                     archivedView={showArchived}
                     canDelete={isSuper}
                     isDeleting={del.isPending && pendingDelete?.id === c.id}
@@ -399,6 +478,7 @@ function CustomerRowItem({
   customer,
   archiveNote,
   followUpDueMs,
+  lock,
   archivedView,
   canDelete,
   isDeleting,
@@ -407,6 +487,9 @@ function CustomerRowItem({
   customer: CustomerRow;
   archiveNote?: ArchiveNote;
   followUpDueMs?: number;
+  // Who is approaching the sponsor (card #6). Null when there is nothing to
+  // say: nobody ever has.
+  lock: ReturnType<typeof ledgerLockLine>;
   archivedView?: boolean;
   canDelete: boolean;
   isDeleting: boolean;
@@ -453,6 +536,14 @@ function CustomerRowItem({
           <div className="text-xs text-ink-500 dark:text-ink-400 truncate">
             {[primary?.email, primary?.phone].filter(Boolean).join(' - ')}
           </div>
+          {lock && (
+            <div className="mt-1 flex items-center gap-1.5 min-w-0 text-[11px]">
+              <span className={`shrink-0 rounded-full px-2 py-0.5 font-semibold ${LOCK_TONE[lock.tone]}`}>
+                {lock.chip}
+              </span>
+              <span className="truncate text-ink-500 dark:text-ink-400">{lock.text}</span>
+            </div>
+          )}
         </Link>
         <div className="shrink-0 text-right leading-tight">
           <div className="text-sm font-semibold tabular-nums">
@@ -480,6 +571,14 @@ function CustomerRowItem({
     </div>
   );
 }
+
+const LOCK_TONE: Record<NonNullable<ReturnType<typeof ledgerLockLine>>['tone'], string> = {
+  mine: 'bg-accent text-white',
+  held: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  open: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+  blocked: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
+  quiet: 'bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300',
+};
 
 function ArchiveIcon({ className }: { className?: string }) {
   return (

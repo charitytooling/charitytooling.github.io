@@ -14,6 +14,7 @@ import {
 } from '@/state/templates';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
+import { OpenApproachesCard } from './OpenApproachesCard';
 import type { Database } from '@/lib/database.types';
 
 type CharityRow = Database['public']['Tables']['charities']['Row'];
@@ -66,6 +67,7 @@ export function CharityDetail() {
       )}
 
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
+      {canAdmin && <OpenApproachesCard charityId={charityId} />}
       {canAdmin && <InvitationsSection charityId={charityId} />}
       {canAdmin && <JoinCodeCard charityId={charityId} />}
       {canAdmin && <TemplatesSection charityId={charityId} />}

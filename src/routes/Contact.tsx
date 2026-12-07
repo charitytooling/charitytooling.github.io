@@ -22,6 +22,10 @@ import { useContactQueue } from '@/state/queue';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
+import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@/state/approaches';
+import { useMyCharities } from '@/state/charities';
+import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
+import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { NoteForm } from './contact/NoteForm';
 import { NoteList } from './contact/NoteList';
 import { FollowUpList } from './contact/FollowUpList';
@@ -73,6 +77,11 @@ export function ContactPage() {
   // Card #4: a follow-up's person and owner, once the database can hold them.
   const withPeople = useRelationshipColumns();
   const teammates = useTeammates(customer.data?.charity_id ?? null);
+  // Card #6: who is approaching this sponsor, once the database can say.
+  const hasApproaches = useApproachesTable();
+  const approaches = useCustomerApproaches(id, hasApproaches);
+  const signals = useApproachSignals(customer.data?.charity_id ?? null, hasApproaches);
+  const { data: myCharities } = useMyCharities();
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [archiveNoteOpen, setArchiveNoteOpen] = useState(false);
@@ -151,6 +160,21 @@ export function ContactPage() {
   // is actively opening a brand-new follow-up via the shortcut next to the
   // Log a note header.
   const showFollowUpsCard = followUpList.length > 0 || newFollowUpOpen;
+
+  const myId = user?.id ?? null;
+  const team = teammates.data ?? [];
+  const view: ApproachView = hasApproaches
+    ? approachView(approaches.data ?? [], signals.data?.get(normEin(c.ein) ?? '') ?? null, myId)
+    : { kind: 'none' };
+  // A rep locked in at this sponsor for another charity makes no approach
+  // here: no call, email, meeting or follow-up. The database refuses them too.
+  const lockedFor = view.kind === 'lockedElsewhere' ? view.charityName : null;
+  // A teammate's approach: a note still saves, with a line saying whose it is.
+  const heldBy =
+    view.kind === 'teammate' && !holderGone(view.approach.rep_id, team)
+      ? holderLabel(view.approach.rep_id, myId, team)
+      : null;
+  const charityName = myCharities?.find((x) => x.id === c.charity_id)?.name ?? 'this charity';
 
   async function onRestore() {
     try {
@@ -234,6 +258,19 @@ export function ContactPage() {
         </div>
       </header>
 
+      {!isArchived && (
+        <ApproachStrip
+          view={view}
+          sponsor={name}
+          ein={c.ein}
+          charityName={charityName}
+          lastContactedAt={c.last_contacted_at}
+          myId={myId}
+          teammates={team}
+          isAdmin={isCharityAdmin}
+        />
+      )}
+
       {isArchived ? (
         <section className="card bg-ink-50 dark:bg-ink-950 border-ink-200 dark:border-ink-700">
           <p className="text-sm text-ink-700 dark:text-ink-200">
@@ -273,10 +310,11 @@ export function ContactPage() {
           <div className="grid grid-cols-3 gap-2">
             <a
               className="btn-primary"
-              href={primaryPhone ? `tel:${primaryPhone}` : undefined}
-              aria-disabled={!primaryPhone}
+              href={primaryPhone && !lockedFor ? `tel:${primaryPhone}` : undefined}
+              aria-disabled={!primaryPhone || !!lockedFor}
+              title={lockedFor ? `You are locked in here for ${lockedFor}` : undefined}
               onClick={(e) => {
-                if (!primaryPhone) {
+                if (!primaryPhone || lockedFor) {
                   e.preventDefault();
                   return;
                 }
@@ -302,7 +340,8 @@ export function ContactPage() {
                 setComposeTo(null);
                 setComposerOpen(true);
               }}
-              disabled={!primaryEmail}
+              disabled={!primaryEmail || !!lockedFor}
+              title={lockedFor ? `You are locked in here for ${lockedFor}` : undefined}
             >
               Email
             </button>
@@ -319,6 +358,7 @@ export function ContactPage() {
             myId={user?.id ?? null}
             teammates={teammates.data ?? []}
             withPeople={withPeople}
+            canFollowUp={!lockedFor}
             onFollowUp={(personId) => {
               setNewFollowUpWith(personId);
               setNewFollowUpOpen(true);
@@ -334,6 +374,7 @@ export function ContactPage() {
               myId={user?.id ?? null}
               teammates={teammates.data ?? []}
               withPeople={withPeople}
+              canAdd={!lockedFor}
               showNew={newFollowUpOpen}
               newContactId={newFollowUpWith}
               onShowNewChange={(next) => {
@@ -352,7 +393,7 @@ export function ContactPage() {
         <section className="card space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Log a note</h2>
-            {!showFollowUpsCard && (
+            {!showFollowUpsCard && !lockedFor && (
               <button
                 type="button"
                 onClick={() => {
@@ -375,9 +416,13 @@ export function ContactPage() {
             followUps={followUpList}
             withPeople={withPeople}
             ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
+            lockedFor={lockedFor}
+            heldBy={heldBy}
           />
         </section>
       )}
+
+      {hasApproaches && <ApproachHistory approaches={approaches.data ?? []} myId={myId} teammates={team} />}
 
       <section className="card space-y-3">
         <h2 className="font-semibold">History ({(notes.data ?? []).length})</h2>
@@ -412,7 +457,7 @@ export function ContactPage() {
 
       <ContactNav currentId={c.id} charityId={c.charity_id} />
 
-      {composerOpen && (primaryEmail || composeTo) && !isArchived && (
+      {composerOpen && (primaryEmail || composeTo) && !isArchived && !lockedFor && (
         <EmailComposer
           customer={c}
           initialContactId={composeTo}
@@ -508,6 +553,7 @@ function PeopleSection({
   myId,
   teammates,
   withPeople,
+  canFollowUp,
   onFollowUp,
 }: {
   customer: CustomerRow;
@@ -518,6 +564,8 @@ function PeopleSection({
   teammates: Teammate[];
   // True once the database can tie a note and a follow-up to a person.
   withPeople: boolean;
+  // False for a rep locked in at this sponsor for another charity.
+  canFollowUp: boolean;
   onFollowUp: (personId: string) => void;
 }) {
   return (
@@ -547,6 +595,7 @@ function PeopleSection({
               myId={myId}
               teammates={teammates}
               withPeople={withPeople}
+              canFollowUp={canFollowUp}
               onFollowUp={onFollowUp}
             />
           ))}
@@ -563,6 +612,7 @@ function PersonRow({
   myId,
   teammates,
   withPeople,
+  canFollowUp,
   onFollowUp,
 }: {
   person: CustomerContactRow;
@@ -571,6 +621,7 @@ function PersonRow({
   myId: string | null;
   teammates: Teammate[];
   withPeople: boolean;
+  canFollowUp: boolean;
   onFollowUp: (personId: string) => void;
 }) {
   const setPrimary = useSetPrimaryContact();
@@ -648,13 +699,15 @@ function PersonRow({
               ) : (
                 <>
                   <span className="text-ink-500 dark:text-ink-400">No follow-up set</span>
-                  <button
-                    type="button"
-                    className="rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-2 py-0.5 font-medium text-accent"
-                    onClick={() => onFollowUp(person.id)}
-                  >
-                    + Follow-up
-                  </button>
+                  {canFollowUp && (
+                    <button
+                      type="button"
+                      className="rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-2 py-0.5 font-medium text-accent"
+                      onClick={() => onFollowUp(person.id)}
+                    >
+                      + Follow-up
+                    </button>
+                  )}
                 </>
               )}
             </div>

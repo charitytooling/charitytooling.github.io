@@ -27,6 +27,10 @@ import {
   type SortKey,
   type SortState,
 } from '@/state/orgs';
+import { useAuth } from '@/auth/AuthProvider';
+import { useTeammates } from '@/state/relationships';
+import { useApproachSignalsFor, useApproachesTable, useCharityApproaches } from '@/state/approaches';
+import { approachView, normEin, searchLockLine, type Approach } from '@/lib/approaches';
 import { OrgDetailModal } from './search/OrgDetailModal';
 
 const SORT_OPTIONS: { label: string; key: SortKey; dir: 'asc' | 'desc' }[] = [
@@ -86,6 +90,30 @@ export function SearchPage() {
   const addToLedger = useAddOrgToLedger(activeCharityId);
   const [optimisticAdded, setOptimisticAdded] = useState<Set<string>>(() => new Set());
   const isInLedger = (ein: string) => !!ledgerEins?.has(ein) || optimisticAdded.has(ein);
+
+  // Card #6: say on each result whether the sponsor is being approached, by
+  // this charity or for another, once the database can say.
+  const { user } = useAuth();
+  const hasApproaches = useApproachesTable();
+  const rowEins = useMemo(() => rows.map((r) => r.ein), [rows]);
+  const { data: signals } = useApproachSignalsFor(activeCharityId, rowEins, hasApproaches);
+  const { data: charityApproaches } = useCharityApproaches(activeCharityId, hasApproaches);
+  const teammates = useTeammates(hasApproaches ? activeCharityId : null).data ?? [];
+  const openByEin = useMemo(() => {
+    const m = new Map<string, Approach>();
+    for (const a of charityApproaches ?? []) if (a.closed_at === null && a.ein) m.set(a.ein, a);
+    return m;
+  }, [charityApproaches]);
+  const lockLine = (ein: string) => {
+    if (!hasApproaches) return null;
+    const digits = normEin(ein) ?? '';
+    const here = openByEin.get(digits);
+    return searchLockLine(
+      approachView(here ? [here] : [], signals?.get(digits) ?? null, user?.id ?? null),
+      user?.id ?? null,
+      teammates,
+    );
+  };
 
   const [showHint, setShowHint] = useState(() => {
     try {
@@ -253,6 +281,9 @@ export function SearchPage() {
                 return (
                   <div
                     key={org.ein}
+                    // Measured, not assumed: a row with an approach line is taller.
+                    data-index={vi.index}
+                    ref={rowVirtualizer.measureElement}
                     style={{
                       position: 'absolute',
                       top: 0,
@@ -264,6 +295,7 @@ export function SearchPage() {
                     <OrgRow
                       org={org}
                       inLedger={isInLedger(org.ein)}
+                      lock={lockLine(org.ein)}
                       canAdd={!!activeCharityId}
                       onOpen={() => setSelected(org)}
                       onAdd={() => addOrgToLedger(org)}
@@ -326,15 +358,25 @@ function StatCards({
   );
 }
 
+const SEARCH_LOCK_TONE: Record<NonNullable<ReturnType<typeof searchLockLine>>['tone'], string> = {
+  mine: 'text-accent',
+  held: 'text-amber-700 dark:text-amber-300',
+  open: 'text-sky-700 dark:text-sky-300',
+  blocked: 'text-red-700 dark:text-red-300',
+};
+
 function OrgRow({
   org,
   inLedger,
+  lock,
   canAdd,
   onOpen,
   onAdd,
 }: {
   org: BmfOrg;
   inLedger: boolean;
+  // Who is approaching this sponsor (card #6), or null for nobody.
+  lock: ReturnType<typeof searchLockLine>;
   canAdd: boolean;
   onOpen: () => void;
   onAdd: () => void;
@@ -476,6 +518,9 @@ function OrgRow({
             {[org.city, org.state].filter(Boolean).join(', ')}
             {org.ntee_major ? ` · ${nteeMajorLabel(org.ntee_major)}` : ''} · EIN {org.ein}
           </div>
+          {lock && (
+            <div className={`text-[11px] font-medium leading-tight ${SEARCH_LOCK_TONE[lock.tone]}`}>{lock.text}</div>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <div className="text-sm font-semibold tabular-nums">
