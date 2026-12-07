@@ -69,6 +69,24 @@ export const edgeFunctions = {
   checkLink(args: { charity_id: string; url: string }) {
     return invoke<{ ok: true; access: 'open' | 'sign_in' | null }>('check-link', args);
   },
+  // Calls from the app (card #7). `phoneStart` rings the rep's own proved
+  // phone; when they press 1 the line dials the sponsor.
+  phoneStart(args: { charity_id: string; customer_id: string; contact_id?: string }) {
+    return invoke<{ ok: true; call_id: string }>('phone-call', { action: 'start', ...args });
+  },
+  // Saves the phone a rep answers on and calls it to read out a code.
+  phoneVerifyStart(args: { charity_id: string; phone: string }) {
+    return invoke<{ ok: true; phone_number: string; minutes: number }>('phone-call', {
+      action: 'verify-start',
+      ...args,
+    });
+  },
+  phoneVerifyCheck(args: { code: string }) {
+    return invoke<{ ok: true }>('phone-call', { action: 'verify-check', ...args });
+  },
+  phoneForget() {
+    return invoke<{ ok: true }>('phone-call', { action: 'forget-phone' });
+  },
   sendReceipt(args: {
     donation_id?: string;
     charity_id: string;
