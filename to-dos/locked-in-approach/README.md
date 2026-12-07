@@ -2,7 +2,7 @@
 name: "Locked in: a rep approaching a sponsor for one charity is tied to that charity there, and other reps are told who is approaching and that the sponsor is still open to them"
 number: 6
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up, built on five recommended answers and merged as pull request 31 the same day, with its migration applied · pull request 42 closed one gap on 2026-12-07 and its two functions were deployed · on 2026-12-07 the owner answered the five one by one: 2, 4 and 5 stand as built, 1 changed from block to warn, 3 changed from "another charity" to naming the charity and the rep · both changes are built as pull request PRNUM, which is not merged · its migration is not run and its functions are not deployed
+status: asked 2026-12-06 by the owner · designed with a mock-up, built on five recommended answers and merged as pull request 31 the same day, with its migration applied · pull request 42 closed one gap on 2026-12-07 and its two functions were deployed · on 2026-12-07 the owner answered the five one by one: 2, 4 and 5 stand as built, 1 changed from block to warn, 3 changed from "another charity" to naming the charity and the rep · both changes are built as pull request 70, which is not merged · its migration is not run and its functions are not deployed
 summary: >
   A rep can work for more than one charity, and the same donor-advised fund sponsor sits in each
   charity's own list. When a rep starts approaching a sponsor for one charity, that rep is locked in
@@ -10,9 +10,9 @@ summary: >
   rep is warned and not stopped. Other reps can still approach the sponsor for other charities, and
   are told which charity and which rep is already approaching. The lock never ends by itself: a
   relationship can be a campaign that runs for years.
-next: The owner says yes to pull request PRNUM: the merge, its one migration in the SQL editor, and a deploy of three functions. Then the two-person live check under "How to verify". Then a session retires the card. "Pick up here" has all of it.
+next: The owner says yes to pull request 70: the merge, its one migration in the SQL editor, and a deploy of three functions. Then the two-person live check under "How to verify". Then a session retires the card. "Pick up here" has all of it.
 size: L as a train of three (M · M · S), then one more M for the two changed answers
-blocker: The owner's word on pull request PRNUM. Then a second account that is a listed member of the same two charities as the owner's. The owner asked for a test account that a session makes and drives; a session never types a password or a sign-in code, so the owner signs that account in.
+blocker: The owner's word on pull request 70. Then a second account that is a listed member of the same two charities as the owner's. The owner asked for a test account that a session makes and drives; a session never types a password or a sign-in code, so the owner signs that account in.
 ---
 
 # Locked in (#6)
@@ -21,19 +21,19 @@ blocker: The owner's word on pull request PRNUM. Then a second account that is a
 
 Written 2026-12-07, after the owner answered the five questions. Two answers changed, so there was new work, and it is built. Four things are left, in this order.
 
-1. **The owner says yes to pull request PRNUM.** It carries both changed answers. It needs three things, each on the owner's word, close together:
+1. **The owner says yes to pull request 70.** It carries both changed answers. It needs three things, each on the owner's word, close together:
    - the merge, which puts the new screens on the live site;
    - its migration, `supabase/migrations/20261207200000_approaches_warn_and_names.sql`, pasted whole into the SQL editor. Until it runs, the database still refuses a locked-in rep's call, email or meeting note and follow-up, and names nobody;
    - a deploy from `main` of `send-email`, `send-payment-instructions` and `send-card-instructions`. Until then each still refuses a locked-in rep with "locked-elsewhere", and the screen shows a bare error. `phone-call` loses the same refusal in the code; it has never been deployed and gets it when card #7 deploys it.
 2. **A second account.** The live check needs two signed-in people who are each a listed member of the same two charities. The owner's answer was "an account you make for testing and drive". A session cannot type a password or a sign-in code, so what is asked of the owner is: an email address the owner controls, the invite to both charities sent from Admin, and the sign-in typed by the owner in the iPhone simulator. A session drives both sides from there.
 3. **The live check** under "How to verify", with the sponsor, notes and approaches it leaves removed afterwards, and the test account taken out of both charities.
-4. **A session retires the card.** One pull request: delete `to-dos/locked-in-approach/`, take card 6's row out of the table in `to-dos/README.md`, add #6 to the "Retired" line there with its pull requests (30, 31, 32, 42, 44, 55, 64 and PRNUM), and take its row out of card #5's table. Do not merge it without the owner's word.
+4. **A session retires the card.** One pull request: delete `to-dos/locked-in-approach/`, take card 6's row out of the table in `to-dos/README.md`, add #6 to the "Retired" line there with its pull requests (30, 31, 32, 42, 44, 55, 64 and 70), and take its row out of card #5's table. Do not merge it without the owner's word.
 
 If the live check finds something wrong, fix it on a branch with a pull request, then run the affected step again.
 
 ## Where it stands
 
-Built, merged and live on 2026-12-06 as a block that named nobody. Changed on 2026-12-07 to a warning that names the charity and the rep; that change is in pull request PRNUM and is not live.
+Built, merged and live on 2026-12-06 as a block that named nobody. Changed on 2026-12-07 to a warning that names the charity and the rep; that change is in pull request 70 and is not live.
 
 - **Pull request 31** carries the first build: the sponsor page, the blocks, the Ledger chip and filter, the line on Search results, and the admin's list.
 - **The first migration** `supabase/migrations/20261206180000_approaches.sql` is applied. It was read back afterwards: the table, its two rules, the three triggers and the three functions are there, and signed-out visitors can reach none of it.
@@ -41,11 +41,11 @@ Built, merged and live on 2026-12-06 as a block that named nobody. Changed on 20
 - **Pull request 42**, merged 2026-12-07, made the Donation button's "Help donor send" respect the block, and its two functions were deployed. The card #4 session deployed all three email functions again later that day from `main` at `e86d51a`.
 - **Read against the code again on 2026-12-07**, after cards #7 and #8 and pull request 65. Nothing had drifted: every screen and function that could reach a sponsor checked the lock, and pull request 65's "when is the call?" follow-up sat behind it too.
 - **The owner's five answers, 2026-12-07.** They are under "Questions for the owner".
-- **Pull request PRNUM** is the two changed answers:
+- **Pull request 70** is the two changed answers:
   - *Warn, do not block.* Call, Email, the note form, follow-ups and "Help donor send" all work for a rep locked in elsewhere. The strip warns, Call asks first, and the note form, the email composer and the Donation form each carry a line. The database no longer refuses anything, and the functions no longer refuse.
   - *Name them.* Where a screen said "Being approached for another charity" it now says "Being approached for (charity) by (rep)": the sponsor's page, the Ledger row and the Search row.
 - **Checked before the pull request.** `npm ci` and `npm run build` pass. Both migrations ran in order against a throwaway local database with made-up rows, the new one twice: a locked-in rep's call note and follow-up save under the second charity and open nothing there; the signal names the charity and the rep, oldest approach first; a rep with no name is named by the start of their email address; a non-member and a signed-out caller get nothing; the one-charity-per-rep rule and Hand over's refusal still hold. The changed parts were looked at, at phone width, in a throwaway page with made-up records: the strip in each wording, Call's question answered no and yes, the composer's line and the Donation form's line.
-- **Not checked.** Nothing of pull request PRNUM on the live site. The three functions were not type-checked, because this Mac has no Deno; the change to each only takes lines out.
+- **Not checked.** Nothing of pull request 70 on the live site. The three functions were not type-checked, because this Mac has no Deno; the change to each only takes lines out.
 - **Nobody has an approach yet**, as far as anyone has looked: the last look at the live site was on 2026-12-06.
 
 ### Decided while building, and easy to change
@@ -155,17 +155,17 @@ A list of the charity's open approaches with the rep and the last contact, oldes
 
 ## Questions for the owner
 
-Answered by the owner, one by one, on 2026-12-07. Two answers changed what was built; pull request PRNUM is that change.
+Answered by the owner, one by one, on 2026-12-07. Two answers changed what was built; pull request 70 is that change.
 
 1. **Block the locked rep, or only warn?** Recommended: block. **The owner's answer: only warn.**
    - *Was built:* a block, on the screen, in the database and in the functions.
-   - *Built now (pull request PRNUM):* a warning. Under their other charity the rep sees "You are locked in here for (charity)" and why it matters. Call asks first. The note form, the email composer and "Help donor send" each say it in a line. Everything saves and sends.
+   - *Built now (pull request 70):* a warning. Under their other charity the rep sees "You are locked in here for (charity)" and why it matters. Call asks first. The note form, the email composer and "Help donor send" each say it in a line. Everything saves and sends.
    - *Asked next: what does the record show when the rep goes ahead?* **The owner's answer: the note saves and the lock stays put.** The rep stays listed as locked in for the first charity only, and the sponsor stays open for a teammate in the second charity. A rep still holds one charity per sponsor.
 2. **Can a teammate in the same charity still log a call?** Recommended: yes, with a notice that it is someone else's. **The owner's answer: yes, as built.**
    - *Built:* the strip says "Locked in: (name), for (charity)" and "Talk to (name) before you contact (sponsor)". The note saves, with the line "Saved under your name. The lock stays (name)'s." under the form. Only the holder and an admin get They declined, Withdraw and Hand over.
 3. **What does another charity see?** Recommended: "another charity", with no charity or rep named. **The owner's answer: name the charity and the rep.**
    - *Was built:* "Being approached for another charity", and a function that answered yes or no.
-   - *Built now (pull request PRNUM):* "Being approached for (charity) by (rep). You can still approach (sponsor) for (your charity)." on the sponsor's page, "(rep) for (charity)" beside the "Open to you" chip in the Ledger, and the sentence on Search rows. The one function that looks across charities, `approach_signals`, now also answers with each such approach's charity name and rep name. Still no id, no date, no note and no email address.
+   - *Built now (pull request 70):* "Being approached for (charity) by (rep). You can still approach (sponsor) for (your charity)." on the sponsor's page, "(rep) for (charity)" beside the "Open to you" chip in the Ledger, and the sentence on Search rows. The one function that looks across charities, `approach_signals`, now also answers with each such approach's charity name and rep name. Still no id, no date, no note and no email address.
 4. **A lock held by a rep who has left or gone quiet?** Recommended: it stays, and shows in the admin's list for an admin to hand over. No reminder is sent to anyone. **The owner's answer: as built.**
    - *Built:* it stays. Admin, the charity, **Open approaches** lists every open one with the longest-quiet first and a Hand over button on each row. A holder who is no longer a member shows as "a former teammate" with a red "No longer on the team" mark. Nothing reads the clock, and nothing is sent to anyone.
 5. **Does it start by itself?** Recommended: yes, on the first call, email or meeting note. **The owner's answer: by itself, as built.**
@@ -189,7 +189,7 @@ As with card #4, each screen hides its new parts until the table exists, so a pu
 
 ## The plan
 
-All three steps shipped together in pull request 31. A fourth, the two changed answers, is pull request PRNUM.
+All three steps shipped together in pull request 31. A fourth, the two changed answers, is pull request 70.
 
 1. **The lock inside one charity (M).** The table. An approach opens on the first spoken note. The strip on the Contact page with They declined, Withdraw and Hand over. The chip and filter on the Ledger. The history on the sponsor. Useful by itself: it is the sponsor owner card #4 parked.
 2. **Across charities (M).** The window function. The block for the same rep under another charity. The "being approached for another charity" notice. Search rows.
@@ -202,7 +202,7 @@ There is no test database and no test framework; everything is production. As wi
 
 ### Before the live check
 
-- **Pull request PRNUM is live in all three parts.** The site: the sponsor page's Email button is on for a rep locked in elsewhere. The migration, in the SQL editor: `select count(*) from pg_trigger where tgname = 'follow_ups_lock';` says 0, and `select proargnames from pg_proc where proname = 'approach_signals';` ends in `others`. The three functions: each answers a browser's preflight after its deploy.
+- **Pull request 70 is live in all three parts.** The site: the sponsor page's Email button is on for a rep locked in elsewhere. The migration, in the SQL editor: `select count(*) from pg_trigger where tgname = 'follow_ups_lock';` says 0, and `select proargnames from pg_proc where proname = 'approach_signals';` ends in `others`. The three functions: each answers a browser's preflight after its deploy.
 - **Two people, each a member of the same two charities.** Call the charities First and Second, and the people A and B. Each must be listed under Members in both. An account that can open any charity without belonging to it will not do: its notes open no approach.
 - **The simplest way to make someone a member of a second charity.** As an admin: Admin, the second charity, Members, **Invite a new member**. Type the email address the person already signs in with, leave the role as Rep, and press Send invite. Because the account already exists, the person is added at once, with nothing to accept, and the charity appears in the switcher in their top bar the next time the app loads. The screen still shows a code; it is not needed. A line for them can stay under Pending invitations until they next sign in. To undo it afterwards: Members, the person, Deactivate, or Remove, which only a super admin is offered. Nobody is offered either on their own row, so an account added to a charity for this check needs another admin to take it out again.
 - **A sponsor both charities keep, matched by EIN.** Add the same sponsor from Search under First, then switch charity and add it again under Second. A sponsor typed in by hand has no EIN and is not recognised across charities. A sponsor added only for this check can be removed afterwards with everything the check wrote: Archive & leave note in each charity, then **Delete permanently**, which only a super admin is offered. That deletes its notes, follow-ups and approaches too.
