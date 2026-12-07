@@ -2,7 +2,7 @@
 name: "Charity facts: an admin saves a charity's facts once, and the FAQ, the call script and the emails fill them in for whichever charity is active"
 number: 8
 group: gated
-status: asked 2026-12-07 by the owner · answered "the recommended ones" the same day · all five steps merged that day on the owner's word (pull requests 48, 49, 50, 51, 53 and 54) · no migration run · function not deployed · not checked on the live site
+status: asked 2026-12-07 by the owner · answered "the recommended ones" the same day · all five steps merged that day on the owner's word (pull requests 48, 49, 50, 51, 53 and 54) · `send-email` carries step 5: deployed that day for card 4, and confirmed that day by calling the deployed function · no migration run · not checked on the live site
 summary: >
   Every charity has its own FAQ, call script and email templates, and today each one is typed from
   nothing with the charity's facts written into the wording. This card gives each charity one form
@@ -10,9 +10,9 @@ summary: >
   adds one button that gives a charity the standard questions, script and email with those names
   already in them. A fact that is still empty is shown as empty, so nobody reads a blank out to a
   sponsor or sends one.
-next: The owner runs the two migrations in the SQL editor, confirms `send-email` carries step 5 (it was deployed from `main` at `e86d51a` on 2026-12-07 for card 4, after step 5 merged, so it most likely does; nobody checked), types the first charity's facts into the form, and walks the live check under "How to verify". "Where it stands" has the list.
+next: The two migrations are run in the SQL editor with the owner's OK (card 10, Part 1). Then the owner signs in on the live site, the first charity's facts go into the form (card 9 gathers them), and a session walks the live check under "How to verify" as the owner. "Where it stands" has the list.
 size: L as a train of five (M · M · S · M · S)
-blocker: Two migrations run in the SQL editor with the owner's OK (steps 2 and 3) and one function deployed (step 5). Until then the facts form, the standard set and the signature box stay hidden. Nothing was tried against the real database: a session cannot sign in.
+blocker: Two migrations run in the SQL editor with the owner's OK (steps 2 and 3). Until then the facts form, the standard set and the signature box stay hidden. Then the owner, signed in: a session cannot sign in, so no screen has been tried against the real database.
 ---
 
 # Charity facts (#8)
@@ -30,11 +30,11 @@ Written 2026-12-07, after the build and the merges. The owner answered the six q
 | 2. The facts form | 50 | yes | Run `supabase/migrations/20261207120000_charity_facts.sql`. |
 | 3. The signature | 51 | yes | Run `supabase/migrations/20261207130000_profile_email_signature.sql`. |
 | 4. The standard set | 53 | yes | Nothing of its own: it appears with step 2's migration. |
-| 5. The server check | 54 | yes | Deploy the `send-email` function. |
+| 5. The server check | 54 | yes | Nothing. Deployed from `main` at `e86d51a` and confirmed, both on 2026-12-07. |
 
 - **Live now, with no migration:** `{{charity.name}}`, `{{charity.legal_name}}`, `{{charity.ein}}`, `{{charity.check_payable_to}}`, `{{charity.grant_address}}`, `{{charity.ach}}` and `{{rep.name}}` fill in FAQ answers, script steps and emails; an empty one shows as a gap and stops an email; "Insert a fact"; and a chosen template no longer overwrites what is typed.
 - **The two migrations can be run in one visit** to the SQL editor. Each only adds empty columns. Until a migration is run, its part of the app stays hidden: the facts form, the count on the charities list, the standard set and its pointers wait for the first; the signature box waits for the second.
-- **Pull request 43 (card #4) also changes `send-email`** and was still open when this was written. Step 5 added nine lines near the top of that file. If the two collide, keep both. One deploy of `send-email` after both are merged covers both.
+- **The deployed `send-email` carries step 5.** Checked 2026-12-07 by calling the live function signed out, with the site's public key and made-up ids. It answered `unfilled-field`, naming the field, for a `{{charity.ein}}` in the body, for a `[[EIN: not filled in yet]]` marker, for a `[[charity.eni: not a field here]]` marker and for a field left in the subject. A clean body was turned away as not signed in, so the refusal is the rule and not a blanket error. The rule runs before the function looks at who is calling, so nothing was sent and nothing was written. Pull request 43 (card #4) changed the same file; the one deploy carries both.
 - **Then the owner types the first charity's facts** into the form and walks "How to verify".
 
 What was checked: `npm ci` and `npm run build` on every step; scripts over the filling rules, the standard wording and the server's rule; and every new screen clicked through at phone width against a stand-in with made-up records, with and without the new columns. What was not: anything against the real database or the live site, and the changed function was neither run nor type-checked (no Deno on the machine that built it).
@@ -252,7 +252,7 @@ On the live site, with two charities the signed-in person administers:
 - **Step 2.** Before the migration, the charity's page looks as it did. After it, the form is there. Fill a fact, save, reload twice, read it back. As a rep, the form is read-only and a save is refused. Press the EIN look-up on a charity with a real EIN and check that nothing is saved until Save.
 - **Step 3.** Save a signature with `{{charity.name}}` in it. Open a blank email under each charity: each is signed with its own charity's name.
 - **Step 4.** On a charity with no entries, press the button, read the list, add. The FAQ shows fourteen questions in the standard order, the script nine steps, the templates one email. Press again: the card says there is nothing to add and has no button. On the first charity, read the list before adding: a live question or step worded as the standard one is listed as already there, and one worded differently is offered as new, so untick it.
-- **Step 5.** After the function is deployed, send one ordinary email from a template to a test address the owner controls: it goes, and History shows the note. A body with a marker cannot be sent from the screen, so the refusal itself is checked by reading the function, or by calling it from outside the app.
+- **Step 5.** The refusal was checked on 2026-12-07 by calling the deployed function from outside the app ("Where it stands"). What is left is the same email card 10 asks for in its Part 2: one ordinary email from a template to a test address the owner controls. It goes, and History shows the note.
 
 Gotchas already known:
 
