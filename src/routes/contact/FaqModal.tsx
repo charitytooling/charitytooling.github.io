@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { FilledText, GapNote, NeedsFactTag, hasGaps } from '@/components/FilledText';
 import { InsertFact } from '@/components/InsertFact';
+import { StarterSetPointer } from '@/components/StarterSetPointer';
 import { fillFields, type Filled } from '@/lib/fields';
 import { useFieldValues } from '@/state/fields';
 import { useIsCharityAdmin } from '@/state/profile';
@@ -62,7 +63,7 @@ export function FaqModal({
         {entries.isLoading || !fields.ready ? (
           <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
         ) : list.length === 0 && !adding ? (
-          <EmptyState onAdd={() => setAdding(true)} />
+          <EmptyState onAdd={() => setAdding(true)} charityId={charityId} isAdmin={isAdmin} />
         ) : (
           <>
             {filtered.length === 0 && !adding && (
@@ -356,13 +357,14 @@ function EditForm({
   );
 }
 
-function EmptyState({ onAdd }: { onAdd: () => void }) {
+function EmptyState({ onAdd, charityId, isAdmin }: { onAdd: () => void; charityId: string; isAdmin: boolean }) {
   return (
     <div className="text-center py-6 space-y-2">
       <p className="text-sm text-ink-500 dark:text-ink-400">No FAQs yet.</p>
       <button type="button" className="text-accent text-sm font-medium" onClick={onAdd}>
         Add your first FAQ
       </button>
+      <StarterSetPointer charityId={charityId} isAdmin={isAdmin} what="questions" />
     </div>
   );
 }
