@@ -2,14 +2,15 @@
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
 group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed in pull request 27 and seen fixed on the live site · the tutorial's last card says "your follow-ups" since pull request 26 · the seven answers were not confirmed one by one
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed in pull request 27 and seen fixed on the live site · the tutorial's last card says "your follow-ups" since pull request 26 · the seven answers were not confirmed one by one · read again against the code on 2026-12-07, after cards 6 and 7 landed: `main` builds and what the card says was built is there · that read corrected two steps of the live check, and found that an email sent from the app leaves a note with no person, fixed in pull request 43, open and waiting for the owner's word
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
-  own calendar. The app has people, follow-ups and a Calendar today, but a follow-up names a
-  sponsor and not a person, belongs to nobody, and the Calendar shows the whole charity's list and
-  hides anything more than 30 days overdue. This card ties a follow-up to a person and to a rep,
-  makes the Calendar open on the rep's own, and asks "when next?" after every note.
+  own calendar. Before this card a follow-up named a sponsor and not a person, belonged to nobody,
+  and the Calendar showed the whole charity's list and hid anything more than 30 days overdue.
+  Built and live since 2026-12-06: a follow-up is tied to a person and to a rep, the Calendar opens
+  on the rep's own, and the app asks "when next?" after a note. What is left is a member's check on
+  a real phone and the owner's word on seven answers.
 next: A member runs the steps under "How to verify" that change a record, on a real phone, and looks for the 8am push. Then this card is retired.
 size: L as a train of five (S · M · M · M · S)
 blocker: A member willing to make and move a real follow-up.
@@ -36,11 +37,11 @@ So the ask is four things:
 3. A rep knowing when to follow up with which person.
 4. Each rep keeping their own calendar.
 
-## What is true today
+## What was true before this card
 
-Read in the code on 2026-12-06, at commit `43461dd`, and on the live site the same day signed in as a charity admin.
+Read in the code on 2026-12-06, at commit `43461dd`, and on the live site the same day signed in as a charity admin. This is the starting point, kept for the record. Everything under "Where it falls short" has since been built, except an owner on the sponsor and a feed for a phone's calendar; see "Built on 2026-12-06".
 
-What is already there:
+What was already there:
 
 - **People on a sponsor.** `customer_contacts`: any number per sponsor, one marked primary, each with a first and last name, email, phone and a free-text note. Added and edited on the Update page, listed on the Contact page. The primary person drives the Call and Email buttons.
 - **Follow-ups on a sponsor.** `follow_ups`: a due date, an optional reason and a status (open, snoozed, done). Made with "+ Follow-up" on the Contact page. Each one has +7d and Done.
@@ -48,7 +49,7 @@ What is already there:
 - **A morning reminder.** `cron-digest` runs hourly and at 8am in the charity's time zone sends a push, "N follow-ups due today", to members who turned that on.
 - **History.** Notes by kind (call, email, meeting, research, other), each with its author and time.
 
-Where it falls short of the ask:
+Where it fell short of the ask:
 
 - **A follow-up names a sponsor, not a person.** `follow_ups` has no link to `customer_contacts`. "Call the donor services manager on the 12th" can only be typed into the reason.
 - **A follow-up belongs to nobody.** It stores who created it (`created_by`) and nothing shows or uses that. The Calendar lists every follow-up in the charity, the badge in the top bar counts the charity's, and the morning push tells every opted-in member the charity's total. There is no "mine".
@@ -118,13 +119,22 @@ No new access rules. A member of the charity can read and change these like ever
 
 Each has a recommendation. The design above assumes the recommendation, and steps 2 to 5 were built on the recommendations on 2026-12-06: the owner asked for everything that could be built that day and said the questions would be answered afterwards. An answer that differs is a change to make to what is built.
 
+None of the seven has been confirmed. Under each is what is live today, read in the code on 2026-12-07, so the owner can say yes or change it in one pass.
+
 1. **Does a follow-up belong to a rep?** Recommended: yes. It goes to whoever made it, and the form can hand it to a teammate.
+   *Built:* yes. The database gives a new follow-up to the member who made it. The form's Whose names a teammate instead, and Later, Whose hands an existing one over. Any member can do that to any follow-up. The open ones that existed before went to the charity's admin.
 2. **Does the Calendar open on Mine or on Everyone?** Recommended: Mine, for everyone, with Everyone one tap away. An admin who supervises taps Everyone.
+   *Built:* Mine, for every member, an admin included. One thing more than the recommendation: the phone remembers the last choice, so someone who taps Everyone finds Everyone the next time, until they tap Mine.
 3. **Should a sponsor have an owner too, one rep per relationship?** Recommended: not in this train. Follow-up ownership answers "who calls next", and History already shows who wrote each note. Add a sponsor owner when two reps first collide, as its own card.
+   *Built:* nothing in this card. Card #6 (pull request 31) has since covered most of it another way: the first call, email or meeting note opens an approach, and the sponsor's page names the one rep approaching it for the charity.
 4. **Is a note tied to a person?** Recommended: yes, optional, starting on the primary person. Without it "last spoke" cannot be shown per person.
+   *Built:* yes, optional. A call, email or meeting note has With, starting on the primary person, with Nobody as a choice. Research and Other name nobody. The note the Call button leaves names the person rung. An email sent from the app names nobody until pull request 43 is merged and its functions deployed.
 5. **Ask "when next?" after every call, email and meeting note?** Recommended: yes, with "No follow-up needed" one tap away. It costs a tap and is the only thing here that keeps a relationship from going quiet.
+   *Built:* yes, after a call, email or meeting note saved under Log a note. It starts on 1 month, and offers, ticked, to finish the open follow-up with the same person. It is not asked after the two notes the app writes by itself: "Initiated call" when Call is pressed, and "Email sent" when an email goes from the app. Say if those should ask too.
 6. **A time of day on a follow-up?** Recommended: no, a date only. Reps call when they can, and a time adds a field to every form.
+   *Built:* a date only.
 7. **A feed for a phone's own calendar?** Recommended: park it. It needs a public address per rep that anyone holding it can read, and a new Edge Function. The morning push and the app's own calendar cover the ask until a rep asks for it.
+   *Built:* nothing. Parked.
 
 Decided in the design without asking, and easy to change: a person's title does not count toward completeness; any member can reassign any follow-up; an unassigned follow-up shows under Everyone only.
 
@@ -137,19 +147,19 @@ Decided in the design without asking, and easy to change: a person's title does 
 - **Notes.** `src/routes/contact/NoteForm.tsx` and `NoteList.tsx`; the question after a note is new, on `src/routes/Contact.tsx`.
 - **Ledger.** The Contact filter in `src/routes/Ledger.tsx`.
 - **Reminder.** `supabase/functions/cron-digest/index.ts`.
-- **Tutorial.** The last card of the walk (`src/components/Tutorial.tsx`) says "Calendar, at the top: follow-ups that are due". Still true; reword to "your follow-ups" once Mine ships.
+- **Tutorial.** The last card of the walk (`src/components/Tutorial.tsx`) said "Calendar, at the top: follow-ups that are due". It says "Your follow-ups that are due" since pull request 26.
 
 Each screen hides its new parts while the columns do not exist, the way the Fit block did, so a pull request can merge before the migration is applied.
 
 ## The plan
 
-Smallest shippable first. All five steps are merged. Steps 2 to 4 went in as one pull request, 19, because all three change the same files. What is left is the migration, the function's deploy and the live check.
+Smallest shippable first. All five steps are merged. Steps 2 to 4 went in as one pull request, 19, because all three change the same files. The migration is applied and the reminder function is deployed, both on 2026-12-06. What is left is the live check by a member.
 
 1. **Overdue follow-ups stop disappearing (S). Done: pull request 18, merged 2026-12-06.** The Calendar shows every open overdue follow-up, oldest first, in its own section, and drops the 90-day limit ahead. On an overdue row +7d now counts from today. Front end only, no database change. The grouping is in `src/lib/followUpAgenda.ts`, and the query is `useCalendarFollowUps` in `src/state/notes.ts`.
-2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration. **Merged 2026-12-06 as pull request 19.** The migration is `supabase/migrations/20261206120000_follow_up_person_and_owner.sql`, not applied.
+2. **The migration, and a follow-up with a person and an owner (M).** The columns and types; With and Whose on the follow-up form; the person on Calendar rows and in the Contact page's follow-up list; Later with four choices. Then apply the migration. **Merged 2026-12-06 as pull request 19.** The migration is `supabase/migrations/20261206120000_follow_up_person_and_owner.sql`, applied on 2026-12-06 (pull requests 23 and 24 changed it before it ran).
 3. **My calendar (M).** Mine and Everyone, the owner on each row under Everyone, Call and Email on the row, the month with dots, and the top bar's badge counting mine. **Merged 2026-12-06 in pull request 19.**
 4. **People and "when next?" (M).** The title field; With on a note; last spoke and next follow-up on each person; the question after a note; the Ledger's "Contacted, no next date". **Merged 2026-12-06 in pull request 19.**
-5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge. **Merged 2026-12-06 as pull request 20, not deployed.** The wording is in `supabase/functions/_shared/followup_digest.ts`. A rep's push reads "2 follow-ups due today, 1 overdue" and then "First: a person at a sponsor." A follow-up that belongs to nobody is mentioned to every rep who asked for the reminder, since nobody else is told. A member who has been deactivated gets none. On a database without the migration the function sends what it sent before, one count for the whole charity, and writes a line in its log saying so.
+5. **The morning reminder per rep (S).** `cron-digest` sends each rep their own count with overdue included. Deployed by hand after the merge. **Merged 2026-12-06 as pull request 20, and deployed the same day.** The wording is in `supabase/functions/_shared/followup_digest.ts`. A rep's push reads "2 follow-ups due today, 1 overdue" and then "First: a person at a sponsor." A follow-up that belongs to nobody is mentioned to every rep who asked for the reminder, since nobody else is told. A member who has been deactivated gets none. On a database without the migration the function sends what it sent before, one count for the whole charity, and writes a line in its log saying so.
 
 Parked, each its own card if asked for: an owner on the sponsor (question 3), a phone calendar feed (question 7), a time of day (question 6).
 
@@ -162,7 +172,10 @@ Steps 2 to 4, merged as pull request 19. The rules are in `src/lib/relationships
 Where the build differs from the design above, each easy to change:
 
 - **A moved follow-up is an open one with a new date.** The old +7d marked it snoozed, and the morning reminder skipped snoozed ones. Nothing sets snoozed now.
-- **The badge counts mine and nobody's.** Almost every existing follow-up will belong to nobody (see the last point), and a badge that counted only mine would go quiet on them.
+- **The badge is about mine and nobody's.** It was never a count: it shows how many days off the next open follow-up is, "3d", or "!" when one is overdue. It now looks at the rep's own and at ones that belong to nobody. Almost every existing follow-up was going to belong to nobody (see the last point), and a badge that looked only at mine would have gone quiet on them.
+- **Mine or Everyone is remembered on the device.** The Calendar opens on Mine the first time. After that it opens on whichever was chosen last on that phone.
+- **The question is asked from Log a note only.** Pressing Call, on a sponsor's page or on a Calendar row, saves an "Initiated call" note by itself and asks nothing. So does an email sent from the app, whose note the server writes. A sponsor reached only that way still shows under "Contacted, no next date".
+- **The question starts on 1 month, a new follow-up on 1 week,** and Later leaves out 3 months.
 - **Mine says when follow-ups belong to nobody**, with a link to Everyone, for the same reason.
 - **Handing a follow-up over is inside Later**, under the dates, on the Calendar and on the Contact page. There is no separate button.
 - **Any member can take or hand over any follow-up.** The database checks only that the owner is a member of the same charity and that the person is on the same sponsor.
@@ -187,26 +200,51 @@ Looked at on the live site on 2026-12-06, signed in, pressing nothing that chang
 
 Not checked: the light theme, a real phone, anything on the live site that changes a record (making, moving, handing over and finishing a follow-up, a note with a person, the question after it, a person's title), and a push arriving at 8am.
 
+## Read again on 2026-12-07
+
+`main` at `d96da77`, after cards 6 and 7 landed. `npm ci` and `npm run build` pass. Pull requests 18, 19, 20 and 23 to 29 are merged as this card says. The migration file, the reminder function and every screen named under "Where it plugs in" were read against "The design" and "Built on 2026-12-06". Nothing was looked at on the live site: this read was of the code.
+
+**What cards 6 and 7 changed here.** Nothing this card built was removed, and what a note asks after it is saved is the same.
+
+- **Card #6, locked in (pull request 31).** A rep who is locked in at a sponsor for another charity makes no approach there. For that rep, on that sponsor: Call and Email are greyed on the Calendar row and the Contact page, with the reason on the button; a call, email or meeting note does not save, so the question is not asked; "+ Follow-up" and "+ Add" are hidden, and the database refuses a new follow-up. Follow-ups already there can still be moved, handed over and finished, and a research note still saves.
+- **Card #6 again.** A call, email or meeting note now opens an approach for its author when the sponsor has none. That includes the "Initiated call" note, so pressing Call on a Calendar row can start one.
+- **Card #7, the materials library (pull request 34).** The note an email leaves can list the materials sent. Nothing else here changed.
+
+**A defect, fixed in pull request 43 (open, not merged).** An email sent from the app left a History note with no person, so the person's "Last spoke" never counted it: after Email on a Calendar row they could still read "Never spoken to". The three functions that send an email now put the person on the note. They are deployed by hand after the merge. The same pull request makes the Ledger's "Contacted, no next date" pick up a sponsor first spoken to a moment ago without waiting for the list to be fetched again.
+
+**Two steps of the live check were wrong** and are corrected under "How to verify". "The badge drops by one" could not happen: the badge is not a count. And "No follow-up needed" does not put a sponsor under "Contacted, no next date" while that sponsor has another open follow-up, which it did by that point of the old recipe.
+
 ## How to verify
 
 There is no test database and no test framework; everything is production. Use the way card #3 was checked: `npm run build`, then each screen clicked through at phone width against an in-memory stand-in for the database with made-up records, then one look on the live site with a member signed in.
 
 Step 1 was checked on the live site on 2026-12-06, signed in as a charity admin, after reloading twice to get the new build: the Calendar lists the follow-up the top bar's badge is counting, under Overdue, with its due date and "174 days late". All shows the same row with no error, Done shows the empty message, and unticking "Show overdue" hides it. Not pressed, because the follow-up is real: +7d and Done on that row. The follow-up list on a sponsor's Contact page still counts +7d from the old date; step 2 replaces that button.
 
-For steps 2 to 4, on the live site with one sponsor that has two people:
+For steps 2 to 4: the live check a member runs. Not run yet. It changes records, so it is done by a member of the charity, on a real phone. It needs:
 
-- Make a follow-up with the second person, for yourself, in a month. It shows on the Calendar under Mine with that person's name and title, and on the person's row as "Next".
-- Hand it to a teammate. It leaves Mine, shows under Everyone with their name, and the badge drops by one.
-- Tap Later, 1 week. The date moves and the row moves with it.
-- Log a call note with the first person. The question asks about that person. Set 3 months. The person shows "Last spoke" today and "Next" in three months.
-- Log a note and answer "No follow-up needed". The sponsor appears under the Ledger's "Contacted, no next date".
-- Delete a person who has a follow-up. The follow-up stays, with no person.
-- The completeness percentage does not move through any of it.
+- a teammate in the charity, because Whose and the hand-over only show when there is one;
+- a first sponsor with two named people, the second with a title;
+- a second sponsor with no open follow-up;
+- for a rep who works for two charities, sponsors where they are not locked in for the other charity (card #6).
 
-For step 5: a rep with two follow-ups due today and a teammate with none. At 8am the rep gets one push with their count and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Deployed on 2026-12-06. Not checked: the 8am run itself, and a push arriving on a phone. If a rep still gets the old charity-wide count, the function's log says why.
+1. On the first sponsor's page, press "+ Follow-up" beside the second person. With is already on them. Choose 1 month, leave Whose on Me, save. Their row reads "Next", the date, "Me". The Calendar, under Mine, lists it under that day with the person's name and title, then the sponsor.
+2. On that Calendar row press Later, then a teammate under Whose. The row leaves Mine and shows under Everyone with the teammate's name. The top bar's badge is not a count: it changes only if this was the next open follow-up that is yours or nobody's.
+3. Under Everyone, on the same row, press Later, 1 week. The row moves to the day a week from today.
+4. On the first sponsor's page, under Log a note: Call, With the first person, a line of text, Save. It asks "When do you speak to" that person "next?". Choose 3 months and set it. Their row reads "Last spoke" with today's date, call, you, and "Next" in three months.
+5. Log a second call with the same person. The question offers, already ticked, to mark the three-month follow-up done. Set a new date. The person has one "Next", not two.
+6. On the second sponsor's page, log a call and answer "No follow-up needed". In the Ledger, under Filters, Contact, choose "Contacted, no next date". The second sponsor is listed. The first is not: it still has open follow-ups.
+7. On a Calendar row that has a person, press Call. The phone's dialer opens on that person's number, and the sponsor's History gains "Initiated call" with them. Press Email on a row: the composer opens addressed to that person. Once pull request 43 is merged and its functions deployed, sending it gives the person "Last spoke" today, email.
+8. On the Update page, give a person a Title. It shows on their row and on their Calendar rows. The completeness percentage does not move, here or in any step above.
+9. Delete the second person, who still has the follow-up from step 1. The follow-up stays under Everyone and reads "no person yet".
+10. Tidy up: mark the test follow-ups Done. The test notes can be deleted from History by their author for a day, and by an admin after that.
+
+For step 5, the 8am push, also not seen yet. On the phone, under Settings, Notifications, the status must read Enabled and "Daily follow-ups due" must be on. On an iPhone the app has to be added to the Home Screen first, and Enable pressed in the installed app. Then: a rep with two follow-ups due today and a teammate with none. At 8am in the charity's time zone the rep gets one push with their count, and "First:" a person at a sponsor, and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Deployed on 2026-12-06. Not checked: the 8am run itself, and a push arriving on a phone. If a rep still gets the old charity-wide count, the function's log says why.
 
 Gotchas already known:
 
 - A browser that had the site open before can serve the old build on its first load. Reload once before judging.
 - The app's own windows use the browser's yes-or-no question for deletes. A browser that cannot answer yes cannot test those.
 - `created_by` on an old follow-up is empty, because the app never sent it. Expect existing open follow-ups to belong to the admin after the migration, the one that is 174 days late included.
+- The Calendar remembers Mine or Everyone on each device. If it opens on Everyone, someone chose Everyone there last.
+- A rep locked in at a sponsor for another charity (card #6) cannot call, email, log a call or add a follow-up there. Greyed buttons on such a sponsor are that, not a fault.
+- Until pull request 43 is merged, the Ledger can be half a minute behind on a sponsor first contacted a moment ago. If one is missing, wait that long, leave the Ledger and come back.
