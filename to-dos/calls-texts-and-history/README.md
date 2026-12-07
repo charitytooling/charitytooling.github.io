@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, is built and waits as pull request 34 · the phone steps are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the phone steps are not built
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -10,9 +10,9 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: The owner looks at pull request 34 and says to switch it on. For the phone steps, the owner opens a Twilio account and answers the seven questions left under "Questions for the owner".
+next: An admin adds the first real link and file to the library and sends one email with them. For the phone steps, the owner opens a Twilio account and answers the seven questions left under "Questions for the owner".
 size: L as a train of five (L · M · M · S · M)
-blocker: Step 3 waits on the owner's word to merge. Steps 1, 2 and 5 wait on a Twilio account, which only the owner can open, and on its key being put in the functions' secrets.
+blocker: Steps 1, 2 and 5 wait on a Twilio account, which only the owner can open, and on its key being put in the functions' secrets. Step 3 waits on nothing.
 ---
 
 # Calls, texts and meetings from the app (#7)
@@ -32,7 +32,11 @@ And, asked whether to write it up:
 ## Where it stands
 
 - **The phone service is Twilio.** The owner chose it on 2026-12-06, after reading the comparison with Quo below.
-- **Step 3, the materials library, is built.** It is pull request 34. It has a migration and two functions, so it is switched on in three moves, listed in that pull request. Nothing of it is live yet.
+- **Step 3, the materials library, is live.** Pull request 34 was merged on 2026-12-06 on the owner's word.
+  - **The migration** `supabase/migrations/20261207090000_materials.sql` was applied through the SQL editor with the owner signed in. It was read back: the table, its two rules, its checks, the private bucket and its three rules are there, and signed-out visitors can reach none of it.
+  - **`check-link` and `send-email` are deployed.** Called on the real server as a signed-in member, `check-link` said a public page opens, a Drive page asks for a sign-in, and a local address is not fetched. `send-email` starts and refuses a request with nothing in it.
+  - **The live site was looked at, signed in, without changing a record.** The charity's page shows the Materials card, empty, and both of its forms open. The email composer shows Add material and says the library is empty.
+  - **Not checked.** No material has been added and no email has been sent with one. The first real one is the first real test: see "How to verify".
 - **Steps 1, 2, 4 and 5 are not built.** Steps 1, 2 and 5 need the Twilio account.
 
 ### Decided while building step 3, and easy to change
@@ -166,7 +170,7 @@ Smallest shippable first. Each step is one pull request. A step that changes `sr
 
 1. **Calls from the app (L).** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
 2. **Calls coming in (M).** Ringing the rep who is locked in. Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message for a missed call.
-3. **Materials (M). Built, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
+3. **Materials (M). Live since 2026-12-06, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
 4. **A meeting link (S).** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. A fresh link for every meeting, with a calendar invite, comes after Google's review.
 5. **Texts (M).** After the charity's registration is approved. A new note kind, text, which counts as contact the way a call does. A thread on the sponsor's page, a send box, STOP and HELP honoured, and a contact marked as having agreed before the first text can be sent.
 
@@ -174,7 +178,7 @@ Smallest shippable first. Each step is one pull request. A step that changes `sr
 
 There is no test database and no test framework. As with cards #4 and #6: `npm run build`, the migration run against a throwaway local database with made-up rows, and every screen clicked through at phone width against a stand-in with made-up records.
 
-For step 3, the checks done and not done are listed in pull request 34. After it is switched on: add a real Google Doc link, shared and then unshared, and press Check again each time. Then send an email with one link and one PDF to an address the owner holds, and read its History note.
+For step 3, still to do on the live site: add a real Google Doc link, shared and then unshared, and press Check again each time. Then send an email with one link and one PDF to an address the owner holds, open the attachment, and read the email's History note.
 
 For the phone half, Twilio's messages can be replayed from saved samples with the numbers changed, so the functions are tried without a real call. Then, on the live site, one real call between two phones the owner holds:
 
