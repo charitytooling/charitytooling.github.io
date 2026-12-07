@@ -9,7 +9,7 @@ summary: >
   was drafted and the part with no blanks was added. This card holds what is left before she
   starts, and it is the pick-up point for the next session: it lists every open card in the order
   to take them.
-next: The owner supplies the ten facts listed under "What the owner is asked for" and deletes the three test entries. A session then adds the held FAQ entries and the email template, with the owner signed in.
+next: The owner deletes the three test entries and picks a route for the ten facts under "What the owner is asked for": type them into card #8's Charity facts form once that card is switched on, or give them to a session, which adds the held FAQ entries and the email template by hand with the owner signed in. Then the owner lets the rep in.
 size: M
 blocker: Facts about the charity that only the owner has, and the owner's own sign-in.
 ---
@@ -17,6 +17,28 @@ blocker: Facts about the charity that only the owner has, and the owner's own si
 # Onboard the first rep (#5)
 
 ## Pick up here
+
+### Where every card stopped on 2026-12-07
+
+The sessions of 2026-12-07 were wound down that evening and archived. Nothing is half-built: every branch with work on it is merged or in one open pull request. This list is newer than the ordered list under it; where they differ, this one is right.
+
+| Card | Left to do | Who |
+|---|---|---|
+| #8 charity facts | All five steps are merged and hidden. Run its two migrations in the SQL editor, confirm `send-email` carries step 5, type the first charity's facts into the form, walk its "How to verify". | Owner, then a session |
+| #5 this card | Delete the three test entries. Put the ten facts in, through card #8's form or by hand. Let the rep in, give her a slice of the list, turn on a digest. | Owner |
+| #1 tutorial | Part 1 of its phone check, in the iPhone simulator against the live site, signed in as the owner. Part 2 is the rep's first sign-in. Then delete the card. | Session with the owner's sign-in; then the rep |
+| #4 relationships | Eight of ten steps passed in the simulator, as an account that is not a member. Left: Mine and "Me" as a member, the hand-over to a teammate, one email sent, the 8am push, and the owner's word on seven answers. Two made-up sponsors are still on the live site. | Owner signs in as a member; a session walks it |
+| #6 locked in | The owner's word on five answers, then the live check by two people who are each a member of the same two charities. | Owner and one other person |
+| #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Steps 2, 4 and 5 are not built; step 4 has a brief on the card. | Owner at Twilio; then a session |
+| #2 research backfill | Find the answered website pass or answer it again; see that card's "Where this stopped". Nothing is loaded. | Owner's choice first |
+
+Three things that are easy to lose:
+
+- **Test data on the live site.** Three test entries in the FAQ and call script (this card), and two made-up sponsors with test notes (card #4). Only the owner can delete the first three through the app.
+- **Phone checks are done in the iPhone simulator.** The rule, and what the simulator cannot stand in for, is in the to-dos README. The owner signs in inside the simulator each time; a session never types a password.
+- **A session could not merge to `main` that evening.** The app refused it. The owner merges, or says so plainly at the start of the next session.
+
+### The order, as written earlier
 
 This is where the sessions of 2026-12-06 stopped. Everything both sessions built is on `main`: the second session's work is pull requests 19, 20 and 21, merged on the owner's word. Take the work in this order.
 
