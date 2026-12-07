@@ -231,7 +231,7 @@ On the owner's word, the ten steps under "How to verify" were run on the live si
 7. **In part.** Call on a Calendar row wrote "Initiated call" with the person. A simulator has no dialer, so Safari said the address was invalid. Email opened the composer addressed to the person. Nothing was sent, for want of an address the owner controls, so pull request 43 still has had no real test.
 8. **Passed.** The title showed on the person's row, in the sponsor's follow-up list and on the Calendar row. The sponsor read 40% complete before the second person and their title were added, and 40% after.
 9. **Passed.** The second person was deleted from the Update page. Their follow-up stayed on the Calendar and read "no person yet", owner "Nobody". The "Initiated call" note stayed in History without its "With" line.
-10. **Passed.** Both open follow-ups were marked Done and the sponsor read "No open follow-ups". Each test note showed Edit and Delete to its author. The notes were left in place: the made-up sponsors stay on the live site until the owner says to delete them.
+10. **Passed.** Both open follow-ups were marked Done and the sponsor read "No open follow-ups". Each test note showed Edit and Delete to its author. On the owner's word the same day, both made-up sponsors were archived and then deleted for good with "Delete permanently", which takes their people, notes and follow-ups with them. Each question was read first and named the made-up sponsor. Afterwards the Ledger read 1,078 active and 495 archived, the counts from before the test.
 
 **What a simulator cannot show.** The phone's dialer, the app installed on a Home Screen, and a push at 8am.
 
