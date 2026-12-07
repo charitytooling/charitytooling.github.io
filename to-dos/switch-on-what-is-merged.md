@@ -1,19 +1,19 @@
 ---
 name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
-number: 9
+number: 10
 group: gated
-status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · none of the migrations below is run · none of the functions below is deployed · nothing here was checked against the live database
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word · card #8's two migrations (Part 1) and card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
 summary: >
-  Merging to main changes the site, not the database or the server functions. Code from cards #4,
-  #7 and #8 is on main and waits on three migrations, two secrets and five function deploys. This
-  card lists each one, in the order to do them, with what it switches on and how to check it took.
-  Most of it is ten minutes in the SQL editor and one terminal.
-next: The owner runs Part 1 (card #8's two migrations) in the SQL editor and Part 2 (three deploys) in a terminal, then reads the checks back. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
+  Merging to main changes the site, not the database or the server functions. Code from cards #7
+  and #8 is on main and still waits on three migrations, two secrets and two function deploys; the
+  three email functions are already deployed. This card lists each step, in the order to do them,
+  with what it switches on and how to check it took. Card #8's part is ten minutes in the SQL editor.
+next: The owner runs Part 1 (card #8's two migrations) in the SQL editor and reads the checks back, then sends the one test email under Part 2. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
 size: S
 blocker: The owner, signed in. A session never signs in and never types a password or a code. A session may run a step on the owner's word once the owner has signed the CLI in on that Mac, as was done for cards #4, #6 and #7.
 ---
 
-# Switch on what is merged (#9)
+# Switch on what is merged (#10)
 
 ## The ask
 
@@ -65,39 +65,29 @@ select count(*) from information_schema.columns
 
 What it switches on, after a reload of the site: on the charity's page, **Charity facts** and **Standard FAQ, script and email**; on the charities list, "n facts empty"; in Settings, **Email signature**. If the site does not show them after a reload, run `notify pgrst, 'reload schema';` and reload again.
 
-## Part 2: three function deploys (terminal)
+## Part 2: the three email functions (deployed; one test left)
 
-One deploy of each covers everything merged so far:
+**Done 2026-12-07.** The card #4 session deployed these on the owner's word, from `main` at `e86d51a`: `send-email` as version 10, `send-card-instructions` and `send-payment-instructions` as version 6 of each. That commit comes after card #8's step 5 (pull request 54) and pull request 43, so the deploy carries both:
 
-| Function | Why it needs deploying |
+| Function | What the deploy switched on |
 |---|---|
 | `send-email` | Card #8, step 5: refuses an email with a field left unfilled. Card #4, pull request 43: the History note names the person. |
 | `send-card-instructions` | Card #4, pull request 43: the note names the person. |
 | `send-payment-instructions` | Card #4, pull request 43: the note names the person. |
 
-```bash
-supabase functions deploy send-email --project-ref <ref>
-```
-
-```bash
-supabase functions deploy send-card-instructions --project-ref <ref>
-```
-
-```bash
-supabase functions deploy send-payment-instructions --project-ref <ref>
-```
-
-Each of the three keeps `verify_jwt = true`, which the CLI reads from `supabase/config.toml`.
-
-Check that each took: `supabase functions list --project-ref <ref>` shows each of the three with a newer version and today's date.
-
-Not checked before the merge: these functions were never run or type-checked on the Mac that built them (it had no Deno). So right after the deploy, send one ordinary email from the app to an address the owner controls:
+Each answered a browser's preflight after the deploy, so each starts. Nothing more was checked: no email was sent, and these functions were never run or type-checked before (the Macs that built them had no Deno). **What is left** is one ordinary email from the app, by a member, to an address the owner controls:
 
 - it arrives;
 - History on that sponsor shows the note, "With" the person it went to (card #4's live check, step 7);
 - if it was sent from a template, nothing in it reads "not filled in yet".
 
-If it does not arrive, the quickest way back is to deploy the same function from the commit before the merges and read its logs in the dashboard.
+If one of them is deployed again later, use the same command for each, from an up-to-date `main`. Each keeps `verify_jwt = true`, which the CLI reads from `supabase/config.toml`:
+
+```bash
+supabase functions deploy send-email --project-ref <ref>
+```
+
+If the test email does not arrive, read the function's logs in the dashboard first. The quickest way back is to deploy the same function from `c9883cd`, the commit before the card #8 and card #4 merges.
 
 ## Part 3: card #7's phone calls (later)
 
@@ -122,7 +112,7 @@ Card #7's step 1 is merged as pull request 52 and is not switched on. It needs m
 
 - **Card #8:** the owner types the first charity's facts into the form, presses the standard set's button and walks "How to verify" in [card #8](charity-facts/README.md).
 - **Card #4:** the live check in [card #4](relationships-and-my-calendar/README.md), step 7.
-- **This card** is retired, in a pull request, once Parts 1 and 2 are done and checked, with what is left of Part 3 moved to card #7.
+- **This card** is retired, in a pull request, once Part 1 is done and checked and the test email in Part 2 has gone, with what is left of Part 3 moved to card #7.
 
 ## Gotchas
 
