@@ -6,12 +6,18 @@
 //   subject: string,
 //   body_html: string,
 //   template_id?: string,
-//   contact_id?: string   // when omitted, falls back to the primary contact
+//   contact_id?: string,  // when omitted, falls back to the primary contact
+//   material_ids?: string[]  // library materials: files are attached, links
+//                            // already in the body are named in the note
 // }
 //
 // Auth: caller must be a member of `charity_id`.
 // Action: renders the template (Mustache vars filled by caller for now),
 // sends through Resend, writes email_log + a synthetic note.
+//
+// Refuses with `locked-elsewhere` when the caller holds an open approach at
+// this sponsor for another charity (to-do card #6): the note this writes
+// would be refused by the database, so the email must not go either.
 
 import { handleOptions, json } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
@@ -24,6 +30,25 @@ interface Body {
   body_html: string;
   template_id?: string;
   contact_id?: string;
+  material_ids?: string[];
+}
+
+// One email carries at most this much in files, before encoding.
+const MAX_ATTACH_BYTES = 15 * 1024 * 1024;
+const MAX_MATERIALS = 10;
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+}
+
+// A link as it reads inside the HTML body, where `&` is written `&amp;`.
+function asInHtml(url: string): string {
+  return url.replace(/&/g, '&amp;');
 }
 
 Deno.serve(async (req) => {
@@ -53,11 +78,27 @@ Deno.serve(async (req) => {
 
     const { data: customer, error: cuErr } = await supabase
       .from('customers')
-      .select('id, display_name')
+      .select('id, display_name, ein')
       .eq('id', body.customer_id)
+      .eq('charity_id', body.charity_id)
       .maybeSingle();
     if (cuErr) return json({ error: cuErr.message }, { status: 500 }, origin);
     if (!customer) return json({ error: 'customer-not-found' }, { status: 404 }, origin);
+
+    // Locked in (card #6). If the check itself fails the email goes: only a
+    // lock that was found refuses it, the same as a note.
+    const einDigits = String(customer.ein ?? '').replace(/\D/g, '');
+    if (einDigits) {
+      const sig = await supabase.rpc('approach_signals', { p_charity: body.charity_id, p_eins: [einDigits] });
+      const mine = !sig.error && Array.isArray(sig.data) ? sig.data.find((r) => r?.mine_charity_id) : null;
+      if (mine) {
+        return json(
+          { error: 'locked-elsewhere', charity_name: mine.mine_charity_name ?? null },
+          { status: 409 },
+          origin,
+        );
+      }
+    }
 
     // Resolve the recipient: prefer the explicitly-passed contact_id, fall
     // back to the customer's primary contact. Either way the contact must
@@ -93,6 +134,46 @@ Deno.serve(async (req) => {
     const resendKey = Deno.env.get('RESEND_API_KEY');
     if (!resendKey) return json({ error: 'resend-not-configured' }, { status: 500 }, origin);
 
+    // Library materials. Read as the caller, so only this charity's own
+    // library can be reached. Nothing is sent unless every file was read.
+    const attachments: { filename: string; content: string }[] = [];
+    const materialNames: string[] = [];
+    const materialIds = Array.isArray(body.material_ids)
+      ? [...new Set(body.material_ids.filter((x): x is string => typeof x === 'string'))]
+      : [];
+    if (materialIds.length > MAX_MATERIALS) {
+      return json({ error: 'too-many-materials' }, { status: 400 }, origin);
+    }
+    if (materialIds.length > 0) {
+      const { data: mats, error: mErr } = await supabase
+        .from('materials')
+        .select('id, title, kind, url, storage_path, file_name, size_bytes')
+        .eq('charity_id', body.charity_id)
+        .in('id', materialIds);
+      if (mErr) return json({ error: 'material-unavailable', detail: mErr.message }, { status: 500 }, origin);
+      // An id that is not in this charity's library, or one removed since
+      // the composer was opened.
+      if ((mats ?? []).length < materialIds.length) {
+        return json({ error: 'material-unavailable' }, { status: 400 }, origin);
+      }
+      const files = (mats ?? []).filter((m) => m.kind === 'file');
+      const declared = files.reduce((sum, m) => sum + Number(m.size_bytes ?? 0), 0);
+      if (declared > MAX_ATTACH_BYTES) return json({ error: 'attachments-too-large' }, { status: 400 }, origin);
+      let read = 0;
+      for (const m of files) {
+        const dl = await supabase.storage.from('materials').download(m.storage_path);
+        if (dl.error || !dl.data) return json({ error: 'material-unavailable' }, { status: 500 }, origin);
+        const bytes = new Uint8Array(await dl.data.arrayBuffer());
+        read += bytes.length;
+        if (read > MAX_ATTACH_BYTES) return json({ error: 'attachments-too-large' }, { status: 400 }, origin);
+        attachments.push({ filename: m.file_name ?? 'file', content: toBase64(bytes) });
+        materialNames.push(`${m.title} (attached)`);
+      }
+      for (const m of (mats ?? []).filter((x) => x.kind === 'link')) {
+        if (m.url && body.body_html.includes(asInHtml(m.url))) materialNames.push(`${m.title} (link)`);
+      }
+    }
+
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -104,6 +185,7 @@ Deno.serve(async (req) => {
         to: toEmail,
         subject: body.subject,
         html: body.body_html + CHARITYTOOLING_FOOTER_HTML,
+        ...(attachments.length > 0 ? { attachments } : {}),
       }),
     });
     const payload = await r.json();
@@ -128,7 +210,10 @@ Deno.serve(async (req) => {
       charity_id: body.charity_id,
       customer_id: body.customer_id,
       kind: 'email',
-      body: `Email sent: ${body.subject}`,
+      body:
+        materialNames.length > 0
+          ? `Email sent: ${body.subject}\nMaterials: ${materialNames.join(', ')}`
+          : `Email sent: ${body.subject}`,
       created_by: caller.id,
     });
 
@@ -137,7 +222,7 @@ Deno.serve(async (req) => {
       .update({ last_contacted_at: new Date().toISOString() })
       .eq('id', body.customer_id);
 
-    return json({ ok: true, resend_id: payload.id ?? null }, {}, origin);
+    return json({ ok: true, resend_id: payload.id ?? null, attached: attachments.length }, {}, origin);
   } catch (err) {
     if (err instanceof Response) return err;
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);

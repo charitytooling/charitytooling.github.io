@@ -325,6 +325,30 @@ export interface Database {
           },
         ];
       };
+      materials: {
+        Row: {
+          id: string;
+          charity_id: string;
+          title: string;
+          kind: 'link' | 'file';
+          url: string | null;
+          link_access: 'open' | 'sign_in' | null;
+          link_checked_at: string | null;
+          storage_path: string | null;
+          file_name: string | null;
+          mime_type: string | null;
+          size_bytes: number | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database['public']['Tables']['materials']['Row']> & {
+          charity_id: string;
+          title: string;
+          kind: 'link' | 'file';
+        };
+        Update: Partial<Database['public']['Tables']['materials']['Row']>;
+        Relationships: [];
+      };
       email_templates: {
         Row: {
           id: string;
