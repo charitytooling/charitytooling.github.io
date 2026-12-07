@@ -14,7 +14,9 @@ import {
 } from '@/state/templates';
 import { InsertFact } from '@/components/InsertFact';
 import { fillFields, listWords } from '@/lib/fields';
+import { useCharityFactsColumns } from '@/state/fields';
 import { CharityFactsCard } from './CharityFactsCard';
+import { StarterSetCard } from './StarterSetCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
@@ -71,6 +73,7 @@ export function CharityDetail() {
       )}
 
       <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
+      {canAdmin && <StarterSetCard charityId={charityId} />}
 
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
       {canAdmin && <OpenApproachesCard charityId={charityId} />}
@@ -96,6 +99,8 @@ function TemplatesSection({ charityId }: { charityId: string }) {
   const upsert = useUpsertTemplate();
   const del = useDeleteTemplate();
   const [editing, setEditing] = useState<Partial<TemplateRow> | null>(null);
+  // The standard set is offered only once the fact columns exist.
+  const hasFacts = useCharityFactsColumns();
 
   return (
     <section className="card space-y-3">
@@ -121,7 +126,10 @@ function TemplatesSection({ charityId }: { charityId: string }) {
       {templates.isLoading ? (
         <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>
       ) : (templates.data ?? []).length === 0 ? (
-        <p className="text-sm text-ink-500 dark:text-ink-400">No templates yet.</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">
+          No templates yet.
+          {hasFacts && ' "Add the standard FAQ, script and email", above, adds the first one.'}
+        </p>
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800">
           {(templates.data ?? []).map((t) => (

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { FilledText, GapNote, hasGaps } from '@/components/FilledText';
 import { InsertFact } from '@/components/InsertFact';
+import { StarterSetPointer } from '@/components/StarterSetPointer';
 import { fillFields, type FieldValues } from '@/lib/fields';
 import { useFieldValues } from '@/state/fields';
 import { useIsCharityAdmin } from '@/state/profile';
@@ -70,7 +71,7 @@ export function CallScriptModal({
         ) : editing ? (
           <EditList items={list} charityId={charityId} />
         ) : list.length === 0 ? (
-          <EmptyState onStart={() => setEditing(true)} />
+          <EmptyState onStart={() => setEditing(true)} charityId={charityId} isAdmin={isAdmin} />
         ) : (
           <RunList
             items={list}
@@ -165,7 +166,7 @@ function RunList({
   );
 }
 
-function EmptyState({ onStart }: { onStart: () => void }) {
+function EmptyState({ onStart, charityId, isAdmin }: { onStart: () => void; charityId: string; isAdmin: boolean }) {
   return (
     <div className="text-center py-6 space-y-2">
       <p className="text-sm text-ink-500 dark:text-ink-400">
@@ -174,6 +175,7 @@ function EmptyState({ onStart }: { onStart: () => void }) {
       <button type="button" className="text-accent text-sm font-medium" onClick={onStart}>
         Add your first item
       </button>
+      <StarterSetPointer charityId={charityId} isAdmin={isAdmin} what="call script" />
     </div>
   );
 }
