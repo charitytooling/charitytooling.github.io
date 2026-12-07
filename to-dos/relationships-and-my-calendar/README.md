@@ -2,18 +2,20 @@
 name: "Relationships: a follow-up with a named person, owned by a rep, on that rep's own calendar"
 number: 4
 group: gated
-status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed in pull request 27 and seen fixed on the live site · the tutorial's last card says "your follow-ups" since pull request 26 · the seven answers were not confirmed one by one · read again against the code on 2026-12-07, after cards 6 and 7 landed: `main` builds and what the card says was built is there · that read corrected two steps of the live check, and found that an email sent from the app leaves a note with no person, fixed in pull request 43, merged on 2026-12-07, with its three functions deployed the same day on the owner's word
+status: asked 2026-12-06 by the owner · what exists was read in the code and on the live site the same day · designed with a mock-up · step 1 of five merged as pull request 18 and checked live the same day · steps 2 to 4 built the same day on the recommended answers, checked against a stand-in database, and merged as pull request 19 on the owner's word · step 5 merged as pull request 20 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the reminder function was deployed the same day · the live site was looked at the same day, signed in, without changing a record · that look found that someone who is not a member of the charity gets an empty Mine, fixed in pull request 27 and seen fixed on the live site · the tutorial's last card says "your follow-ups" since pull request 26 · the seven answers were not confirmed one by one · read again against the code on 2026-12-07, after cards 6 and 7 landed: `main` builds and what the card says was built is there · that read corrected two steps of the live check, and found that an email sent from the app leaves a note with no person, fixed in pull request 43, merged on 2026-12-07, with its three functions deployed the same day on the owner's word · the ten steps of the live check were run in a phone simulator on 2026-12-07, on made-up sponsors, signed in as someone who is not a member: eight passed, step 7 in part with no email sent, and the hand-over in step 2 was not run
 summary: >
   The owner's long-term process is keeping a relationship with each sponsor: recording the specific
   people there, each rep knowing when to follow up with which person, and each rep keeping their
   own calendar. Before this card a follow-up named a sponsor and not a person, belonged to nobody,
   and the Calendar showed the whole charity's list and hid anything more than 30 days overdue.
   Built and live since 2026-12-06: a follow-up is tied to a person and to a rep, the Calendar opens
-  on the rep's own, and the app asks "when next?" after a note. What is left is a member's check on
-  a real phone and the owner's word on seven answers.
-next: A member runs the steps under "How to verify" that change a record, on a real phone, and looks for the 8am push. Then this card is retired.
+  on the rep's own, and the app asks "when next?" after a note. The live check was run in a phone
+  simulator on 2026-12-07 by someone who is not a member. What is left is what that could not show
+  (Mine and "Me", the hand-over, an email sent, the dialer, the 8am push) and the owner's word on
+  seven answers.
+next: A member, on a real phone, makes a follow-up and sees it under Mine as "Me", hands it to a teammate, sends one email from a Calendar row, presses Call, and looks for the 8am push. Then this card is retired.
 size: L as a train of five (S · M · M · M · S)
-blocker: A member willing to make and move a real follow-up.
+blocker: A member with a real phone, and a teammate to hand a follow-up to.
 ---
 
 # Relationships and my calendar (#4)
@@ -216,13 +218,37 @@ The functions were deployed from `main` at `e86d51a` with the Supabase CLI, on t
 
 **Two steps of the live check were wrong** and are corrected under "How to verify". "The badge drops by one" could not happen: the badge is not a count. And "No follow-up needed" does not put a sponsor under "Contacted, no next date" while that sponsor has another open follow-up, which it did by that point of the old recipe.
 
+## Run in a phone simulator on 2026-12-07
+
+On the owner's word, the ten steps under "How to verify" were run on the live site, in Safari in an iPhone simulator, on two made-up sponsors with made-up people at `example.org` addresses. The owner signed in; the session typed no password. No real record was pressed. The account is the one that opens the charity without being a member of it, so nothing a member sees was checked.
+
+1. **Passed, as a non-member.** "+ Follow-up" beside the second person opened with With on them. Whose listed the members with no "Me", and the form said the follow-up belongs to nobody unless a member is picked. Saved at 1 month, the person's row read "Next", the date, "Nobody". The Calendar listed it under that day with the person's name and title, then the sponsor, with no Mine or Everyone to choose. Not seen: "Me", Mine, and a follow-up going to whoever made it.
+2. **Not run.** Handing a test follow-up to a real teammate needs the owner to name one.
+3. **Passed.** Later, 1 week moved the row to the day a week from today.
+4. **Passed.** The question named the first person. Set at 3 months, their row read "Last spoke" today, call, you, and "Next" in three months.
+5. **Passed.** The question offered, already ticked, to mark the three-month follow-up done. After a new date the person had one "Next", and the old follow-up was under Recently completed.
+6. **Passed.** "No follow-up needed" made no follow-up. With "Contacted, no next date" chosen, the second sponsor was listed and the first was not.
+7. **In part.** Call on a Calendar row wrote "Initiated call" with the person. A simulator has no dialer, so Safari said the address was invalid. Email opened the composer addressed to the person. Nothing was sent, for want of an address the owner controls, so pull request 43 still has had no real test.
+8. **Passed.** The title showed on the person's row, in the sponsor's follow-up list and on the Calendar row. The sponsor read 40% complete before the second person and their title were added, and 40% after.
+9. **Passed.** The second person was deleted from the Update page. Their follow-up stayed on the Calendar and read "no person yet", owner "Nobody". The "Initiated call" note stayed in History without its "With" line.
+10. **Passed.** Both open follow-ups were marked Done and the sponsor read "No open follow-ups". Each test note showed Edit and Delete to its author. The notes were left in place: the made-up sponsors stay on the live site until the owner says to delete them.
+
+**What a simulator cannot show.** The phone's dialer, the app installed on a Home Screen, and a push at 8am.
+
+**Seen along the way, none of it fixed.**
+
+- Delete on a person did nothing, on the Contact page and on the Update page, until the page was reloaded. Safari had stopped showing the page's "Delete?" question, and the app treats no answer as no. The cause was not found. Every delete in the app that asks through the browser would behave the same way.
+- The Ledger's "+ Add" form closed by itself several times. In the simulator one tap can land twice, and the second landed outside the form. Not seen on a real phone.
+- For a moment after a reload the page said "No charity selected", then the charity loaded.
+- The chip that names a note's author is the first word of a name, or the part of an email before the @, so two accounts can read the same.
+
 ## How to verify
 
 There is no test database and no test framework; everything is production. Use the way card #3 was checked: `npm run build`, then each screen clicked through at phone width against an in-memory stand-in for the database with made-up records, then one look on the live site with a member signed in.
 
 Step 1 was checked on the live site on 2026-12-06, signed in as a charity admin, after reloading twice to get the new build: the Calendar lists the follow-up the top bar's badge is counting, under Overdue, with its due date and "174 days late". All shows the same row with no error, Done shows the empty message, and unticking "Show overdue" hides it. Not pressed, because the follow-up is real: +7d and Done on that row. The follow-up list on a sponsor's Contact page still counts +7d from the old date; step 2 replaces that button.
 
-For steps 2 to 4: the live check a member runs. Not run yet. It changes records, so it is done by a member of the charity, on a real phone. It needs:
+For steps 2 to 4: the live check a member runs. Run once in a simulator by a non-member on 2026-12-07, as written up above; a member has not run it. It changes records, so it is done by a member of the charity, on a real phone. It needs:
 
 - a teammate in the charity, because Whose and the hand-over only show when there is one;
 - a first sponsor with two named people, the second with a title;
