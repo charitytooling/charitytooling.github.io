@@ -13,7 +13,7 @@ summary: >
   simulator on 2026-12-07 by someone who is not a member. What is left is what that could not show
   (Mine and "Me", the hand-over, an email sent, the dialer, the 8am push) and the owner's word on
   seven answers.
-next: A member of the charity, signed in inside the iPhone simulator (see "Phone checks" in the to-dos README), makes a follow-up and sees it under Mine as "Me", hands it to a teammate the owner names, and sends one email from a Calendar row to an address the owner holds. The app is then added to the simulator's Home Screen, Enable is pressed under Settings, Notifications, and the 8am push is looked for. The owner says whether the two made-up sponsors are deleted. Then this card is retired.
+next: A member of the charity, signed in inside the iPhone simulator (see "Phone checks" in the to-dos README), makes a follow-up and sees it under Mine as "Me", hands it to a teammate the owner names, and sends one email from a Calendar row to an address the owner holds. The app is then added to the simulator's Home Screen, Enable is pressed under Settings, Notifications, and the 8am push is looked for. Then this card is retired.
 size: L as a train of five (S · M · M · M · S)
 blocker: A sign-in by a member of the charity (the run on 2026-12-07 was by an account that is not one), a teammate to hand a follow-up to, and the owner's word on seven answers. Not known: whether the simulator's installed app can be given a push. The dialer cannot be seen in a simulator and is not waited on.
 ---
@@ -234,8 +234,6 @@ On the owner's word, the ten steps under "How to verify" were run on the live si
 10. **Passed.** Both open follow-ups were marked Done and the sponsor read "No open follow-ups". Each test note showed Edit and Delete to its author. On the owner's word the same day, both made-up sponsors were archived and then deleted for good with "Delete permanently", which takes their people, notes and follow-ups with them. Each question was read first and named the made-up sponsor. Afterwards the Ledger read 1,078 active and 495 archived, the counts from before the test.
 
 **What that run did not show.** The phone's dialer, which a simulator does not have. The app installed on a Home Screen and a push at 8am were not tried: a simulator can install the app (card #1 was checked that way on 2026-12-05), and whether a push reaches it is not known.
-
-**Left on the live site by that run:** two made-up sponsors, with made-up people at `example.org` addresses and test notes. They stay until the owner says to delete them.
 
 **Seen along the way, none of it fixed.**
 
