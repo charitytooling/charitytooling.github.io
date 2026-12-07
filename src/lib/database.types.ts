@@ -77,6 +77,24 @@ export interface Database {
           ach_subject_template: string | null;
           ach_body_template_md: string | null;
           ach_data_block: Json | null;
+          // The charity's facts (to-do card #8). They arrive with the
+          // charity_facts migration; see src/lib/fields.ts.
+          fact_legal_name: string | null;
+          fact_what_we_do: string | null;
+          fact_who_we_serve: string | null;
+          fact_where_we_serve: string | null;
+          fact_story_1: string | null;
+          fact_story_2: string | null;
+          fact_form_990_year: string | null;
+          fact_revenue: string | null;
+          fact_people_helped: string | null;
+          fact_program_percent: string | null;
+          fact_form_990_url: string | null;
+          fact_next_contact_name: string | null;
+          fact_next_contact_title: string | null;
+          fact_tax_receipt_answer: string | null;
+          fact_reporting_promise: string | null;
+          facts_updated_at: string | null;
           created_at: string;
         };
         Insert: Partial<Database['public']['Tables']['charities']['Row']> & { name: string };

@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { fieldToken, fieldsFor, type FieldScope } from '@/lib/fields';
+import { useCharityFactsColumns } from '@/state/fields';
 
 // A row of buttons under a text box: tapping one puts that fact's field at
 // the cursor, so nobody has to remember a field's name (to-do card #8).
@@ -14,6 +15,8 @@ export function InsertFact({
   onChange: (next: string) => void;
   scope: FieldScope;
 }) {
+  const withFacts = useCharityFactsColumns();
+
   function insert(key: string) {
     const el = targetRef.current;
     const token = fieldToken(key);
@@ -32,7 +35,7 @@ export function InsertFact({
     <div>
       <div className="label">Insert a fact</div>
       <div className="flex flex-wrap gap-1.5">
-        {fieldsFor(scope).map((f) => (
+        {fieldsFor(scope, withFacts).map((f) => (
           <button
             key={f.key}
             type="button"

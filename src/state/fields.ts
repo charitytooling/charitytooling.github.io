@@ -33,3 +33,20 @@ export function useFieldValues(charityId: string | null | undefined): { values: 
   );
   return { values, ready: !charity.isLoading && !profile.isLoading };
 }
+
+// Whether the database has the fact columns (the charity_facts migration).
+// Until it is yes, the facts form is hidden and its fields are not offered.
+export function useCharityFactsColumns(): boolean {
+  const q = useQuery({
+    queryKey: ['charity_facts_columns'],
+    queryFn: async (): Promise<boolean> => {
+      const { error } = await supabase.from('charities').select('fact_what_we_do').limit(1);
+      return !error;
+    },
+    // Once the columns exist they stay. While they do not, look again now
+    // and then so an open tab picks the migration up without a reload.
+    staleTime: (query) => (query.state.data ? Infinity : 5 * 60_000),
+    retry: false,
+  });
+  return q.data === true;
+}
