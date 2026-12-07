@@ -17,6 +17,16 @@ blocker: The owner's choice between copying the earlier pass (it needs that acco
 
 # Research backfill (#2)
 
+## Where this stopped on 2026-12-07
+
+Read this before the rest. Nothing was loaded, and nothing was run that writes to the database.
+
+- **The website pass was answered once, and its files cannot be reached.** It most likely ran in another macOS account on the Mac that holds the owner's main checkout, and that account's home folder cannot be read from the owner's account. Every place the owner's account can read was searched with the owner's say, including the one other account it can read and the Mac's shared folder; no copy was found. "A second Mac" and "a third Mac" in earlier versions of this card were wrong.
+- **A rebuild in the owner's account stopped before the answering.** It has the downloads, the site fetch, the prompts, the chunks and one checked pilot chunk. See "The third pass, stopped short of answering".
+- **The owner's choice.** Copy the earlier pass's `out/` folder over from the other account (about 50 MB, needing that account's sign-in or an admin password), or have the rest answered in the owner's account (roughly 26 million tokens, as a workflow).
+- **Then, as before:** the dry run (reads only), the counts and reviewer notes to the owner, and a small batch loaded only on the owner's word.
+
+
 ## The ask
 
 Typed by the owner on 2026-12-04:

@@ -15,6 +15,17 @@ Enough that the next session does not have to work the decision out again:
 - **The plan**: an ordered run of pull requests, smallest shippable first.
 - **How to verify**: the live-test recipe and any gotchas met along the way.
 
+## Phone checks
+
+Where a card asks for a look "on a phone", that look is done in the iPhone simulator on the owner's Mac, against the live site, in Safari and in the app added to the Home Screen. The owner said so on 2026-12-07. A real phone is no longer what a card waits on.
+
+The simulator does not stand in for everything, and a card says so where it matters:
+
+- **A sign-in is still the owner's.** A session never types a password or a code. The owner signs in inside the simulator, once in Safari and once in the installed app, which keeps its own storage.
+- **A person the app has never let in is still a person.** The simulator is a device, not a new member.
+- **It has no phone number.** It cannot answer a call or receive a text, so proving a rep's phone and placing a real call (card #7) need a real phone.
+- **Call opens no dialer there.** The check is that the app hands the number over, not that a call connects.
+
 ## Front matter
 
 Every card opens with this block. Each key is written once.
