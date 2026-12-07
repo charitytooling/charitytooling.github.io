@@ -104,13 +104,21 @@ export function EmailComposer({
     [customer, chosen],
   );
 
+  // Fill the subject and body from the template when the rep picks a template,
+  // and again when the rep changes the person in "To". At no other time: what
+  // the rep types, a link added below, and a reload of the templates or of the
+  // sponsor all leave the message as it stands. Changing the person fills
+  // again from the template, so what was typed for the person before is
+  // replaced. `usable` and `vars` are read as they stand on that render and
+  // are left out of the list on purpose: `usable` is a new array on every
+  // render, and with it in the list the template came back after every key.
   useEffect(() => {
     if (!templateId) return;
     const t = usable.find((x) => x.id === templateId);
     if (!t) return;
     setSubject(renderTemplate(t.subject, vars));
     setBody(renderTemplate(t.body_md, vars));
-  }, [templateId, usable, vars]);
+  }, [templateId, contactId]);
 
   const qc = useQueryClient();
   const send = useMutation({
