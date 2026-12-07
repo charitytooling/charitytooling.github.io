@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · step 4, the meeting link, was built on 2026-12-07, checked against a stand-in, and merged as pull request 65 the same day on the owner's word · the live site carries it, hidden: its migration is not applied · steps 2 and 5 are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · step 4, the meeting link, was built on 2026-12-07, checked against a stand-in, and merged as pull request 65 the same day on the owner's word · the live site carries it, hidden: its migration is not applied · steps 2 and 5 are not built · later on 2026-12-07 a session given this card alone checked it against the code and the server again, read Twilio's pages on the profile's form and on the transcript request, and opened Twilio's sign-in page and the live site's for the owner · it changed nothing at Twilio, in the database or on the server
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -29,6 +29,14 @@ A session on 2026-12-07 did not sign in to Twilio and changed nothing there. It 
 - **It read Twilio's public pages** for items 2 and 4 of "The order from here". What they say is under "What Twilio's own pages say".
 - **It put questions 2 to 8 to the owner**, each with its recommended answer. The owner answered "the recommended ones" the same day.
 - **It built step 1**, calls from the app, in pull request 52, which the owner had merged the same day. Its migration is not applied and its functions are not deployed. "Step 1 as built" says what is in it, how it was checked and how to switch it on.
+
+Later on 2026-12-07 the owner gave each open card a session of its own. This card's session changed nothing at Twilio, in the database or on the server. What it found:
+
+- **`main` still builds and the replay still passes.** `npm ci`, `npm run build` and `node scripts/phone-replay.mjs`, thirteen checks, on `main` at pull request 66.
+- **The server is as this card says.** The Supabase CLI on that Mac is signed in. It lists no `phone-call` and no `phone-webhook` among the deployed functions, and no secret whose name starts with `TWILIO`. Names only were read, never a value.
+- **Whether the two migrations have run was not read.** That needs a signed-in member, and the browser pane was signed out of the live site. The card #10 session runs the meeting link's migration. The phone migration is this card's.
+- **The transcript request matches Twilio's pages as they read today**, with two things added. See "The profile's form, and the transcript request".
+- **It asked the owner** to sign in to Twilio and to the live site, where the compliance profile stands, and which link and file go in the library first.
 
 ### What is done at Twilio
 
@@ -91,6 +99,22 @@ Read on 2026-12-07 from Twilio's documentation and help centre, signed in to not
 - **How the check is made.** For an ordinary form post: the full address Twilio was given, query string included, with every field's name and value added in name order, then HMAC-SHA1 with the token. For a JSON body, Twilio adds the body's hash to the address as `bodySHA256` and signs the address alone. For a voice message over https any port is dropped from the address first. See [security](https://www.twilio.com/docs/usage/security).
 - **Twilio has a newer way to sign, with shared keys in place of the auth token**, general since October 2026 and now the one it recommends. Its rules apply to one account, and whether a main account's keys cover its sub-accounts is not said. Without a rule the auth token still signs, so step 1 starts there. See [the change](https://www.twilio.com/en-us/changelog/webhook-configuration-api-is-now-generally-available).
 - **This bears on question 7.** Twilio's older transcript product lives at an address of its own, which is reached only with the sub-account's own credentials, and its pages do not say its messages are signed. See [its service page](https://www.twilio.com/docs/conversation-intelligence-classic/api/service-resource). [Batch Transcription](https://www.twilio.com/docs/voice/api/batch-transcription-resource) says its messages are signed, the JSON way. Neither page gave a price.
+
+#### The profile's form, and the transcript request
+
+Read later on 2026-12-07, signed in to nothing.
+
+- **Where the form is.** In the console under Account, Trust Hub, Customer Profile. It first asks "Individual" or "Business/Organization". See [making a primary profile](https://www.twilio.com/docs/trust-hub/trusthub-rest-api/console-create-a-primary-customer-profile).
+- **The business path has six parts**: general information, business information, an authorized representative, notification settings, terms, then submit. General information is the business name, as its registration authority writes it, and its street address. Business information is the business type, its industry, a registration id and the regions it works in. The representative is a person at the business whom Twilio may contact to confirm it.
+- **Only the individual path asks for a photo ID and a selfie.** The page names no document for a business.
+- **Once submitted it cannot be edited** until Twilio answers. The answer is approved, or rejected with what to fix.
+- **That page does not name the direct customer or reseller choice**, and gives no review time. Both come from the pages under "The profile matters for calls, not only for buying". The help page on blocked voice did not open for this read, so its "about a week" stands as read earlier the same day.
+- **The ISV guide says who the reseller answer is for**: a business that registers itself and its customers. A business that only messages for itself is sent to the direct guide. Its preferred shape is the one this card designs: a sub-account for each customer, with that customer's own secondary profile under it. See [the ISV guide](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc/onboarding-isv).
+- **The transcript request in `phone-webhook` matches the pages.** The address of each of its two requests, the names of the fields, `twilio_managed` as the engine, the id in the answer, and the shape of the message that comes back are as [the configuration page](https://www.twilio.com/docs/configurations/transcription-configuration-resource) and [Batch Transcription](https://www.twilio.com/docs/voice/api/batch-transcription-resource) give them.
+- **Twilio's examples sign those two requests with an API key.** The function signs them with the account's id and auth token, which the page mentions only in passing. If the first real call's transcript is refused with a 401, that is the first place to look.
+- **Transcripts fall under an addendum to Twilio's terms**, the "Predictive and Generative AI/ML Features Addendum". Accepting terms is the owner's. Whether the console asks for it, or use alone accepts it, is not said.
+- **A transcript message over 1 MB is not delivered**, and Twilio keeps no copy unless the configuration names a conversation, which ours does not. A long call's transcript could be lost that way. Not handled in step 1.
+- **Whether a sub-account may use Batch Transcription is not said.**
 
 ### The order from here
 
@@ -222,7 +246,7 @@ How it was checked:
 
 Not checked, because it cannot be from here: anything against Twilio itself. The first real call is that test. Two points are the least certain:
 
-- **The transcript request.** It was written from Twilio's pages on batch transcription and has never been run. If it fails, the call, its note and its recording are still filed, and History says no transcript could be written.
+- **The transcript request.** It was written from Twilio's pages on batch transcription and has never been run. It was read against those pages again later on 2026-12-07 and matches them: see "The profile's form, and the transcript request". If it fails, the call, its note and its recording are still filed, and History says no transcript could be written.
 - **Which token signs a message for a call placed through the API.** The function takes the sub-account's token or the main account's, so either answer works.
 
 ### Decided while building step 1, and easy to change
@@ -366,6 +390,7 @@ Answered by building step 3: Google starts with pasted links. Picking from Drive
 - **Deploy `phone-call` and `phone-webhook`**, or say that a session may.
 - **Add the charity's line** to `phone_lines` once the number is bought.
 - **Read the recording notice to a lawyer.** The wording is under "Decided while building step 1".
+- **Accept Twilio's addendum for transcripts**, if the console asks for it. See "The profile's form, and the transcript request".
 
 ## The plan
 
