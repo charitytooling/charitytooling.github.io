@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import {
   MAX_EMAIL_ATTACH_BYTES,
-  appendToBody,
+  addToMessage,
   bodyHasLink,
   formatBytes,
   linkAccessLine,
@@ -15,13 +15,16 @@ import {
   type Material,
 } from '@/lib/materials';
 import { SIGNATURE_LABEL, listWords, openGaps } from '@/lib/fields';
+import { meetingLinkLabel, meetingMarkdown, meetingService } from '@/lib/meetingLink';
 import { supabase } from '@/lib/supabase';
 import { useFieldValues } from '@/state/fields';
 import { useMaterials, useMaterialsTable } from '@/state/materials';
+import { useMeetingLink } from '@/state/meetingLink';
 import { useIsCharityAdmin } from '@/state/profile';
 import { renderTemplate, useTemplates } from '@/state/templates';
 import type { CustomerRow } from '@/state/customers';
 import { displayName, primaryContact, sortedContacts } from '@/state/customers';
+import { MeetingFollowUp } from './MeetingFollowUp';
 
 export function EmailComposer({
   customer,
@@ -51,8 +54,17 @@ export function EmailComposer({
   const [attachedIds, setAttachedIds] = useState<string[]>([]);
   const attached = library.filter((m) => m.kind === 'file' && attachedIds.includes(m.id));
   const attachedBytes = totalFileBytes(attached);
-  // Set when an email went out and its files did not go with it.
-  const [sentWithoutFiles, setSentWithoutFiles] = useState(false);
+  // The rep's own video call link (card #7, step 4), saved in Settings. It is
+  // added to the message itself, the way a library link is.
+  const meeting = useMeetingLink();
+  const meetingUrl = meeting.data?.url ?? '';
+  const meetingInBody = bodyHasLink(body, meetingUrl);
+  const meetingKind = meetingUrl ? meetingService(meetingUrl) : null;
+
+  // Set once an email has gone, when there is something left to say or ask:
+  // its files did not go with it, or it carried the meeting link and the rep
+  // is asked when the call is.
+  const [sent, setSent] = useState<{ withoutFiles: boolean; askMeeting: boolean } | null>(null);
 
   function toggleAttached(m: Material) {
     setAttachedIds((ids) => (ids.includes(m.id) ? ids.filter((x) => x !== m.id) : [...ids, m.id]));
@@ -163,8 +175,10 @@ export function EmailComposer({
       // the History note can name what was sent.
       const linkIds = library.filter((m) => m.kind === 'link' && bodyHasLink(body, m.url)).map((m) => m.id);
       const materialIds = [...attached.map((m) => m.id), ...linkIds];
+      // Whether the meeting link is in the message as it goes.
+      const hadMeeting = bodyHasLink(body, meetingUrl);
       try {
-        return await edgeFunctions.sendEmail({
+        const res = await edgeFunctions.sendEmail({
           charity_id: customer.charity_id,
           customer_id: customer.id,
           contact_id: chosen?.id,
@@ -173,6 +187,7 @@ export function EmailComposer({
           template_id: templateId ?? undefined,
           ...(materialIds.length > 0 ? { material_ids: materialIds } : {}),
         });
+        return { ...res, hadMeeting };
       } catch (e) {
         const words = sendRefusalWords(await functionRefusal(e));
         if (words) throw new Error(words);
@@ -191,26 +206,41 @@ export function EmailComposer({
       qc.invalidateQueries({ queryKey: ['approach_signals'] });
       // A server from before the library sends the email and leaves the files
       // behind. Say so instead of closing as if they went.
-      if (attached.length > 0 && (res.attached ?? 0) < attached.length) {
-        setSentWithoutFiles(true);
+      const withoutFiles = attached.length > 0 && (res.attached ?? 0) < attached.length;
+      // An email that carried the meeting link asks when the call is.
+      if (withoutFiles || res.hadMeeting) {
+        setSent({ withoutFiles, askMeeting: res.hadMeeting });
         return;
       }
       onClose();
     },
   });
 
-  if (sentWithoutFiles) {
+  if (sent) {
     return (
       <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
         <div className="space-y-3">
-          <p className="text-sm">
-            The email was sent, but its {attached.length === 1 ? 'file was' : 'files were'} not attached. The part of
-            the app that sends email has not been updated for attachments yet. Tell the owner, and send the{' '}
-            {attached.length === 1 ? 'file' : 'files'} another way for now.
-          </p>
-          <button type="button" className="btn-primary w-full" onClick={onClose}>
-            Close
-          </button>
+          {sent.withoutFiles && (
+            <p className="text-sm">
+              The email was sent, but its {attached.length === 1 ? 'file was' : 'files were'} not attached. The part of
+              the app that sends email has not been updated for attachments yet. Tell the owner, and send the{' '}
+              {attached.length === 1 ? 'file' : 'files'} another way for now.
+            </p>
+          )}
+          {sent.askMeeting ? (
+            <MeetingFollowUp
+              customerId={customer.id}
+              charityId={customer.charity_id}
+              person={chosen}
+              // The files line above already says the email went.
+              lead={sent.withoutFiles ? '' : 'Sent. '}
+              onClose={onClose}
+            />
+          ) : (
+            <button type="button" className="btn-primary w-full" onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
       </Modal>
     );
@@ -364,7 +394,7 @@ export function EmailComposer({
                           disabled={tooBig || send.isPending}
                           onClick={() =>
                             m.kind === 'link'
-                              ? setBody((b) => appendToBody(b, markdownLink(m.title, m.url!)))
+                              ? setBody((b) => addToMessage(b, markdownLink(m.title, m.url!), signature))
                               : toggleAttached(m)
                           }
                         >
@@ -375,6 +405,50 @@ export function EmailComposer({
                   );
                 })}
               </ul>
+            )}
+          </div>
+        )}
+        {meeting.data?.available && (
+          <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-2">
+            <div className="label mb-0">Meeting link</div>
+            {meetingUrl ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium break-all">{meetingLinkLabel(meetingUrl)}</div>
+                    <div className="text-xs text-ink-500 dark:text-ink-400">
+                      Your own video call link{meetingKind ? ` · ${meetingKind}` : ''}
+                    </div>
+                  </div>
+                  {meetingInBody ? (
+                    <span className="shrink-0 rounded-full border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[11px] font-semibold text-green-700 dark:text-green-400">
+                      Added
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
+                      disabled={send.isPending}
+                      onClick={() => setBody((b) => addToMessage(b, meetingMarkdown(meetingUrl), signature))}
+                    >
+                      Add a meeting link
+                    </button>
+                  )}
+                </div>
+                {meetingInBody && (
+                  <p className="text-xs text-ink-500 dark:text-ink-400">
+                    Write the day and time you are offering beside it. Once the email is sent you are asked when the
+                    call is, to put it on your calendar.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-ink-500 dark:text-ink-400">
+                You have not saved a meeting link yet.{' '}
+                <Link to="/settings" className="text-accent underline">
+                  Save yours in Settings.
+                </Link>
+              </p>
             )}
           </div>
         )}

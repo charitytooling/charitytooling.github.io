@@ -116,6 +116,19 @@ export function appendToBody(body: string, addition: string): string {
   return trimmed ? `${trimmed}\n\n${addition}` : addition;
 }
 
+// The message with a link added on a line of its own: above the rep's
+// signature when the message ends with it, and at the end otherwise. A link
+// under the signature reads as an afterthought, and the rep had to move it.
+export function addToMessage(body: string, addition: string, signature = ''): string {
+  const trimmed = body.replace(/\s+$/, '');
+  const sig = signature.trim();
+  if (sig && trimmed.endsWith(sig)) {
+    const before = trimmed.slice(0, trimmed.length - sig.length).replace(/\s+$/, '');
+    return before ? `${before}\n\n${addition}\n\n${sig}` : `${addition}\n\n${sig}`;
+  }
+  return appendToBody(body, addition);
+}
+
 // A file name that is safe as the last part of a storage path. The name the
 // sponsor sees on the attachment is kept apart, as the person wrote it.
 export function safeFileName(name: string): string {
