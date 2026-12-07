@@ -23,6 +23,7 @@
 // fill-in field that was never filled (to-do card #8): `{{charity.ein}}`, or
 // the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
 
+import { insertEmailNote } from '../_shared/email_note.ts';
 import { handleOptions, json } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
 import { requireCharityMember, userClient } from '../_shared/supabase.ts';
@@ -215,10 +216,10 @@ Deno.serve(async (req) => {
       sent_by: caller.id,
     });
 
-    await supabase.from('notes').insert({
+    await insertEmailNote(supabase, {
       charity_id: body.charity_id,
       customer_id: body.customer_id,
-      kind: 'email',
+      contact_id: contact.id,
       body:
         materialNames.length > 0
           ? `Email sent: ${body.subject}\nMaterials: ${materialNames.join(', ')}`
