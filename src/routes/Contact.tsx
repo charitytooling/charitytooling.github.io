@@ -468,6 +468,7 @@ export function ContactPage() {
       {donationOpen && !isArchived && (
         <DonationModal
           customer={c}
+          lockedFor={lockedFor}
           onClose={() => setDonationOpen(false)}
         />
       )}
