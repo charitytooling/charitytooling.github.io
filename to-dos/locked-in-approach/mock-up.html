@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked in: one rep, one charity, one sponsor. Mock-up</title>
+<!--
+  Mock-up for to-do card #6 (to-dos/locked-in-approach/README.md).
+  One self-contained file: open it in any browser. Nothing here is real data;
+  the charities, the sponsor and the people are made up.
+
+  mock-up.html#dark opens in the dark theme.
+-->
+<style>
+  :root {
+    --ink-50:#f8fafc; --ink-100:#f1f5f9; --ink-200:#e2e8f0; --ink-400:#94a3b8; --ink-500:#64748b;
+    --ink-700:#334155; --ink-800:#1e293b; --ink-900:#0f172a; --ink-950:#020617;
+    --accent:#2563eb; --red:#dc2626; --amber:#b45309; --green:#15803d;
+    --page:#eef2f7; --page-text:#0f172a; --page-muted:#475569; --page-card:#ffffff; --page-line:#dbe2ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#0b1220; --page-text:#e2e8f0; --page-muted:#94a3b8; --page-card:#111a2c; --page-line:#1e293b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--page-text); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:1640px; margin:0 auto; padding:24px 16px 56px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.lead { margin:0 0 20px; color:var(--page-muted); max-width:78ch; }
+  .seg { display:inline-flex; border:1px solid var(--page-line); border-radius:10px; overflow:hidden; background:var(--page-card); margin-bottom:24px; }
+  .seg button { border:0; background:transparent; color:var(--page-muted); padding:8px 12px; font:inherit; font-size:.875rem; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+  .phones { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; }
+  .col { flex:0 1 375px; min-width:0; }
+  .col h2 { font-size:1rem; margin:0 0 2px; }
+  .col p.note { margin:0 0 12px; color:var(--page-muted); font-size:.875rem; min-height:5.2em; }
+
+  /* ---- the app's look ---- */
+  .skin { --bg:var(--ink-50); --surface:#fff; --line:var(--ink-200); --text:var(--ink-900); --muted:var(--ink-500); --chip:var(--ink-100); --chip-text:var(--ink-700);
+          --lock-bg:rgba(37,99,235,.08); --lock-line:rgba(37,99,235,.35); --warn-bg:rgba(180,83,9,.09); --warn-line:rgba(180,83,9,.4); --stop-bg:rgba(220,38,38,.07); --stop-line:rgba(220,38,38,.4); color:var(--text); }
+  .skin.dark { --bg:var(--ink-950); --surface:var(--ink-900); --line:var(--ink-800); --text:var(--ink-100); --muted:var(--ink-400); --chip:var(--ink-800); --chip-text:var(--ink-200);
+          --lock-bg:rgba(37,99,235,.2); --warn-bg:rgba(180,83,9,.2); --stop-bg:rgba(220,38,38,.16); }
+  .phone { display:flex; flex-direction:column; width:375px; max-width:100%; height:660px; border-radius:36px; border:10px solid #0f172a; background:var(--bg); overflow:hidden; box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--line); font-weight:600; font-size:.9rem; }
+  .topbar span { color:var(--muted); font-size:.75rem; font-weight:500; }
+  .middle { flex:1; min-height:0; overflow:auto; padding:12px 14px 16px; }
+  .tabs { display:flex; justify-content:space-around; padding:8px 4px 10px; background:var(--surface); border-top:1px solid var(--line); font-size:.68rem; color:var(--muted); }
+  .tabs b { color:var(--accent); font-weight:600; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:10px; }
+  .h { font-weight:600; font-size:1.05rem; }
+  .s { color:var(--muted); font-size:.78rem; }
+  .lab { font-size:.72rem; font-weight:600; color:var(--muted); margin:0 0 6px; text-transform:uppercase; letter-spacing:.03em; }
+  .strip { border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:.82rem; border:1px solid; }
+  .strip b { display:block; font-size:.9rem; margin-bottom:2px; }
+  .strip.lock { background:var(--lock-bg); border-color:var(--lock-line); }
+  .strip.warn { background:var(--warn-bg); border-color:var(--warn-line); }
+  .strip.stop { background:var(--stop-bg); border-color:var(--stop-line); }
+  .strip .acts { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:8px; padding:5px 10px; font:inherit; font-size:.75rem; font-weight:500; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.wide { display:block; width:100%; padding:9px; font-size:.85rem; text-align:center; }
+  .btn[disabled] { opacity:.45; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pill { border:1px solid var(--line); background:var(--surface); color:var(--chip-text); border-radius:999px; padding:5px 11px; font-size:.75rem; font-weight:500; }
+  .pill.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .field { border:1px solid var(--line); border-radius:10px; padding:9px 10px; color:var(--muted); font-size:.82rem; background:var(--bg); margin:8px 0; min-height:58px; }
+  .row { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .row .n { font-weight:600; font-size:.9rem; }
+  .tag { display:inline-block; font-size:.68rem; font-weight:600; padding:1px 8px; border-radius:999px; white-space:nowrap; }
+  .tag.mine { background:var(--accent); color:#fff; }
+  .tag.theirs { background:var(--chip); color:var(--chip-text); }
+  .tag.other { background:var(--warn-bg); color:var(--amber); border:1px solid var(--warn-line); }
+  .tag.no { background:transparent; color:var(--muted); border:1px dashed var(--line); }
+  .skin.dark .tag.other { color:#fbbf24; }
+  .hist { font-size:.78rem; color:var(--muted); padding:6px 0; border-bottom:1px solid var(--line); }
+  .hist:last-child { border-bottom:0; }
+  .hist b { color:var(--text); font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Locked in: one rep, one charity, one sponsor</h1>
+  <p class="lead">Morgan works for two charities, Brightside Fund and Lantern Trust. Morgan starts approaching Harlow Community Foundation for Brightside. The same sponsor is shown below as four different people see it. The lock never ends by itself: it ends when the sponsor declines, when Morgan withdraws, or when an admin hands it to someone else.</p>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+
+  <div class="phones">
+
+    <div class="col">
+      <h2>1. Morgan, for Brightside</h2>
+      <p class="note">The rep who holds it. The lock started by itself with Morgan's first call. It has run for two years, and nothing has released it.</p>
+      <div class="phone skin">
+        <div class="topbar">Brightside Fund <span>Morgan</span></div>
+        <div class="middle">
+          <div class="card"><div class="h">Harlow Community Foundation</div><div class="s">Donor-advised fund sponsor</div></div>
+          <div class="strip lock">
+            <b>Locked in: you, for Brightside Fund</b>
+            Since 14 Nov 2024. Last contact 3 weeks ago. Nobody else approaches Harlow for Brightside while this is open.
+            <div class="acts"><button class="btn">They declined</button><button class="btn">Withdraw</button><button class="btn">Hand over</button></div>
+          </div>
+          <div class="card">
+            <div class="lab">Log a note</div>
+            <div class="pills"><span class="pill on">Call</span><span class="pill">Email</span><span class="pill">Meeting</span><span class="pill">Research</span></div>
+            <div class="field">What happened?</div>
+            <button class="btn primary wide">Save note</button>
+          </div>
+          <div class="card">
+            <div class="lab">Approaches</div>
+            <div class="hist"><b>Morgan</b> · open since 14 Nov 2024</div>
+            <div class="hist"><b>Sam</b> · 2 Mar 2023 to 9 Jun 2023 · declined: "not this year"</div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><b>Contact</b><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>2. Sam, a teammate at Brightside</h2>
+      <p class="note">Same charity, another rep. Sam sees whose it is and can read everything. Whether Sam can still log a call is question 2 on the card; this shows the recommended answer, a notice and no block.</p>
+      <div class="phone skin">
+        <div class="topbar">Brightside Fund <span>Sam</span></div>
+        <div class="middle">
+          <div class="card"><div class="h">Harlow Community Foundation</div><div class="s">Donor-advised fund sponsor</div></div>
+          <div class="strip lock">
+            <b>Locked in: Morgan, for Brightside Fund</b>
+            Since 14 Nov 2024. This relationship is Morgan's. Talk to Morgan before you contact Harlow.
+          </div>
+          <div class="card">
+            <div class="lab">Log a note</div>
+            <div class="pills"><span class="pill on">Call</span><span class="pill">Email</span><span class="pill">Meeting</span><span class="pill">Research</span></div>
+            <div class="field">What happened?</div>
+            <button class="btn primary wide">Save note</button>
+            <div class="s" style="margin-top:6px">Saved under your name. The lock stays Morgan's.</div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><b>Contact</b><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>3. Morgan again, for Lantern Trust</h2>
+      <p class="note">The same rep under the other charity. Morgan is locked in for Brightside at this sponsor, so Morgan cannot approach it for Lantern. A Lantern teammate still can.</p>
+      <div class="phone skin">
+        <div class="topbar">Lantern Trust <span>Morgan</span></div>
+        <div class="middle">
+          <div class="card"><div class="h">Harlow Community Foundation</div><div class="s">Donor-advised fund sponsor</div></div>
+          <div class="strip stop">
+            <b>You are locked in here for Brightside Fund</b>
+            You cannot approach Harlow for Lantern Trust while that is open. Close it there first, or let a Lantern teammate make this approach.
+            <div class="acts"><button class="btn">Open it in Brightside</button></div>
+          </div>
+          <div class="card">
+            <div class="lab">Log a note</div>
+            <div class="pills"><span class="pill on">Call</span><span class="pill">Email</span><span class="pill">Meeting</span><span class="pill">Research</span></div>
+            <div class="field">What happened?</div>
+            <button class="btn primary wide" disabled>Save note</button>
+            <div class="s" style="margin-top:6px">A call, email or meeting will not save here. A research note still does.</div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><b>Contact</b><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>4. Priya, for Lantern Trust</h2>
+      <p class="note">Another rep, another charity. Priya is told an approach is open and is free to make her own. She is not told which charity or which rep. Her first call locks her in for Lantern.</p>
+      <div class="phone skin">
+        <div class="topbar">Lantern Trust <span>Priya</span></div>
+        <div class="middle">
+          <div class="card"><div class="h">Harlow Community Foundation</div><div class="s">Donor-advised fund sponsor</div></div>
+          <div class="strip warn">
+            <b>Being approached for another charity</b>
+            You can still approach Harlow for Lantern Trust. Your first call, email or meeting locks you in for Lantern here.
+          </div>
+          <div class="card">
+            <div class="lab">Log a note</div>
+            <div class="pills"><span class="pill on">Call</span><span class="pill">Email</span><span class="pill">Meeting</span><span class="pill">Research</span></div>
+            <div class="field">What happened?</div>
+            <button class="btn primary wide">Save note</button>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><b>Contact</b><span>Ledger</span><span>Search</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>5. The Ledger, for Sam</h2>
+      <p class="note">Every sponsor row says where it stands, and a filter narrows the list to mine, a teammate's, or nobody's.</p>
+      <div class="phone skin">
+        <div class="topbar">Brightside Fund <span>Sam</span></div>
+        <div class="middle">
+          <div class="pills" style="margin-bottom:10px"><span class="pill on">All</span><span class="pill">Locked in: mine</span><span class="pill">A teammate's</span><span class="pill">Nobody's</span></div>
+          <div class="card">
+            <div class="row"><div><div class="n">Ashgrove Family Fund</div><div class="s">Since 2 Dec 2026</div></div><span class="tag mine">Yours</span></div>
+            <div class="row"><div><div class="n">Harlow Community Foundation</div><div class="s">Since 14 Nov 2024</div></div><span class="tag theirs">Morgan</span></div>
+            <div class="row"><div><div class="n">Northgate Community Trust</div><div class="s">Being approached for another charity</div></div><span class="tag other">Open to you</span></div>
+            <div class="row"><div><div class="n">Tolliver Family Fund</div><div class="s">Declined 9 Jun 2023</div></div><span class="tag no">Nobody</span></div>
+            <div class="row"><div><div class="n">Wexford Giving Fund</div><div class="s">Never approached</div></div><span class="tag no">Nobody</span></div>
+          </div>
+        </div>
+        <div class="tabs"><span>Update</span><span>Contact</span><b>Ledger</b><span>Search</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+<script>
+  function setTheme(t) {
+    document.querySelectorAll('.skin').forEach(function (p) { p.classList.toggle('dark', t === 'dark'); });
+    document.querySelectorAll('[data-theme]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.theme === t)); });
+  }
+  document.querySelectorAll('[data-theme]').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.theme); }); });
+  if (location.hash === '#dark') setTheme('dark');
+</script>
+</body>
+</html>
