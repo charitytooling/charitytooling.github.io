@@ -56,4 +56,4 @@ blocker: What it waits on, or "none".
 
 Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #8.
 
-**Picking up cold?** Start at card #5's "Pick up here". It says where the last session stopped and the order to take the open cards in.
+**Picking up cold?** Start at card #5's "Pick up here". It says where the last session stopped and the order to take the open cards in. For the phone work, card #7 has a "Pick up here" of its own.
