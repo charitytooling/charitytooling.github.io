@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calls, texts and meetings from the app. Mock-up</title>
+<!--
+  Mock-up for to-do card #7 (to-dos/calls-texts-and-history/README.md).
+  One self-contained file: open it in any browser. Nothing here is real data;
+  the charity, the sponsor, the people and the phone numbers are made up.
+
+  mock-up.html#dark opens in the dark theme.
+-->
+<style>
+  :root {
+    --ink-50:#f8fafc; --ink-100:#f1f5f9; --ink-200:#e2e8f0; --ink-400:#94a3b8; --ink-500:#64748b;
+    --ink-700:#334155; --ink-800:#1e293b; --ink-900:#0f172a; --ink-950:#020617;
+    --accent:#2563eb; --red:#dc2626; --amber:#b45309; --green:#15803d;
+    --page:#eef2f7; --page-text:#0f172a; --page-muted:#475569; --page-card:#ffffff; --page-line:#dbe2ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#0b1220; --page-text:#e2e8f0; --page-muted:#94a3b8; --page-card:#111a2c; --page-line:#1e293b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--page-text); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:2060px; margin:0 auto; padding:24px 16px 56px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.lead { margin:0 0 20px; color:var(--page-muted); max-width:78ch; }
+  .seg { display:inline-flex; border:1px solid var(--page-line); border-radius:10px; overflow:hidden; background:var(--page-card); margin-bottom:24px; }
+  .seg button { border:0; background:transparent; color:var(--page-muted); padding:8px 12px; font:inherit; font-size:.875rem; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+  .phones { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; }
+  .col { flex:0 1 375px; min-width:0; }
+  .col h2 { font-size:1rem; margin:0 0 2px; }
+  .col p.note { margin:0 0 12px; color:var(--page-muted); font-size:.875rem; min-height:6.4em; }
+  .step { display:inline-block; font-size:.68rem; font-weight:600; color:var(--page-muted); border:1px solid var(--page-line); border-radius:999px; padding:0 8px; margin-left:6px; vertical-align:middle; }
+
+  /* ---- the app's look ---- */
+  .skin { --bg:var(--ink-50); --surface:#fff; --line:var(--ink-200); --text:var(--ink-900); --muted:var(--ink-500); --chip:var(--ink-100); --chip-text:var(--ink-700);
+          --lock-bg:rgba(37,99,235,.08); --lock-line:rgba(37,99,235,.35); --warn-bg:rgba(180,83,9,.09); --warn-line:rgba(180,83,9,.4); --ok-bg:rgba(21,128,61,.09); --ok-line:rgba(21,128,61,.4); --ok-text:var(--green); color:var(--text); }
+  .skin.dark { --bg:var(--ink-950); --surface:var(--ink-900); --line:var(--ink-800); --text:var(--ink-100); --muted:var(--ink-400); --chip:var(--ink-800); --chip-text:var(--ink-200);
+          --lock-bg:rgba(37,99,235,.2); --warn-bg:rgba(180,83,9,.2); --ok-bg:rgba(21,128,61,.2); --ok-text:#4ade80; }
+  .phone { display:flex; flex-direction:column; width:375px; max-width:100%; height:790px; border-radius:36px; border:10px solid #0f172a; background:var(--bg); overflow:hidden; box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--line); font-weight:600; font-size:.9rem; }
+  .topbar span { color:var(--muted); font-size:.75rem; font-weight:500; }
+  .middle { flex:1; min-height:0; overflow:auto; padding:12px 14px 16px; }
+  .tabs { display:flex; justify-content:space-around; padding:8px 4px 10px; background:var(--surface); border-top:1px solid var(--line); font-size:.68rem; color:var(--muted); }
+  .tabs b { color:var(--accent); font-weight:600; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:10px; }
+  .h { font-weight:600; font-size:1.05rem; }
+  .s { color:var(--muted); font-size:.78rem; }
+  .lab { font-size:.72rem; font-weight:600; color:var(--muted); margin:0 0 6px; text-transform:uppercase; letter-spacing:.03em; }
+  .strip { border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:.82rem; border:1px solid; }
+  .strip b { display:block; font-size:.9rem; margin-bottom:2px; }
+  .strip.lock { background:var(--lock-bg); border-color:var(--lock-line); }
+  .strip.warn { background:var(--warn-bg); border-color:var(--warn-line); }
+  .strip.ok { background:var(--ok-bg); border-color:var(--ok-line); }
+  .acts { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:8px; padding:5px 10px; font:inherit; font-size:.75rem; font-weight:500; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.wide { display:block; width:100%; padding:9px; font-size:.85rem; text-align:center; }
+  .btn[disabled] { opacity:.45; }
+  .three { display:flex; gap:8px; margin-top:10px; }
+  .three .btn { flex:1; padding:9px 4px; font-size:.82rem; text-align:center; }
+  .field { border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:.82rem; background:var(--bg); margin:8px 0; }
+  .field.tall { min-height:118px; }
+  .field .ph { color:var(--muted); }
+  .field a { color:var(--accent); text-decoration:underline; }
+  .row { padding:10px 0; border-bottom:1px solid var(--line); font-size:.82rem; }
+  .row:last-child { border-bottom:0; }
+  .row .n { font-weight:600; font-size:.9rem; }
+  .row .top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+  .tag { display:inline-block; font-size:.68rem; font-weight:600; padding:1px 8px; border-radius:999px; white-space:nowrap; }
+  .tag.call { background:var(--accent); color:#fff; }
+  .tag.miss { background:var(--warn-bg); color:var(--amber); border:1px solid var(--warn-line); }
+  .tag.plain { background:var(--chip); color:var(--chip-text); }
+  .tag.ok { background:var(--ok-bg); color:var(--ok-text); border:1px solid var(--ok-line); }
+  .skin.dark .tag.miss { color:#fbbf24; }
+  ul.sum { margin:6px 0 0; padding-left:18px; font-size:.8rem; }
+  ul.sum li { margin:2px 0; }
+  .folds { display:flex; gap:14px; margin-top:8px; font-size:.78rem; font-weight:600; color:var(--accent); }
+  .turn { padding:8px 0; border-bottom:1px solid var(--line); font-size:.82rem; }
+  .turn:last-child { border-bottom:0; }
+  .turn .who { font-weight:600; font-size:.78rem; }
+  .turn .who span { color:var(--muted); font-weight:500; margin-left:6px; }
+  .player { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:.75rem; color:var(--muted); }
+  .player .bar { flex:1; height:4px; border-radius:2px; background:var(--line); position:relative; }
+  .player .bar i { position:absolute; left:0; top:0; bottom:0; width:22%; border-radius:2px; background:var(--accent); }
+  .mat { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:.82rem; }
+  .mat:last-child { border-bottom:0; }
+  .mat .n { font-weight:600; }
+  .bub { max-width:82%; border-radius:14px; padding:8px 11px; font-size:.82rem; margin:6px 0; }
+  .bub.them { background:var(--chip); color:var(--text); border-bottom-left-radius:4px; }
+  .bub.us { background:var(--accent); color:#fff; margin-left:auto; border-bottom-right-radius:4px; }
+  .when { text-align:center; font-size:.68rem; color:var(--muted); margin:10px 0 2px; }
+  .sendrow { display:flex; gap:8px; align-items:center; }
+  .sendrow .field { flex:1; margin:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Calls, texts and meetings from the app</h1>
+  <p class="lead">Morgan is a rep for Brightside Fund and is approaching Harlow Community Foundation. Today Morgan's Call button opens Morgan's own dialer, and the app only notes that a call was started. Below is the same work once the charity has a phone line of its own. The label on each screen is the step of the plan that builds it.</p>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+
+  <div class="phones">
+
+    <div class="col">
+      <h2>1. The sponsor's page <span class="step">Step 1</span></h2>
+      <p class="note">Morgan pressed Call. The phone app dialed from Brightside's number. When the call ended, this row arrived by itself, and the summary and the folds filled in over the next few minutes. Morgan typed nothing.</p>
+      <div class="phone skin">
+        <div class="topbar">Brightside Fund <span>Morgan</span></div>
+        <div class="middle">
+          <div class="card">
+            <div class="h">Harlow Community Foundation</div>
+            <div class="s">Dana Whitlock, grants officer · (555) 010-0142</div>
+            <div class="three">
+              <button class="btn primary" type="button">Call</button>
+              <button class="btn" type="button">Text</button>
+              <button class="btn" type="button">Email</button>
+            </div>
+            <div class="s" style="margin-top:6px">Call opens the phone app and dials from Brightside's number, (555) 010-0100.</div>
+          </div>
+          <div class="strip lock"><b>Locked in: you, for Brightside Fund</b>Since 4 Dec. Last contact today.</div>
+          <div class="card">
+            <p class="lab">History</p>
+            <div class="row">
+              <div class="top"><span><span class="tag call">Call</span> <span class="n">You called Dana</span></span><span class="s">Today 10:12</span></div>
+              <div class="s">14 min · answered · recorded</div>
+              <ul class="sum">
+                <li>Harlow's spring round opens on 1 March.</li>
+                <li>Dana wants the one page summary before the 15th.</li>
+                <li>Next: send the summary, then book a video call.</li>
+              </ul>
+              <div class="folds"><span>Read the transcript</span><span>Play the recording</span></div>
+            </div>
+            <div class="row">
+              <div class="top"><span><span class="tag plain">Email</span> <span class="n">Introduction</span></span><span class="s">4 Dec</span></div>
+              <div class="s">Sent by you · 1 material: Impact report</div>
+            </div>
+            <div class="row">
+              <div class="top"><span><span class="tag plain">Research</span> <span class="n">Gives to youth programs</span></span><span class="s">2 Dec</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tabs"><span>Search</span><b>Ledger</b><span>Calendar</span><span>More</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>2. The transcript <span class="step">Step 1</span></h2>
+      <p class="note">Opened from the fold. The top line shows the sponsor was told about the recording. Every member of Brightside can read this, so a teammate who takes the relationship over knows what was said.</p>
+      <div class="phone skin">
+        <div class="topbar">Call with Dana <span>Today 10:12 · 14 min</span></div>
+        <div class="middle">
+          <div class="strip ok"><b>Recorded with notice</b>Dana was told at 0:04 that the call is recorded.</div>
+          <div class="card">
+            <div class="player"><span>▶</span><div class="bar"><i></i></div><span>3:05 / 14:02</span></div>
+          </div>
+          <div class="card">
+            <div class="turn"><div class="who">Morgan <span>0:02</span></div>Hi Dana, it's Morgan from Brightside Fund. This call is recorded so I can keep good notes. Is that all right?</div>
+            <div class="turn"><div class="who">Dana <span>0:09</span></div>That's fine. I have about fifteen minutes.</div>
+            <div class="turn"><div class="who">Morgan <span>0:14</span></div>Thank you. I wanted to ask how the spring round works this year.</div>
+            <div class="turn"><div class="who">Dana <span>0:21</span></div>It opens on the first of March. We ask for a one page summary first, and the committee reads those before the full packet.</div>
+            <div class="turn"><div class="who">Morgan <span>0:38</span></div>I can send ours this week. Would the 15th be early enough?</div>
+            <div class="turn"><div class="who">Dana <span>0:44</span></div>Before the 15th would be ideal. After that we could meet by video and go through it.</div>
+          </div>
+        </div>
+        <div class="tabs"><span>Search</span><b>Ledger</b><span>Calendar</span><span>More</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>3. Calls coming in <span class="step">Step 2</span></h2>
+      <p class="note">Dana called back while Morgan was out. The app matched her number to Harlow, filed the voicemail there and sent Morgan a push message. A second call came from a number no sponsor has, so it waits to be filed.</p>
+      <div class="phone skin">
+        <div class="topbar">Brightside Fund <span>Morgan</span></div>
+        <div class="middle">
+          <div class="card">
+            <p class="lab">Calls to return (1)</p>
+            <div class="row">
+              <div class="top"><span><span class="tag miss">Missed</span> <span class="n">Harlow Community Foundation</span></span><span class="s">2:40 pm</span></div>
+              <div class="s">Dana Whitlock · voicemail, 42 sec · yours, you are locked in here</div>
+              <div style="margin-top:6px">"Hi Morgan, it's Dana. The committee moved the date up a week. Call me when you can."</div>
+              <div class="acts"><button class="btn primary" type="button">Call back</button><button class="btn" type="button">Play the voicemail</button><button class="btn" type="button">Open the sponsor</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <p class="lab">Calls to file (1)</p>
+            <div class="row">
+              <div class="top"><span><span class="tag plain">Call in</span> <span class="n">(555) 010-0177</span></span><span class="s">11:05 am</span></div>
+              <div class="s">Answered by Sam · 6 min · no sponsor has this number</div>
+              <div class="acts"><button class="btn primary" type="button">File it under a sponsor</button><button class="btn" type="button">Not a sponsor</button></div>
+            </div>
+            <div class="s" style="margin-top:8px">Filing a call can save the number on a contact, so the next one files itself.</div>
+          </div>
+          <div class="strip warn"><b>Nothing is guessed</b>A number that two sponsors share also waits here.</div>
+        </div>
+        <div class="tabs"><span>Search</span><span>Ledger</span><b>Calendar</b><span>More</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>4. Sending materials <span class="step">Steps 3 and 4</span></h2>
+      <p class="note">The email composer, after Morgan pressed Add material. The library is the charity's own: pasted Google Docs links and uploaded files. One tap adds a link or attaches a file. Add a meeting link drops Morgan's video call link in.</p>
+      <div class="phone skin">
+        <div class="topbar">Email Dana <span>Harlow</span></div>
+        <div class="middle">
+          <div class="card">
+            <p class="lab">Subject</p>
+            <div class="field">Our one page summary, and a time to meet</div>
+            <p class="lab">Message</p>
+            <div class="field tall">Hi Dana, thank you for your time today. Our one page summary is attached, and the full report is here: <a>Impact report 2026</a>.<br><br>Would Thursday at 2 suit you for a video call? <a>meet.example/brightside-morgan</a></div>
+            <div class="s"><span class="tag plain">Attached</span> One page summary.pdf · 310 KB</div>
+          </div>
+          <div class="card">
+            <p class="lab">Add material</p>
+            <div class="mat"><div><div class="n">Impact report 2026</div><div class="s">Google Doc link · <span style="color:var(--ok-text)">opens without signing in</span></div></div><span class="tag ok">Added</span></div>
+            <div class="mat"><div><div class="n">One page summary</div><div class="s">PDF · 310 KB</div></div><span class="tag ok">Attached</span></div>
+            <div class="mat"><div><div class="n">Budget for the youth program</div><div class="s">Google Sheet link · <span style="color:var(--amber)">asks the reader to sign in</span></div></div><button class="btn" type="button">Add</button></div>
+            <div class="acts"><button class="btn" type="button">Add a meeting link</button><button class="btn" type="button">Manage the library</button></div>
+          </div>
+          <button class="btn primary wide" type="button">Send to Dana</button>
+        </div>
+        <div class="tabs"><span>Search</span><b>Ledger</b><span>Calendar</span><span>More</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>5. Texts <span class="step">Step 5</span></h2>
+      <p class="note">Last, because a number must be registered before it may text. The thread sits in the same History as the calls and emails. Dana agreed to texts on a call, and that is recorded before the first one can be sent.</p>
+      <div class="phone skin">
+        <div class="topbar">Texts with Dana <span>Harlow</span></div>
+        <div class="middle">
+          <div class="strip ok"><b>Dana agreed to texts</b>On the call of 6 Dec. A reply of STOP ends them.</div>
+          <div class="when">Mon 7 Dec</div>
+          <div class="bub us">Hi Dana, Morgan from Brightside. The summary is in your inbox. Does Thursday at 2 still work?</div>
+          <div class="bub them">Got it, thank you. Thursday at 2 is good.</div>
+          <div class="bub us">Here is the link for Thursday: meet.example/brightside-morgan</div>
+          <div class="when">Thu 10 Dec</div>
+          <div class="bub them">Running five minutes late.</div>
+          <div class="bub us">No problem, see you then.</div>
+          <div class="card" style="margin-top:12px">
+            <div class="sendrow"><div class="field"><span class="ph">Text Dana from (555) 010-0100</span></div><button class="btn primary" type="button">Send</button></div>
+            <div class="acts"><button class="btn" type="button">Add material</button><button class="btn" type="button">Add a meeting link</button></div>
+          </div>
+        </div>
+        <div class="tabs"><span>Search</span><b>Ledger</b><span>Calendar</span><span>More</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+<script>
+  function setTheme(t) {
+    document.querySelectorAll('.skin').forEach(function (p) { p.classList.toggle('dark', t === 'dark'); });
+    document.querySelectorAll('[data-theme]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.theme === t)); });
+  }
+  document.querySelectorAll('[data-theme]').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.theme); }); });
+  if (location.hash === '#dark') setTheme('dark');
+</script>
+</body>
+</html>
