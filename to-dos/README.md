@@ -65,8 +65,9 @@ blocker: What it waits on, or "none".
 | 6 | [Locked in: one rep, one charity, one sponsor](locked-in-approach/README.md) | gated | L |
 | 7 | [Calls, texts and meetings from the app](calls-texts-and-history/README.md) | gated | L |
 | 8 | [Charity facts](charity-facts/README.md) | gated | L |
+| 9 | [Facts for the three charities](three-charities-facts.md) | gated | S |
 | 10 | [Switch on what is merged](switch-on-what-is-merged.md) | gated | S |
 
-Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #11. Pull request 60 holds #9.
+Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13). The next new card is #11.
 
 **Picking up cold?** Start at card #5's "Pick up here". It says where the last session stopped and the order to take the open cards in. For the phone work, card #7 has a "Pick up here" of its own.
