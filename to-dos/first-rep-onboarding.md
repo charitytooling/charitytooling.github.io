@@ -20,6 +20,8 @@ blocker: Facts about the charity that only the owner has, and the owner's own si
 
 This is where the sessions of 2026-12-06 stopped. Everything both sessions built is on `main`: the second session's work is pull requests 19, 20 and 21, merged on the owner's word. Take the work in this order.
 
+A session on 2026-12-07 worked on card #2 only, and changed nothing on the live site or in the database. The cards below were not touched that night, so each one's "next" line still holds. The owner's moves, shortest first: delete the three test entries and supply the facts on this card; say whether to load card #2's suggestions, a small batch first; finish Twilio's compliance profile for card #7.
+
 1. **This card.** Get the owner's facts, add the held FAQ entries and the email template, and have the owner delete the test entries. Then the owner lets the rep in.
 2. **Card #1, the tutorial.** The new rep is the "person the app has never let in" that card is waiting for. Her first sign-in, on her phone, is its last check. After it, delete card #1.
 3. **Card #4, relationships and my calendar.** Step 1 is merged and checked live. Steps 2 to 5 are merged, built on the recommended answers. The migration is applied and `cron-digest` is deployed. What is left is the part of the card's live check that changes a record, done by a member. The card's "Built on 2026-12-06" says what was assumed.
