@@ -10,7 +10,7 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. For step 3, an admin adds the first real link and file to the library and sends one email with them.
+next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. Step 4, the meeting link, needs none of that and can be built now: its brief is under "What closes this card". For step 3, an admin adds the first real link and file to the library and sends one email with them.
 size: L as a train of five (L · M · M · S · M)
 blocker: Switching step 1 on waits on the owner's word to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing.
 ---
@@ -105,6 +105,47 @@ Read on 2026-12-07 from Twilio's documentation and help centre, signed in to not
 - **It never types a password, a sign-in code, a card number or an ID.** Those are the owner's.
 - **It never buys without the owner's yes** to the exact number and the price.
 - **Nothing from the account goes in this repo, a pull request or a chat**: not its id, not its secret, not a number, not the name it is held in.
+
+## What closes this card
+
+Written 2026-12-07, when the owner asked what is left. The card closes when all five steps of "The plan" are live.
+
+| Step | Where it stands | What closes it |
+|---|---|---|
+| 1. Calls from the app | Merged, not switched on | The list under "Step 1 as built", then one real call |
+| 2. Calls coming in | Not built | A build, after step 1 has made a real call |
+| 3. Materials | Live | One real link and one real file sent in an email, and the History note read |
+| 4. A meeting link | Not built | A build. It needs nothing from Twilio or Google. The brief is below |
+| 5. Texts | Not built | Twilio's texting registration for the charity, then a build |
+
+- **Switching step 1 on is the blocker for steps 2 and 5, and it is the owner's.** The order is under "Step 1 as built".
+- **Do not build step 2 before step 1 has made a real call.** Step 2 leans on the same two untested parts: the transcript request, and which token signs.
+- **Three things come later, by the owner's own answers.** The three-line call summary waits until transcripts have run for a month. Texts start after calls have run for a month. Picking from Drive and a calendar invite for each meeting wait on Google's review, and sit outside the five steps.
+
+### Step 4, ready to build: the brief
+
+The owner liked this on 2026-12-07 and asked for it to be saved here. Nothing of it is built.
+
+**What it is.** Each rep saves a meeting link of their own, once. **Add a meeting link** in the email composer puts it in the email and offers a follow-up at the meeting's time. A fresh link for every meeting, with a calendar invite, is not part of this step.
+
+**Where to look.**
+
+- **The composer and its Add material button**, from step 3. Start at `src/state/materials.ts` and the composer under `src/routes/contact/`. A meeting link goes in the way a material link does.
+- **A rep's own saved things in Settings.** `src/routes/Settings.tsx` and `src/routes/settings/PhoneSection.tsx` show the pattern. `usePhoneTables` in `src/state/phone.ts` is the probe that hides a screen until its table exists.
+- **Follow-ups.** `src/state/notes.ts`, table `follow_ups`.
+- **Card 8, step 3**, an email signature a rep saves once. It changes `src/routes/Settings.tsx` too and is the closest neighbour. Read it and do not collide with it.
+
+**To decide while building, and write down here.** Where the link is stored: a small table keyed by the user, or a column, with row security so only the rep reads and writes their own. That it must start with https. How the follow-up offer works.
+
+**Done looks like.**
+
+- A branch with the migration as a file, if one is needed. The owner applies it through the SQL editor.
+- The Settings section, the composer button and the follow-up offer.
+- `npm ci`, then `npm run build`, then `git checkout -- tsconfig.app.tsbuildinfo`.
+- The migration run on a throwaway local database with made-up rows.
+- The screens looked at at phone width against a stand-in with made-up records. A session that runs a local server picks a free port first: other sessions run their own.
+- This card updated in the same pull request: `status`, `next`, "Where it stands" and item 4 of "The plan".
+- A pull request to `main`, opened and not merged.
 
 ## The ask
 
