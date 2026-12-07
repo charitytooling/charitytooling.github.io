@@ -9,12 +9,24 @@ summary: >
   for that charity at that sponsor until the sponsor declines. Other reps can still approach the
   sponsor for other charities, and are told an approach is open. The lock never ends by itself: a
   relationship can be a campaign that runs for years.
-next: The owner confirms or changes the five answers under "Questions for the owner". Then two people who are each a member of the same two charities run the steps under "How to verify" on the live site, with a sponsor both charities keep. Then this card is retired.
+next: The owner confirms or changes the five answers under "Questions for the owner". Then the owner and one other person, each a member of the same two charities, run the steps under "How to verify" on the live site. Then a session retires the card. "Pick up here" has all three.
 size: L as a train of three (M · M · S)
 blocker: Two people who are each a listed member of the same two charities. A call note is enough; nobody has to make a real call. When the live site was last looked at, on 2026-12-06, nobody had an approach yet: each relationship gets one with its next call, email or meeting note.
 ---
 
 # Locked in (#6)
+
+## Pick up here: what closes this card
+
+Written 2026-12-07. Everything that can be built is built, merged and deployed: the code, the migration, the Donation fix (pull request 42) and its two functions. Three things are left, and the first two are the owner's.
+
+1. **The owner confirms or changes the five answers** under "Questions for the owner". Each has a "Built" line saying what the site does today. "All five as built" is enough. A changed answer is new work, done before step 2.
+2. **The owner and one other person run the live check** under "How to verify". Both must be listed members of the same two charities, with one sponsor added from Search under both. No real phone call is needed, only call notes. This is the only part nobody has seen on the live site. It leaves real notes and approaches on that sponsor; "Before the live check" says how to remove a sponsor added only for the check.
+3. **A session retires the card,** once the owner says the check passed. One pull request: delete `to-dos/locked-in-approach/`, take card 6's row out of the table in `to-dos/README.md`, and add #6 to the "Retired" line there, with its pull requests (30, 31, 32, 42, 44, 55). Do not merge it without the owner's word.
+
+A session cannot do steps 1 or 2: it cannot sign in, and the answers are the owner's. If the live check finds something wrong, fix it on a branch with a pull request, then run the affected step again.
+
+Not this card's to do: pull request 43 (card #4) was merged after the two payment-instruction functions were deployed and changes them and `send-email`. None of the three has been redeployed since. That redeploy belongs to card #4; a deploy from `main` keeps the lock check.
 
 ## Where it stands
 
