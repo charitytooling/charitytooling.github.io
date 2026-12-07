@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · step 4, the meeting link, was built on 2026-12-07 on the branch `claude/card-7-step-4-meeting-link` and checked against a stand-in · it is not merged and its migration is not applied · steps 2 and 5 are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · step 4, the meeting link, was built on 2026-12-07, checked against a stand-in, and merged as pull request 65 the same day on the owner's word · the live site carries it, hidden: its migration is not applied · steps 2 and 5 are not built
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -10,9 +10,9 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. Step 4, the meeting link, needs none of that and is built on a branch: the owner says whether to merge it, then runs its one migration in the SQL editor, saves a link in Settings and sends one email with it. "Step 4 as built" has the list. For step 3, an admin adds the first real link and file to the library and sends one email with them.
+next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. Step 4, the meeting link, needs none of that. It is merged, pull request 65, and hidden: the owner runs its one migration in the SQL editor, saves a link in Settings and sends one email with it. "Step 4 as built" has the list. For step 3, an admin adds the first real link and file to the library and sends one email with them.
 size: L as a train of five (L · M · M · S · M)
-blocker: Switching step 1 on waits on the owner's word to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing. Step 4 waits on the owner's word to merge, then on its migration.
+blocker: Switching step 1 on waits on the owner's word to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing. Step 4 waits on its migration, which goes through the SQL editor with the owner's OK.
 ---
 
 # Calls, texts and meetings from the app (#7)
@@ -115,7 +115,7 @@ Written 2026-12-07, when the owner asked what is left. The card closes when all 
 | 1. Calls from the app | Merged, not switched on | The list under "Step 1 as built", then one real call |
 | 2. Calls coming in | Not built | A build, after step 1 has made a real call |
 | 3. Materials | Live | One real link and one real file sent in an email, and the History note read |
-| 4. A meeting link | Built on a branch, not merged | The owner's word to merge, its migration through the SQL editor, then one email sent with the link on the live site. See "Step 4 as built" |
+| 4. A meeting link | Merged, not switched on | Its migration through the SQL editor, then one email sent with the link on the live site. See "Step 4 as built" |
 | 5. Texts | Not built | Twilio's texting registration for the charity, then a build |
 
 - **Switching step 1 on is the blocker for steps 2 and 5, and it is the owner's.** The order is under "Step 1 as built".
@@ -124,7 +124,7 @@ Written 2026-12-07, when the owner asked what is left. The card closes when all 
 
 ### Step 4 as built
 
-Built 2026-12-07 from the brief the owner asked to be saved here, on the branch `claude/card-7-step-4-meeting-link`. It is not merged. The merge changes nothing a rep can see: a probe hides the new parts until the table exists.
+Pull request 65, built 2026-12-07 from the brief the owner asked to be saved here, and merged the same day on the owner's word. The merge changed nothing a rep can see: a probe hides the new parts until the table exists.
 
 What is in it:
 
@@ -136,7 +136,7 @@ What is in it:
 
 To switch it on, in this order:
 
-1. The owner says to merge the branch. It changes `src/`.
+1. Merge pull request 65. Done 2026-12-07.
 2. Run the migration through the SQL editor, with the owner's OK. This should then say 1:
 
    ```sql
@@ -153,7 +153,9 @@ How it was checked:
 - **The migration** was run twice on a throwaway in-memory database with a stub of what it leans on. Twenty checks pass. A person saves, reads, replaces and removes their own link. A teammate sees nothing and can change nothing. Nobody can save a link under another person or hand a row over. A link with http, with a space, with no address or over 2,000 characters is refused. A signed-out visitor is refused. A deleted account takes its link with it.
 - **The screens** were clicked through at phone width against a stand-in with made-up records: an http link refused in Settings, a link saved without its "https://", the link added to a message above the signature, the email sent, the question answered with a day and a time, and the follow-up read on the Calendar under Mine with the person's name. Also: with the table missing, Settings and the composer show nothing new. With no link saved, the composer points to Settings. An email without the link closes as it did before.
 
-Not checked: anything on the live site, and nothing on a real phone or in the iPhone simulator.
+After the merge the deploy ran clean, and the script the live site serves was read: it carries the new wording. Nobody signed in.
+
+Not checked: the new screens on the live site, which stay hidden until the migration is run, and nothing on a real phone or in the iPhone simulator.
 
 ### Decided while building step 4, and easy to change
 
@@ -186,7 +188,7 @@ And, asked whether to write it up:
   - **The live site was looked at, signed in, without changing a record.** The charity's page shows the Materials card, empty, and both of its forms open. The email composer shows Add material and says the library is empty.
   - **Not checked.** No material has been added and no email has been sent with one. The first real one is the first real test: see "How to verify".
 - **Step 1, calls from the app, is merged and not switched on.** Pull request 52, merged 2026-12-07 on the owner's word. See "Step 1 as built".
-- **Step 4, the meeting link, is built on a branch and not merged.** See "Step 4 as built".
+- **Step 4, the meeting link, is merged and not switched on.** Pull request 65, merged 2026-12-07 on the owner's word. See "Step 4 as built".
 - **Steps 2 and 5 are not built.** They need a number, and the Twilio account has none yet. "Pick up here" says how far it got.
 
 ### Step 1 as built
@@ -372,7 +374,7 @@ Smallest shippable first. Each step is one pull request. A step that changes `sr
 1. **Calls from the app (L). Merged 2026-12-07, pull request 52. Not switched on.** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
 2. **Calls coming in (M).** Ringing the rep who is locked in. Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message for a missed call.
 3. **Materials (M). Live since 2026-12-06, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
-4. **A meeting link (S). Built 2026-12-07 on the branch `claude/card-7-step-4-meeting-link`. Not merged.** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. Migration: `meeting_links`, read and written by its owner only. A fresh link for every meeting, with a calendar invite, comes after Google's review.
+4. **A meeting link (S). Merged 2026-12-07, pull request 65. Not switched on.** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. Migration: `meeting_links`, read and written by its owner only. A fresh link for every meeting, with a calendar invite, comes after Google's review.
 5. **Texts (M).** After the charity's registration is approved. A new note kind, text, which counts as contact the way a call does. A thread on the sponsor's page, a send box, STOP and HELP honoured, and a contact marked as having agreed before the first text can be sent.
 
 ## How to verify

@@ -2,13 +2,13 @@
 name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
 number: 10
 group: gated
-status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word · card #8's two migrations (Part 1) and card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word · card #8's two migrations (Part 1) and card #7's phone steps (Part 3) are not done · no email has been sent through the new functions · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) is not done
 summary: >
   Merging to main changes the site, not the database or the server functions. Code from cards #7
-  and #8 is on main and still waits on three migrations, two secrets and two function deploys; the
+  and #8 is on main and still waits on four migrations, two secrets and two function deploys; the
   three email functions are already deployed. This card lists each step, in the order to do them,
-  with what it switches on and how to check it took. Card #8's part is ten minutes in the SQL editor.
-next: The owner runs Part 1 (card #8's two migrations) in the SQL editor and reads the checks back, then sends the one test email under Part 2. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
+  with what it switches on and how to check it took. Card #8's part is ten minutes in the SQL editor, and the meeting link's is one more paste in the same visit.
+next: The owner runs Part 1 (card #8's two migrations) in the SQL editor and reads the checks back, then sends the one test email under Part 2. Part 4 (card #7's meeting link) is one more migration and can be run in the same visit as Part 1. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
 size: S
 blocker: The owner, signed in. A session never signs in and never types a password or a code. A session may run a step on the owner's word once the owner has signed the CLI in on that Mac, as was done for cards #4, #6 and #7.
 ---
@@ -108,11 +108,27 @@ Card #7's step 1 is merged as pull request 52 and is not switched on. It needs m
 4. Once a number is bought, add the charity's line in the SQL editor, as card #7 shows.
 5. Prove a phone in Settings, then place one real call.
 
+## Part 4: card #7's meeting link (SQL editor)
+
+Card #7's step 4 is merged as pull request 65. It needs one migration, no secret and no function. It does not wait on Part 3 and can be run in the same visit as Part 1.
+
+1. Paste all of `supabase/migrations/20261207180000_meeting_links.sql` and run it. It adds one table, `meeting_links`, with a row for each person that only that person reads and writes. It is safe to run twice.
+
+Check, in the same editor. It should say 1:
+
+```sql
+select count(*) from information_schema.tables
+ where table_schema = 'public' and table_name = 'meeting_links';
+```
+
+What it switches on, after a reload of the site: in Settings, **Meeting link**; in the email composer, **Add a meeting link**. If the site does not show them after a reload, run `notify pgrst, 'reload schema';` and reload again. The live check is under "How to verify" in [card #7](calls-texts-and-history/README.md).
+
 ## Then
 
 - **Card #8:** the owner types the first charity's facts into the form, presses the standard set's button and walks "How to verify" in [card #8](charity-facts/README.md).
 - **Card #4:** the live check in [card #4](relationships-and-my-calendar/README.md), step 7.
-- **This card** is retired, in a pull request, once Part 1 is done and checked and the test email in Part 2 has gone, with what is left of Part 3 moved to card #7.
+- **Card #7, step 4:** the owner saves a meeting link in Settings and sends one email with it, as card #7's "How to verify" says.
+- **This card** is retired, in a pull request, once Parts 1 and 4 are done and checked and the test email in Part 2 has gone, with what is left of Part 3 moved to card #7.
 
 ## Gotchas
 
