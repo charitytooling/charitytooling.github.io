@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the phone steps are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · the phone steps are not built
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -10,14 +10,61 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: An admin adds the first real link and file to the library and sends one email with them. For the phone steps, the owner opens a Twilio account and answers the seven questions left under "Questions for the owner".
+next: For the phone steps, start at "Pick up here". The owner finishes Twilio's compliance profile, picks a number and answers the seven questions left under "Questions for the owner". A session can build step 1 before the number exists. For step 3, an admin adds the first real link and file to the library and sends one email with them.
 size: L as a train of five (L · M · M · S · M)
-blocker: Steps 1, 2 and 5 wait on a Twilio account, which only the owner can open, and on its key being put in the functions' secrets. Step 3 waits on nothing.
+blocker: Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number and on the account's id and secret being put in the functions' secrets. Building step 1 waits on the owner's answers to questions 2 to 8, or on the words "the recommended ones". Step 3 waits on nothing.
 ---
 
 # Calls, texts and meetings from the app (#7)
 
 The mock-up is `mock-up.html` beside this card. Every name and number in it is made up.
+
+## Pick up here
+
+This is where the session of 2026-12-06 stopped on the phone steps. It drove the owner's own browser, with the owner signed in to Twilio. Nothing was bought.
+
+### What is done at Twilio
+
+- **The account exists.** The owner made it on 2026-12-06, and typed the password and the codes.
+- **It is off its trial.** The owner filled in the upgrade's three pages: account details, balance and payment. After that the number search stopped saying the feature is not available on a trial account, and it listed numbers. The balance and the billing page were not read.
+- **The account still has Twilio's default name.** Twilio's "how will you use Twilio" questions on the account's home page are unanswered. One of them is "Building for a nonprofit or government", which is the owner's call.
+
+### What is not done at Twilio
+
+- **The primary compliance profile.** Twilio's number search says a number cannot be bought without one. The owner started it and reached its "Provide details" page. Twilio then signed the account out for inactivity. Whether anything on that page was saved is not known.
+- **No number is bought, and none is chosen.** See "What the number search showed".
+- **No sub-account is made.** The design below buys each charity's number in that charity's sub-account.
+- **The account's id and secret are not in the functions' secrets.**
+
+### What the number search showed
+
+Read from Twilio's console on 2026-12-06, after the upgrade. Stock changes by the day.
+
+- **A local number is $1.15 a month.** A toll-free number is $2.15 a month. Every number listed does voice, SMS and MMS.
+- **The owner wanted a 512 number. There were none.** That held with and without texting ticked. The same search on 737 listed many, so the search was working.
+- **A city search for Austin listed only 737 numbers**, in Austin and in the towns around it.
+- **The owner then asked about Dallas, and about Highland Park in Dallas.** Neither was searched, because the account was signed out by then. The Dallas codes are 214, 469, 972 and 945. Highland Park has no code of its own, and its numbers most likely show as Dallas. A city search for "Highland Park" may return towns of that name in other states, so read the state on each result.
+- **Three ways to a 512 were named and none was tried.** Search again on another day. Move a 512 number the owner already holds onto the account. Use the "request an exclusive number" link the empty result shows.
+
+### How Twilio's console behaves
+
+- **It is the new One Console**, at `1console.twilio.com`. A link into the old console is sent there, and the search words in an old link are dropped.
+- **The number search is called Buy a Number.** Tick Voice and SMS, pick Local as the number type, then search by Number or by Locality. A Number search takes the area code alone, with no 1 in front, and "First part of number".
+- **The account signs out when it sits idle.** It was signed in during the evening and signed out by the next morning. The owner signs in again each time.
+
+### The order from here
+
+1. **The owner signs in to Twilio and finishes the compliance profile.** A session can open the page and read what it asks. The owner fills it in and presses its buttons: its first page says that going on confirms the information is accurate, and it may ask for a government or business ID.
+2. **Find out how a charity's sub-account buys a number** before buying anything. Not checked: whether a sub-account needs a compliance profile of its own, and whether a number bought in the main account can be moved into a sub-account afterwards. Read Twilio's own pages. If the answer costs days, buy the first number in the main account and say so here.
+3. **Search the codes the owner asks for and show the list with the monthly price.** Buy one only on the owner's yes to that number and that price.
+4. **The owner puts the account's id and its secret in the functions' secrets.** Not checked: Twilio signs each message with the secret of the account that owns the number. If that is the sub-account, `phone-webhook` needs each sub-account's secret, not only the main one. Settle this before writing the signature check.
+5. **Build step 1 of "The plan".** It does not need the number: a probe hides every screen until the tables exist, and Twilio's messages can be replayed from saved samples. It does need the owner's answers to questions 2 to 8, or the words "the recommended ones". The owner has said neither.
+
+### What a session may not do here
+
+- **It never types a password, a sign-in code, a card number or an ID.** Those are the owner's.
+- **It never buys without the owner's yes** to the exact number and the price.
+- **Nothing from the account goes in this repo, a pull request or a chat**: not its id, not its secret, not a number, not the name it is held in.
 
 ## The ask
 
@@ -37,7 +84,7 @@ And, asked whether to write it up:
   - **`check-link` and `send-email` are deployed.** Called on the real server as a signed-in member, `check-link` said a public page opens, a Drive page asks for a sign-in, and a local address is not fetched. `send-email` starts and refuses a request with nothing in it.
   - **The live site was looked at, signed in, without changing a record.** The charity's page shows the Materials card, empty, and both of its forms open. The email composer shows Add material and says the library is empty.
   - **Not checked.** No material has been added and no email has been sent with one. The first real one is the first real test: see "How to verify".
-- **Steps 1, 2, 4 and 5 are not built.** Steps 1, 2 and 5 need the Twilio account.
+- **Steps 1, 2, 4 and 5 are not built.** Steps 1, 2 and 5 need the Twilio account, which is open but has no number yet. "Pick up here" says how far it got.
 
 ### Decided while building step 3, and easy to change
 
@@ -123,7 +170,7 @@ Read from Twilio's US price pages on 2026-12-06. Those pages disagree with each 
 
 | What | About |
 |---|---|
-| A local number | $1.15 a month |
+| A local number | $1.15 a month. The console's own search showed the same on 2026-12-06. |
 | A call the app places | 2.8 cents a minute. It is two calls joined: one to the rep at 1.4 cents, one to the sponsor at 1.4 cents. |
 | A call coming in | About 2.3 cents a minute: 0.85 cents in, 1.4 cents out to the rep's phone. |
 | Recording | 0.25 cents a minute, and 0.05 cents a minute each month it is kept |
@@ -159,8 +206,10 @@ Answered by building step 3: Google starts with pasted links. Picking from Drive
 
 ### What only the owner can do
 
-- **Open the Twilio account**, with a card on it, and make a sub-account for the first charity.
-- **Buy one local number** in that sub-account.
+- **Open the Twilio account**, with a card on it. Done on 2026-12-06.
+- **Finish Twilio's compliance profile.** Started, not finished.
+- **Make a sub-account for the first charity.** Not done.
+- **Say yes to one local number** in that sub-account. Not done. A session can search and press the buttons, on that yes.
 - **Put the account's id and its secret in the functions' secrets**, on the command line or in the Supabase dashboard. They never go in this repo, a card or a chat.
 - **Read the recording notice to a lawyer.**
 
