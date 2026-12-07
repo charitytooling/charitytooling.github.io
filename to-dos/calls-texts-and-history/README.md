@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, is built and waits in pull request 52, not merged and not switched on · steps 2, 4 and 5 are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · steps 2, 4 and 5 are not built
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -10,9 +10,9 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: For the phone steps, start at "Pick up here". Step 1 is built in pull request 52. The owner reads it and says whether to merge it. Then, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. For step 3, an admin adds the first real link and file to the library and sends one email with them.
+next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. For step 3, an admin adds the first real link and file to the library and sends one email with them.
 size: L as a train of five (L · M · M · S · M)
-blocker: Step 1 waits on the owner's word to merge pull request 52 and to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing.
+blocker: Switching step 1 on waits on the owner's word to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing.
 ---
 
 # Calls, texts and meetings from the app (#7)
@@ -28,7 +28,7 @@ A session on 2026-12-07 did not sign in to Twilio and changed nothing there. It 
 - **It checked this card against the repo.** Pull requests 33 to 37 are merged and none is open. The materials migration, `send-email`, `check-link` and the library's screens are in `main` as this card describes them. `npm ci` and `npm run build` pass on `main`.
 - **It read Twilio's public pages** for items 2 and 4 of "The order from here". What they say is under "What Twilio's own pages say".
 - **It put questions 2 to 8 to the owner**, each with its recommended answer. The owner answered "the recommended ones" the same day.
-- **It built step 1**, calls from the app, in pull request 52. It is not merged, its migration is not applied and its functions are not deployed. "Step 1 as built" says what is in it, how it was checked and how to switch it on.
+- **It built step 1**, calls from the app, in pull request 52, which the owner had merged the same day. Its migration is not applied and its functions are not deployed. "Step 1 as built" says what is in it, how it was checked and how to switch it on.
 
 ### What is done at Twilio
 
@@ -98,7 +98,7 @@ Read on 2026-12-07 from Twilio's documentation and help centre, signed in to not
 2. **Find out how a charity's sub-account buys a number.** Read on 2026-12-07, as far as the pages go. What is left can only be tried: once the main profile is approved, make the first charity's sub-account and search for the number there. If Twilio will not sell it in the sub-account, buy it in the main account, say so here, and move it later through the API.
 3. **Search the codes the owner asks for and show the list with the monthly price.** Buy one only on the owner's yes to that number and that price.
 4. **The owner puts the main account's id and its auth token in the functions' secrets.** Not an API key. Whose token signs is settled as far as the pages go: see "Whose secret signs a message". No secret is needed for each sub-account.
-5. **Step 1 of "The plan" is built**, in pull request 52, on 2026-12-07. It did not need the number. What is left is the owner's: the list under "Step 1 as built".
+5. **Step 1 of "The plan" is built and merged**, pull request 52, on 2026-12-07. It did not need the number. What is left is the owner's: the list under "Step 1 as built".
 
 ### What a session may not do here
 
@@ -124,12 +124,12 @@ And, asked whether to write it up:
   - **`check-link` and `send-email` are deployed.** Called on the real server as a signed-in member, `check-link` said a public page opens, a Drive page asks for a sign-in, and a local address is not fetched. `send-email` starts and refuses a request with nothing in it.
   - **The live site was looked at, signed in, without changing a record.** The charity's page shows the Materials card, empty, and both of its forms open. The email composer shows Add material and says the library is empty.
   - **Not checked.** No material has been added and no email has been sent with one. The first real one is the first real test: see "How to verify".
-- **Step 1, calls from the app, is built and not switched on.** Pull request 52, opened 2026-12-07, not merged. See "Step 1 as built".
+- **Step 1, calls from the app, is merged and not switched on.** Pull request 52, merged 2026-12-07 on the owner's word. See "Step 1 as built".
 - **Steps 2, 4 and 5 are not built.** Steps 2 and 5 need a number, and the Twilio account has none yet. "Pick up here" says how far it got.
 
 ### Step 1 as built
 
-Pull request 52. Merging it changes nothing a rep can see: a probe hides the new screens until the tables exist, and Call stays the rep's own dialer until the charity has a line and the rep has proved a phone.
+Pull request 52, merged 2026-12-07. The merge changed nothing a rep can see: a probe hides the new screens until the tables exist, and Call stays the rep's own dialer until the charity has a line and the rep has proved a phone.
 
 What is in it:
 
@@ -142,7 +142,7 @@ What is in it:
 
 To switch it on, in this order. Each is the owner's, or a session's on the owner's word:
 
-1. Merge pull request 52.
+1. Merge pull request 52. Done 2026-12-07.
 2. Apply the migration through the SQL editor.
 3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
 4. Deploy `phone-call` and `phone-webhook`.
@@ -298,7 +298,7 @@ Answered by building step 3: Google starts with pasted links. Picking from Drive
 - **Make a sub-account for the first charity.** Not done.
 - **Say yes to one local number** in that sub-account. Not done. A session can search and press the buttons, on that yes.
 - **Put the main account's id and its auth token in the functions' secrets**, on the command line or in the Supabase dashboard. Not an API key. They never go in this repo, a card or a chat.
-- **Say whether to merge pull request 52**, and apply its migration through the SQL editor.
+- **Apply step 1's migration** through the SQL editor, or say that a session may with the owner signed in. Pull request 52 itself is merged.
 - **Deploy `phone-call` and `phone-webhook`**, or say that a session may.
 - **Add the charity's line** to `phone_lines` once the number is bought.
 - **Read the recording notice to a lawyer.** The wording is under "Decided while building step 1".
@@ -307,7 +307,7 @@ Answered by building step 3: Google starts with pasted links. Picking from Drive
 
 Smallest shippable first. Each step is one pull request. A step that changes `src/` waits for the owner's word before it is merged, and each migration goes through the SQL editor with the owner's OK.
 
-1. **Calls from the app (L). Built 2026-12-07, pull request 52, not merged.** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
+1. **Calls from the app (L). Merged 2026-12-07, pull request 52. Not switched on.** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
 2. **Calls coming in (M).** Ringing the rep who is locked in. Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message for a missed call.
 3. **Materials (M). Live since 2026-12-06, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
 4. **A meeting link (S).** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. A fresh link for every meeting, with a calendar invite, comes after Google's review.
