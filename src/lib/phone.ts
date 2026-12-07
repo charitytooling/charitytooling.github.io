@@ -165,12 +165,8 @@ export function clock(seconds: number): string {
 }
 
 // Why a call or a code was refused, in words a rep can act on.
-export function refusalWords(error: string | null | undefined, extra?: Record<string, unknown> | null): string {
+export function refusalWords(error: string | null | undefined): string {
   switch (error) {
-    case 'locked-elsewhere':
-      return typeof extra?.charity_name === 'string' && extra.charity_name
-        ? `You are locked in with this sponsor for ${extra.charity_name}. Close that approach first.`
-        : 'You are locked in with this sponsor for another charity. Close that approach first.';
     case 'no-line':
       return 'This charity has no phone line yet.';
     case 'no-rep-phone':

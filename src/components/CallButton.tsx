@@ -34,7 +34,8 @@ export function CallButton({
   phone: string | null;
   // Who the bar says is being called: the person's name, or the sponsor's.
   who: string;
-  // Card #6: the other charity this rep is locked in for here, or null.
+  // Card #6: the other charity this rep is locked in for at this sponsor, or
+  // null. Call asks first; it does not refuse.
   lockedFor: string | null;
   noPhoneTitle?: string;
   onDialerNote: () => void;
@@ -46,8 +47,10 @@ export function CallButton({
   const active = useActiveCall();
   const [error, setError] = useState<string | null>(null);
 
-  const blocked = !phone || !!lockedFor;
-  const title = lockedFor ? `You are locked in here for ${lockedFor}` : !phone ? noPhoneTitle : undefined;
+  const blocked = !phone;
+  const title = !phone ? noPhoneTitle : lockedFor ? `You are locked in here for ${lockedFor}` : undefined;
+  // A rep locked in elsewhere is asked before the call goes (card #6).
+  const goAhead = () => !lockedFor || confirm(`You are locked in with this sponsor for ${lockedFor}. Call anyway?`);
   // The line calls US numbers only. Anything else keeps the rep's own dialer.
   const throughApp = calling.ready && !!usNumber(phone);
 
@@ -59,7 +62,7 @@ export function CallButton({
         aria-disabled={blocked}
         title={title ?? phone ?? undefined}
         onClick={(e) => {
-          if (blocked) {
+          if (blocked || !goAhead()) {
             e.preventDefault();
             return;
           }
@@ -86,7 +89,7 @@ export function CallButton({
         (going ? 'A call is already going' : 'Rings your phone, then connects the call from the charity’s number')
       }
       onClick={async () => {
-        if (blocked || busy) return;
+        if (blocked || busy || !goAhead()) return;
         setError(null);
         try {
           await start.mutateAsync({ charityId, customerId, contactId, who });
@@ -97,7 +100,7 @@ export function CallButton({
             followCall({ callId: refusal.call_id, customerId: '', who: '' });
             return;
           }
-          const words = refusalWords(refusal?.error, refusal);
+          const words = refusalWords(refusal?.error);
           setError(words);
           alert(words);
         }

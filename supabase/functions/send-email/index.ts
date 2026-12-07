@@ -15,10 +15,6 @@
 // Action: renders the template (Mustache vars filled by caller for now),
 // sends through Resend, writes email_log + a synthetic note.
 //
-// Refuses with `locked-elsewhere` when the caller holds an open approach at
-// this sponsor for another charity (to-do card #6): the note this writes
-// would be refused by the database, so the email must not go either.
-//
 // Refuses with `unfilled-field` when the subject or body still holds a
 // fill-in field that was never filled (to-do card #8): `{{charity.ein}}`, or
 // the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
@@ -88,27 +84,12 @@ Deno.serve(async (req) => {
 
     const { data: customer, error: cuErr } = await supabase
       .from('customers')
-      .select('id, display_name, ein')
+      .select('id, display_name')
       .eq('id', body.customer_id)
       .eq('charity_id', body.charity_id)
       .maybeSingle();
     if (cuErr) return json({ error: cuErr.message }, { status: 500 }, origin);
     if (!customer) return json({ error: 'customer-not-found' }, { status: 404 }, origin);
-
-    // Locked in (card #6). If the check itself fails the email goes: only a
-    // lock that was found refuses it, the same as a note.
-    const einDigits = String(customer.ein ?? '').replace(/\D/g, '');
-    if (einDigits) {
-      const sig = await supabase.rpc('approach_signals', { p_charity: body.charity_id, p_eins: [einDigits] });
-      const mine = !sig.error && Array.isArray(sig.data) ? sig.data.find((r) => r?.mine_charity_id) : null;
-      if (mine) {
-        return json(
-          { error: 'locked-elsewhere', charity_name: mine.mine_charity_name ?? null },
-          { status: 409 },
-          origin,
-        );
-      }
-    }
 
     // Resolve the recipient: prefer the explicitly-passed contact_id, fall
     // back to the customer's primary contact. Either way the contact must

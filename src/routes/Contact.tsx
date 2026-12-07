@@ -173,8 +173,9 @@ export function ContactPage() {
   const view: ApproachView = hasApproaches
     ? approachView(approaches.data ?? [], signals.data?.get(normEin(c.ein) ?? '') ?? null, myId)
     : { kind: 'none' };
-  // A rep locked in at this sponsor for another charity makes no approach
-  // here: no call, email, meeting or follow-up. The database refuses them too.
+  // A rep locked in at this sponsor for another charity is warned here and
+  // not stopped (the owner's answer, 2026-12-07). What they log saves, and
+  // the lock stays where it is.
   const lockedFor = view.kind === 'lockedElsewhere' ? view.charityName : null;
   // A teammate's approach: a note still saves, with a line saying whose it is.
   const heldBy =
@@ -349,8 +350,7 @@ export function ContactPage() {
                 setComposeTo(null);
                 setComposerOpen(true);
               }}
-              disabled={!primaryEmail || !!lockedFor}
-              title={lockedFor ? `You are locked in here for ${lockedFor}` : undefined}
+              disabled={!primaryEmail}
             >
               Email
             </button>
@@ -358,7 +358,7 @@ export function ContactPage() {
               Donation
             </button>
           </div>
-          {calling.line && primaryPhone && !lockedFor && (
+          {calling.line && primaryPhone && (
             <p className="text-xs text-ink-500 dark:text-ink-400">
               {!calling.ready ? (
                 <>
@@ -389,7 +389,6 @@ export function ContactPage() {
             myId={user?.id ?? null}
             teammates={teammates.data ?? []}
             withPeople={withPeople}
-            canFollowUp={!lockedFor}
             onFollowUp={(personId) => {
               setNewFollowUpWith(personId);
               setNewFollowUpOpen(true);
@@ -405,7 +404,6 @@ export function ContactPage() {
               myId={user?.id ?? null}
               teammates={teammates.data ?? []}
               withPeople={withPeople}
-              canAdd={!lockedFor}
               showNew={newFollowUpOpen}
               newContactId={newFollowUpWith}
               onShowNewChange={(next) => {
@@ -424,7 +422,7 @@ export function ContactPage() {
         <section className="card space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Log a note</h2>
-            {!showFollowUpsCard && !lockedFor && (
+            {!showFollowUpsCard && (
               <button
                 type="button"
                 onClick={() => {
@@ -489,10 +487,11 @@ export function ContactPage() {
 
       <ContactNav currentId={c.id} charityId={c.charity_id} />
 
-      {composerOpen && (primaryEmail || composeTo) && !isArchived && !lockedFor && (
+      {composerOpen && (primaryEmail || composeTo) && !isArchived && (
         <EmailComposer
           customer={c}
           initialContactId={composeTo}
+          lockedFor={lockedFor}
           onClose={() => setComposerOpen(false)}
         />
       )}
@@ -586,7 +585,6 @@ function PeopleSection({
   myId,
   teammates,
   withPeople,
-  canFollowUp,
   onFollowUp,
 }: {
   customer: CustomerRow;
@@ -597,8 +595,6 @@ function PeopleSection({
   teammates: Teammate[];
   // True once the database can tie a note and a follow-up to a person.
   withPeople: boolean;
-  // False for a rep locked in at this sponsor for another charity.
-  canFollowUp: boolean;
   onFollowUp: (personId: string) => void;
 }) {
   return (
@@ -628,7 +624,6 @@ function PeopleSection({
               myId={myId}
               teammates={teammates}
               withPeople={withPeople}
-              canFollowUp={canFollowUp}
               onFollowUp={onFollowUp}
             />
           ))}
@@ -645,7 +640,6 @@ function PersonRow({
   myId,
   teammates,
   withPeople,
-  canFollowUp,
   onFollowUp,
 }: {
   person: CustomerContactRow;
@@ -654,7 +648,6 @@ function PersonRow({
   myId: string | null;
   teammates: Teammate[];
   withPeople: boolean;
-  canFollowUp: boolean;
   onFollowUp: (personId: string) => void;
 }) {
   const setPrimary = useSetPrimaryContact();
@@ -732,15 +725,13 @@ function PersonRow({
               ) : (
                 <>
                   <span className="text-ink-500 dark:text-ink-400">No follow-up set</span>
-                  {canFollowUp && (
-                    <button
-                      type="button"
-                      className="rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-2 py-0.5 font-medium text-accent"
-                      onClick={() => onFollowUp(person.id)}
-                    >
-                      + Follow-up
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-2 py-0.5 font-medium text-accent"
+                    onClick={() => onFollowUp(person.id)}
+                  >
+                    + Follow-up
+                  </button>
                 </>
               )}
             </div>

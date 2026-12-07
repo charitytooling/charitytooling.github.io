@@ -9,8 +9,6 @@
 // }
 //
 // Auth: caller must be a member of `charity_id`.
-// Refuses with `locked-elsewhere` when the caller holds an open approach at
-// this sponsor for another charity (to-do card #6), before anything is sent.
 // Action: pulls the charity's per-method payment fields, renders an email
 //   honoring any per-method subject/body/data-block override stored on the
 //   charity row (see _shared/payment_email.ts), pushes it through Resend,
@@ -67,29 +65,11 @@ Deno.serve(async (req) => {
 
     const { data: customer, error: cuErr } = await supabase
       .from('customers')
-      .select('id, display_name, ein')
+      .select('id, display_name')
       .eq('id', body.customer_id)
       .maybeSingle();
     if (cuErr) return json({ error: cuErr.message }, { status: 500 }, origin);
     if (!customer) return json({ error: 'customer-not-found' }, { status: 404 }, origin);
-
-    // Locked in (card #6), as in send-email: a rep who holds an open approach
-    // at this sponsor for another charity sends nothing from here. The note
-    // this writes would be refused by the database, so the email must not go
-    // either. If the check itself fails the email goes: only a lock that was
-    // found refuses it.
-    const einDigits = String(customer.ein ?? '').replace(/\D/g, '');
-    if (einDigits) {
-      const sig = await supabase.rpc('approach_signals', { p_charity: body.charity_id, p_eins: [einDigits] });
-      const mine = !sig.error && Array.isArray(sig.data) ? sig.data.find((r) => r?.mine_charity_id) : null;
-      if (mine) {
-        return json(
-          { error: 'locked-elsewhere', charity_name: mine.mine_charity_name ?? null },
-          { status: 409 },
-          origin,
-        );
-      }
-    }
 
     let contact: { id: string; first_name: string | null; last_name: string | null; email: string | null } | null = null;
     if (body.contact_id) {

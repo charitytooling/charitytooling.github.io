@@ -360,8 +360,8 @@ function FollowUpRowItem({
   withPeople: boolean;
   // Under Everyone each row says whose it is.
   showOwner: boolean;
-  // Card #6. The other charity the rep is locked in for at this sponsor: no
-  // call or email from here. Null when they are free.
+  // Card #6. The other charity the rep is locked in for at this sponsor:
+  // Call asks first. Null when they are free.
   lockedFor: string | null;
 }) {
   const update = useUpdateFollowUp();
@@ -448,7 +448,7 @@ function FollowUpRowItem({
                 });
               }}
             />
-            {emailTo && !lockedFor ? (
+            {emailTo ? (
               <Link className={ROW_BTN} to={`/contact/${item.customer.id}?compose=${emailTo.id}`}>
                 Email
               </Link>
@@ -456,7 +456,7 @@ function FollowUpRowItem({
               <span
                 className={ROW_BTN}
                 aria-disabled="true"
-                title={lockedFor ? `You are locked in here for ${lockedFor}` : 'No email address on record'}
+                title="No email address on record"
               >
                 Email
               </span>

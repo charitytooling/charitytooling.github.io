@@ -54,7 +54,7 @@ export function NoteForm({
   // set belongs to nobody.
   ownsFollowUps: boolean;
   // Card #6. The other charity this rep is locked in for at this sponsor: a
-  // call, email or meeting will not save here. Null when they are free.
+  // call, email or meeting saves with a warning. Null when they are free.
   lockedFor?: string | null;
   // The teammate whose approach this is, when it is not the rep's own.
   heldBy?: string | null;
@@ -73,10 +73,9 @@ export function NoteForm({
   // sponsor, so it names nobody and asks for no next date.
   const spoken = asksWhenNext(kind);
   const showWith = withPeople && spoken && nameable.length > 0;
-  const blocked = !!lockedFor && spoken;
 
   async function submit() {
-    if (!body.trim() || blocked) return;
+    if (!body.trim()) return;
     const contactId = showWith ? withId : null;
     await create.mutateAsync({
       charity_id: charityId,
@@ -139,14 +138,15 @@ export function NoteForm({
       <button
         type="button"
         className="btn-primary w-full"
-        disabled={create.isPending || !body.trim() || blocked}
+        disabled={create.isPending || !body.trim()}
         onClick={submit}
       >
         {create.isPending ? 'Saving...' : 'Save note'}
       </button>
-      {lockedFor ? (
-        <p className="text-xs text-ink-500 dark:text-ink-400">
-          A call, email or meeting will not save here. A research note still does.
+      {lockedFor && spoken ? (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          You are locked in with this sponsor for {lockedFor}. This still saves, and the lock stays with{' '}
+          {lockedFor}.
         </p>
       ) : heldBy && spoken ? (
         <p className="text-xs text-ink-500 dark:text-ink-400">

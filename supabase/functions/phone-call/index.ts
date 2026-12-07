@@ -20,10 +20,6 @@
 // Auth: every action but sweep needs a signed-in member. `start` and
 // `verify-start` need a member of `charity_id`.
 //
-// `start` refuses with `locked-elsewhere` when the caller holds an open
-// approach at this sponsor for another charity (card #6), before anything
-// rings: the call note phone-webhook writes would be refused by the database.
-//
 // Nothing from Twilio's account is ever returned to the caller: not an id,
 // not a token. A refusal is one word.
 
@@ -129,28 +125,13 @@ Deno.serve(async (req) => {
       // charity's own records can be reached.
       const { data: customer, error: cuErr } = await supabase
         .from('customers')
-        .select('id, ein, archived_at, website_phone, filing_phone')
+        .select('id, archived_at, website_phone, filing_phone')
         .eq('id', customerId)
         .eq('charity_id', charityId)
         .maybeSingle();
       if (cuErr) return json({ error: cuErr.message }, { status: 500 }, origin);
       if (!customer) return json({ error: 'customer-not-found' }, { status: 404 }, origin);
       if (customer.archived_at) return json({ error: 'customer-archived' }, { status: 409 }, origin);
-
-      // Locked in (card #6). If the check itself fails the call goes: only a
-      // lock that was found refuses it, the same as a note.
-      const einDigits = String(customer.ein ?? '').replace(/\D/g, '');
-      if (einDigits) {
-        const sig = await supabase.rpc('approach_signals', { p_charity: charityId, p_eins: [einDigits] });
-        const held = !sig.error && Array.isArray(sig.data) ? sig.data.find((r) => r?.mine_charity_id) : null;
-        if (held) {
-          return json(
-            { error: 'locked-elsewhere', charity_name: held.mine_charity_name ?? null },
-            { status: 409 },
-            origin,
-          );
-        }
-      }
 
       // Whom to ring: the person asked for, else the primary person. Their
       // own line when there is one, else the sponsor's front door, in the

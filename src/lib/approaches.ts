@@ -21,15 +21,43 @@ export type Approach = {
   outcome_note: string | null;
 };
 
+// Someone else's open approach at a sponsor for another charity: the charity
+// by name and the rep by name. `rep` is null when the account has no name.
+export type OtherApproach = { charity: string; rep: string | null };
+
 // What the window between charities says about one sponsor: the caller's own
-// open approach there under ANOTHER charity, and whether anyone else has one
-// open for another charity. It never names another charity's rep.
+// open approach there under ANOTHER charity, and who else has one open for
+// another charity. `others` is missing until the database names them (the
+// approaches_warn_and_names migration); `others_open` says yes or no either way.
 export type ApproachSignal = {
   ein: string;
   mine_charity_id: string | null;
   mine_charity_name: string | null;
   others_open: boolean;
+  others?: unknown;
 };
+
+// The named approaches in a signal, whatever shape the database sent.
+export function otherApproaches(signal: ApproachSignal | null | undefined): OtherApproach[] {
+  if (!Array.isArray(signal?.others)) return [];
+  const out: OtherApproach[] = [];
+  for (const o of signal.others as unknown[]) {
+    if (!o || typeof o !== 'object') continue;
+    const { charity, rep } = o as { charity?: unknown; rep?: unknown };
+    if (typeof charity !== 'string' || !charity.trim()) continue;
+    out.push({ charity: charity.trim(), rep: typeof rep === 'string' && rep.trim() ? rep.trim() : null });
+  }
+  return out;
+}
+
+// "Being approached for First by Pat Doe". With nobody named it says what it
+// said before the database named them.
+export function othersLine(others: OtherApproach[]): string {
+  if (others.length === 0) return 'Being approached for another charity';
+  const parts = others.map((o) => (o.rep ? `for ${o.charity} by ${o.rep}` : `for ${o.charity}`));
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `Being approached ${list}`;
+}
 
 // An EIN as digits only, the way the database compares them.
 export function normEin(ein: string | null | undefined): string | null {
@@ -51,8 +79,8 @@ export function lastClosed(rows: Approach[]): Approach | null {
 }
 
 // How one person sees one sponsor.
-//   lockedElsewhere  they hold it for another of their charities: no call,
-//                    email, meeting or follow-up here
+//   lockedElsewhere  they hold it for another of their charities: warned
+//                    here, not stopped, and nothing they log here moves the lock
 //   mine             they hold it for this charity
 //   teammate         someone else in this charity holds it
 //   otherCharity     only another charity is approaching: free to start
@@ -61,7 +89,7 @@ export type ApproachView =
   | { kind: 'lockedElsewhere'; charityId: string; charityName: string }
   | { kind: 'mine'; approach: Approach }
   | { kind: 'teammate'; approach: Approach }
-  | { kind: 'otherCharity' }
+  | { kind: 'otherCharity'; others: OtherApproach[] }
   | { kind: 'none' };
 
 export function approachView(
@@ -78,7 +106,7 @@ export function approachView(
   }
   const open = openApproach(rows);
   if (open) return open.rep_id && open.rep_id === myId ? { kind: 'mine', approach: open } : { kind: 'teammate', approach: open };
-  if (signal?.others_open) return { kind: 'otherCharity' };
+  if (signal?.others_open) return { kind: 'otherCharity', others: otherApproaches(signal) };
   return { kind: 'none' };
 }
 
@@ -97,6 +125,13 @@ export function holderGone(repId: string | null, teammates: Teammate[]): boolean
   return !repId || !teammates.some((t) => t.user_id === repId);
 }
 
+// The same for a Ledger row, where there is one short line beside the "Open
+// to you" chip: the rep first, so the name survives when the line is cut.
+export function othersShort(others: OtherApproach[]): string {
+  if (others.length === 0) return 'Being approached for another charity';
+  return others.map((o) => (o.rep ? `${o.rep} for ${o.charity}` : o.charity)).join('; ');
+}
+
 // The Ledger's filter.
 export type LockFilter = 'all' | 'mine' | 'teammate' | 'nobody';
 
@@ -104,8 +139,8 @@ export function matchesLockFilter(view: ApproachView, filter: LockFilter): boole
   if (filter === 'all') return true;
   if (filter === 'mine') return view.kind === 'mine';
   if (filter === 'teammate') return view.kind === 'teammate';
-  // Nobody in this charity holds it. Someone locked in elsewhere cannot take
-  // it, so it is not theirs to pick up.
+  // Nobody in this charity holds it. Someone locked in elsewhere does not
+  // take the lock here, so it is not theirs to pick up.
   return view.kind === 'none' || view.kind === 'otherCharity';
 }
 
@@ -128,7 +163,7 @@ export function ledgerLockLine(
     return { chip: who === 'a former teammate' ? 'Former teammate' : who, tone: 'held', text: since(view.approach) };
   }
   if (view.kind === 'otherCharity') {
-    return { chip: 'Open to you', tone: 'open', text: 'Being approached for another charity' };
+    return { chip: 'Open to you', tone: 'open', text: othersShort(view.others) };
   }
   const last = lastClosed(rows);
   if (!last) return null;
@@ -154,7 +189,7 @@ export function searchLockLine(
     return { text: `Locked in: ${holderLabel(view.approach.rep_id, myId, teammates)}`, tone: 'held' };
   }
   if (view.kind === 'otherCharity') {
-    return { text: 'Being approached for another charity', tone: 'open' };
+    return { text: othersLine(view.others), tone: 'open' };
   }
   return null;
 }
