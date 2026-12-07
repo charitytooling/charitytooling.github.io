@@ -899,6 +899,9 @@ export interface Database {
           mine_charity_id: string | null;
           mine_charity_name: string | null;
           others_open: boolean;
+          // Who: [{ charity, rep }]. Missing until the approaches_warn_and_names
+          // migration is applied.
+          others?: unknown;
         }>;
       };
       search_bmf: {

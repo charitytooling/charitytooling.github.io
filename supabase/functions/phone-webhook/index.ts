@@ -358,8 +358,7 @@ async function finish(
     made = await svc.from('notes').insert(note).select('id').single();
   }
   if (made.error || !made.data) {
-    // A rep who became locked in elsewhere during the call is refused here by
-    // the database (card #6). The call itself stays on record.
+    // The note did not save. The call itself stays on record.
     await svc
       .from('calls')
       .update({ last_error: `note: ${made.error?.message ?? 'not saved'}`.slice(0, 300) })

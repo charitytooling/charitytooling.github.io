@@ -29,6 +29,7 @@ import { MeetingFollowUp } from './MeetingFollowUp';
 export function EmailComposer({
   customer,
   initialContactId,
+  lockedFor = null,
   onClose,
 }: {
   customer: CustomerRow;
@@ -36,6 +37,9 @@ export function EmailComposer({
   // than the primary person (Email on a Calendar row). Ignored when that
   // person has no email address.
   initialContactId?: string | null;
+  // Card #6. The other charity this rep is locked in for at this sponsor: the
+  // email still goes, under a warning. Null when they are free.
+  lockedFor?: string | null;
   onClose: () => void;
 }) {
   const templates = useTemplates(customer.charity_id);
@@ -249,6 +253,12 @@ export function EmailComposer({
   return (
     <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
       <div className="space-y-3">
+        {lockedFor && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-ink-200">
+            You are locked in with this sponsor for {lockedFor}. This email still goes, and the lock stays with{' '}
+            {lockedFor}.
+          </p>
+        )}
         {usable.length > 0 && (
           <div>
             <label className="label">Template</label>
@@ -502,10 +512,6 @@ export function EmailComposer({
 // this screen has no better words for.
 function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
   if (!refusal) return null;
-  if (refusal.error === 'locked-elsewhere') {
-    const name = typeof refusal.charity_name === 'string' && refusal.charity_name ? refusal.charity_name : 'another charity';
-    return `You are locked in with this sponsor for ${name}. Close that approach first.`;
-  }
   if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
   if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';
   if (refusal.error === 'customer-missing-email') return 'This person has no email address.';
