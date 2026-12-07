@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/lib/database.types';
+import { fillFields, type FieldValues } from '@/lib/fields';
 
 export type TemplateRow = Database['public']['Tables']['email_templates']['Row'];
 export type TemplateKind = TemplateRow['kind'];
@@ -60,15 +61,10 @@ export function useDeleteTemplate() {
 }
 
 /**
- * Apply `{{var}}` substitutions in a template body using the customer + charity.
+ * Fill the `{{fields}}` in a template for an email. A field that is empty, or
+ * that is not a field, is left as a `[[...]]` marker and never as a blank:
+ * see `fillFields` in `@/lib/fields` (to-do card #8).
  */
-export function renderTemplate(
-  body: string,
-  vars: Record<string, string | number | null | undefined>,
-): string {
-  return body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, key: string) => {
-    const v = vars[key];
-    if (v === null || v === undefined) return '';
-    return String(v);
-  });
+export function renderTemplate(body: string, vars: FieldValues): string {
+  return fillFields(body, vars, 'email').text;
 }

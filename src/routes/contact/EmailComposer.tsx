@@ -14,7 +14,9 @@ import {
   totalFileBytes,
   type Material,
 } from '@/lib/materials';
+import { listWords, openGaps } from '@/lib/fields';
 import { supabase } from '@/lib/supabase';
+import { useFieldValues } from '@/state/fields';
 import { useMaterials, useMaterialsTable } from '@/state/materials';
 import { useIsCharityAdmin } from '@/state/profile';
 import { renderTemplate, useTemplates } from '@/state/templates';
@@ -85,11 +87,17 @@ export function EmailComposer({
   });
   const stripeReady = charity.data?.stripe_charges_enabled === true;
 
+  // The charity's facts and the rep's own name (to-do card #8). A template
+  // is not offered until they have loaded: filled before then, every fact
+  // would read as empty.
+  const fields = useFieldValues(customer.charity_id);
+
   // Resolve `{{customer.first_name|last_name|email|phone}}` against the
   // chosen contact for back-compat with existing templates. Also expose
   // `{{contact.*}}` so new templates can be explicit.
   const vars: Record<string, string> = useMemo(
     () => ({
+      ...fields.values,
       'customer.first_name': chosen?.first_name ?? '',
       'customer.last_name': chosen?.last_name ?? '',
       'customer.display_name': displayName(customer),
@@ -101,7 +109,7 @@ export function EmailComposer({
       'contact.phone': chosen?.phone ?? '',
       'contact.note': chosen?.note ?? '',
     }),
-    [customer, chosen],
+    [customer, chosen, fields.values],
   );
 
   // Fill the subject and body from the template when the rep picks a template,
@@ -119,6 +127,11 @@ export function EmailComposer({
     setSubject(renderTemplate(t.subject, vars));
     setBody(renderTemplate(t.body_md, vars));
   }, [templateId, contactId]);
+
+  // A fact that was empty when the template was filled is a `[[...]]` marker
+  // in the message. While one is left the email does not send: the rep types
+  // the value over the marker, or an admin fills the fact in.
+  const gaps = openGaps(`${subject}\n${body}`);
 
   const qc = useQueryClient();
   const send = useMutation({
@@ -202,6 +215,7 @@ export function EmailComposer({
             <select
               className="field"
               value={templateId ?? ''}
+              disabled={!fields.ready}
               onChange={(e) => setTemplateId(e.target.value || null)}
             >
               <option value="">(blank)</option>
@@ -237,6 +251,24 @@ export function EmailComposer({
           <label className="label">Subject</label>
           <input className="field" value={subject} onChange={(e) => setSubject(e.target.value)} />
         </div>
+        {gaps.length > 0 && (
+          <div className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
+            <div className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+              This email is not ready to send
+            </div>
+            <p>
+              {listWords(gaps)} {gaps.length === 1 ? 'is' : 'are'} still open. Type over each [[...]] marker for this
+              email.{' '}
+              {isAdmin ? (
+                <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
+                  Or fill the fact in on the charity's page.
+                </Link>
+              ) : (
+                "Or ask an admin to fill the fact in on the charity's page."
+              )}
+            </p>
+          </div>
+        )}
         <div>
           <label className="label">Body (markdown)</label>
           <textarea
@@ -362,7 +394,7 @@ export function EmailComposer({
           <button
             type="button"
             className="btn-primary flex-1"
-            disabled={!subject || !body || send.isPending}
+            disabled={!subject || !body || gaps.length > 0 || send.isPending}
             onClick={() => send.mutate()}
           >
             {send.isPending ? 'Sending...' : 'Send'}
