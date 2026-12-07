@@ -18,10 +18,15 @@
 // Refuses with `locked-elsewhere` when the caller holds an open approach at
 // this sponsor for another charity (to-do card #6): the note this writes
 // would be refused by the database, so the email must not go either.
+//
+// Refuses with `unfilled-field` when the subject or body still holds a
+// fill-in field that was never filled (to-do card #8): `{{charity.ein}}`, or
+// the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
 
 import { handleOptions, json } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
 import { requireCharityMember, userClient } from '../_shared/supabase.ts';
+import { unfilledFields } from '../_shared/unfilled_fields.ts';
 
 interface Body {
   customer_id: string;
@@ -63,6 +68,10 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as Partial<Body>;
     if (!body.customer_id || !body.charity_id || !body.subject || !body.body_html) {
       return json({ error: 'missing-fields' }, { status: 400 }, origin);
+    }
+    const unfilled = unfilledFields(body.subject, body.body_html);
+    if (unfilled.length > 0) {
+      return json({ error: 'unfilled-field', fields: unfilled }, { status: 400 }, origin);
     }
 
     const supabase = userClient(req);
