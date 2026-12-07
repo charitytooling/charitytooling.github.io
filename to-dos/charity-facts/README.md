@@ -2,7 +2,7 @@
 name: "Charity facts: an admin saves a charity's facts once, and the FAQ, the call script and the emails fill them in for whichever charity is active"
 number: 8
 group: gated
-status: asked 2026-12-07 by the owner · answered "the recommended ones" the same day · all five steps built as pull requests 49, 50, 51, 53 and 54 · none merged · no migration run · function not deployed
+status: asked 2026-12-07 by the owner · answered "the recommended ones" the same day · all five steps merged that day on the owner's word (pull requests 48, 49, 50, 51, 53 and 54) · no migration run · function not deployed · not checked on the live site
 summary: >
   Every charity has its own FAQ, call script and email templates, and today each one is typed from
   nothing with the charity's facts written into the wording. This card gives each charity one form
@@ -10,9 +10,9 @@ summary: >
   adds one button that gives a charity the standard questions, script and email with those names
   already in them. A fact that is still empty is shown as empty, so nobody reads a blank out to a
   sponsor or sends one.
-next: The owner merges pull request 48 and then 49, 50, 51, 53 and 54 in that order, runs the two migrations in the SQL editor, deploys `send-email`, and walks the live check under "How to verify". "Where it stands" has the order.
+next: The owner runs the two migrations in the SQL editor, deploys `send-email`, types the first charity's facts into the form, and walks the live check under "How to verify". "Where it stands" has the list.
 size: L as a train of five (M · M · S · M · S)
-blocker: The owner's word to merge. Then two migrations run in the SQL editor with the owner's OK (steps 2 and 3) and one function deployed (step 5). Nothing was tried against the real database: a session cannot sign in.
+blocker: Two migrations run in the SQL editor with the owner's OK (steps 2 and 3) and one function deployed (step 5). Until then the facts form, the standard set and the signature box stay hidden. Nothing was tried against the real database: a session cannot sign in.
 ---
 
 # Charity facts (#8)
@@ -21,21 +21,20 @@ The mock-up is [mock-up.html](mock-up.html). Every charity, sponsor, person, num
 
 ## Where it stands
 
-Written 2026-12-07, after the build. The owner answered the six questions with "the recommended ones", and the five steps were built that day on those answers. Nothing is merged, so the live site is as it was.
+Written 2026-12-07, after the build and the merges. The owner answered the six questions with "the recommended ones", the five steps were built that day on those answers, and the owner then said to merge. All of the code is on `main`.
 
-| Step | Pull request | Sits on | Needs from the owner |
+| Step | Pull request | On `main` | Still needs from the owner |
 |---|---|---|---|
-| The composer fix | 48 | `main` | Merge first. |
-| 1. Fields from what is stored | 49 | `main` | Merge. |
-| 2. The facts form | 50 | step 1 | Merge, then run `supabase/migrations/20261207120000_charity_facts.sql`. |
-| 3. The signature | 51 | step 2 | Merge, then run `supabase/migrations/20261207130000_profile_email_signature.sql`. |
-| 4. The standard set | 53 | step 3 | Merge. |
-| 5. The server check | 54 | step 4 | Merge, then deploy the `send-email` function. |
+| The composer fix | 48 | yes | Nothing. |
+| 1. Fields from what is stored | 49 | yes | Nothing. It is live as soon as the site deploys. |
+| 2. The facts form | 50 | yes | Run `supabase/migrations/20261207120000_charity_facts.sql`. |
+| 3. The signature | 51 | yes | Run `supabase/migrations/20261207130000_profile_email_signature.sql`. |
+| 4. The standard set | 53 | yes | Nothing of its own: it appears with step 2's migration. |
+| 5. The server check | 54 | yes | Deploy the `send-email` function. |
 
-- **Merge in that order.** Pull requests 50, 51, 53 and 54 are each opened on the branch of the step before. The repo squashes on merge, so after each merge the next pull request is pointed at `main` and brought up to date before it is merged.
-- **Pull request 48 and step 1 change the same lines of the composer the same way,** on purpose, so they merge cleanly in either order.
-- **The two migrations can be run in one visit** to the SQL editor, before or after the merges. Each only adds empty columns. Until a migration is run, its part of the app stays hidden: the facts form, the count on the charities list, the standard set and its pointers wait for the first; the signature box waits for the second.
-- **Pull request 43 (card #4) also changes `send-email`.** Step 5 adds nine lines near the top of that file. If the two collide, keep both.
+- **Live now, with no migration:** `{{charity.name}}`, `{{charity.legal_name}}`, `{{charity.ein}}`, `{{charity.check_payable_to}}`, `{{charity.grant_address}}`, `{{charity.ach}}` and `{{rep.name}}` fill in FAQ answers, script steps and emails; an empty one shows as a gap and stops an email; "Insert a fact"; and a chosen template no longer overwrites what is typed.
+- **The two migrations can be run in one visit** to the SQL editor. Each only adds empty columns. Until a migration is run, its part of the app stays hidden: the facts form, the count on the charities list, the standard set and its pointers wait for the first; the signature box waits for the second.
+- **Pull request 43 (card #4) also changes `send-email`** and was still open when this was written. Step 5 added nine lines near the top of that file. If the two collide, keep both. One deploy of `send-email` after both are merged covers both.
 - **Then the owner types the first charity's facts** into the form and walks "How to verify".
 
 What was checked: `npm ci` and `npm run build` on every step; scripts over the filling rules, the standard wording and the server's rule; and every new screen clicked through at phone width against a stand-in with made-up records, with and without the new columns. What was not: anything against the real database or the live site, and the changed function was neither run nor type-checked (no Deno on the machine that built it).
@@ -232,7 +231,7 @@ As with cards #4, #6 and #7, a probe hides the new parts until the columns exist
 
 ## The plan
 
-Smallest first. Each step is useful when it lands. All five are built and open: step 1 is pull request 49, step 2 is 50, step 3 is 51, step 4 is 53 and step 5 is 54. "Where it stands" has the order to merge them in.
+Smallest first. Each step is useful when it lands. All five are built and merged: step 1 was pull request 49, step 2 was 50, step 3 was 51, step 4 was 53 and step 5 was 54. "Where it stands" has what is left.
 
 1. **Fields from what is already stored (M). No migration.** `src/lib/fields.ts`. `{{charity.name}}`, `{{charity.legal_name}}` (the name, for now), `{{charity.ein}}`, `{{charity.check_payable_to}}`, `{{charity.grant_address}}`, `{{charity.ach}}` and `{{rep.name}}`, in emails, FAQ answers and script steps. The empty-fact behaviour on all three. "Insert a fact". The fix for the body that cannot be edited. This alone covers facts 3 and 6 for every charity.
 2. **The facts form (M). One migration.** The columns, the form with the existing fields shown beside the new ones, the EIN look-up, the count on the charities list, and the new fields.
