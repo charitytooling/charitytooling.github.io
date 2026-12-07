@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -12,6 +12,11 @@ import {
   type TemplateRow,
   type TemplateKind,
 } from '@/state/templates';
+import { InsertFact } from '@/components/InsertFact';
+import { fillFields, listWords } from '@/lib/fields';
+import { useCharityFactsColumns } from '@/state/fields';
+import { CharityFactsCard } from './CharityFactsCard';
+import { StarterSetCard } from './StarterSetCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
@@ -67,6 +72,9 @@ export function CharityDetail() {
         </div>
       )}
 
+      <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
+      {canAdmin && <StarterSetCard charityId={charityId} />}
+
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
       {canAdmin && <OpenApproachesCard charityId={charityId} />}
       {canAdmin && <InvitationsSection charityId={charityId} />}
@@ -91,6 +99,8 @@ function TemplatesSection({ charityId }: { charityId: string }) {
   const upsert = useUpsertTemplate();
   const del = useDeleteTemplate();
   const [editing, setEditing] = useState<Partial<TemplateRow> | null>(null);
+  // The standard set is offered only once the fact columns exist.
+  const hasFacts = useCharityFactsColumns();
 
   return (
     <section className="card space-y-3">
@@ -116,7 +126,10 @@ function TemplatesSection({ charityId }: { charityId: string }) {
       {templates.isLoading ? (
         <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>
       ) : (templates.data ?? []).length === 0 ? (
-        <p className="text-sm text-ink-500 dark:text-ink-400">No templates yet.</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">
+          No templates yet.
+          {hasFacts && ' "Add the standard FAQ, script and email", above, adds the first one.'}
+        </p>
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800">
           {(templates.data ?? []).map((t) => (
@@ -166,6 +179,10 @@ function TemplateEditor({
   onSave: (t: Partial<TemplateRow> & { name: string; subject: string; body_md: string; kind: TemplateKind; charity_id: string }) => Promise<void>;
 }) {
   const [t, setT] = useState<Partial<TemplateRow>>(template);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  // Field names in the subject or body that are not fields, most often a
+  // misspelling. Said before the save, not found out in front of a sponsor.
+  const notFields = fillFields(`${t.subject ?? ''}\n${t.body_md ?? ''}`, {}, 'email').unknown;
 
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-ink-900/40 px-3" onClick={onCancel}>
@@ -205,14 +222,32 @@ function TemplateEditor({
             />
           </div>
           <div>
-            <label className="label">Body (Markdown, supports {'{{customer.first_name}}'} etc.)</label>
+            <label className="label">Body (Markdown)</label>
             <textarea
+              ref={bodyRef}
               className="field font-mono text-xs"
               rows={10}
               value={t.body_md ?? ''}
               onChange={(e) => setT((p) => ({ ...p, body_md: e.target.value }))}
             />
           </div>
+          <InsertFact
+            targetRef={bodyRef}
+            value={t.body_md ?? ''}
+            onChange={(next) => setT((p) => ({ ...p, body_md: next }))}
+            scope="email"
+          />
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            A fact is filled in when the email is written, for this charity and the person it goes to. If one is
+            empty then, the email shows the gap and will not send until it is filled.
+          </p>
+          {notFields.length > 0 && (
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              {listWords(notFields.map((k) => `{{${k}}}`))}{' '}
+              {notFields.length === 1 ? 'is not a field' : 'are not fields'}. Check the spelling, or use the buttons
+              above.
+            </p>
+          )}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

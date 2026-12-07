@@ -2,16 +2,16 @@
 name: "Locked in: a rep approaching a sponsor for one charity is tied to that charity there, and other reps are told the sponsor is still open to them"
 number: 6
 group: gated
-status: asked 2026-12-06 by the owner · the reading and the "never releases by itself" rule confirmed by the owner the same day · designed with a mock-up · the owner looked at it and said to build it all · all three steps built the same day on the five recommended answers and merged as pull request 31 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the live site was looked at the same day, signed in, without changing a record · the five answers were not confirmed one by one
+status: asked 2026-12-06 by the owner · the reading and the "never releases by itself" rule confirmed by the owner the same day · designed with a mock-up · the owner looked at it and said to build it all · all three steps built the same day on the five recommended answers and merged as pull request 31 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the live site was looked at the same day, signed in, without changing a record · pull request 34 (card #7) made the email composer's send check the lock · read against the code again on 2026-12-07: one gap found and fixed in pull request 42, merged the same day on the owner's word · the two functions that pull request changed are not deployed · the five answers were not confirmed one by one
 summary: >
   A rep can work for more than one charity, and the same donor-advised fund sponsor sits in each
   charity's own list. When a rep starts approaching a sponsor for one charity, that rep is locked in
   for that charity at that sponsor until the sponsor declines. Other reps can still approach the
   sponsor for other charities, and are told an approach is open. The lock never ends by itself: a
   relationship can be a campaign that runs for years.
-next: A rep who belongs to two charities runs the steps under "How to verify" on the live site, with a sponsor both charities keep. Then this card is retired.
+next: The owner confirms or changes the five answers under "Questions for the owner", and says whether to deploy the two functions pull request 42 changed. Then two people who are each a member of the same two charities run the steps under "How to verify" on the live site, with a sponsor both charities keep. Then this card is retired.
 size: L as a train of three (M · M · S)
-blocker: A rep in two charities willing to log a real call. Nobody has an approach yet: each relationship gets one with its next call, email or meeting note.
+blocker: Two people who are each a listed member of the same two charities. A call note is enough; nobody has to make a real call. When the live site was last looked at, on 2026-12-06, nobody had an approach yet: each relationship gets one with its next call, email or meeting note.
 ---
 
 # Locked in (#6)
@@ -25,6 +25,8 @@ Built, merged and live on 2026-12-06.
 - **Checked before it shipped.** The migration ran against a throwaway local database with made-up rows, as each kind of person, twice over. Every screen was clicked through at phone width against a stand-in with made-up records, including with the table missing.
 - **Checked after.** A self-test on the real database saved a research note, a call note and a follow-up, saw the call open one approach for the right rep, and rolled all of it back. The live site shows the new filter and an empty admin list, and nothing else changed.
 - **Not checked.** Nobody has logged a real call since. The first one is the first real approach.
+- **Read again on 2026-12-07**, against `main` after pull request 38. `npm ci` and `npm run build` pass. The migration file, the screens and the admin's list match this card. Pull request 34 (card #7, the materials library) rewrote the email composer and `send-email`: the send still writes its email note as the rep, so it still opens an approach, and the function now refuses a rep who is locked in elsewhere before the email goes. A session cannot sign in, so nothing on the live site was looked at this time.
+- **One gap found in that read, fixed in pull request 42, merged on 2026-12-07 on the owner's word.** The Donation button's "Help donor send" still emailed the sponsor for a rep locked in elsewhere. The screen change went out with the merge. Its two functions are not deployed. See "Known gaps".
 
 ### Decided while building, and easy to change
 
@@ -34,10 +36,13 @@ Built, merged and live on 2026-12-06.
 - **The Calendar blocks too.** Call and Email on a Calendar row are off for a rep locked in elsewhere.
 - **An approach follows its sponsor's EIN.** If a sponsor added by hand gets its EIN later, the open approach takes it and the lock starts to reach across charities.
 - **If the lock check itself fails, the note saves.** Only a lock that was found refuses a note. People use the site while it changes, so the check fails open.
+- **An "Other" note is treated like a research note.** It opens no approach and is not blocked.
+- **A receipt for a recorded gift is not an approach.** A rep locked in elsewhere can still record a gift that came in, and its receipt still goes.
 
 ### Known gaps
 
-- **The functions that send an email do not check the lock.** The screens hide those sends for a locked-in rep. A send that got through anyway would go out and leave no note.
+- **`send-payment-instructions` and `send-card-instructions` do not check the lock until they are deployed.** The email composer has been covered since pull request 34: its button is off for a locked-in rep and `send-email` refuses the send. "Help donor send" under Donation (check, ACH or wire, and card instructions) was not: for a rep locked in elsewhere the email went out, the database refused its note, and History kept nothing. Pull request 42 turned "Help donor send" off for that rep on the screen, which is the only way a rep reaches those sends, and wrote the same check into the two functions. The functions in the repo are ahead of the ones running: deploying them needs the owner's OK. They were not type-checked when written, because the machine had no Deno; the added lines are a copy of the ones live in `send-email`.
+- **A phone number or email address shown as a link still opens the dialer or the mail app.** The Call and Email buttons are off for a rep locked in elsewhere, but the links in the sponsor's header, under People and in the company overview are plain links, and nothing is logged when one is tapped. Not changed.
 - **A rep can hold the same real sponsor for two charities in one narrow case:** both sponsor rows had no EIN when the approaches opened. When the EINs arrive, the second approach keeps no EIN rather than break the rule. The admin's list shows both.
 - **The top bar does not follow a switch of charity until a screen is reopened.** "Open it in the other charity" reloads the page for that reason. It was like this before this card.
 
@@ -128,10 +133,15 @@ A list of the charity's open approaches with the rep and the last contact, oldes
 Each has a recommendation. The design above assumes the recommendation, and so does what was built. The owner said to build it all after looking at the mock-up, and did not answer these one by one. Each can still be changed.
 
 1. **Block the locked rep, or only warn?** Recommended: block. Under their other charity the rep cannot save a call, email or meeting note or make a follow-up on that sponsor. A warning would be ignored on a busy day, and the point is that the sponsor hears one ask from one person.
+   - *Built:* a block, on the screen and in the database. Call and Email are off on the sponsor's page and on Calendar rows, the note form will not save a call, email or meeting, and the ways to add a follow-up are gone. The database refuses the same note or follow-up with "You are locked in with this sponsor for (the charity). Close that approach first." Research and Other notes still save. The strip offers "Open it in (the other charity)".
 2. **Can a teammate in the same charity still log a call?** Recommended: yes, with a notice that it is someone else's. Reps cover for each other, and a block would stop a returned phone call being written down.
+   - *Built:* yes. The strip says "Locked in: (name), for (charity)" and "Talk to (name) before you contact (sponsor)". The note saves, with the line "Saved under your name. The lock stays (name)'s." under the form. Only the holder and an admin get They declined, Withdraw and Hand over.
 3. **What does another charity see?** Recommended: "another charity", with no charity or rep named. Naming them tells one charity who another is courting.
+   - *Built:* "Being approached for another charity. You can still approach (sponsor) for (your charity)." on the sponsor's page, an "Open to you" chip in the Ledger and a line on Search rows. The one function that looks across charities, `approach_signals`, answers yes or no and nothing else: no charity, no rep, no date, no note. The only charity it ever names is one the person asking belongs to, when they hold the lock there themselves.
 4. **A lock held by a rep who has left or gone quiet?** Recommended: it stays, and shows in the admin's list for an admin to hand over. No reminder is sent to anyone.
+   - *Built:* it stays. Admin, the charity, **Open approaches** lists every open one with the longest-quiet first and a Hand over button on each row. A holder who is no longer a member shows as "a former teammate" with a red "No longer on the team" mark. Nothing reads the clock, and nothing is sent to anyone.
 5. **Does it start by itself?** Recommended: yes, on the first call, email or meeting note. The other choice is a "Start an approach" button, which reps will forget.
+   - *Built:* yes, by a trigger on the note, so it does not matter which screen wrote it: the note form, the Call button (which logs "Initiated call"), the email composer, or payment instructions sent from Donation. There is no "Start an approach" button. A note by someone who is not a listed member of the charity opens nothing.
 
 Decided by the owner: the rep is the one locked; the lock never releases by itself.
 
@@ -161,17 +171,27 @@ All three steps shipped together in pull request 31.
 
 There is no test database and no test framework; everything is production. As with card #4: `npm run build`, each screen clicked through at phone width against an in-memory stand-in with made-up records, then the live site with a member signed in.
 
-On the live site, with a rep who belongs to two charities and a sponsor both charities keep:
+### Before the live check
 
-- Log a call for the first charity. The strip says locked in, for that charity, since today.
-- Switch to the second charity and open the same sponsor. The strip says you are locked in for the first. A call note will not save; a research note will.
-- Sign in as another rep in the second charity. The strip says another charity is approaching, and names nobody. Log a call. It saves, and that rep is now locked in for the second charity.
-- As a teammate in the first charity, open the sponsor. It names the holder.
-- Press They declined as the holder. The strip goes, the history keeps the line, and the same rep can now log a call under the second charity only if nobody there holds it.
-- Leave a lock alone. Nothing about it changes with time.
+- **Two people, each a member of the same two charities.** Call the charities First and Second, and the people A and B. Each must be listed under Members in both. An account that can open any charity without belonging to it will not do: its notes open no approach.
+- **The simplest way to make someone a member of a second charity.** As an admin: Admin, the second charity, Members, **Invite a new member**. Type the email address the person already signs in with, leave the role as Rep, and press Send invite. Because the account already exists, the person is added at once, with nothing to accept, and the charity appears in the switcher in their top bar the next time the app loads. The screen still shows a code; it is not needed. A line for them can stay under Pending invitations until they next sign in. To undo it afterwards: Members, the person, Deactivate, or Remove, which only a super admin is offered. Nobody is offered either on their own row, so an account added to a charity for this check needs another admin to take it out again.
+- **A sponsor both charities keep, matched by EIN.** Add the same sponsor from Search under First, then switch charity and add it again under Second. A sponsor typed in by hand has no EIN and is not recognised across charities. A sponsor added only for this check can be removed afterwards with everything the check wrote: Archive & leave note in each charity, then **Delete permanently**, which only a super admin is offered. That deletes its notes, follow-ups and approaches too.
+- **Nothing here needs a real phone call.** Under Log a note, pick Call, type a few words and press Save note.
+
+### On the live site
+
+1. **A, under First.** Open the sponsor and save a call note. A strip appears: "Locked in: you, for First", since today. The Ledger row says Yours, and Admin, First, Open approaches lists it.
+2. **A, under Second.** Switch charity and open the same sponsor. The strip says "You are locked in here for First". Call and Email are off. With Call picked, Save note stays off; a Research note saves. There is no way to add a follow-up. Under Donation, "Help donor send" is off. "Open it in First" goes back to the sponsor under First.
+3. **B, under First.** Open the sponsor. The strip says "Locked in: A, for First" and to talk to A first. Do this before step 4: once B is locked in for Second, B sees "You are locked in here for Second" on this page instead.
+4. **B, under Second.** Open the sponsor. The strip says "Being approached for another charity" and names nobody. Save a call note. It saves, and the strip becomes "Locked in: you, for Second".
+5. **A, under First, presses They declined**, with a line of why. The "Locked in" strip goes, and because B is now approaching for Second it is replaced by "Being approached for another charity". "Approaches" on the page keeps A's line, with the reason. The Ledger row says Open to you. Admin, First, Open approaches no longer lists it.
+6. **A, under Second, again.** A is no longer locked in for First, so Call and Email are back. B holds the sponsor for Second, so the strip says "Locked in: B, for Second", and with Call picked the note form says "Saved under your name. The lock stays B's."
+7. **Hand over.** B presses Hand over on the strip under Second and picks A. An admin of Second can do the same from Admin, Second, Open approaches. The strip and that list now name A, and "Approaches" shows B's as handed over.
+8. **Leave a lock alone.** Nothing about it changes with time. There is nothing to wait for: no code reads the clock.
 
 Gotchas already known:
 
-- An account that can open a charity without being a member of it exists on the live site (found on 2026-12-06, card #4). Decide what such a person's note does before step 1 ships. The simple answer: it opens no approach.
+- An account that can open a charity without being a member of it exists on the live site (found on 2026-12-06, card #4). Its call, email and meeting notes save and open no approach. If that account also holds an approach somewhere as a listed member, it is still blocked like anyone else.
+- Whoever is locked in elsewhere sees that first. A person who holds the sponsor for Second sees "You are locked in here for Second" under First, even when a teammate holds it there.
 - A sponsor with no EIN cannot be matched across charities.
 - The same sponsor can be in one charity's list twice if it was added by hand and again from Search. Rule 1 is per row, so check for doubles before leaning on it.

@@ -1,5 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
+import { FilledText, GapNote, NeedsFactTag, hasGaps } from '@/components/FilledText';
+import { InsertFact } from '@/components/InsertFact';
+import { StarterSetPointer } from '@/components/StarterSetPointer';
+import { fillFields, type Filled } from '@/lib/fields';
+import { useFieldValues } from '@/state/fields';
+import { useIsCharityAdmin } from '@/state/profile';
 import {
   useCreateFaqEntry,
   useDeleteFaqEntry,
@@ -19,13 +25,27 @@ export function FaqModal({
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
 
-  const list = entries.data ?? [];
+  // Answers name the charity's facts (to-do card #8). They are filled here,
+  // for this charity, and the search reads the filled words: looking for the
+  // EIN finds the answer that holds it.
+  const fields = useFieldValues(charityId);
+  const isAdmin = useIsCharityAdmin(charityId);
+
+  const list = useMemo(
+    () =>
+      (entries.data ?? []).map((entry) => ({
+        entry,
+        question: fillFields(entry.question, fields.values, 'charity'),
+        answer: fillFields(entry.answer, fields.values, 'charity'),
+      })),
+    [entries.data, fields.values],
+  );
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return list;
     return list.filter(
       (e) =>
-        e.question.toLowerCase().includes(needle) || e.answer.toLowerCase().includes(needle),
+        e.question.text.toLowerCase().includes(needle) || e.answer.text.toLowerCase().includes(needle),
     );
   }, [list, q]);
 
@@ -40,10 +60,10 @@ export function FaqModal({
           autoFocus
         />
 
-        {entries.isLoading ? (
+        {entries.isLoading || !fields.ready ? (
           <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
         ) : list.length === 0 && !adding ? (
-          <EmptyState onAdd={() => setAdding(true)} />
+          <EmptyState onAdd={() => setAdding(true)} charityId={charityId} isAdmin={isAdmin} />
         ) : (
           <>
             {filtered.length === 0 && !adding && (
@@ -52,8 +72,15 @@ export function FaqModal({
               </p>
             )}
             <ul className="space-y-2">
-              {filtered.map((entry) => (
-                <FaqCard key={entry.id} entry={entry} charityId={charityId} />
+              {filtered.map((e) => (
+                <FaqCard
+                  key={e.entry.id}
+                  entry={e.entry}
+                  question={e.question}
+                  answer={e.answer}
+                  charityId={charityId}
+                  isAdmin={isAdmin}
+                />
               ))}
             </ul>
           </>
@@ -93,7 +120,20 @@ export function FaqModal({
 // FAQ card (view + inline edit)
 // -----------------------------------------------------------------------------
 
-function FaqCard({ entry, charityId }: { entry: FaqRow; charityId: string }) {
+function FaqCard({
+  entry,
+  question,
+  answer,
+  charityId,
+  isAdmin,
+}: {
+  entry: FaqRow;
+  // The question and the answer with the charity's facts filled in.
+  question: Filled;
+  answer: Filled;
+  charityId: string;
+  isAdmin: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -119,13 +159,23 @@ function FaqCard({ entry, charityId }: { entry: FaqRow; charityId: string }) {
         <span className="text-ink-400 dark:text-ink-500 mt-0.5 shrink-0">
           {open ? '▾' : '▸'}
         </span>
-        <span className="font-medium text-sm flex-1 min-w-0">{entry.question}</span>
+        <span className="font-medium text-sm flex-1 min-w-0">
+          <FilledText filled={question} />
+          {(hasGaps(question) || hasGaps(answer)) && <NeedsFactTag />}
+        </span>
       </button>
       {open && (
         <div className="px-3 pb-3 pl-8 space-y-2">
           <p className="text-sm whitespace-pre-wrap text-ink-700 dark:text-ink-200">
-            {entry.answer}
+            <FilledText filled={answer} />
           </p>
+          <GapNote
+            filled={answer}
+            charityId={charityId}
+            isAdmin={isAdmin}
+            title="Not ready to read out"
+            advice="If you are asked, say you will send it today, and log a follow-up."
+          />
           <div className="flex gap-3 text-xs">
             <button
               type="button"
@@ -178,6 +228,7 @@ function AddForm({
   const create = useCreateFaqEntry();
   const [question, setQuestion] = useState(initialQuestion);
   const [answer, setAnswer] = useState('');
+  const answerRef = useRef<HTMLTextAreaElement>(null);
 
   async function submit() {
     const q = question.trim();
@@ -201,12 +252,14 @@ function AddForm({
       <div>
         <label className="label">Answer</label>
         <textarea
+          ref={answerRef}
           className="field"
           rows={4}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
         />
       </div>
+      <InsertFact targetRef={answerRef} value={answer} onChange={setAnswer} scope="charity" />
       {create.error && (
         <p className="text-red-600 text-sm">{(create.error as Error).message}</p>
       )}
@@ -244,6 +297,7 @@ function EditForm({
   const update = useUpdateFaqEntry();
   const [question, setQuestion] = useState(entry.question);
   const [answer, setAnswer] = useState(entry.answer);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
 
   async function submit() {
     const q = question.trim();
@@ -270,12 +324,14 @@ function EditForm({
       <div>
         <label className="label">Answer</label>
         <textarea
+          ref={answerRef}
           className="field"
           rows={4}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
         />
       </div>
+      <InsertFact targetRef={answerRef} value={answer} onChange={setAnswer} scope="charity" />
       {update.error && (
         <p className="text-red-600 text-sm">{(update.error as Error).message}</p>
       )}
@@ -301,13 +357,14 @@ function EditForm({
   );
 }
 
-function EmptyState({ onAdd }: { onAdd: () => void }) {
+function EmptyState({ onAdd, charityId, isAdmin }: { onAdd: () => void; charityId: string; isAdmin: boolean }) {
   return (
     <div className="text-center py-6 space-y-2">
       <p className="text-sm text-ink-500 dark:text-ink-400">No FAQs yet.</p>
       <button type="button" className="text-accent text-sm font-medium" onClick={onAdd}>
         Add your first FAQ
       </button>
+      <StarterSetPointer charityId={charityId} isAdmin={isAdmin} what="questions" />
     </div>
   );
 }

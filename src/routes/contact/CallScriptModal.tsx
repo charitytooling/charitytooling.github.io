@@ -1,5 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
+import { FilledText, GapNote, hasGaps } from '@/components/FilledText';
+import { InsertFact } from '@/components/InsertFact';
+import { StarterSetPointer } from '@/components/StarterSetPointer';
+import { fillFields, type FieldValues } from '@/lib/fields';
+import { useFieldValues } from '@/state/fields';
+import { useIsCharityAdmin } from '@/state/profile';
 import {
   useCallScriptItems,
   useCallScriptTicks,
@@ -22,6 +28,9 @@ export function CallScriptModal({
   const items = useCallScriptItems(charityId);
   const ticks = useCallScriptTicks(customerId);
   const [editing, setEditing] = useState(false);
+  // A step can name one of the charity's facts (to-do card #8).
+  const fields = useFieldValues(charityId);
+  const isAdmin = useIsCharityAdmin(charityId);
 
   const tickedIds = useMemo(
     () => new Set((ticks.data ?? []).map((t) => t.item_id)),
@@ -57,18 +66,21 @@ export function CallScriptModal({
           </button>
         </div>
 
-        {items.isLoading ? (
+        {items.isLoading || !fields.ready ? (
           <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
         ) : editing ? (
           <EditList items={list} charityId={charityId} />
         ) : list.length === 0 ? (
-          <EmptyState onStart={() => setEditing(true)} />
+          <EmptyState onStart={() => setEditing(true)} charityId={charityId} isAdmin={isAdmin} />
         ) : (
           <RunList
             items={list}
             tickedIds={tickedIds}
             tickedAtById={tickedAtById}
             customerId={customerId}
+            charityId={charityId}
+            values={fields.values}
+            isAdmin={isAdmin}
           />
         )}
 
@@ -91,11 +103,17 @@ function RunList({
   tickedIds,
   tickedAtById,
   customerId,
+  charityId,
+  values,
+  isAdmin,
 }: {
   items: CallScriptItemRow[];
   tickedIds: Set<string>;
   tickedAtById: Map<string, string>;
   customerId: string;
+  charityId: string;
+  values: FieldValues;
+  isAdmin: boolean;
 }) {
   const toggle = useToggleCallScriptTick();
   return (
@@ -103,6 +121,7 @@ function RunList({
       {items.map((item) => {
         const checked = tickedIds.has(item.id);
         const tickedAt = tickedAtById.get(item.id);
+        const filled = fillFields(item.body, values, 'charity');
         return (
           <li key={item.id} className="px-4 py-2">
             <label className="flex items-start gap-3 cursor-pointer">
@@ -126,8 +145,13 @@ function RunList({
                     checked ? 'line-through text-ink-400 dark:text-ink-500' : '',
                   ].join(' ')}
                 >
-                  {item.body}
+                  <FilledText filled={filled} />
                 </p>
+                {hasGaps(filled) && (
+                  <div className="mt-1">
+                    <GapNote filled={filled} charityId={charityId} isAdmin={isAdmin} title="A fact is missing" />
+                  </div>
+                )}
                 {checked && tickedAt && (
                   <p className="text-[11px] text-ink-400 dark:text-ink-500 mt-0.5">
                     Ticked {new Date(tickedAt).toLocaleString()}
@@ -142,7 +166,7 @@ function RunList({
   );
 }
 
-function EmptyState({ onStart }: { onStart: () => void }) {
+function EmptyState({ onStart, charityId, isAdmin }: { onStart: () => void; charityId: string; isAdmin: boolean }) {
   return (
     <div className="text-center py-6 space-y-2">
       <p className="text-sm text-ink-500 dark:text-ink-400">
@@ -151,6 +175,7 @@ function EmptyState({ onStart }: { onStart: () => void }) {
       <button type="button" className="text-accent text-sm font-medium" onClick={onStart}>
         Add your first item
       </button>
+      <StarterSetPointer charityId={charityId} isAdmin={isAdmin} what="call script" />
     </div>
   );
 }
@@ -169,6 +194,7 @@ function EditList({
   const create = useCreateCallScriptItem();
   const update = useUpdateCallScriptItem();
   const [adding, setAdding] = useState('');
+  const addingRef = useRef<HTMLInputElement>(null);
 
   // Reorder by swapping sort_order with the adjacent item. Two sequential
   // updates; the list refetches on success and the new order takes effect.
@@ -217,6 +243,7 @@ function EditList({
       </ul>
       <div className="flex gap-2 pt-1">
         <input
+          ref={addingRef}
           className="field flex-1"
           placeholder="New checklist item"
           value={adding}
@@ -237,6 +264,10 @@ function EditList({
           Add
         </button>
       </div>
+      <InsertFact targetRef={addingRef} value={adding} onChange={setAdding} scope="charity" />
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        The buttons add a fact to the new item. In an item above, type its name, for example {'{{charity.name}}'}.
+      </p>
       {create.error && <p className="text-red-600 text-sm">{(create.error as Error).message}</p>}
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
-import { edgeFunctions } from '@/lib/edgeFunctions';
+import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { isGateOpen } from '@/lib/donationGate';
 import {
   formishFromCharity,
@@ -34,15 +34,21 @@ const METHODS: { value: Method; label: string }[] = [
 export function DonationModal({
   customer,
   existing,
+  lockedFor = null,
   onClose,
 }: {
   customer: CustomerRow;
   existing?: DonationRow;
+  // Card #6. The other charity this rep is locked in for at this sponsor.
+  // "Help donor send" emails the sponsor, so it is off here; a gift that came
+  // in is still recorded. Null when they are free.
+  lockedFor?: string | null;
   onClose: () => void;
 }) {
   // Editing an existing donation always means "record"; the help flows are
   // strictly outbound from the charity to the donor and have no edit path.
-  const [intent, setIntent] = useState<Intent>('record');
+  const [chosenIntent, setIntent] = useState<Intent>('record');
+  const intent: Intent = lockedFor ? 'record' : chosenIntent;
   const [method, setMethod] = useState<Method | null>(existing?.method ?? null);
 
   const charity = useQuery({
@@ -69,7 +75,13 @@ export function DonationModal({
       <Modal title={title} onClose={onClose}>
         <div className="space-y-4">
           {!existing && (
-            <IntentToggle intent={intent} onChange={setIntent} />
+            <IntentToggle intent={intent} onChange={setIntent} helpOff={!!lockedFor} />
+          )}
+          {!existing && lockedFor && (
+            <p className="text-xs text-ink-500 dark:text-ink-400">
+              You are locked in here for {lockedFor}, so nothing is sent to this sponsor from here. A gift that
+              came in can still be recorded.
+            </p>
           )}
           <p className="text-sm text-ink-600 dark:text-ink-300">
             {intent === 'record'
@@ -153,7 +165,16 @@ export function DonationModal({
 // Stage 1 helpers
 // -----------------------------------------------------------------------------
 
-function IntentToggle({ intent, onChange }: { intent: Intent; onChange: (i: Intent) => void }) {
+function IntentToggle({
+  intent,
+  onChange,
+  helpOff = false,
+}: {
+  intent: Intent;
+  onChange: (i: Intent) => void;
+  // True for a rep locked in at this sponsor for another charity (card #6).
+  helpOff?: boolean;
+}) {
   return (
     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-ink-100 dark:bg-ink-800 text-sm">
       <button
@@ -171,8 +192,9 @@ function IntentToggle({ intent, onChange }: { intent: Intent; onChange: (i: Inte
       <button
         type="button"
         onClick={() => onChange('help')}
+        disabled={helpOff}
         className={[
-          'rounded-lg py-2 font-medium transition-colors',
+          'rounded-lg py-2 font-medium transition-colors disabled:opacity-50',
           intent === 'help'
             ? 'bg-white dark:bg-ink-900 text-ink-900 dark:text-ink-50 shadow-sm'
             : 'text-ink-500 dark:text-ink-400',
@@ -402,18 +424,26 @@ function SendInstructionsForm({
   }, [charity, chosen?.first_name, chosen?.last_name, customer.display_name, repMessage, method]);
 
   const send = useMutation({
-    mutationFn: async () =>
-      edgeFunctions.sendPaymentInstructions({
-        charity_id: customer.charity_id,
-        customer_id: customer.id,
-        contact_id: chosen?.id,
-        method,
-        rep_message_md: repMessage.trim() || undefined,
-      }),
+    mutationFn: async () => {
+      try {
+        return await edgeFunctions.sendPaymentInstructions({
+          charity_id: customer.charity_id,
+          customer_id: customer.id,
+          contact_id: chosen?.id,
+          method,
+          rep_message_md: repMessage.trim() || undefined,
+        });
+      } catch (e) {
+        throw (await lockRefusal(e)) ?? e;
+      }
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['notes', customer.id] });
       qc.invalidateQueries({ queryKey: ['customer', customer.id] });
       qc.invalidateQueries({ queryKey: ['customers'] });
+      // The email note this writes can open an approach (card #6).
+      qc.invalidateQueries({ queryKey: ['approaches'] });
+      qc.invalidateQueries({ queryKey: ['approach_signals'] });
       onClose();
     },
   });
@@ -571,12 +601,16 @@ function CardHelpForm({
       }
       if (mode === 'invoice') {
         if (cardTemplateConfigured) {
-          return edgeFunctions.sendCardInstructions({
-            charity_id: customer.charity_id,
-            customer_id: customer.id,
-            amount_cents: amountCents,
-            mode: 'invoice',
-          });
+          try {
+            return await edgeFunctions.sendCardInstructions({
+              charity_id: customer.charity_id,
+              customer_id: customer.id,
+              amount_cents: amountCents,
+              mode: 'invoice',
+            });
+          } catch (e) {
+            throw (await lockRefusal(e)) ?? e;
+          }
         }
         return edgeFunctions.stripeInvoice({
           charity_id: customer.charity_id,
@@ -728,6 +762,17 @@ function CardHelpForm({
       </div>
     </Modal>
   );
+}
+
+// A send refused because the rep is locked in at this sponsor for another
+// charity (card #6), in the words the email composer uses. Null for any other
+// failure.
+async function lockRefusal(err: unknown): Promise<Error | null> {
+  const refusal = await functionRefusal(err);
+  if (refusal?.error !== 'locked-elsewhere') return null;
+  const name =
+    typeof refusal.charity_name === 'string' && refusal.charity_name ? refusal.charity_name : 'another charity';
+  return new Error(`You are locked in with this sponsor for ${name}. Close that approach first.`);
 }
 
 // -----------------------------------------------------------------------------

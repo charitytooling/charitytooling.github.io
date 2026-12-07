@@ -22,6 +22,10 @@ export interface Database {
             | 'name_az'
             | 'newest_added'
             | 'random';
+          // How this person signs an email (to-do card #8). Arrives with the
+          // profile_email_signature migration; read by its own query, never
+          // by the profile's, so the app runs before the column exists.
+          email_signature: string | null;
           created_at: string;
         };
         Insert: Partial<Database['public']['Tables']['profiles']['Row']> & { id: string };
@@ -77,6 +81,24 @@ export interface Database {
           ach_subject_template: string | null;
           ach_body_template_md: string | null;
           ach_data_block: Json | null;
+          // The charity's facts (to-do card #8). They arrive with the
+          // charity_facts migration; see src/lib/fields.ts.
+          fact_legal_name: string | null;
+          fact_what_we_do: string | null;
+          fact_who_we_serve: string | null;
+          fact_where_we_serve: string | null;
+          fact_story_1: string | null;
+          fact_story_2: string | null;
+          fact_form_990_year: string | null;
+          fact_revenue: string | null;
+          fact_people_helped: string | null;
+          fact_program_percent: string | null;
+          fact_form_990_url: string | null;
+          fact_next_contact_name: string | null;
+          fact_next_contact_title: string | null;
+          fact_tax_receipt_answer: string | null;
+          fact_reporting_promise: string | null;
+          facts_updated_at: string | null;
           created_at: string;
         };
         Insert: Partial<Database['public']['Tables']['charities']['Row']> & { name: string };
@@ -347,6 +369,74 @@ export interface Database {
           kind: 'link' | 'file';
         };
         Update: Partial<Database['public']['Tables']['materials']['Row']>;
+        Relationships: [];
+      };
+      // Calls from the app (card #7). Written only by the phone functions.
+      // Twilio's own ids, and the code a rep is proving a phone with, are not
+      // granted to anyone signed in, so they are not listed here and every
+      // read names its columns.
+      phone_lines: {
+        Row: {
+          id: string;
+          charity_id: string;
+          phone_number: string;
+          recording_notice: string | null;
+          active: boolean;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      rep_phones: {
+        Row: {
+          user_id: string;
+          phone_number: string;
+          verified_at: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      calls: {
+        Row: {
+          id: string;
+          charity_id: string;
+          line_id: string | null;
+          customer_id: string | null;
+          contact_id: string | null;
+          rep_id: string | null;
+          direction: 'outbound' | 'inbound';
+          status:
+            | 'starting'
+            | 'ringing_rep'
+            | 'rep_answered'
+            | 'dialing'
+            | 'answered'
+            | 'completed'
+            | 'no_answer'
+            | 'busy'
+            | 'failed'
+            | 'rep_missed'
+            | 'canceled';
+          other_number: string | null;
+          started_at: string;
+          answered_at: string | null;
+          ended_at: string | null;
+          duration_seconds: number | null;
+          notice_played_at: string | null;
+          recording_status: 'pending' | 'stored' | 'failed' | 'none' | 'expired' | null;
+          recording_path: string | null;
+          recording_seconds: number | null;
+          transcript_status: 'pending' | 'ready' | 'failed' | 'none' | null;
+          transcript: unknown;
+          summary: string | null;
+          note_id: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       email_templates: {

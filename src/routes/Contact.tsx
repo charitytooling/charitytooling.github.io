@@ -26,6 +26,9 @@ import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@
 import { useMyCharities } from '@/state/charities';
 import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
+import { useAppCalling, useCustomerCalls } from '@/state/phone';
+import { prettyNumber, usNumber, type Call } from '@/lib/phone';
+import { CallButton } from '@/components/CallButton';
 import { NoteForm } from './contact/NoteForm';
 import { NoteList } from './contact/NoteList';
 import { FollowUpList } from './contact/FollowUpList';
@@ -82,6 +85,10 @@ export function ContactPage() {
   const approaches = useCustomerApproaches(id, hasApproaches);
   const signals = useApproachSignals(customer.data?.charity_id ?? null, hasApproaches);
   const { data: myCharities } = useMyCharities();
+  // Card #7: calls through the charity's own line, once the database can
+  // hold them, the charity has a line and this rep has proved a phone.
+  const calling = useAppCalling(customer.data?.charity_id ?? null, user?.id ?? null);
+  const calls = useCustomerCalls(id, calling.hasTables);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [archiveNoteOpen, setArchiveNoteOpen] = useState(false);
@@ -175,6 +182,11 @@ export function ContactPage() {
       ? holderLabel(view.approach.rep_id, myId, team)
       : null;
   const charityName = myCharities?.find((x) => x.id === c.charity_id)?.name ?? 'this charity';
+  // Who the Call button rings: the primary person by name, else the sponsor.
+  const callWho = `${primary?.first_name ?? ''} ${primary?.last_name ?? ''}`.trim() || name;
+  // A call placed through the app hangs on the note it wrote (card #7).
+  const callsByNote = new Map<string, Call>();
+  for (const call of calls.data ?? []) if (call.note_id) callsByNote.set(call.note_id, call);
 
   async function onRestore() {
     try {
@@ -308,16 +320,15 @@ export function ContactPage() {
             </button>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <a
+            <CallButton
               className="btn-primary"
-              href={primaryPhone && !lockedFor ? `tel:${primaryPhone}` : undefined}
-              aria-disabled={!primaryPhone || !!lockedFor}
-              title={lockedFor ? `You are locked in here for ${lockedFor}` : undefined}
-              onClick={(e) => {
-                if (!primaryPhone || lockedFor) {
-                  e.preventDefault();
-                  return;
-                }
+              charityId={c.charity_id}
+              customerId={c.id}
+              contactId={primary?.id ?? null}
+              phone={primaryPhone}
+              who={callWho}
+              lockedFor={lockedFor}
+              onDialerNote={() => {
                 // Fire-and-forget so the dialer launch is not blocked on the
                 // round-trip. useCreateNote stamps last_contacted_at and
                 // invalidates the notes/customer caches on success, so the
@@ -330,9 +341,7 @@ export function ContactPage() {
                   ...(withPeople && primary ? { contact_id: primary.id } : {}),
                 });
               }}
-            >
-              Call
-            </a>
+            />
             <button
               type="button"
               className="btn-primary"
@@ -349,6 +358,28 @@ export function ContactPage() {
               Donation
             </button>
           </div>
+          {calling.line && primaryPhone && !lockedFor && (
+            <p className="text-xs text-ink-500 dark:text-ink-400">
+              {!calling.ready ? (
+                <>
+                  <Link to="/settings" className="text-accent hover:underline">
+                    Save your phone in Settings
+                  </Link>{' '}
+                  and Call will ring it, then connect the call from {charityName}'s number,{' '}
+                  {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
+                  own dialer.
+                </>
+              ) : usNumber(primaryPhone) ? (
+                <>
+                  Call rings your phone, then connects {callWho} from{' '}
+                  {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
+                  recorded.
+                </>
+              ) : (
+                <>This number is not one the charity's line can call, so Call opens your own dialer.</>
+              )}
+            </p>
+          )}
 
           <PeopleSection
             customer={c}
@@ -451,6 +482,7 @@ export function ContactPage() {
             isAdmin={isCharityAdmin}
             customerId={c.id}
             people={allContacts}
+            callsByNote={callsByNote}
           />
         )}
       </section>
@@ -468,6 +500,7 @@ export function ContactPage() {
       {donationOpen && !isArchived && (
         <DonationModal
           customer={c}
+          lockedFor={lockedFor}
           onClose={() => setDonationOpen(false)}
         />
       )}

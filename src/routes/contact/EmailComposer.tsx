@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { Link } from 'react-router-dom';
@@ -14,7 +14,9 @@ import {
   totalFileBytes,
   type Material,
 } from '@/lib/materials';
+import { SIGNATURE_LABEL, listWords, openGaps } from '@/lib/fields';
 import { supabase } from '@/lib/supabase';
+import { useFieldValues } from '@/state/fields';
 import { useMaterials, useMaterialsTable } from '@/state/materials';
 import { useIsCharityAdmin } from '@/state/profile';
 import { renderTemplate, useTemplates } from '@/state/templates';
@@ -85,11 +87,17 @@ export function EmailComposer({
   });
   const stripeReady = charity.data?.stripe_charges_enabled === true;
 
+  // The charity's facts and the rep's own name (to-do card #8). A template
+  // is not offered until they have loaded: filled before then, every fact
+  // would read as empty.
+  const fields = useFieldValues(customer.charity_id);
+
   // Resolve `{{customer.first_name|last_name|email|phone}}` against the
   // chosen contact for back-compat with existing templates. Also expose
   // `{{contact.*}}` so new templates can be explicit.
   const vars: Record<string, string> = useMemo(
     () => ({
+      ...fields.values,
       'customer.first_name': chosen?.first_name ?? '',
       'customer.last_name': chosen?.last_name ?? '',
       'customer.display_name': displayName(customer),
@@ -101,16 +109,39 @@ export function EmailComposer({
       'contact.phone': chosen?.phone ?? '',
       'contact.note': chosen?.note ?? '',
     }),
-    [customer, chosen],
+    [customer, chosen, fields.values],
   );
 
+  // Fill the subject and body from the template when the rep picks a template,
+  // and again when the rep changes the person in "To". At no other time: what
+  // the rep types, a link added below, and a reload of the templates or of the
+  // sponsor all leave the message as it stands. Changing the person fills
+  // again from the template, so what was typed for the person before is
+  // replaced. `usable` and `vars` are read as they stand on that render and
+  // are left out of the list on purpose: `usable` is a new array on every
+  // render, and with it in the list the template came back after every key.
   useEffect(() => {
     if (!templateId) return;
     const t = usable.find((x) => x.id === templateId);
     if (!t) return;
     setSubject(renderTemplate(t.subject, vars));
     setBody(renderTemplate(t.body_md, vars));
-  }, [templateId, usable, vars]);
+  }, [templateId, contactId]);
+
+  // An email written from nothing is signed too: once the rep's signature has
+  // loaded, an untouched blank message starts with it under an empty line.
+  const signature = fields.values['rep.signature'] ?? '';
+  const signed = useRef(false);
+  useEffect(() => {
+    if (signed.current || !fields.ready) return;
+    signed.current = true;
+    if (signature) setBody((b) => (b === '' ? `\n\n${signature}` : b));
+  }, [fields.ready, signature]);
+
+  // A fact that was empty when the template was filled is a `[[...]]` marker
+  // in the message. While one is left the email does not send: the rep types
+  // the value over the marker, or an admin fills the fact in.
+  const gaps = openGaps(`${subject}\n${body}`);
 
   const qc = useQueryClient();
   const send = useMutation({
@@ -194,6 +225,7 @@ export function EmailComposer({
             <select
               className="field"
               value={templateId ?? ''}
+              disabled={!fields.ready}
               onChange={(e) => setTemplateId(e.target.value || null)}
             >
               <option value="">(blank)</option>
@@ -229,6 +261,33 @@ export function EmailComposer({
           <label className="label">Subject</label>
           <input className="field" value={subject} onChange={(e) => setSubject(e.target.value)} />
         </div>
+        {gaps.length > 0 && (
+          <div className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
+            <div className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+              This email is not ready to send
+            </div>
+            <p>
+              {listWords(gaps)} {gaps.length === 1 ? 'is' : 'are'} still open. Type over each [[...]] marker for this
+              email.{' '}
+              {gaps.some((g) => g !== SIGNATURE_LABEL) &&
+                (isAdmin ? (
+                  <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
+                    Or fill the fact in on the charity's page.
+                  </Link>
+                ) : (
+                  "Or ask an admin to fill the fact in on the charity's page."
+                ))}
+              {gaps.includes(SIGNATURE_LABEL) && (
+                <>
+                  {' '}
+                  <Link to="/settings" className="font-semibold text-accent underline">
+                    Your signature is set in Settings.
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+        )}
         <div>
           <label className="label">Body (markdown)</label>
           <textarea
@@ -354,7 +413,7 @@ export function EmailComposer({
           <button
             type="button"
             className="btn-primary flex-1"
-            disabled={!subject || !body || send.isPending}
+            disabled={!subject || !body || gaps.length > 0 || send.isPending}
             onClick={() => send.mutate()}
           >
             {send.isPending ? 'Sending...' : 'Send'}
@@ -376,6 +435,12 @@ function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | nul
   if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
   if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';
   if (refusal.error === 'customer-missing-email') return 'This person has no email address.';
+  if (refusal.error === 'unfilled-field') {
+    const names = Array.isArray(refusal.fields) ? refusal.fields.filter((f): f is string => typeof f === 'string') : [];
+    return names.length > 0
+      ? `This email was not sent: ${listWords(names)} ${names.length === 1 ? 'is' : 'are'} not filled in. Type over the gap, or fill the fact in, and send again.`
+      : 'This email was not sent: a fill-in field in it is not filled in.';
+  }
   return null;
 }
 
