@@ -2,7 +2,7 @@
 name: "Charity facts: an admin saves a charity's facts once, and the FAQ, the call script and the emails fill them in for whichever charity is active"
 number: 8
 group: gated
-status: asked 2026-12-07 by the owner · designed with a mock-up · not built
+status: asked 2026-12-07 by the owner · answered "the recommended ones" the same day · all five steps built as pull requests 49, 50, 51, 53 and 54 · none merged · no migration run · function not deployed
 summary: >
   Every charity has its own FAQ, call script and email templates, and today each one is typed from
   nothing with the charity's facts written into the wording. This card gives each charity one form
@@ -10,14 +10,43 @@ summary: >
   adds one button that gives a charity the standard questions, script and email with those names
   already in them. A fact that is still empty is shown as empty, so nobody reads a blank out to a
   sponsor or sends one.
-next: The owner looks at the mock-up and answers the six questions under "Questions for the owner", or says "the recommended ones". A session then builds step 1, which needs no migration.
+next: The owner merges pull request 48 and then 49, 50, 51, 53 and 54 in that order, runs the two migrations in the SQL editor, deploys `send-email`, and walks the live check under "How to verify". "Where it stands" has the order.
 size: L as a train of five (M · M · S · M · S)
-blocker: The owner's answers. Steps 2 and 3 each need a migration run in the SQL editor with the owner's OK, and step 5 needs a function deployed.
+blocker: The owner's word to merge. Then two migrations run in the SQL editor with the owner's OK (steps 2 and 3) and one function deployed (step 5). Nothing was tried against the real database: a session cannot sign in.
 ---
 
 # Charity facts (#8)
 
 The mock-up is [mock-up.html](mock-up.html). Every charity, sponsor, person, number and address in it is made up. Its switch at the top changes the active charity, and the same FAQ answer and the same email read right for each.
+
+## Where it stands
+
+Written 2026-12-07, after the build. The owner answered the six questions with "the recommended ones", and the five steps were built that day on those answers. Nothing is merged, so the live site is as it was.
+
+| Step | Pull request | Sits on | Needs from the owner |
+|---|---|---|---|
+| The composer fix | 48 | `main` | Merge first. |
+| 1. Fields from what is stored | 49 | `main` | Merge. |
+| 2. The facts form | 50 | step 1 | Merge, then run `supabase/migrations/20261207120000_charity_facts.sql`. |
+| 3. The signature | 51 | step 2 | Merge, then run `supabase/migrations/20261207130000_profile_email_signature.sql`. |
+| 4. The standard set | 53 | step 3 | Merge. |
+| 5. The server check | 54 | step 4 | Merge, then deploy the `send-email` function. |
+
+- **Merge in that order.** Pull requests 50, 51, 53 and 54 are each opened on the branch of the step before. The repo squashes on merge, so after each merge the next pull request is pointed at `main` and brought up to date before it is merged.
+- **Pull request 48 and step 1 change the same lines of the composer the same way,** on purpose, so they merge cleanly in either order.
+- **The two migrations can be run in one visit** to the SQL editor, before or after the merges. Each only adds empty columns. Until a migration is run, its part of the app stays hidden: the facts form, the count on the charities list, the standard set and its pointers wait for the first; the signature box waits for the second.
+- **Pull request 43 (card #4) also changes `send-email`.** Step 5 adds nine lines near the top of that file. If the two collide, keep both.
+- **Then the owner types the first charity's facts** into the form and walks "How to verify".
+
+What was checked: `npm ci` and `npm run build` on every step; scripts over the filling rules, the standard wording and the server's rule; and every new screen clicked through at phone width against a stand-in with made-up records, with and without the new columns. What was not: anything against the real database or the live site, and the changed function was neither run nor type-checked (no Deno on the machine that built it).
+
+Settled while building, and easy to change:
+
+- **Fields for the sponsor and the person follow the same rule as facts.** An email with `{{contact.first_name}}` for a person with no first name shows a marker and does not send until it is typed over. Before, it sent with a gap.
+- **"Insert a fact" in the call script is on the box for a new step only.** An existing step is edited by typing the field's name; a line under the list says so.
+- **The EIN look-up shows the IRS address for reference only.** It offers the registered name, the filing year and the revenue. The address is still changed under Settings or Donation instructions.
+- **The standard email ends with `{{rep.signature}}`.** If step 3's migration has not been run, it shows "Your signature: not filled in yet" and the rep types over it.
+- **A standard question added later lands at the top of the FAQ,** because the FAQ is newest first. A step added later lands at the end of the script.
 
 This card does not hold up card #5. The owner can still type the first charity's facts in chat and have a session add the held entries by hand. When this card ships, those entries are edited once to name the facts, and the second charity gets them from the button.
 
@@ -135,6 +164,7 @@ A button under the facts form: "Add the standard FAQ, script and email". Admins 
 - **It adds only what is missing.** A question the charity already has, matched on its wording, is left exactly as it is. So is a script step with the same words and a template with the same name. Nothing is changed and nothing is deleted. Pressing the button twice adds nothing the second time.
 - **Script steps are added after the charity's own.** Questions keep the standard order.
 - **For the first charity,** the six live answers stay as typed. An admin edits the two that say "99%" to use `{{charity.program_percent}}`, or deletes them and presses the button again.
+- **"Already there" goes by the wording.** Capitals, spacing and a last full stop or question mark do not count; any other difference does. The repo does not record how the first charity's six live questions and nine live steps are worded, so the standard wording may differ from them. Where it does, the dialog offers the standard one as new: the admin unticks it, or adds it and deletes the older one.
 - **Later changes to the standard wording do not reach a charity that already has it.** Each charity owns its copy.
 
 Which fields the held questions use:
@@ -169,6 +199,8 @@ The email uses `contact.first_name`, `legal_name`, `ein`, `grant_address`, `form
 
 ## Questions for the owner
 
+**Answered 2026-12-07.** The owner's answer to all six: "The recommended ones". The build follows the recommendation in each.
+
 Each has a recommendation, and the design above assumes it.
 
 1. **Who may change a charity's facts?** Recommended: its admins only. Reps read them. That is how the charity's page works already.
@@ -191,7 +223,7 @@ Decided in the design without asking, and easy to change: the 99% figure and "wh
 - **The form.** A new card in `src/routes/admin/CharityDetail.tsx`, after `SettingsCard`, built like it. The template editor's hint, which names only `{{customer.first_name}}`, lists the new fields. `src/routes/admin/CharitiesList.tsx` shows the count.
 - **ACH yes or no.** `isGateOpen('ach', charity)` in `src/lib/donationGate.ts`, the same test the Donation instructions card and the Donation modal use.
 - **EIN look-up.** A read of `bmf_orgs` by EIN. Signed-in people can already read that table (`src/state/orgs.ts`).
-- **Signature.** A card in `src/routes/Settings.tsx`; `useProfile` in `src/state/profile.ts` reads the new column.
+- **Signature.** A card in `src/routes/Settings.tsx`. The new column is read by a query of its own, `useEmailSignature` in `src/state/fields.ts`, and not by `useProfile`: `useProfile` names its columns, and naming one that does not exist yet would stop the whole app before the migration is run.
 - **Starter set.** A new `src/lib/starterSet.ts` with the wording, and a dialog on the charity's page that inserts through the existing `faq_entries`, `call_script_items` and `email_templates` rules.
 - **Server.** `supabase/functions/send-email/index.ts` refuses an unfilled body (step 5).
 - **Types.** `src/lib/database.types.ts`, edited by hand like the rest of that file.
@@ -200,7 +232,7 @@ As with cards #4, #6 and #7, a probe hides the new parts until the columns exist
 
 ## The plan
 
-Smallest first. Each step is useful when it lands.
+Smallest first. Each step is useful when it lands. All five are built and open: step 1 is pull request 49, step 2 is 50, step 3 is 51, step 4 is 53 and step 5 is 54. "Where it stands" has the order to merge them in.
 
 1. **Fields from what is already stored (M). No migration.** `src/lib/fields.ts`. `{{charity.name}}`, `{{charity.legal_name}}` (the name, for now), `{{charity.ein}}`, `{{charity.check_payable_to}}`, `{{charity.grant_address}}`, `{{charity.ach}}` and `{{rep.name}}`, in emails, FAQ answers and script steps. The empty-fact behaviour on all three. "Insert a fact". The fix for the body that cannot be edited. This alone covers facts 3 and 6 for every charity.
 2. **The facts form (M). One migration.** The columns, the form with the existing fields shown beside the new ones, the EIN look-up, the count on the charities list, and the new fields.
@@ -220,8 +252,8 @@ On the live site, with two charities the signed-in person administers:
 - **Step 1, email.** Make a template with `{{charity.ein}}` in it. In the composer, pick it, then type in the body: the typing stays. With the EIN emptied, the body shows the marker and Send is off. Type over the marker: Send comes on. Do not send.
 - **Step 2.** Before the migration, the charity's page looks as it did. After it, the form is there. Fill a fact, save, reload twice, read it back. As a rep, the form is read-only and a save is refused. Press the EIN look-up on a charity with a real EIN and check that nothing is saved until Save.
 - **Step 3.** Save a signature with `{{charity.name}}` in it. Open a blank email under each charity: each is signed with its own charity's name.
-- **Step 4.** On a charity with no entries, press the button, read the list, add. The FAQ shows fourteen questions in the standard order, the script nine steps, the templates one email. Press again: the list says nothing is left to add. On the first charity, the list shows its six questions and nine steps as already there.
-- **Step 5.** A body with a marker, sent past the screen, is refused and leaves no note in History.
+- **Step 4.** On a charity with no entries, press the button, read the list, add. The FAQ shows fourteen questions in the standard order, the script nine steps, the templates one email. Press again: the card says there is nothing to add and has no button. On the first charity, read the list before adding: a live question or step worded as the standard one is listed as already there, and one worded differently is offered as new, so untick it.
+- **Step 5.** After the function is deployed, send one ordinary email from a template to a test address the owner controls: it goes, and History shows the note. A body with a marker cannot be sent from the screen, so the refusal itself is checked by reading the function, or by calling it from outside the app.
 
 Gotchas already known:
 
