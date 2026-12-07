@@ -24,6 +24,9 @@ export interface FieldDef {
   optional?: boolean;
   // An older spelling that still fills in but is not offered for new wording.
   hidden?: boolean;
+  // Kept in a `fact_*` column, which is there only once the charity_facts
+  // migration has run. Not offered before then.
+  fact?: boolean;
 }
 
 // Where a piece of wording is shown. An email knows the sponsor and the
@@ -38,6 +41,20 @@ export const FIELDS: FieldDef[] = [
   { key: 'charity.check_payable_to', label: 'Checks payable to', group: 'charity' },
   { key: 'charity.grant_address', label: 'Grant address', group: 'charity' },
   { key: 'charity.ach', label: 'ACH', group: 'charity' },
+  { key: 'charity.what_we_do', label: 'What we do', group: 'charity', fact: true },
+  { key: 'charity.who_we_serve', label: 'Who we serve', group: 'charity', fact: true },
+  { key: 'charity.where_we_serve', label: 'Where we serve', group: 'charity', fact: true },
+  { key: 'charity.story_1', label: 'Story', group: 'charity', fact: true },
+  { key: 'charity.story_2', label: 'Second story', group: 'charity', fact: true, optional: true },
+  { key: 'charity.form_990_year', label: 'Form 990 year', group: 'charity', fact: true },
+  { key: 'charity.revenue', label: 'Revenue', group: 'charity', fact: true },
+  { key: 'charity.people_helped', label: 'People helped', group: 'charity', fact: true },
+  { key: 'charity.program_percent', label: 'Share to the work', group: 'charity', fact: true },
+  { key: 'charity.form_990_url', label: 'Form 990 link', group: 'charity', fact: true },
+  { key: 'charity.next_contact_name', label: 'Next person to speak to', group: 'charity', fact: true },
+  { key: 'charity.next_contact_title', label: 'Their title', group: 'charity', fact: true },
+  { key: 'charity.tax_receipt_answer', label: 'Tax-receipt answer', group: 'charity', fact: true },
+  { key: 'charity.reporting_promise', label: 'Reporting promise', group: 'charity', fact: true },
   { key: 'rep.name', label: 'Your name', group: 'rep' },
   { key: 'contact.first_name', label: 'First name', group: 'person' },
   { key: 'contact.last_name', label: 'Last name', group: 'person' },
@@ -59,8 +76,9 @@ function inScope(f: FieldDef, scope: FieldScope): boolean {
 }
 
 // The fields to offer on the "Insert a fact" buttons for a piece of wording.
-export function fieldsFor(scope: FieldScope): FieldDef[] {
-  return FIELDS.filter((f) => !f.hidden && inScope(f, scope));
+// `withFacts` is whether the database has the fact columns yet.
+export function fieldsFor(scope: FieldScope, withFacts: boolean): FieldDef[] {
+  return FIELDS.filter((f) => !f.hidden && inScope(f, scope) && (withFacts || !f.fact));
 }
 
 export function fieldToken(key: string): string {
@@ -88,14 +106,109 @@ function grantAddress(c: Partial<CharityRow>): string {
 export function charityFieldValues(c: Partial<CharityRow> | null | undefined): FieldValues {
   if (!c) return {};
   const name = trimmed(c.name);
-  return {
+  const values: FieldValues = {
     'charity.name': name,
-    'charity.legal_name': name,
+    // The name the app shows, unless the charity saved a legal name that differs.
+    'charity.legal_name': trimmed(c.fact_legal_name) || name,
     'charity.ein': trimmed(c.ein),
     'charity.check_payable_to': trimmed(c.check_payable_to),
     'charity.grant_address': grantAddress(c),
     'charity.ach': isGateOpen('ach', c) ? 'yes, ask and I will send the bank details' : 'no, checks only',
   };
+  // Each fact field is its column with `fact_` in front. Before the
+  // migration the columns are absent and every one reads as empty.
+  for (const f of FIELDS) {
+    if (f.fact) values[f.key] = trimmed(c[factColumn(f.key)]);
+  }
+  return values;
+}
+
+export type FactColumn = Extract<keyof CharityRow, `fact_${string}`>;
+
+function factColumn(key: string): FactColumn {
+  return `fact_${key.slice('charity.'.length)}` as FactColumn;
+}
+
+// The facts form (Admin, the charity, Charity facts): its sections, and for
+// each box the column it saves to.
+export interface FactBox {
+  column: FactColumn;
+  label: string;
+  hint?: string;
+  lines?: number;
+  optional?: boolean;
+}
+
+export const FACT_SECTIONS: { title: string; boxes: FactBox[] }[] = [
+  {
+    title: 'Who you are',
+    boxes: [
+      { column: 'fact_legal_name', label: 'Legal name, if different', hint: 'Leave empty to use the name above.', optional: true },
+      { column: 'fact_what_we_do', label: 'What you do, in a sentence or two', lines: 3 },
+      { column: 'fact_who_we_serve', label: 'Who you serve', hint: 'Finishes the sentence "We serve ...".', lines: 2 },
+      { column: 'fact_where_we_serve', label: 'Where', hint: 'For example "anywhere in Texas".' },
+    ],
+  },
+  {
+    title: 'Stories',
+    boxes: [
+      { column: 'fact_story_1', label: 'A true story', hint: 'Two or three sentences. No name without permission.', lines: 3 },
+      { column: 'fact_story_2', label: 'A second story', lines: 3, optional: true },
+    ],
+  },
+  {
+    title: 'From the latest Form 990',
+    boxes: [
+      { column: 'fact_form_990_year', label: 'Year of the filing' },
+      { column: 'fact_revenue', label: 'Revenue that year', hint: 'As you would say it: "$412,000".' },
+      { column: 'fact_people_helped', label: 'People helped that year', hint: 'As you would say it: "about 140 people".' },
+      { column: 'fact_program_percent', label: 'Share of income that goes to the work', hint: 'For example "97%". Check it against the filing.' },
+      { column: 'fact_form_990_url', label: 'Link to the Form 990' },
+    ],
+  },
+  {
+    title: 'Who a sponsor speaks to next',
+    boxes: [
+      { column: 'fact_next_contact_name', label: 'Name' },
+      { column: 'fact_next_contact_title', label: 'Title' },
+    ],
+  },
+  {
+    title: 'Promises',
+    boxes: [
+      { column: 'fact_tax_receipt_answer', label: 'Will the donor get a tax receipt?', lines: 4 },
+      { column: 'fact_reporting_promise', label: 'What you report back on a grant', lines: 3 },
+    ],
+  },
+];
+
+// The answer most charities give about a grant from a donor-advised fund.
+// Offered in the form to start from; nothing is saved until the admin saves.
+export const STANDARD_TAX_RECEIPT_ANSWER =
+  "No, and the donor does not need one from us. A donor gets the tax deduction when they give to their donor-advised fund, and the receipt for that comes from the fund's sponsor. A grant from the fund comes to us from the sponsor, so we send the sponsor a written acknowledgment of the grant.";
+
+// The facts still empty for a charity, by label: the boxes of the form that
+// are not optional, and the three kept elsewhere that wording leans on.
+export function factsMissing(c: Partial<CharityRow> | null | undefined): string[] {
+  if (!c) return [];
+  const out: string[] = [];
+  if (!trimmed(c.ein)) out.push('EIN');
+  for (const section of FACT_SECTIONS) {
+    for (const box of section.boxes) {
+      if (!box.optional && !trimmed(c[box.column])) out.push(box.label);
+    }
+  }
+  if (!trimmed(c.check_payable_to)) out.push('Checks payable to');
+  if (!grantAddress(c)) out.push('Mailing address for grants');
+  return out;
+}
+
+export const FACTS_COUNTED =
+  3 + FACT_SECTIONS.reduce((n, s) => n + s.boxes.filter((b) => !b.optional).length, 0);
+
+// The mailing address for grants, for the form to show where it is kept.
+export function grantAddressLine(c: Partial<CharityRow>): string {
+  return grantAddress(c);
 }
 
 export function repFieldValues(profile: { full_name?: string | null } | null | undefined): FieldValues {

@@ -14,6 +14,7 @@ import {
 } from '@/state/templates';
 import { InsertFact } from '@/components/InsertFact';
 import { fillFields, listWords } from '@/lib/fields';
+import { CharityFactsCard } from './CharityFactsCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
@@ -68,6 +69,8 @@ export function CharityDetail() {
           <p className="text-ink-500 dark:text-ink-400 text-sm">View-only. Admins can edit settings, members, and templates.</p>
         </div>
       )}
+
+      <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
 
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
       {canAdmin && <OpenApproachesCard charityId={charityId} />}
