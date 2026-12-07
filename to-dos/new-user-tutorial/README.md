@@ -179,3 +179,15 @@ Good to know while doing it:
 - A screen reader has still not been tried. It does not hold the card open.
 
 If something is off, note the phone, the browser and the card number, and a screenshot if possible; that is enough for a session to fix it. If nothing is, this card is deleted.
+
+## To close this card
+
+Written on 2026-12-07, when the owner asked what is left. Three steps, in this order:
+
+1. **Part 1 of "The phone check"**, by the owner alone, any time.
+2. **Part 2, the first rep's first sign-in.** This is what holds the card open: the walk opening by itself for a person the app has just let in has never been seen. It waits on card 5, where letting her in is one of the owner's steps.
+3. **A small pull request** from any session, once the owner says both parts passed: delete `to-dos/new-user-tutorial/`, take row 1 out of the table in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15 and 26. If either part found a fault, it is fixed first, in a pull request of its own.
+
+Not needed to close it: a screen reader check.
+
+Checked again on 2026-12-07, with `main` at `184508b` (through pull request 59): nothing merged since `d96da77` touched the walk's own files (`src/components/Tutorial.tsx`, `src/state/tutorial.ts`, `src/components/BottomNav.tsx`, `src/components/TopBar.tsx`), and every label its examples draw is still on the real screens. Settings gained an Email signature card at the bottom (pull request 51), and the shell gained a bar that shows only while a call is in progress (pull request 52). Neither moves anything the walk points at, so the phone check stands as written.
