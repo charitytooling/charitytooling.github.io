@@ -2,17 +2,17 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · discussed the same day · designed with a mock-up · nothing built · waits on the owner's answers and on a phone account
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, is built and waits as pull request 34 · the phone steps are not built
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
   a teammate can read on the sponsor's page. Later: texts in the same History, marketing
   materials pulled in from Google Docs or attached to an email, and a video call link made and
-  shared from the sponsor's page. The app does none of the heavy work itself. A phone service
-  carries the calls and writes the transcripts, and the app files what it sends back.
-next: The owner answers the eight questions under "Questions for the owner". The first one, which phone service, decides the rest.
-size: L as a train of five (M · M · M · S · M)
-blocker: The owner's answers, then a phone account with a number and a plan that includes transcripts. Step 3, materials, waits on nothing.
+  shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
+  calls, records them and writes the transcripts, and the app files what it sends back.
+next: The owner looks at pull request 34 and says to switch it on. For the phone steps, the owner opens a Twilio account and answers the seven questions left under "Questions for the owner".
+size: L as a train of five (L · M · M · S · M)
+blocker: Step 3 waits on the owner's word to merge. Steps 1, 2 and 5 wait on a Twilio account, which only the owner can open, and on its key being put in the functions' secrets.
 ---
 
 # Calls, texts and meetings from the app (#7)
@@ -29,12 +29,26 @@ And, asked whether to write it up:
 
 > if I understand ClickTooling has a service that works and is already being paid for, you'll need to let me know if there is benifits of me using it since I own both apps?
 
+## Where it stands
+
+- **The phone service is Twilio.** The owner chose it on 2026-12-06, after reading the comparison with Quo below.
+- **Step 3, the materials library, is built.** It is pull request 34. It has a migration and two functions, so it is switched on in three moves, listed in that pull request. Nothing of it is live yet.
+- **Steps 1, 2, 4 and 5 are not built.** Steps 1, 2 and 5 need the Twilio account.
+
+### Decided while building step 3, and easy to change
+
+- **Admins keep the library, every member uses it.** The same split as email templates.
+- **A link must start with https.** A file is at most 10 MB, and one email carries at most 15 MB of files.
+- **Removing a material deletes it.** Emails already sent keep its title in their History note.
+- **The link check can say "not checked".** When a page neither opens nor asks for a sign-in, the app says nothing rather than guess.
+- **`send-email` now checks the lock.** A rep locked in for another charity is refused before the email goes. This closes the gap card #6 recorded.
+
 ## The short answers
 
-- **It is not expensive to compute.** The app would compute almost nothing. A phone service carries the call, records it and writes the transcript. The app receives a small message when each is ready and saves it. A thirty minute transcript is about thirty kilobytes of text.
-- **It costs money per person or per minute, not per server.** See "What it costs".
+- **It is not expensive to compute.** The app would compute almost nothing. Twilio carries the call, records it and writes the transcript. The app receives a small message when each is ready and saves it. A thirty minute transcript is about thirty kilobytes of text.
+- **It costs money per minute, not per server and not per person.** See "What it costs".
 - **The hard parts are rules, not code.** Telling the other person the call is recorded. Registering a number before it may text. Google's review before the app may read a person's Drive or calendar.
-- **The owner's other app already does the phone half** with a service called Quo. The code can be reused. The paid account mostly cannot. See "Reusing the other app's phone service".
+- **The owner's other app uses a different phone service, Quo.** Its ideas carry over. Its code and its paid account do not. See "Why Twilio, and what the other app still gives".
 
 ## Today
 
@@ -52,123 +66,120 @@ And, asked whether to write it up:
 
 Five screens, drawn in the mock-up.
 
-1. **The sponsor's page.** Call opens the phone app and dials from the charity's number. When the call ends, History gets one row by itself: who called, how long, a three line summary, and two folds, **Read the transcript** and **Play the recording**. The rep types nothing. The call note it writes is the same kind as today, so it opens the locked-in approach as today.
-2. **The transcript.** Each turn with its speaker and its time. A line at the top says the sponsor was told the call was recorded.
-3. **Calls coming in.** A sponsor calls the charity's number. The app matches the caller's number to a sponsor and files the call, the missed call or the voicemail on that page. The rep who is locked in there gets a push message. A number the app cannot match goes to a short list, **Calls to file**, where a rep picks the sponsor.
-4. **Sending materials.** The email composer gets **Add material**. It lists the charity's own library: links to Google Docs and files such as a one page PDF. A tap adds the link or attaches the file. **Add a meeting link** drops a video call link into the message.
+1. **The sponsor's page.** The rep presses Call. The rep's own phone rings. When the rep answers, the app connects the sponsor, who sees the charity's number. When the call ends, History gets one row by itself: who called, how long, a three line summary, and two folds, **Read the transcript** and **Play the recording**. The rep types nothing. The call note it writes is the same kind as today, so it opens the locked-in approach as today.
+2. **The transcript.** Each turn with its speaker and its time. A line at the top says the sponsor heard the recording notice.
+3. **Calls coming in.** A sponsor calls the charity's number. The app matches the caller's number to a sponsor, rings the rep who is locked in there, and files the call, the missed call or the voicemail on that page. A number the app cannot match goes to a short list, **Calls to file**, where a rep picks the sponsor.
+4. **Sending materials.** The email composer gets **Add material**. It lists the charity's own library: links to Google Docs and files such as a one page PDF. A tap adds the link or attaches the file. **Add a meeting link** drops a video call link into the message. The library half of this is built.
 5. **Texts.** A thread on the sponsor's page, in the same History. It comes last, because a number has to be registered before it may text.
 
 ## How it works
 
-The app stays what it is: screens, a database and a few small functions. Nothing listens to audio.
+The app stays what it is: screens, a database and a few small functions. Nothing of ours listens to audio.
 
-- **A phone line belongs to a charity.** New table `phone_lines`: the charity, the number, and the phone service's own id for it.
-- **A rep is tied to a seat at the phone service.** New table `phone_seats`: the member and the service's id for that person. This is how a finished call is put under the right rep.
-- **One function receives the service's messages.** New function `phone-webhook`. It checks the service's signature and keeps each message's id, so a repeat is ignored. A call is one row in a new table `calls`, keyed by the service's call id. The messages for one call arrive apart: the call ended, the recording is ready, the transcript is ready, the summary is ready. Each one fills in more of the same row.
+- **One Twilio account, with a sub-account for each charity.** A sub-account has its own number, its own texting registration under the charity's name, and its own usage, so each charity's cost can be read apart.
+- **A phone line belongs to a charity.** New table `phone_lines`: the charity, the number, and Twilio's ids for the sub-account and the number.
+- **A rep saves the phone they answer on.** New table `rep_phones`: the member and their own mobile number, proved once with a code sent to it. There is no seat to buy and no app to install.
+- **The app places the call.** New function `phone-call`. It checks that the caller is a member, that the sponsor has a number, and that the rep is not locked in for another charity. Then it asks Twilio to ring the rep's phone and, when the rep answers, to dial the sponsor from the charity's number.
+- **One function answers Twilio.** New function `phone-webhook`. Twilio asks it what to do with a call, and tells it when a call ends, when the recording is ready and when the transcript is ready. It checks Twilio's signature on every message and keeps each call's id, so a repeat is ignored. A call is one row in a new table `calls`, and each message fills in more of the same row.
 - **Matching.** The other party's number is compared with the phones of the charity's sponsors and their contacts, digits only. One match files the call. No match, or more than one, puts it in **Calls to file**.
 - **The note.** A filed call that was answered writes one call note for the rep, with the summary as its words. That note is what History shows and what opens the approach. The transcript and the recording link stay on the `calls` row and are read only when a fold is opened.
+- **The transcript and the summary.** Twilio can write the transcript itself. The three line summary is a second, small step: the transcript is sent to a language model and the answer is saved. Both are questions for the owner below.
 - **Who can read it.** The same people who can read the sponsor's notes: members of that charity. The window between charities from card #6 never carries a call, a transcript or a number.
 
-### The lock, and a call made outside the app
+### The lock
 
-A rep who is locked in for another charity has Call switched off on the screen. That rep can still open the phone app and dial by hand. The call has then happened, and the record of it should not be thrown away.
+With Twilio the app places the call, so the lock is checked before anything rings. A rep who is locked in for another charity is refused, with the same words the screen uses today.
 
-Recommended: the function always saves the call. If the rep is locked in elsewhere, the call note is not written, so no approach opens. The call shows on the admin's list with the words "made while locked in for another charity". The admin decides what follows.
+A rep can still dial a sponsor from their own phone, outside the app. That call is not recorded and the app never hears of it, the same as today.
 
-### Reusing the other app's phone service
+### Calls coming in
 
-The owner's other app, for a different business, already uses a phone service called **Quo**, which used to be called OpenPhone. This is what was read from that app's code and from Quo's own pages on 2026-12-06.
+Twilio asks `phone-webhook` what to do before the charity's line rings. The function plays the recording notice, finds the sponsor by the caller's number, and rings the rep who is locked in there. If nobody is locked in, or the number is unknown, it rings the charity's admins. If nobody answers, it takes a voicemail, which is recorded and transcribed like a call.
 
-**What Quo does by itself**
+### Why Twilio, and what the other app still gives
 
-- Gives each person a phone app, for a phone and for a desk, with a company number.
-- Records calls and writes a transcript and a short summary. On the Business plan and above this covers every call and the recording starts by itself. On the Starter plan recording is started by hand and transcripts are limited.
-- Sends and receives texts through its API.
-- Tells an app about every call and text as it happens.
+The owner's other app, for a different business, uses a phone service called **Quo**, which used to be called OpenPhone. Both roads were compared on 2026-12-06 and the owner chose Twilio.
 
-**What Quo does not do**
+| | Twilio | Quo |
+|---|---|---|
+| Price | By the minute. A rep who calls twice a month costs cents. | By the person, each month, whether they call or not. |
+| Placing a call | The app does it, so the lock is enforced before the call. | The app can only open Quo's phone app on the number. |
+| A call coming in | The app decides who rings. | A number rings the people who share it. |
+| Many charities | A sub-account each, with its own texting registration. | One registration for the whole account. |
+| What a rep installs | Nothing. Their own phone rings. | Quo's app. |
+| What must be built | The call flow, voicemail and the transcript step. | Little. Quo records, transcribes and summarises by itself. |
 
-- Its API cannot place a call for a person. The app can only open Quo on the number. On a phone that is one tap. On a desk the person sets Quo as the computer's calling app once.
-- Nothing in its API pages lets an app pick which rep a call rings because of who is calling. A number rings the people who share it. Ask Quo before step 2 leans on this.
-- An account can hold one texting registration. That registration names one business.
+What the other app still gives is its shape, not its files. Its receiver checks a signature and ignores repeats. Its reader folds a call's several messages into one row. Its text sender honours STOP and HELP. Steps 1, 2 and 5 follow the same shape with Twilio's messages.
 
-**What reuses cleanly**
-
-- **The code.** The other app has a receiver that checks signatures and ignores repeats, a reader that folds a call's messages into one line, a Call button that opens the phone app on the right number, a text sender with its gates, and the handling of STOP and HELP. All of it is written and has run for weeks. Step 1 of this card is mostly a copy of it with the names changed.
-- **The know-how.** How the key is kept, how the receiver is registered, what Quo refuses and why.
-
-**What does not reuse**
-
-- **The seats.** Quo charges per person per month. A seat paid for a person at the other business is that person's. Each rep here needs a seat of their own.
-- **The numbers.** A call from the other business's number shows the other business's name.
-- **The texting registration.** It names the other business. A charity's texts sent under it would be registered wrongly, and a carrier that blocks them blocks the other business's texts too.
-- **The key.** One key reads every call and text in its account. If this app held the other business's key, this app's functions could read that business's customers. This database is also shared with a third app. The reverse leak is just as real: the other app receives every event of its account, so a charity's calls would land in the other business's inbox.
-
-**So: the same service, in an account of its own.** A separate Quo account for charity work has its own numbers, its own key and its own registration. The owner already knows the service, and the code is ready. Nothing of one business can reach the other.
-
-**Where Quo stops fitting**
-
-- **Many occasional reps.** Twenty volunteers who each call twice a month still cost twenty seats.
-- **Texts for many charities, each under its own name.** One registration per account means one account per charity.
-- **Calling from a browser with nothing installed.** Quo needs its app.
-
-If any of those becomes the plan, the other road is a service priced by the minute, such as Twilio. The app would then place the call itself, ringing the rep's phone and then the sponsor's, and each charity gets its own sub-account and registration. It costs cents per call instead of dollars per seat. It is also several weeks more to build, and the transcripts, the voicemail and the phone app that Quo hands over would have to be built or bought.
-
-The tables in this card are written so the service can be changed later. Only `phone-webhook` and the Call button know which service it is.
+Its paid account is not used at all. The seats, the numbers, the texting registration and the key all belong to the other business, and nothing of one business should reach the other.
 
 ## What it costs
 
-Read on 2026-12-06. Prices change, so check each before a decision.
+Read from Twilio's US price pages on 2026-12-06. Those pages disagree with each other in places, and prices change, so check each before a decision.
 
-| Road | What is paid | About |
-|---|---|---|
-| Quo, Business plan | Per rep, per month. Calls, recording, transcripts and summaries included. | $33 a rep a month, or $23 billed yearly |
-| Quo, an extra number | Per number, per month, for a second charity's line. | A few dollars |
-| Quo, texting registration | Once, plus a small monthly fee. | Quo's pages disagree, $1.50 to $3 a month |
-| A service priced by the minute | A number, each minute of a call, each minute recorded, each minute transcribed, each text. | $1 to $2 a number a month, 1 to 2 cents a minute to talk, about 1 to 3 cents a minute to transcribe, about 1 cent a text |
-| The app's own cost | Rows in the database and, if recordings are copied, about half a megabyte a minute of storage. | Close to nothing |
+| What | About |
+|---|---|
+| A local number | $1.15 a month |
+| A call the app places | 2.8 cents a minute. It is two calls joined: one to the rep at 1.4 cents, one to the sponsor at 1.4 cents. |
+| A call coming in | About 2.3 cents a minute: 0.85 cents in, 1.4 cents out to the rep's phone. |
+| Recording | 0.25 cents a minute, and 0.05 cents a minute each month it is kept |
+| Transcript by Twilio | Up to 5 cents a minute. The newer transcript product's price was not found and must be asked. |
+| A text | About 1 cent, plus carrier fees |
+| Texting registration, per charity | About $4.50 to $46 once for the brand, $15 once for the campaign, $3 a month for a charity's campaign |
+| The app's own cost | Rows in the database. Close to nothing. |
 
-Three reps on Quo are about $70 to $100 a month. The same three reps making ten hours of calls a month on a by-the-minute service are about $20 to $30, after the extra build.
+Ten hours of calls placed from the app in a month come to about $17 to talk and record. Transcripts add up to $30 at Twilio's listed rate, and a few dollars with a cheaper transcript service. So three reps sharing those ten hours cost about $20 to $50 a month in all.
 
 ## The rules that take longer than the code
 
-- **Recording.** Some states require everyone on a call to agree to a recording. The safe rule is to tell every caller, every time. On a call coming in, the line can say so before it rings. On a call going out, the rep says it, or recording is off until the rep turns it on. The owner should ask a lawyer which the charities need. The transcript screen shows that the notice was given.
-- **Texting.** A number may not text people in the US until its business and its purpose are registered with the carriers. Approval takes days to weeks. A person must have agreed to be texted, and STOP must stop it. A charity asking for gifts is its own kind of registration.
+- **Recording.** Some states require everyone on a call to agree to a recording. The safe rule is to tell every caller, every time. With Twilio the line itself can say so, to a caller before the line rings and to a sponsor before the call connects. The owner should ask a lawyer whether that notice is enough. The transcript screen shows that the notice was played.
+- **Texting.** A number may not text people in the US until its business and its purpose are registered with the carriers. Approval takes days to weeks. A person must have agreed to be texted, and STOP must stop it. A charity is its own kind of registration, made in the charity's own name and with its tax number, so each charity registers apart.
 - **Google.** Reading a person's Drive, or making a meeting on their calendar, needs Google's review of the app. That takes weeks and a privacy page. A pasted share link needs no review at all, which is why step 3 starts there.
 - **A transcript is sensitive.** It is a record of what a named person at a sponsor said. It is read by the charity's members only, it never goes in a digest email, and the owner decides how long the audio is kept.
 - **This repo is public.** No number, key, account id or real name goes in a card, a commit or a pull request. The key lives in the function's secrets.
 
 ## Questions for the owner
 
-Each has a recommended answer. The build goes ahead on these if the owner says "the recommended ones".
+Question 1 is answered. Each of the rest has a recommended answer, and the build goes ahead on these if the owner says "the recommended ones".
 
-1. **Which phone service?** Recommended: Quo, in an account of its own, on the Business plan. Start with the reps who call most.
+1. **Which phone service?** Answered 2026-12-06: Twilio.
 2. **Whose number is it?** One number per charity, or one per rep. Recommended: one per charity. The sponsor sees the charity. The number and its whole history stay when a rep leaves, which is the same idea as Hand over in card #6.
-3. **Who pays for the seats?** The app's owner, or each charity. Recommended: the owner pays for the trial, and it is decided again at ten reps.
-4. **Is every call recorded?** Recommended: every call on the charity's number, with the notice spoken each time, after a lawyer has said the notice is enough.
+3. **Who pays?** Recommended: the owner's Twilio account pays, and each charity's sub-account shows what that charity used. Decide about passing the cost on once there is a month of real use to look at.
+4. **Is every call recorded?** Recommended: every call on the charity's number. The notice is played to the sponsor by the line itself, before the call connects, so no rep can forget it. A lawyer should hear the wording first.
 5. **Who can read a transcript?** Every member of the charity, or only the rep who is locked in and the admins. Recommended: every member, the same as notes. A teammate who takes a relationship over needs them.
 6. **How long is the audio kept?** Recommended: the transcript for good, the audio for one year.
-7. **When does texting start?** Recommended: last, after calls have run for a month, and one charity at a time.
-8. **Google: pasted links first?** Recommended: yes. The library takes a pasted share link and an uploaded file. Picking from Drive and making a meeting on the calendar come after Google's review.
+7. **Who writes the transcript and the summary?** Recommended: Twilio writes the transcript, so there is one phone vendor. The three line summary waits until transcripts have run for a month.
+8. **When does texting start?** Recommended: last, after calls have run for a month, and one charity at a time.
+
+Answered by building step 3: Google starts with pasted links. Picking from Drive and making a meeting on the calendar come after Google's review.
+
+### What only the owner can do
+
+- **Open the Twilio account**, with a card on it, and make a sub-account for the first charity.
+- **Buy one local number** in that sub-account.
+- **Put the account's id and its secret in the functions' secrets**, on the command line or in the Supabase dashboard. They never go in this repo, a card or a chat.
+- **Read the recording notice to a lawyer.**
 
 ## The plan
 
 Smallest shippable first. Each step is one pull request. A step that changes `src/` waits for the owner's word before it is merged, and each migration goes through the SQL editor with the owner's OK.
 
-1. **Calls land in History (M).** Migration: `phone_lines`, `phone_seats`, `calls`, read by members and written only by the function. Function `phone-webhook`. The Call button opens the phone app on the charity's number for a rep with a seat, and stays a plain dialer for everyone else. The History row with its summary and its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
-2. **Calls coming in (M).** Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message to the rep who is locked in. The admin's line for a call made while locked in elsewhere.
-3. **Materials (M).** Needs no phone account, so it can go first. A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` learns to attach a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
+1. **Calls from the app (L).** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
+2. **Calls coming in (M).** Ringing the rep who is locked in. Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message for a missed call.
+3. **Materials (M). Built, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
 4. **A meeting link (S).** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. A fresh link for every meeting, with a calendar invite, comes after Google's review.
-5. **Texts (M).** After the registration is approved. A new note kind, text, which counts as contact the way a call does. A thread on the sponsor's page, a send box, STOP and HELP honoured, and a contact marked as having agreed before the first text can be sent.
+5. **Texts (M).** After the charity's registration is approved. A new note kind, text, which counts as contact the way a call does. A thread on the sponsor's page, a send box, STOP and HELP honoured, and a contact marked as having agreed before the first text can be sent.
 
 ## How to verify
 
 There is no test database and no test framework. As with cards #4 and #6: `npm run build`, the migration run against a throwaway local database with made-up rows, and every screen clicked through at phone width against a stand-in with made-up records.
 
-For the phone half, the service's messages can be replayed from saved samples with the numbers changed, so the function is tried without a real call. Then, on the live site, one real call between two phones the owner holds:
+For step 3, the checks done and not done are listed in pull request 34. After it is switched on: add a real Google Doc link, shared and then unshared, and press Check again each time. Then send an email with one link and one PDF to an address the owner holds, and read its History note.
 
-- Press Call on a test sponsor whose phone is the second phone. The phone app opens and shows the charity's number.
-- Answer, say the notice, talk for a minute, hang up.
+For the phone half, Twilio's messages can be replayed from saved samples with the numbers changed, so the functions are tried without a real call. Then, on the live site, one real call between two phones the owner holds:
+
+- Press Call on a test sponsor whose phone is the second phone. The first phone rings. Answer it, and the second phone rings showing the charity's number.
+- Answer the second phone. It hears the notice. Talk for a minute, hang up.
 - Within a few minutes the sponsor's History shows the call, then its summary, then its transcript.
 - Call the charity's number from the second phone and do not answer. The missed call and the voicemail show on the same page.
 - Call from a phone no sponsor has. It shows under **Calls to file**.
@@ -178,6 +189,7 @@ Gotchas already known:
 
 - The same phone number can sit on two sponsors, or on a sponsor and one of its contacts. A call that matches more than one goes to **Calls to file** and is never guessed.
 - A sponsor's main switchboard number will match many calls to different people there. The match is to the sponsor, and the contact is left for the rep to pick.
-- A rep with a seat can belong to two charities. The number the call went out from says which charity the call was for.
-- Recording links from a phone service can stop working after a time. If the audio is to be kept for a year, copy it to storage when it arrives.
-- The functions that send an email do not check the lock (card #6, known gaps). Step 3 touches `send-email`, so that is the moment to fix it.
+- A rep can belong to two charities. The line the call went out on says which charity the call was for.
+- Twilio charges each month for a recording it keeps, and reading one needs the account's secret. Copy the audio to storage when it arrives, serve it from there, and delete Twilio's copy.
+- A call the app places is two calls joined. The recording must be taken on the joined call, with each side on its own channel, or the transcript cannot tell the speakers apart.
+- `send-email` checks the lock since step 3. The other functions that send an email, for receipts and payment instructions, still do not.
