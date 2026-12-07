@@ -101,3 +101,12 @@ verify_jwt = true
 # Same as cron-digest for the hourly cron path; the test-send path requires a
 # super-admin user JWT (checked in-function).
 verify_jwt = true
+
+[functions.phone-call]
+# Calls from the app (card #7). A signed-in member starts a call or proves their phone.
+# The yearly audio sweep comes from pg_cron with the service-role key; the function checks the role.
+verify_jwt = true
+
+[functions.phone-webhook]
+# Twilio calls this, with no sign-in. Every message is checked against Twilio's signature inside.
+verify_jwt = false

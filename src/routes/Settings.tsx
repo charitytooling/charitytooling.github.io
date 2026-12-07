@@ -19,6 +19,7 @@ import { useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
+import { PhoneSection } from './settings/PhoneSection';
 
 type Prefs = {
   followups_due: boolean;
@@ -134,6 +135,8 @@ export function SettingsPage() {
           Show the tutorial
         </button>
       </section>
+
+      <PhoneSection />
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Password</h2>
