@@ -305,13 +305,13 @@ export function LedgerPage() {
               />
             </FilterGroup>
             {hasApproaches && (
-              <FilterGroup label="Locked in">
+              <FilterGroup label="Account man">
                 <Segmented
                   options={[
                     { label: 'All', value: 'all' },
-                    { label: 'Locked in: mine', value: 'mine' },
-                    { label: "A teammate's", value: 'teammate' },
-                    { label: "Nobody's", value: 'nobody' },
+                    { label: 'Me', value: 'mine' },
+                    { label: 'A teammate', value: 'teammate' },
+                    { label: 'Nobody', value: 'nobody' },
                   ]}
                   value={filters.lock}
                   onChange={(v) => setFilters((f) => ({ ...f, lock: v as LockFilter }))}

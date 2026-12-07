@@ -1,4 +1,10 @@
-// Locked in (card #6): one rep approaching one sponsor for one charity.
+// Locked in (card #6): one rep approaching one sponsor for one charity. The
+// app calls that rep the sponsor's account man (the owner's word, 2026-12-07,
+// in answer to card #4's "should a sponsor have an owner?"). It is a name for
+// the holder of the open approach, not a field of its own: it starts with the
+// first call, email or meeting note, moves with Hand over, and ends when the
+// approach is closed. "Locked in" is kept for what a rep is told under their
+// other charities.
 // Labels and small pure helpers, free of React and Supabase, so the rules can
 // be read and checked on their own. The database holds the rules themselves;
 // this only decides what a screen says.
@@ -110,6 +116,9 @@ export function approachView(
   return { kind: 'none' };
 }
 
+// The label that goes before the rep who holds a sponsor for the charity.
+export const ACCOUNT_MAN = 'Account man';
+
 // Who holds an approach, as a name. A rep who has left the charity's list is
 // "a former teammate": the approach is still theirs until an admin hands it on.
 export function holderLabel(repId: string | null, myId: string | null, teammates: Teammate[]): string {
@@ -153,7 +162,7 @@ export function ledgerLockLine(
   teammates: Teammate[],
   todayYmd: string,
 ): { chip: string; tone: 'mine' | 'held' | 'open' | 'blocked' | 'quiet'; text: string } | null {
-  const since = (a: Approach) => `Since ${shortDate(toYmd(new Date(a.opened_at)), todayYmd)}`;
+  const since = (a: Approach) => `${ACCOUNT_MAN} since ${shortDate(toYmd(new Date(a.opened_at)), todayYmd)}`;
   if (view.kind === 'lockedElsewhere') {
     return { chip: 'Locked', tone: 'blocked', text: `You are locked in here for ${view.charityName}` };
   }
@@ -184,9 +193,9 @@ export function searchLockLine(
   if (view.kind === 'lockedElsewhere') {
     return { text: `You are locked in here for ${view.charityName}`, tone: 'blocked' };
   }
-  if (view.kind === 'mine') return { text: 'Locked in: you', tone: 'mine' };
+  if (view.kind === 'mine') return { text: `${ACCOUNT_MAN}: you`, tone: 'mine' };
   if (view.kind === 'teammate') {
-    return { text: `Locked in: ${holderLabel(view.approach.rep_id, myId, teammates)}`, tone: 'held' };
+    return { text: `${ACCOUNT_MAN}: ${holderLabel(view.approach.rep_id, myId, teammates)}`, tone: 'held' };
   }
   if (view.kind === 'otherCharity') {
     return { text: othersLine(view.others), tone: 'open' };

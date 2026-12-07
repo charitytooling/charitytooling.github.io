@@ -33,8 +33,8 @@ export function OpenApproachesCard({ charityId }: { charityId: string }) {
       <div>
         <h2 className="font-semibold">Open approaches ({rows.length})</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          Who is locked in with which sponsor, the longest-quiet first. A lock never ends by itself. Hand one over
-          here when its rep has left.
+          Each sponsor's account man, the longest-quiet first. An account man stays until the approach is closed or
+          handed over. Hand one over here when its rep has left.
         </p>
       </div>
       {open.isLoading ? (
@@ -43,7 +43,7 @@ export function OpenApproachesCard({ charityId }: { charityId: string }) {
         <p className="text-sm text-red-600">{(open.error as Error).message}</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-ink-500 dark:text-ink-400">
-          Nobody is locked in with a sponsor yet. An approach starts with a rep's first call, email or meeting note.
+          No sponsor has an account man yet. A rep becomes one with their first call, email or meeting note.
         </p>
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800">
@@ -94,7 +94,7 @@ function OpenApproachItem({
             {a.customer?.display_name?.trim() || '(no name)'}
           </Link>
           <div className="text-xs text-ink-500 dark:text-ink-400">
-            {who.charAt(0).toUpperCase() + who.slice(1)} · since {shortDate(toYmd(new Date(a.opened_at)), todayYmd)} ·{' '}
+            Account man: {who} · since {shortDate(toYmd(new Date(a.opened_at)), todayYmd)} ·{' '}
             {ago ? `last contact ${ago}` : 'no contact on record'}
           </div>
           {gone && (
