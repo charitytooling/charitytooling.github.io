@@ -2,14 +2,14 @@
 name: "Onboard the first rep: finish the FAQ and the email, let her in, and where the 2026-12-06 session stopped"
 number: 5
 group: gated
-status: asked 2026-12-06 by the owner · six FAQ entries and a nine-step call script are live · eight FAQ entries and one email template are held for facts only the owner has · the rep is not invited yet · three test entries are still on the live site
+status: asked 2026-12-06 by the owner · six FAQ entries and a nine-step call script are live · eight FAQ entries and one email template are held for facts only the owner has · the rep is not invited yet · three test entries are still on the live site · checked against the repo on 2026-12-07, and nothing in it has moved this card · the live site was not looked at that day · the held entries were written out again with blanks, because the first draft is on another Mac
 summary: >
   The charity has hired its first rep, who will work through the sponsor list. On 2026-12-06 the
   FAQ, the call script and the email templates on the live site were close to empty. A starter set
   was drafted and the part with no blanks was added. This card holds what is left before she
   starts, and it is the pick-up point for the next session: it lists every open card in the order
   to take them.
-next: The owner supplies the facts listed under "Held for the owner's facts" and deletes the three test entries. A session then adds the held FAQ entries and the email template, with the owner signed in.
+next: The owner supplies the ten facts listed under "What the owner is asked for" and deletes the three test entries. A session then adds the held FAQ entries and the email template, with the owner signed in.
 size: M
 blocker: Facts about the charity that only the owner has, and the owner's own sign-in.
 ---
@@ -20,7 +20,7 @@ blocker: Facts about the charity that only the owner has, and the owner's own si
 
 This is where the sessions of 2026-12-06 stopped. Everything both sessions built is on `main`: the second session's work is pull requests 19, 20 and 21, merged on the owner's word. Take the work in this order.
 
-A session on 2026-12-07 worked on card #2 only, and changed nothing on the live site or in the database. The cards below were not touched that night, so each one's "next" line still holds. The owner's moves, shortest first: delete the three test entries and supply the facts on this card; say whether to load card #2's suggestions, a small batch first; finish Twilio's compliance profile for card #7.
+A session early on 2026-12-07 worked on card #2 only, and changed nothing on the live site or in the database. Later that day the repo was cloned fresh onto another Mac and each open card was given a session of its own. This card's session checked the list below against `main` as of pull request 38, the merged pull requests and the code: each line matched its card's own front matter, and no pull request was open. If a card has moved since, its own front matter is the one to believe. The owner's moves, shortest first: delete the three test entries and supply the facts on this card; say whether to load card #2's suggestions, a small batch first; finish Twilio's compliance profile for card #7.
 
 1. **This card.** Get the owner's facts, add the held FAQ entries and the email template, and have the owner delete the test entries. Then the owner lets the rep in.
 2. **Card #1, the tutorial.** The new rep is the "person the app has never let in" that card is waiting for. Her first sign-in, on her phone, is its last check. After it, delete card #1.
@@ -77,7 +77,7 @@ FAQ entries:
 | Will you send the donor a tax receipt? | The owner's confirmation. Drafted answer: no, a donor gets the deduction when they give to the fund, so a grant from a donor-advised fund gets an acknowledgment to the sponsor and a thank-you, not a tax receipt. |
 | Do you report back on how a grant was used? | What the charity can promise. |
 
-One email template, kind Follow-up, name "After a call". It needs the legal name, the EIN, the mailing address for grants, a link to the latest Form 990, and how a rep signs (the app adds no signature). The body, with the app's own fill-in field for the contact's first name:
+One email template, kind "Follow up" as the app spells it, name "After a call", subject "Our details for your files" (the form will not save without a subject). It needs the legal name, the EIN, the mailing address for grants, a link to the latest Form 990, and how a rep signs (the app adds no signature). The body, with the app's own fill-in field for the contact's first name:
 
 ```
 Hi {{contact.first_name}},
@@ -101,7 +101,29 @@ Thank you,
 ...
 ```
 
-The full draft, with the answers worded, is in a file on the owner's Mac that is not in the repo (`drafts/first-rep-faq-and-call-script.md` in the clone). If it is gone, the table above is enough to write the answers again.
+Two things about that email, read in the code on 2026-12-07:
+
+- **The app adds its own footer under every email a rep sends**: "Sent via CharityTooling - we only work with charities that spend 95%+ of revenue on charitable programs, verified against their IRS Form 990." The body above says 99%, so the sponsor reads both.
+- **The Form 990 link can also be a material.** Since pull request 34 an admin can keep links under Admin, the charity, Materials. If the address in the template is also in that library, the History note for each sent email names it as a material sent. It would be the library's first real link, which card #7's step 3 is waiting for.
+
+The full draft, with the answers worded, was first written to a file that is not in the repo (`drafts/first-rep-faq-and-call-script.md` in the clone on the Mac the 2026-12-06 sessions ran on). It is not on the Mac the repo was cloned onto on 2026-12-07: `~/Documents` and `~/Downloads` were searched. So the eight answers and the email were written out again that day from the table above, each fact left as a blank marked `[[OWNER: ...]]`, in `card-5-first-rep-faq-and-email-draft.md` in that day's shared notes folder for the sessions, outside the repo. If that is gone too, the table above is still enough to write them again.
+
+### What the owner is asked for
+
+Asked in the session on 2026-12-07. No answer goes in this card: the repo is public.
+
+1. Who the charity serves and where: who qualifies, and the area.
+2. One or two short true stories, with no names unless the person agreed.
+3. The legal name and the EIN.
+4. From the latest Form 990: the year, the revenue, and roughly how many people were helped.
+5. The name and title of the person a sponsor should speak to next.
+6. For grants: the exact name checks are payable to, the mailing address, and whether ACH is taken. It must match Admin, the charity, Donation instructions.
+7. Yes or no: is the drafted tax-receipt answer right?
+8. What the charity can promise about reporting back on a grant.
+9. A link to the latest Form 990.
+10. How the rep signs an email: name, title, phone.
+
+Not a held entry, but the same kind of fact: whether "99%" matches the filing. It is live in two FAQ entries and it is in the email above.
 
 ## Still to do before she starts
 
@@ -115,7 +137,7 @@ For the owner:
 - **Check Donation instructions** are filled in, and pick her queue order in Settings.
 - **Turn on an activity digest** under Admin, Activity digests, to see her calls and notes.
 
-For a session, once the facts are in: add the eight FAQ entries (newest shows first, so add them in reverse of the order wanted) and the email template, then read them back after a reload.
+For a session, once the facts are in and the owner is signed in: add the eight FAQ entries and the email template, then read them back after a reload. The FAQ shows the newest entry first, and the order wanted from the top is the order of the table above. So add them from the table's last row up: reporting back, tax receipt, what we need for a grant, who runs it, how big, 501(c)(3) and EIN, who we serve, and the example last. The six entries already live stay underneath.
 
 ## Not cards yet
 
@@ -124,7 +146,6 @@ Seen along the way and not built. Each is small; make a card if the owner wants 
 - The FAQ and the call script open only from a sponsor's Contact page, and the tutorial never mentions them.
 - The FAQ is one flat list, newest first, with no order or pinning.
 - Any rep can edit or delete any FAQ entry or script step.
-- On a sponsor's Contact page, +7d on a follow-up still counts from the old date. Fixed by pull request 19: the button is now Later, and it counts from today.
 
 ## Notes for the next session
 
