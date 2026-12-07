@@ -19,6 +19,7 @@ import { useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
+import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
 
 type Prefs = {
@@ -148,6 +149,8 @@ export function SettingsPage() {
       </section>
 
       <EmailSignatureCard />
+
+      <MeetingLinkSection />
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Contact queue order</h2>

@@ -439,6 +439,19 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      // A rep's own video call link (card #7, step 4). Added by
+      // 20261207180000_meeting_links.sql; until that migration is applied the
+      // table does not exist. A person reads and writes their own row only.
+      meeting_links: {
+        Row: {
+          user_id: string;
+          url: string;
+          updated_at: string;
+        };
+        Insert: { user_id: string; url: string };
+        Update: { url?: string };
+        Relationships: [];
+      };
       email_templates: {
         Row: {
           id: string;

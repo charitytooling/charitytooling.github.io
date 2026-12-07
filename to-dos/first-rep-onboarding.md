@@ -29,7 +29,7 @@ The sessions of 2026-12-07 were wound down that evening and archived. Nothing is
 | #1 tutorial | Part 1 of its phone check, in the iPhone simulator against the live site, signed in as the owner. Part 2 is the rep's first sign-in. Then delete the card. | Session with the owner's sign-in; then the rep |
 | #4 relationships | Eight of ten steps passed in the simulator, as an account that is not a member. Left: Mine and "Me" as a member, the hand-over to a teammate, one email sent, the 8am push, and the owner's word on seven answers. The made-up sponsors from that run are deleted. | Owner signs in as a member; a session walks it |
 | #6 locked in | The owner's word on five answers, then the live check by two people who are each a member of the same two charities. | Owner and one other person |
-| #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Steps 2, 4 and 5 are not built; step 4 has a brief on the card. | Owner at Twilio; then a session |
+| #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Step 4, the meeting link, is built on the branch `claude/card-7-step-4-meeting-link` and not merged: it waits on the owner's word, then one migration. Steps 2 and 5 are not built. | Owner at Twilio; then a session |
 | #2 research backfill | Find the answered website pass or answer it again; see that card's "Where this stopped". Nothing is loaded. | Owner's choice first |
 
 Three things that are easy to lose:
