@@ -9,11 +9,11 @@ summary: >
   own calendar. Before this card a follow-up named a sponsor and not a person, belonged to nobody,
   and the Calendar showed the whole charity's list and hid anything more than 30 days overdue.
   Built and live since 2026-12-06: a follow-up is tied to a person and to a rep, the Calendar opens
-  on the rep's own, and the app asks "when next?" after a note. What is left is a member's check on
-  a real phone and the owner's word on seven answers.
-next: A member runs the steps under "How to verify" that change a record, on a real phone, and looks for the 8am push. Then this card is retired.
+  on the rep's own, and the app asks "when next?" after a note. What is left is a member's check in
+  the iPhone simulator and the owner's word on seven answers.
+next: The owner signs in to the live site inside the iPhone simulator, and the steps under "How to verify" that change a record are run there, with made-up people and notes that are tidied away after. Then the 8am push is looked for in the installed app. Then this card is retired.
 size: L as a train of five (S · M · M · M · S)
-blocker: A member willing to make and move a real follow-up.
+blocker: The owner's sign-in inside the simulator, as a member of the charity, and a teammate in that charity for the hand-over. Whether the simulator's installed app can be given a push is not known until Enable is pressed there.
 ---
 
 # Relationships and my calendar (#4)
@@ -198,7 +198,7 @@ Looked at on the live site on 2026-12-06, signed in, pressing nothing that chang
 
 **Found by that look.** The account signed in could open the charity without being a member of it. For that account Mine was empty, and Whose offered "Me", which the database refuses because an owner must be a member. The fix is on branch `claude/not-a-member-follow-ups`: such a person sees everyone's with no Mine to choose, the badge counts the charity's, Whose offers members only, and the forms say the follow-up belongs to nobody unless a member is picked. Checked against the stand-in as a member and as a non-member. Merged as pull request 27 on the owner's word, and seen on the live site the same day with that account: no Mine, the follow-up listed, the badge counting the charity's, and no "Me" under Whose.
 
-Not checked: the light theme, a real phone, anything on the live site that changes a record (making, moving, handing over and finishing a follow-up, a note with a person, the question after it, a person's title), and a push arriving at 8am.
+Not checked: the light theme, the simulator against the live site, anything on the live site that changes a record (making, moving, handing over and finishing a follow-up, a note with a person, the question after it, a person's title), and a push arriving at 8am.
 
 ## Read again on 2026-12-07
 
@@ -220,7 +220,7 @@ There is no test database and no test framework; everything is production. Use t
 
 Step 1 was checked on the live site on 2026-12-06, signed in as a charity admin, after reloading twice to get the new build: the Calendar lists the follow-up the top bar's badge is counting, under Overdue, with its due date and "174 days late". All shows the same row with no error, Done shows the empty message, and unticking "Show overdue" hides it. Not pressed, because the follow-up is real: +7d and Done on that row. The follow-up list on a sponsor's Contact page still counts +7d from the old date; step 2 replaces that button.
 
-For steps 2 to 4: the live check a member runs. Not run yet. It changes records, so it is done by a member of the charity, on a real phone. It needs:
+For steps 2 to 4: the live check a member runs. Not run yet. It changes records, so it is done signed in as a member of the charity. By the owner's word on 2026-12-07 it is run in the iPhone simulator, not on a real phone. Use a made-up person and made-up notes on a real sponsor, never a real person's row, and send no email to a real address. It needs:
 
 - a teammate in the charity, because Whose and the hand-over only show when there is one;
 - a first sponsor with two named people, the second with a title;
@@ -233,12 +233,12 @@ For steps 2 to 4: the live check a member runs. Not run yet. It changes records,
 4. On the first sponsor's page, under Log a note: Call, With the first person, a line of text, Save. It asks "When do you speak to" that person "next?". Choose 3 months and set it. Their row reads "Last spoke" with today's date, call, you, and "Next" in three months.
 5. Log a second call with the same person. The question offers, already ticked, to mark the three-month follow-up done. Set a new date. The person has one "Next", not two.
 6. On the second sponsor's page, log a call and answer "No follow-up needed". In the Ledger, under Filters, Contact, choose "Contacted, no next date". The second sponsor is listed. The first is not: it still has open follow-ups.
-7. On a Calendar row that has a person, press Call. The phone's dialer opens on that person's number, and the sponsor's History gains "Initiated call" with them. Press Email on a row: the composer opens addressed to that person. Once pull request 43 is merged and its functions deployed, sending it gives the person "Last spoke" today, email.
+7. On a Calendar row that has a person, press Call. The phone's dialer opens on that person's number (the simulator has no dialer: there the check is the note, and that Safari is handed a `tel:` link), and the sponsor's History gains "Initiated call" with them. Press Email on a row: the composer opens addressed to that person. Once pull request 43 is merged and its functions deployed, sending it gives the person "Last spoke" today, email.
 8. On the Update page, give a person a Title. It shows on their row and on their Calendar rows. The completeness percentage does not move, here or in any step above.
 9. Delete the second person, who still has the follow-up from step 1. The follow-up stays under Everyone and reads "no person yet".
 10. Tidy up: mark the test follow-ups Done. The test notes can be deleted from History by their author for a day, and by an admin after that.
 
-For step 5, the 8am push, also not seen yet. On the phone, under Settings, Notifications, the status must read Enabled and "Daily follow-ups due" must be on. On an iPhone the app has to be added to the Home Screen first, and Enable pressed in the installed app. Then: a rep with two follow-ups due today and a teammate with none. At 8am in the charity's time zone the rep gets one push with their count, and "First:" a person at a sponsor, and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Deployed on 2026-12-06. Not checked: the 8am run itself, and a push arriving on a phone. If a rep still gets the old charity-wide count, the function's log says why.
+For step 5, the 8am push, also not seen yet. In the simulator, in the app added to the Home Screen, under Settings, Notifications, the status must read Enabled and "Daily follow-ups due" must be on. On an iPhone the app has to be added to the Home Screen first, and Enable pressed in the installed app. Then: a rep with two follow-ups due today and a teammate with none. At 8am in the charity's time zone the rep gets one push with their count, and "First:" a person at a sponsor, and the teammate gets none. While any follow-up belongs to nobody, the teammate gets a push about those instead. Checked on 2026-12-06 by running the function's own code against a made-up database, with and without the new columns. Deployed on 2026-12-06. Not checked: the 8am run itself, and a push arriving on a phone. If a rep still gets the old charity-wide count, the function's log says why.
 
 Gotchas already known:
 

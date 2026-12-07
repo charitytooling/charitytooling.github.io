@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: gated
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day and not yet seen on screen · card, mock-up and code checked against `main` on 2026-12-07 · not yet seen on a real phone or by a person the app has never let in
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day and not yet seen on screen · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it not yet run there against the live site · not yet seen by a person the app has never let in
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner runs "The phone check" at the end of this card when the charity's first rep makes her first sign-in on her phone, which is a step of card 5. The owner can do its first part, Settings → Show the tutorial on a real phone, any time before. After that this card is deleted.
+next: The owner signs in to the live site inside the iPhone simulator, and a session runs part 1 of "The phone check" there, in Safari and in the installed app. Part 2 is the charity's first rep making her first sign-in, which is a step of card 5. After that this card is deleted.
 size: M
-blocker: A look on a real phone, and a person who has never been let in for the live check, who is to be the first rep of card 5. Nothing is left to build.
+blocker: The owner's sign-in inside the simulator for part 1, and a person who has never been let in for part 2, who is to be the first rep of card 5. Nothing is left to build.
 ---
 
 # A tutorial for new users (#1)
@@ -138,7 +138,7 @@ A true first run on the live site, on 2026-12-06. A charity admin signed in, in 
 
 This is the "second device" case from the decision: an existing member on a device that has not seen them gets the walk once. It is not a person the app has just let in, who comes through the waiting screen first.
 
-Still not checked: a real phone (a real finger, a real installed app), a screen reader, and a person the app has never let in.
+Still not checked: the live site in the simulator (the simulator checks above were of a build pointed at the stand-in), a screen reader, and a person the app has never let in. A real phone is not waited on: see "Phone checks" in the to-dos README.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.
 
@@ -151,18 +151,18 @@ Checked on 2026-12-07 against `main` at `d96da77`, by reading the code and build
 
 ## The phone check
 
-What is left, written as a list to follow with the phone in hand. Part 1 needs only the owner. Part 2 needs the first rep and is the same moment as card #5's "Have her make that first sign-in on her phone".
+What is left, written as a list to follow. By the owner's word on 2026-12-07 the phone is the iPhone simulator, against the live site. Part 1 needs only the owner's sign-in inside the simulator; a session does the rest. Part 2 needs the first rep and is the same moment as card #5's "Have her make that first sign-in". Her own phone is fine for it and is not required: what part 2 checks is the new person, not the device.
 
-**Part 1. The owner's own phone, any time.**
+**Part 1. The simulator, signed in as the owner, any time.**
 
-1. Open charitytooling.com on the phone and sign in. Reload once, so the phone is not showing an old build.
+1. Open charitytooling.com in the simulator's Safari and sign in (the owner types this). Reload once, so it is not showing an old build.
 2. Settings (the gear at the top right) → Tutorial → Show the tutorial.
 3. Step through with Next. A charity admin gets seven cards, and the counter at the top says "1 of 7". On each card look for: the example whole, with nothing cut off at the bottom; the card's tab lit in the bar with the marker pointing at it and the other tabs faded; nothing hidden under the camera cut-out or the bar at the bottom of the screen.
 4. Try a finger on things: Back and Next answer on the first tap, a swipe on the walk does not move the page behind it, and the tabs do nothing while the walk is up.
 5. On the last card, "You're set": the Calendar line reads "Your follow-ups that are due", and the Calendar and Settings icons at the top are lit. Done closes the walk.
 6. If the app is on the Home Screen, do steps 2 to 5 there too. The tab bar should stay at the bottom of the screen the whole time.
 
-**Part 2. The first rep's first sign-in, on her phone.**
+**Part 2. The first rep's first sign-in.**
 
 1. Let her in as a Rep by either door: Admin, the charity, Invite a new member; or she presses Continue with Google and the owner approves her under Admin → Sign-in requests. If she is on the waiting screen when she is approved, it moves on by itself within a minute.
 2. She lands on the Ledger with the walk already up, without touching anything. This is the one thing never yet seen: the walk opening for a person the app has just let in.

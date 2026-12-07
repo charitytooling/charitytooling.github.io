@@ -147,7 +147,7 @@ To switch it on, in this order. Each is the owner's, or a session's on the owner
 3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
 4. Deploy `phone-call` and `phone-webhook`.
 5. Once a number is bought, add one row to `phone_lines` in the SQL editor: the charity, the number, and the id of the Twilio account that holds it. The pull request shows the statement with placeholders. The real values never go in this repo.
-6. Prove a phone in Settings, then place one real call: see "How to verify".
+6. Prove a phone in Settings, then place one real call: see "How to verify". This needs real phones: the iPhone simulator has no number, so it cannot take the code call or the call itself. How the screens look at phone size can be checked there.
 
 How it was checked:
 
