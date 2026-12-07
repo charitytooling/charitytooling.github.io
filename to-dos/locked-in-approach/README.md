@@ -2,19 +2,44 @@
 name: "Locked in: a rep approaching a sponsor for one charity is tied to that charity there, and other reps are told the sponsor is still open to them"
 number: 6
 group: gated
-status: asked 2026-12-06 by the owner · the reading and the "never releases by itself" rule confirmed by the owner the same day · designed with a mock-up · five questions wait on the owner · nothing built
+status: asked 2026-12-06 by the owner · the reading and the "never releases by itself" rule confirmed by the owner the same day · designed with a mock-up · the owner looked at it and said to build it all · all three steps built the same day on the five recommended answers and merged as pull request 31 · the migration was applied through the SQL editor on 2026-12-06 with the owner signed in, and checked · the live site was looked at the same day, signed in, without changing a record · the five answers were not confirmed one by one
 summary: >
   A rep can work for more than one charity, and the same donor-advised fund sponsor sits in each
   charity's own list. When a rep starts approaching a sponsor for one charity, that rep is locked in
   for that charity at that sponsor until the sponsor declines. Other reps can still approach the
   sponsor for other charities, and are told an approach is open. The lock never ends by itself: a
   relationship can be a campaign that runs for years.
-next: The owner looks at the mock-up and answers the five questions under "Questions for the owner". Step 1 starts after that.
+next: A rep who belongs to two charities runs the steps under "How to verify" on the live site, with a sponsor both charities keep. Then this card is retired.
 size: L as a train of three (M · M · S)
-blocker: The owner's answers.
+blocker: A rep in two charities willing to log a real call. Nobody has an approach yet: each relationship gets one with its next call, email or meeting note.
 ---
 
 # Locked in (#6)
+
+## Where it stands
+
+Built, merged and live on 2026-12-06.
+
+- **Pull request 31** carries all three steps: the sponsor page, the blocks, the Ledger chip and filter, the line on Search results, and the admin's list.
+- **The migration** `supabase/migrations/20261206180000_approaches.sql` is applied. It was read back afterwards: the table, its two rules, the three triggers and the three functions are there, and signed-out visitors can reach none of it.
+- **Checked before it shipped.** The migration ran against a throwaway local database with made-up rows, as each kind of person, twice over. Every screen was clicked through at phone width against a stand-in with made-up records, including with the table missing.
+- **Checked after.** A self-test on the real database saved a research note, a call note and a follow-up, saw the call open one approach for the right rep, and rolled all of it back. The live site shows the new filter and an empty admin list, and nothing else changed.
+- **Not checked.** Nobody has logged a real call since. The first one is the first real approach.
+
+### Decided while building, and easy to change
+
+- **Nothing was made for relationships that already exist.** A sponsor already being worked gets its approach with the next call, email or meeting note, for whoever writes it. If the wrong rep gets there first, Hand over fixes it.
+- **A note by someone who is not a member opens no approach.** The account that can open a charity without belonging to it logs notes as before.
+- **The Ledger shows a chip only where there is something to say.** A sponsor nobody has ever approached shows no "Nobody" chip, so the list does not fill with them. The "Nobody's" filter still finds them.
+- **The Calendar blocks too.** Call and Email on a Calendar row are off for a rep locked in elsewhere.
+- **An approach follows its sponsor's EIN.** If a sponsor added by hand gets its EIN later, the open approach takes it and the lock starts to reach across charities.
+- **If the lock check itself fails, the note saves.** Only a lock that was found refuses a note. People use the site while it changes, so the check fails open.
+
+### Known gaps
+
+- **The functions that send an email do not check the lock.** The screens hide those sends for a locked-in rep. A send that got through anyway would go out and leave no note.
+- **A rep can hold the same real sponsor for two charities in one narrow case:** both sponsor rows had no EIN when the approaches opened. When the EINs arrive, the second approach keeps no EIN rather than break the rule. The admin's list shows both.
+- **The top bar does not follow a switch of charity until a screen is reopened.** "Open it in the other charity" reloads the page for that reason. It was like this before this card.
 
 ## The ask
 
@@ -100,7 +125,7 @@ A list of the charity's open approaches with the rep and the last contact, oldes
 
 ## Questions for the owner
 
-Each has a recommendation. The design above assumes the recommendation.
+Each has a recommendation. The design above assumes the recommendation, and so does what was built. The owner said to build it all after looking at the mock-up, and did not answer these one by one. Each can still be changed.
 
 1. **Block the locked rep, or only warn?** Recommended: block. Under their other charity the rep cannot save a call, email or meeting note or make a follow-up on that sponsor. A warning would be ignored on a busy day, and the point is that the sponsor hears one ask from one person.
 2. **Can a teammate in the same charity still log a call?** Recommended: yes, with a notice that it is someone else's. Reps cover for each other, and a block would stop a returned phone call being written down.
@@ -126,7 +151,7 @@ As with card #4, each screen hides its new parts until the table exists, so a pu
 
 ## The plan
 
-Smallest shippable first.
+All three steps shipped together in pull request 31.
 
 1. **The lock inside one charity (M).** The table. An approach opens on the first spoken note. The strip on the Contact page with They declined, Withdraw and Hand over. The chip and filter on the Ledger. The history on the sponsor. Useful by itself: it is the sponsor owner card #4 parked.
 2. **Across charities (M).** The window function. The block for the same rep under another charity. The "being approached for another charity" notice. Search rows.
