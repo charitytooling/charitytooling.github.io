@@ -3,6 +3,7 @@ import { BottomNav } from './BottomNav';
 import { TopBar } from './TopBar';
 import { InstallPrompt } from './InstallPrompt';
 import { Tutorial } from './Tutorial';
+import { ActiveCallBar } from './ActiveCallBar';
 import { VisitTimerProvider } from '@/state/visitTimerProvider';
 import { SessionTracker } from '@/state/sessionTracker';
 import { useTutorialStep } from '@/state/tutorial';
@@ -21,6 +22,7 @@ export function Layout() {
         </main>
         {!touring && <InstallPrompt />}
         <Tutorial />
+        <ActiveCallBar />
         <BottomNav />
       </div>
     </VisitTimerProvider>

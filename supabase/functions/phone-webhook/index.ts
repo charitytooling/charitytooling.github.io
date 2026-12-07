@@ -1,0 +1,641 @@
+// phone-webhook (to-do card #7, step 1)
+//
+// The one address Twilio talks to. Nobody signs in here: every message is
+// checked against Twilio's signature instead, and one that fails is refused.
+//
+// A call the app places is two calls joined. phone-call rings the rep. Then,
+// as Twilio asks or tells, `?call=<id>&step=`:
+//
+//   answer     the rep picked up. Ask them to press 1.
+//   go         the rep pressed 1. Dial the sponsor from the charity's number,
+//              recording the joined call with each side on its own channel.
+//   whisper    the sponsor's side picked up. Say the recording notice to
+//              them, before the two are connected.
+//   after      the sponsor's side of the call is over. Write the History note.
+//   status     the rep's side of the call is over, however it ended.
+//   recording  the recording is ready. Copy the audio to storage and ask
+//              Twilio for the transcript.
+//
+// and, with no call id, because Twilio keeps one address for all of them:
+//
+//   transcript the transcript is ready. Save it and delete Twilio's copy of
+//              the audio.
+//
+// The rep presses 1 so that a voicemail greeting on the rep's own phone is
+// never connected to a sponsor.
+//
+// Every step can arrive twice, or out of order. Each one only ever moves a
+// call forward, and the note is written once.
+
+import { serviceClient } from '../_shared/supabase.ts';
+import {
+  TWILIO_API,
+  accountToken,
+  mainAccount,
+  sha256Hex,
+  signedByTwilio,
+  twilioDelete,
+  twilioFetch,
+  twiml,
+  webhookBase,
+  webhookUrl,
+  xml,
+  type TwilioAccount,
+} from '../_shared/twilio.ts';
+
+type Service = ReturnType<typeof serviceClient>;
+
+const BUCKET = 'call-recordings';
+// How long the sponsor's phone rings.
+const DIAL_SECONDS = 25;
+// No call runs longer than this.
+const CALL_LIMIT_SECONDS = 2 * 60 * 60;
+const VOICE_API = 'https://voice.twilio.com';
+
+const CALL_FIELDS =
+  'id, charity_id, line_id, customer_id, contact_id, rep_id, status, other_number, started_at, ' +
+  'answered_at, ended_at, duration_seconds, recording_status, transcript_status, note_id, noted_at, ' +
+  'twilio_account_sid, twilio_call_sid, twilio_recording_sid';
+
+interface CallRow {
+  id: string;
+  charity_id: string;
+  line_id: string | null;
+  customer_id: string | null;
+  contact_id: string | null;
+  rep_id: string | null;
+  status: string;
+  other_number: string | null;
+  started_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  recording_status: string | null;
+  transcript_status: string | null;
+  note_id: string | null;
+  noted_at: string | null;
+  twilio_account_sid: string | null;
+  twilio_call_sid: string | null;
+  twilio_recording_sid: string | null;
+}
+
+const ok = () => new Response(null, { status: 204 });
+const refuse = (status: number, word: string) => new Response(word, { status });
+const hangUp = (say?: string) => twiml(`${say ? `<Say>${xml(say)}</Say>` : ''}<Hangup/>`);
+
+// Lets the answer go back to Twilio while slow work carries on.
+function inBackground(work: Promise<unknown>) {
+  const guarded = work.catch((err) => console.error('phone-webhook background', err));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(guarded);
+}
+
+async function loadCall(svc: Service, id: string): Promise<CallRow | null> {
+  const { data } = await svc.from('calls').select(CALL_FIELDS).eq('id', id).maybeSingle();
+  return (data as unknown as CallRow | null) ?? null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return refuse(405, 'method-not-allowed');
+  const main = mainAccount();
+  if (!main) return refuse(503, 'phone-not-configured');
+
+  const here = new URL(req.url);
+  const step = here.searchParams.get('step') ?? '';
+  const callId = here.searchParams.get('call');
+  // The address as Twilio was given it. Twilio signs that, not whatever
+  // address this function happens to be reached at inside the platform.
+  const signedUrl = webhookBase() + here.search;
+  const signature = req.headers.get('x-twilio-signature');
+  const raw = await req.text();
+
+  try {
+    const svc = serviceClient();
+
+    if (step === 'transcript') {
+      return await onTranscript(svc, main, raw, signedUrl, here.searchParams.get('bodySHA256'), signature);
+    }
+
+    const fields = [...new URLSearchParams(raw).entries()];
+    const f = (name: string) => fields.find(([k]) => k === name)?.[1] ?? '';
+
+    if (!callId || !/^[0-9a-f-]{36}$/i.test(callId)) return refuse(400, 'no-call');
+    const call = await loadCall(svc, callId);
+    if (!call) return refuse(404, 'no-call');
+    const accountSid = f('AccountSid');
+    if (!accountSid || accountSid !== call.twilio_account_sid) return refuse(403, 'forbidden');
+    if (!(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields }))) {
+      return refuse(403, 'forbidden');
+    }
+
+    switch (step) {
+      case 'answer':
+        return await onAnswer(svc, call, f('CallSid'));
+      case 'go':
+        return await onGo(svc, call, f('Digits'));
+      case 'whisper':
+        return await onWhisper(svc, call, f('CallSid'));
+      case 'after':
+        return await onAfter(svc, call, f('DialCallStatus'), f('DialCallDuration'), f('DialCallSid'));
+      case 'status':
+        return await onStatus(svc, call, f('CallStatus'));
+      case 'recording':
+        return await onRecording(svc, main, call, {
+          status: f('RecordingStatus'),
+          sid: f('RecordingSid'),
+          seconds: f('RecordingDuration'),
+        });
+      default:
+        return refuse(400, 'unknown-step');
+    }
+  } catch (err) {
+    console.error('phone-webhook', step, err);
+    // For a step that speaks, say something and hang up rather than leave
+    // the caller with Twilio's own error message.
+    if (step === 'answer' || step === 'go' || step === 'after') {
+      return hangUp('Sorry, the call could not be connected.');
+    }
+    // The sponsor is told the call is recorded even when the charity's own
+    // wording could not be read.
+    if (step === 'whisper') return twiml('<Say>This call is recorded.</Say>');
+    return refuse(500, 'error');
+  }
+});
+
+// --- The rep's side -----------------------------------------------------------
+
+async function onAnswer(svc: Service, call: CallRow, callSid: string): Promise<Response> {
+  if (call.ended_at) return hangUp();
+  await svc
+    .from('calls')
+    .update({ status: 'rep_answered', ...(call.twilio_call_sid ? {} : { twilio_call_sid: callSid || null }) })
+    .eq('id', call.id)
+    .in('status', ['starting', 'ringing_rep']);
+
+  let who = 'the sponsor';
+  if (call.customer_id) {
+    const { data } = await svc.from('customers').select('display_name').eq('id', call.customer_id).maybeSingle();
+    if (data?.display_name) who = String(data.display_name).slice(0, 80);
+  }
+  const prompt = `Press 1 to call ${who}.`;
+  return twiml(
+    `<Gather numDigits="1" timeout="6" action="${xml(webhookUrl('go', call.id))}" method="POST">` +
+      `<Say>${xml(prompt)}</Say><Pause length="2"/><Say>${xml(prompt)}</Say>` +
+      `</Gather>` +
+      `<Say>No key was pressed. Goodbye.</Say><Hangup/>`,
+  );
+}
+
+async function onGo(svc: Service, call: CallRow, digits: string): Promise<Response> {
+  if (call.ended_at) return hangUp();
+  if (digits !== '1') return hangUp('Goodbye.');
+  if (!call.other_number || !call.line_id) return hangUp('Sorry, the call could not be connected.');
+
+  const { data: line } = await svc.from('phone_lines').select('phone_number').eq('id', call.line_id).maybeSingle();
+  if (!line?.phone_number) return hangUp('Sorry, the call could not be connected.');
+
+  await svc
+    .from('calls')
+    .update({ status: 'dialing' })
+    .eq('id', call.id)
+    .in('status', ['starting', 'ringing_rep', 'rep_answered']);
+
+  // The joined call is recorded from the moment the sponsor's side answers.
+  // Dual: the rep is the first channel and the sponsor the second, which is
+  // how the transcript tells the speakers apart.
+  return twiml(
+    `<Dial callerId="${xml(line.phone_number)}" timeout="${DIAL_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
+      ` action="${xml(webhookUrl('after', call.id))}" method="POST"` +
+      ` record="record-from-answer-dual"` +
+      ` recordingStatusCallback="${xml(webhookUrl('recording', call.id))}"` +
+      ` recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed absent">` +
+      `<Number url="${xml(webhookUrl('whisper', call.id))}" method="POST">${xml(call.other_number)}</Number>` +
+      `</Dial>`,
+  );
+}
+
+// --- The sponsor's side -------------------------------------------------------
+
+// Asked for by Twilio when the sponsor's side picks up, and played to them
+// before the two sides are joined. The time this was asked for is kept: it is
+// what the transcript screen means by "heard the notice".
+async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise<Response> {
+  let notice = '';
+  if (call.line_id) {
+    const { data } = await svc.from('phone_lines').select('recording_notice').eq('id', call.line_id).maybeSingle();
+    notice = (data?.recording_notice ?? '').trim();
+  }
+  if (!notice) {
+    const { data } = await svc.from('charities').select('name').eq('id', call.charity_id).maybeSingle();
+    const charityName = String(data?.name ?? '').trim();
+    notice = charityName ? `This call from ${charityName} is recorded.` : 'This call is recorded.';
+  }
+
+  const now = new Date().toISOString();
+  await svc
+    .from('calls')
+    .update({ status: 'answered', answered_at: now, notice_played_at: now, twilio_dial_sid: childSid || null })
+    .eq('id', call.id)
+    .in('status', ['starting', 'ringing_rep', 'rep_answered', 'dialing']);
+
+  return twiml(`<Say>${xml(notice.slice(0, 300))}</Say>`);
+}
+
+const DIAL_ENDINGS: Record<string, string> = {
+  completed: 'completed',
+  answered: 'completed',
+  busy: 'busy',
+  'no-answer': 'no_answer',
+  failed: 'failed',
+  canceled: 'canceled',
+};
+
+async function onAfter(
+  svc: Service,
+  call: CallRow,
+  dialStatus: string,
+  dialDuration: string,
+  dialSid: string,
+): Promise<Response> {
+  const ending = DIAL_ENDINGS[dialStatus] ?? 'failed';
+  const seconds = Number.parseInt(dialDuration, 10);
+  await finish(svc, call, ending, Number.isFinite(seconds) ? seconds : null, dialSid || null);
+  return hangUp();
+}
+
+// The rep's side has ended. Usually `after` has already said how the
+// sponsor's side went. When it has not, this is the last word on the call.
+async function onStatus(svc: Service, call: CallRow, callStatus: string): Promise<Response> {
+  if (callStatus !== 'completed' && callStatus !== 'busy' && callStatus !== 'no-answer' &&
+      callStatus !== 'failed' && callStatus !== 'canceled') {
+    return ok();
+  }
+  let now = call;
+  if (!now.ended_at && (now.status === 'dialing' || now.status === 'answered')) {
+    // `after` may be a moment behind. Give it that moment.
+    await new Promise((r) => setTimeout(r, 3000));
+    now = (await loadCall(svc, call.id)) ?? call;
+  }
+  if (now.ended_at) return ok();
+
+  if (now.status === 'answered') {
+    const talked = now.answered_at ? Math.max(0, Math.round((Date.now() - new Date(now.answered_at).getTime()) / 1000)) : null;
+    await finish(svc, now, 'completed', talked, null);
+  } else if (now.status === 'dialing') {
+    await finish(svc, now, 'canceled', null, null);
+  } else {
+    // The sponsor's phone never rang.
+    await finish(svc, now, callStatus === 'failed' ? 'failed' : 'rep_missed', null, null);
+  }
+  return ok();
+}
+
+// --- Filing a call that is over -----------------------------------------------
+
+const NOTE_WORDS: Record<string, (seconds: number | null) => string> = {
+  completed: (s) => `Call through the app, ${s != null && s >= 60 ? `${Math.round(s / 60)} min` : 'under a minute'}. Recorded.`,
+  no_answer: () => 'Called through the app. No answer.',
+  busy: () => 'Called through the app. The line was busy.',
+  canceled: () => 'Called through the app. Hung up before an answer.',
+};
+
+async function finish(
+  svc: Service,
+  call: CallRow,
+  ending: string,
+  seconds: number | null,
+  dialSid: string | null,
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const answered = ending === 'completed';
+  const patch: Record<string, unknown> = {
+    status: ending,
+    ended_at: call.ended_at ?? nowIso,
+    duration_seconds: answered ? seconds ?? call.duration_seconds : null,
+  };
+  if (dialSid) patch.twilio_dial_sid = dialSid;
+  if (answered && !call.answered_at) {
+    patch.answered_at = new Date(Date.now() - (seconds ?? 0) * 1000).toISOString();
+  }
+  await svc.from('calls').update(patch).eq('id', call.id);
+  // The recording's own message may already have come, so these two only
+  // fill a gap and never overwrite what it said.
+  const waiting = answered ? 'pending' : 'none';
+  await svc.from('calls').update({ recording_status: waiting }).eq('id', call.id).is('recording_status', null);
+  await svc.from('calls').update({ transcript_status: waiting }).eq('id', call.id).is('transcript_status', null);
+
+  const words = NOTE_WORDS[ending]?.(answered ? seconds : null);
+  if (!words || !call.customer_id || !call.rep_id) return;
+
+  if (call.note_id) {
+    // Already noted, and now the ending is known better: say so.
+    await svc.from('notes').update({ body: words }).eq('id', call.note_id);
+    return;
+  }
+
+  // Claim the note, so two messages arriving together write one.
+  const { data: claimed } = await svc
+    .from('calls')
+    .update({ noted_at: nowIso })
+    .eq('id', call.id)
+    .is('noted_at', null)
+    .select('id');
+  if (!claimed || claimed.length === 0) return;
+
+  const note = {
+    charity_id: call.charity_id,
+    customer_id: call.customer_id,
+    kind: 'call',
+    body: words,
+    created_by: call.rep_id,
+  };
+  // The person the call was with, where the database can hold one (card #4).
+  let made = call.contact_id
+    ? await svc.from('notes').insert({ ...note, contact_id: call.contact_id }).select('id').single()
+    : await svc.from('notes').insert(note).select('id').single();
+  if (made.error && call.contact_id) {
+    made = await svc.from('notes').insert(note).select('id').single();
+  }
+  if (made.error || !made.data) {
+    // A rep who became locked in elsewhere during the call is refused here by
+    // the database (card #6). The call itself stays on record.
+    await svc
+      .from('calls')
+      .update({ last_error: `note: ${made.error?.message ?? 'not saved'}`.slice(0, 300) })
+      .eq('id', call.id);
+    return;
+  }
+  await svc.from('calls').update({ note_id: made.data.id }).eq('id', call.id);
+  await svc.from('customers').update({ last_contacted_at: nowIso }).eq('id', call.customer_id);
+}
+
+// --- The recording ------------------------------------------------------------
+
+async function onRecording(
+  svc: Service,
+  main: TwilioAccount,
+  call: CallRow,
+  rec: { status: string; sid: string; seconds: string },
+): Promise<Response> {
+  if (rec.status !== 'completed') {
+    if (rec.status === 'absent' || rec.status === 'failed') {
+      await svc
+        .from('calls')
+        .update({ recording_status: rec.status === 'failed' ? 'failed' : 'none', transcript_status: 'none' })
+        .eq('id', call.id)
+        .is('recording_path', null);
+    }
+    return ok();
+  }
+  if (!/^RE[0-9a-fA-F]{32}$/.test(rec.sid)) return refuse(400, 'no-recording');
+  const seconds = Number.parseInt(rec.seconds, 10);
+
+  // Claim it: a repeat of this message does nothing.
+  const { data: claimed } = await svc
+    .from('calls')
+    .update({
+      twilio_recording_sid: rec.sid,
+      recording_seconds: Number.isFinite(seconds) ? seconds : null,
+      recording_status: 'pending',
+    })
+    .eq('id', call.id)
+    .is('twilio_recording_sid', null)
+    .is('recording_path', null)
+    .select('id');
+  if (!claimed || claimed.length === 0) return ok();
+
+  // Twilio waits fifteen seconds for an answer and a long call's audio can
+  // take longer to copy, so the answer goes back now.
+  inBackground(keepRecording(svc, main, call, rec.sid, Number.isFinite(seconds) ? seconds : 0));
+  return ok();
+}
+
+async function keepRecording(
+  svc: Service,
+  main: TwilioAccount,
+  call: CallRow,
+  recordingSid: string,
+  seconds: number,
+): Promise<void> {
+  const account = call.twilio_account_sid!;
+
+  // 1. Ask for the transcript first: it is made from Twilio's own copy.
+  let transcriptAsked = false;
+  if (seconds >= 2) {
+    const asked = await askForTranscript(svc, main, call, recordingSid);
+    transcriptAsked = asked.ok;
+    await svc
+      .from('calls')
+      .update(
+        asked.ok
+          ? { transcript_status: 'pending', twilio_transcript_sid: asked.id }
+          : { transcript_status: 'failed', last_error: `transcript: ${asked.reason}`.slice(0, 300) },
+      )
+      .eq('id', call.id);
+  } else {
+    await svc.from('calls').update({ transcript_status: 'none' }).eq('id', call.id);
+  }
+
+  // 2. Copy the audio into our own storage, both channels.
+  const base = `${TWILIO_API}/Accounts/${account}/Recordings/${recordingSid}.mp3`;
+  let audio = await twilioFetch(main, `${base}?RequestedChannels=2`);
+  if (!audio.ok) {
+    await audio.body?.cancel();
+    audio = await twilioFetch(main, base);
+  }
+  if (!audio.ok) {
+    await audio.body?.cancel();
+    await svc
+      .from('calls')
+      .update({ recording_status: 'failed', last_error: `recording: download ${audio.status}` })
+      .eq('id', call.id);
+    return;
+  }
+  const bytes = new Uint8Array(await audio.arrayBuffer());
+  const path = `${call.charity_id}/${call.id}.mp3`;
+  const up = await svc.storage.from(BUCKET).upload(path, bytes, { contentType: 'audio/mpeg', upsert: true });
+  if (up.error) {
+    await svc
+      .from('calls')
+      .update({ recording_status: 'failed', last_error: `recording: ${up.error.message}`.slice(0, 300) })
+      .eq('id', call.id);
+    return;
+  }
+  await svc.from('calls').update({ recording_status: 'stored', recording_path: path }).eq('id', call.id);
+
+  // 3. Twilio's copy goes once nothing is waiting on it: now, when no
+  //    transcript was asked for or it has already come, and otherwise when
+  //    the transcript arrives.
+  const { data: after } = await svc.from('calls').select('transcript_status').eq('id', call.id).maybeSingle();
+  if (!transcriptAsked || after?.transcript_status !== 'pending') {
+    await dropTwilioCopy(svc, main, call.id, account, recordingSid);
+  }
+}
+
+// Deletes Twilio's copy of the audio, which is billed for every month it is
+// kept, once ours is safely stored.
+async function dropTwilioCopy(
+  svc: Service,
+  main: TwilioAccount,
+  callId: string,
+  account: string,
+  recordingSid: string,
+): Promise<void> {
+  const { data } = await svc.from('calls').select('recording_status').eq('id', callId).maybeSingle();
+  if (data?.recording_status !== 'stored') return;
+  const gone = await twilioDelete(main, account, `/Recordings/${recordingSid}.json`);
+  if (gone.ok || gone.status === 404) {
+    await svc.from('calls').update({ twilio_recording_sid: null }).eq('id', callId);
+  }
+}
+
+// --- The transcript -----------------------------------------------------------
+//
+// Twilio's Batch Transcription. A transcription needs a configuration, which
+// belongs to the account that holds the number and names the one address the
+// result is sent to. It is made the first time and its id is kept on the line.
+// These requests go to voice.twilio.com, which takes the owning account's own
+// credentials: for a sub-account, its id and the token read from Twilio.
+
+async function ownCredentials(main: TwilioAccount, account: string): Promise<string | null> {
+  const token = await accountToken(main, account);
+  return token ? 'Basic ' + btoa(`${account}:${token}`) : null;
+}
+
+async function askForTranscript(
+  svc: Service,
+  main: TwilioAccount,
+  call: CallRow,
+  recordingSid: string,
+): Promise<{ ok: true; id: string | null } | { ok: false; reason: string }> {
+  const account = call.twilio_account_sid!;
+  const auth = await ownCredentials(main, account);
+  if (!auth) return { ok: false, reason: 'no credentials for the account' };
+  if (!call.line_id) return { ok: false, reason: 'no line' };
+
+  const { data: line } = await svc
+    .from('phone_lines')
+    .select('id, twilio_transcription_config')
+    .eq('id', call.line_id)
+    .maybeSingle();
+  if (!line) return { ok: false, reason: 'no line' };
+
+  let configId: string | null = line.twilio_transcription_config ?? null;
+  if (!configId) {
+    const made = await fetch(`${VOICE_API}/v2/Configurations/Transcription`, {
+      method: 'POST',
+      headers: { Authorization: auth, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        unique_name: `charitytooling_${String(line.id).replace(/-/g, '')}`,
+        description: 'Calls placed through CharityTooling',
+        configuration: {
+          configurationType: 'Transcription',
+          transcriptionEngine: 'twilio_managed',
+          language: 'en-US',
+          transcriptionStatusCallback: { url: `${webhookBase()}?step=transcript`, method: 'POST' },
+          // The rep's side of the joined call is the first channel.
+          participantDefaults: [
+            { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+            { audioChannelIndex: 2, type: 'CUSTOMER' },
+          ],
+        },
+      }),
+    });
+    const body = await made.json().catch(() => null);
+    if (!made.ok || typeof body?.id !== 'string') {
+      return { ok: false, reason: `configuration ${made.status} ${body?.code ?? ''}`.trim() };
+    }
+    configId = body.id as string;
+    await svc.from('phone_lines').update({ twilio_transcription_config: configId }).eq('id', line.id);
+  }
+
+  const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      transcriptionConfigurationId: configId,
+      inputSource: 'SOURCE_ID',
+      sourceId: recordingSid,
+    }),
+  });
+  const body = await asked.json().catch(() => null);
+  if (!asked.ok) return { ok: false, reason: `request ${asked.status} ${body?.code ?? ''}`.trim() };
+  const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
+  return { ok: true, id };
+}
+
+// The result arrives as JSON at the one address the configuration names, so
+// the call is found by the recording it was made from.
+async function onTranscript(
+  svc: Service,
+  main: TwilioAccount,
+  raw: string,
+  signedUrl: string,
+  bodyHash: string | null,
+  signature: string | null,
+): Promise<Response> {
+  // deno-lint-ignore no-explicit-any
+  let body: any = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return refuse(400, 'not-json');
+  }
+  const accountSid = typeof body?.accountId === 'string' ? body.accountId : '';
+  const recordingSid = typeof body?.sourceId === 'string' ? body.sourceId : '';
+  if (!accountSid || !/^RE[0-9a-fA-F]{32}$/.test(recordingSid)) return refuse(400, 'no-recording');
+
+  const { data: found } = await svc
+    .from('calls')
+    .select(CALL_FIELDS)
+    .eq('twilio_recording_sid', recordingSid)
+    .maybeSingle();
+  const call = found as unknown as CallRow | null;
+  // Not ours, or already filed and Twilio's copy gone: nothing to do.
+  if (!call) return ok();
+  if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
+
+  // For a JSON body Twilio signs the address, which carries the body's hash.
+  if (!bodyHash || (await sha256Hex(raw)) !== bodyHash.toLowerCase()) return refuse(403, 'forbidden');
+  if (!(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields: null }))) {
+    return refuse(403, 'forbidden');
+  }
+
+  if (body.status === 'completed' && Array.isArray(body.sentences)) {
+    await svc
+      .from('calls')
+      .update({ transcript: turnsOf(body.sentences), transcript_status: 'ready' })
+      .eq('id', call.id);
+  } else {
+    const code = body?.error?.code ? ` ${body.error.code}` : '';
+    await svc
+      .from('calls')
+      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}` })
+      .eq('id', call.id)
+      .neq('transcript_status', 'ready');
+  }
+  await dropTwilioCopy(svc, main, call.id, accountSid, recordingSid);
+  return ok();
+}
+
+// Twilio's sentences, as turns: who spoke, how many seconds in, the words.
+// Sentences one speaker says in a row are one turn.
+// deno-lint-ignore no-explicit-any
+function turnsOf(sentences: any[]): Array<{ who: 'rep' | 'other'; at: number; text: string }> {
+  const clean = sentences
+    .filter((s) => s && typeof s.text === 'string' && s.text.trim())
+    .map((s) => ({
+      who: (Number(s.audioChannelIndex) === 1 ? 'rep' : 'other') as 'rep' | 'other',
+      at: Number.isFinite(Number(s.startTimeSeconds)) ? Math.max(0, Number(s.startTimeSeconds)) : 0,
+      text: String(s.text).trim(),
+    }))
+    .sort((a, b) => a.at - b.at);
+  const turns: Array<{ who: 'rep' | 'other'; at: number; text: string }> = [];
+  for (const s of clean) {
+    const last = turns[turns.length - 1];
+    if (last && last.who === s.who) last.text += ' ' + s.text;
+    else turns.push({ who: s.who, at: Math.round(s.at), text: s.text });
+  }
+  return turns;
+}
