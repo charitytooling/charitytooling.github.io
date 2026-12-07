@@ -1,0 +1,122 @@
+---
+name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
+number: 10
+group: gated
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word · card #8's two migrations (Part 1) and card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
+summary: >
+  Merging to main changes the site, not the database or the server functions. Code from cards #7
+  and #8 is on main and still waits on three migrations, two secrets and two function deploys; the
+  three email functions are already deployed. This card lists each step, in the order to do them,
+  with what it switches on and how to check it took. Card #8's part is ten minutes in the SQL editor.
+next: The owner runs Part 1 (card #8's two migrations) in the SQL editor and reads the checks back, then sends the one test email under Part 2. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
+size: S
+blocker: The owner, signed in. A session never signs in and never types a password or a code. A session may run a step on the owner's word once the owner has signed the CLI in on that Mac, as was done for cards #4, #6 and #7.
+---
+
+# Switch on what is merged (#10)
+
+## The ask
+
+On 2026-12-07, after everything open was merged, the owner asked for help to run the migrations and deploy the functions, then said: "save the rest to a punchlist card". This is that card.
+
+## Why there is anything left to do
+
+A merge to `main` deploys the site. It does not touch the database or the server functions.
+
+- **A migration** is a file under `supabase/migrations/`. It is run by pasting it into the SQL editor in the Supabase dashboard, with the owner's OK. Never `supabase db push`: the project is shared with CostTooling, and a push would try to apply everything it thinks is missing.
+- **A function** is a folder under `supabase/functions/`. It runs the code it was last deployed with, not what is on `main`, until it is deployed again.
+
+Every new screen from these cards hides itself until its columns or tables exist. So the site is safe as it is; the new parts are just not there yet.
+
+## Before you start
+
+- **The CLI.** `supabase` is installed on the Mac that wrote this card (version 2.72.7). Whether it is signed in was not checked. In a terminal:
+
+  ```bash
+  supabase projects list
+  ```
+
+  If it asks you to sign in, run `supabase login`. It opens a browser for the owner to sign in; a session never does this step.
+- **The project ref.** `supabase projects list` shows it: the id beside CharityTooling. Below it is written `<ref>`. It is not written in this public repo.
+- **Deploy from `main`, at the repo's top folder.** The functions share code in `supabase/functions/_shared/`, and a deploy from an old branch puts old code back.
+
+  ```bash
+  git checkout main && git pull
+  ```
+
+## Part 1: card #8's two migrations (SQL editor)
+
+Run them in one visit, in this order. Each only adds empty columns and is safe to run twice.
+
+1. Paste all of `supabase/migrations/20261207120000_charity_facts.sql` and run it. It adds 16 columns to `public.charities`: 15 `fact_*` columns and `facts_updated_at`.
+2. Paste all of `supabase/migrations/20261207130000_profile_email_signature.sql` and run it. It adds `email_signature` to `public.profiles`.
+
+Check, in the same editor. The first should say 16, the second 1:
+
+```sql
+select count(*) from information_schema.columns
+ where table_schema = 'public' and table_name = 'charities'
+   and (column_name like 'fact\_%' or column_name = 'facts_updated_at');
+
+select count(*) from information_schema.columns
+ where table_schema = 'public' and table_name = 'profiles'
+   and column_name = 'email_signature';
+```
+
+What it switches on, after a reload of the site: on the charity's page, **Charity facts** and **Standard FAQ, script and email**; on the charities list, "n facts empty"; in Settings, **Email signature**. If the site does not show them after a reload, run `notify pgrst, 'reload schema';` and reload again.
+
+## Part 2: the three email functions (deployed; one test left)
+
+**Done 2026-12-07.** The card #4 session deployed these on the owner's word, from `main` at `e86d51a`: `send-email` as version 10, `send-card-instructions` and `send-payment-instructions` as version 6 of each. That commit comes after card #8's step 5 (pull request 54) and pull request 43, so the deploy carries both:
+
+| Function | What the deploy switched on |
+|---|---|
+| `send-email` | Card #8, step 5: refuses an email with a field left unfilled. Card #4, pull request 43: the History note names the person. |
+| `send-card-instructions` | Card #4, pull request 43: the note names the person. |
+| `send-payment-instructions` | Card #4, pull request 43: the note names the person. |
+
+Each answered a browser's preflight after the deploy, so each starts. Nothing more was checked: no email was sent, and these functions were never run or type-checked before (the Macs that built them had no Deno). **What is left** is one ordinary email from the app, by a member, to an address the owner controls:
+
+- it arrives;
+- History on that sponsor shows the note, "With" the person it went to (card #4's live check, step 7);
+- if it was sent from a template, nothing in it reads "not filled in yet".
+
+If one of them is deployed again later, use the same command for each, from an up-to-date `main`. Each keeps `verify_jwt = true`, which the CLI reads from `supabase/config.toml`:
+
+```bash
+supabase functions deploy send-email --project-ref <ref>
+```
+
+If the test email does not arrive, read the function's logs in the dashboard first. The quickest way back is to deploy the same function from `c9883cd`, the commit before the card #8 and card #4 merges.
+
+## Part 3: card #7's phone calls (later)
+
+Card #7's step 1 is merged as pull request 52 and is not switched on. It needs more than the steps above, and calls cannot be placed until a Twilio number is bought. The order and the detail are under "Step 1 as built" in [card #7](calls-texts-and-history/README.md). In short:
+
+1. Run `supabase/migrations/20261207150000_phone_calls.sql` in the SQL editor. It is safe to run twice.
+2. Put `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` in the functions' secrets, in the dashboard. The values never go in this repo or in chat.
+3. Deploy the two functions. `phone-webhook` is called by Twilio, not by a signed-in person, so it must not check for a sign-in:
+
+   ```bash
+   supabase functions deploy phone-call --project-ref <ref>
+   ```
+
+   ```bash
+   supabase functions deploy phone-webhook --project-ref <ref> --no-verify-jwt
+   ```
+
+4. Once a number is bought, add the charity's line in the SQL editor, as card #7 shows.
+5. Prove a phone in Settings, then place one real call.
+
+## Then
+
+- **Card #8:** the owner types the first charity's facts into the form, presses the standard set's button and walks "How to verify" in [card #8](charity-facts/README.md).
+- **Card #4:** the live check in [card #4](relationships-and-my-calendar/README.md), step 7.
+- **This card** is retired, in a pull request, once Part 1 is done and checked and the test email in Part 2 has gone, with what is left of Part 3 moved to card #7.
+
+## Gotchas
+
+- **Run a migration file whole.** Pasting part of one can leave a table half made. Each file here is written to be run again safely if that happens.
+- **The SQL editor runs as the service role.** It is not refused by the app's rules, so a typo in a statement typed by hand, rather than pasted from a file, reaches everything.
+- **A deploy from a stale checkout undoes merged work.** `git pull` on `main` first, every time.
+- **`supabase db push` is never used here.** The project is shared with CostTooling.

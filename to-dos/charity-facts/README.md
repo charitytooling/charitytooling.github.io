@@ -10,7 +10,7 @@ summary: >
   adds one button that gives a charity the standard questions, script and email with those names
   already in them. A fact that is still empty is shown as empty, so nobody reads a blank out to a
   sponsor or sends one.
-next: The owner runs the two migrations in the SQL editor, deploys `send-email`, types the first charity's facts into the form, and walks the live check under "How to verify". "Where it stands" has the list.
+next: The owner runs the two migrations in the SQL editor, confirms `send-email` carries step 5 (it was deployed from `main` at `e86d51a` on 2026-12-07 for card 4, after step 5 merged, so it most likely does; nobody checked), types the first charity's facts into the form, and walks the live check under "How to verify". "Where it stands" has the list.
 size: L as a train of five (M · M · S · M · S)
 blocker: Two migrations run in the SQL editor with the owner's OK (steps 2 and 3) and one function deployed (step 5). Until then the facts form, the standard set and the signature box stay hidden. Nothing was tried against the real database: a session cannot sign in.
 ---

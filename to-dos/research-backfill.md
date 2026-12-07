@@ -12,10 +12,20 @@ summary: >
   the owner's word to load.
 next: The owner reads the dry-run counts and the reviewer notes (see "The website pass"), and says whether to load. A session then loads a small batch first, and a rep works through it before the rest goes in.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: The owner's OK, which every load needs. A signed-in rep has still not looked at the first batch. The working files and the service role key are only on the second Mac, the one that ran the pass on 2026-12-07. A third Mac, cloned fresh that day, was searched and has neither.
+blocker: The owner's OK, which every load needs. A signed-in rep has still not looked at the first batch. The working files and the service role key are not in the account this repo was cloned into on 2026-12-07: that account's home folder was searched and holds only the 5 pilot answers, out of 1,072. Where the answered pass is, is not settled. See "Where this stopped on 2026-12-07".
 ---
 
 # Research backfill (#2)
+
+## Where this stopped on 2026-12-07
+
+Read this before the rest. Nothing was loaded, and nothing was run that writes to the database.
+
+- **The website pass was answered once, and its files have not been found.** The account this repo was cloned into that day has the scripts and the 5 pilot answers only. The other 219 chunks were not started again.
+- **"A third Mac" may be wrong.** The earlier sessions wrote that the pass ran on a second Mac. It may instead have run in another account on the same Mac. Two places there were not looked in, because a session may not reach into another account without the owner's say: another account's home folder, and the Mac's shared folder, where 25 file names match a loose pattern and were not read.
+- **The owner's choice.** Say yes to a look in those two places for this repo's `scripts/research-pilot/out/` folder, or hand the folder over from the account that ran the pass, or have the pass answered again. Copying is about 50 MB. Answering again was put at roughly 26 million tokens.
+- **Then, as before:** the dry run (reads only), the counts and reviewer notes to the owner, and a small batch loaded only on the owner's word.
+
 
 ## The ask
 
