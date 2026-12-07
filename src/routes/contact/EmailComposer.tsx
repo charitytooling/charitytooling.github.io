@@ -1,8 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
-import { edgeFunctions } from '@/lib/edgeFunctions';
+import { Link } from 'react-router-dom';
+import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
+import {
+  MAX_EMAIL_ATTACH_BYTES,
+  appendToBody,
+  bodyHasLink,
+  formatBytes,
+  linkAccessLine,
+  markdownLink,
+  materialKindLine,
+  totalFileBytes,
+  type Material,
+} from '@/lib/materials';
 import { supabase } from '@/lib/supabase';
+import { useMaterials, useMaterialsTable } from '@/state/materials';
+import { useIsCharityAdmin } from '@/state/profile';
 import { renderTemplate, useTemplates } from '@/state/templates';
 import type { CustomerRow } from '@/state/customers';
 import { displayName, primaryContact, sortedContacts } from '@/state/customers';
@@ -26,6 +40,21 @@ export function EmailComposer({
   const [body, setBody] = useState('');
   const [includeDonate, setIncludeDonate] = useState(false);
   const [donateAmountUsd, setDonateAmountUsd] = useState('');
+
+  // The charity's library (card #7, step 3). A link is added to the message
+  // itself; a file is attached when the email is sent.
+  const hasMaterials = useMaterialsTable();
+  const library = useMaterials(customer.charity_id, hasMaterials).data ?? [];
+  const isAdmin = useIsCharityAdmin(customer.charity_id);
+  const [attachedIds, setAttachedIds] = useState<string[]>([]);
+  const attached = library.filter((m) => m.kind === 'file' && attachedIds.includes(m.id));
+  const attachedBytes = totalFileBytes(attached);
+  // Set when an email went out and its files did not go with it.
+  const [sentWithoutFiles, setSentWithoutFiles] = useState(false);
+
+  function toggleAttached(m: Material) {
+    setAttachedIds((ids) => (ids.includes(m.id) ? ids.filter((x) => x !== m.id) : [...ids, m.id]));
+  }
 
   // Build the recipient list once per customer: every contact that has an
   // email. Default the picker to the primary so the previous behaviour
@@ -99,16 +128,27 @@ export function EmailComposer({
         finalBody = `${body}\n\n[Donate now](${url})`;
       }
       const bodyHtml = simpleMarkdownToHtml(finalBody);
-      return edgeFunctions.sendEmail({
-        charity_id: customer.charity_id,
-        customer_id: customer.id,
-        contact_id: chosen?.id,
-        subject,
-        body_html: bodyHtml,
-        template_id: templateId ?? undefined,
-      });
+      // The files to attach, and the links that are still in the message, so
+      // the History note can name what was sent.
+      const linkIds = library.filter((m) => m.kind === 'link' && bodyHasLink(body, m.url)).map((m) => m.id);
+      const materialIds = [...attached.map((m) => m.id), ...linkIds];
+      try {
+        return await edgeFunctions.sendEmail({
+          charity_id: customer.charity_id,
+          customer_id: customer.id,
+          contact_id: chosen?.id,
+          subject,
+          body_html: bodyHtml,
+          template_id: templateId ?? undefined,
+          ...(materialIds.length > 0 ? { material_ids: materialIds } : {}),
+        });
+      } catch (e) {
+        const words = sendRefusalWords(await functionRefusal(e));
+        if (words) throw new Error(words);
+        throw e;
+      }
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       // The send-email Edge Function inserts a notes row and bumps
       // last_contacted_at server-side. Refresh those caches so the History
       // panel and Ledger reflect the change immediately.
@@ -116,9 +156,34 @@ export function EmailComposer({
       qc.invalidateQueries({ queryKey: ['customer', customer.id] });
       qc.invalidateQueries({ queryKey: ['customers'] });
       qc.invalidateQueries({ queryKey: ['customer_ids_with_open_followups'] });
+      qc.invalidateQueries({ queryKey: ['approaches'] });
+      qc.invalidateQueries({ queryKey: ['approach_signals'] });
+      // A server from before the library sends the email and leaves the files
+      // behind. Say so instead of closing as if they went.
+      if (attached.length > 0 && (res.attached ?? 0) < attached.length) {
+        setSentWithoutFiles(true);
+        return;
+      }
       onClose();
     },
   });
+
+  if (sentWithoutFiles) {
+    return (
+      <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
+        <div className="space-y-3">
+          <p className="text-sm">
+            The email was sent, but its {attached.length === 1 ? 'file was' : 'files were'} not attached. The part of
+            the app that sends email has not been updated for attachments yet. Tell the owner, and send the{' '}
+            {attached.length === 1 ? 'file' : 'files'} another way for now.
+          </p>
+          <button type="button" className="btn-primary w-full" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
@@ -173,6 +238,87 @@ export function EmailComposer({
             onChange={(e) => setBody(e.target.value)}
           />
         </div>
+        {attached.length > 0 && (
+          <ul className="space-y-1">
+            {attached.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0 break-words">
+                  <span className="mr-1 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-700 dark:bg-ink-800 dark:text-ink-200">
+                    Attached
+                  </span>
+                  {m.file_name} · {formatBytes(m.size_bytes)}
+                </span>
+                <button type="button" className="shrink-0 text-xs text-red-600" onClick={() => toggleAttached(m)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {hasMaterials && (
+          <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-2">
+            <div className="label mb-0">Add material</div>
+            {library.length === 0 ? (
+              <p className="text-sm text-ink-500 dark:text-ink-400">
+                The library is empty.{' '}
+                {isAdmin ? (
+                  <Link to={`/admin/charities/${customer.charity_id}`} className="text-accent underline">
+                    Add links and files on the charity's page.
+                  </Link>
+                ) : (
+                  'An admin adds links and files on the charity\'s page.'
+                )}
+              </p>
+            ) : (
+              <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+                {library.map((m) => {
+                  const inBody = m.kind === 'link' && bodyHasLink(body, m.url);
+                  const isAttached = attachedIds.includes(m.id);
+                  const access = linkAccessLine(m);
+                  const tooBig =
+                    m.kind === 'file' && !isAttached && attachedBytes + (m.size_bytes ?? 0) > MAX_EMAIL_ATTACH_BYTES;
+                  return (
+                    <li key={m.id} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium break-words">{m.title}</div>
+                        <div className="text-xs text-ink-500 dark:text-ink-400">
+                          {materialKindLine(m)}
+                          {access && (
+                            <>
+                              {' · '}
+                              <span className={access.tone === 'ok' ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'}>
+                                {access.text}
+                              </span>
+                            </>
+                          )}
+                          {tooBig && ' · too big to add to this email'}
+                        </div>
+                      </div>
+                      {inBody || isAttached ? (
+                        <span className="shrink-0 rounded-full border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[11px] font-semibold text-green-700 dark:text-green-400">
+                          {inBody ? 'Added' : 'Attached'}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="shrink-0 text-xs bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
+                          disabled={tooBig || send.isPending}
+                          onClick={() =>
+                            m.kind === 'link'
+                              ? setBody((b) => appendToBody(b, markdownLink(m.title, m.url!)))
+                              : toggleAttached(m)
+                          }
+                        >
+                          {m.kind === 'link' ? 'Add' : 'Attach'}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
         {stripeReady && (
           <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-2">
             <label className="flex items-center gap-2 text-sm">
@@ -217,6 +363,20 @@ export function EmailComposer({
       </div>
     </Modal>
   );
+}
+
+// A refusal from the send function, in words a rep can act on. Null for one
+// this screen has no better words for.
+function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
+  if (!refusal) return null;
+  if (refusal.error === 'locked-elsewhere') {
+    const name = typeof refusal.charity_name === 'string' && refusal.charity_name ? refusal.charity_name : 'another charity';
+    return `You are locked in with this sponsor for ${name}. Close that approach first.`;
+  }
+  if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
+  if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';
+  if (refusal.error === 'customer-missing-email') return 'This person has no email address.';
+  return null;
 }
 
 /**

@@ -6,6 +6,19 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
   return data as T;
 }
 
+// What a function said when it refused: the `error` word in its answer, and
+// the rest of the answer. Null when the failure carried no answer to read.
+export async function functionRefusal(err: unknown): Promise<{ error: string; [k: string]: unknown } | null> {
+  const context = (err as { context?: unknown } | null)?.context;
+  if (!context || typeof (context as Response).json !== 'function') return null;
+  try {
+    const body = await (context as Response).clone().json();
+    return body && typeof body.error === 'string' ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 export type JoinCheck =
   | { ok: true; charity_name: string; role: 'admin' | 'rep'; kind: 'invite' | 'join'; email_bound: boolean }
   | { ok: false; reason: string };
@@ -44,8 +57,17 @@ export const edgeFunctions = {
     body_html: string;
     template_id?: string;
     contact_id?: string;
+    // Library materials added to this message. Files are attached; links are
+    // already in the body and are only named in the History note.
+    material_ids?: string[];
   }) {
-    return invoke<{ ok: true; resend_id: string | null }>('send-email', args);
+    // `attached` is how many files went with it. A function from before the
+    // materials library does not answer it.
+    return invoke<{ ok: true; resend_id: string | null; attached?: number }>('send-email', args);
+  },
+  // Whether a link opens for a reader who is not signed in.
+  checkLink(args: { charity_id: string; url: string }) {
+    return invoke<{ ok: true; access: 'open' | 'sign_in' | null }>('check-link', args);
   },
   sendReceipt(args: {
     donation_id?: string;

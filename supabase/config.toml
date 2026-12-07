@@ -75,6 +75,10 @@ verify_jwt = true
 [functions.send-email]
 verify_jwt = true
 
+[functions.check-link]
+# Whether a pasted link opens without signing in, for the materials library. Members only.
+verify_jwt = true
+
 [functions.send-receipt]
 verify_jwt = true
 

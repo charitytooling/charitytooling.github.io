@@ -13,6 +13,7 @@ import {
   type TemplateKind,
 } from '@/state/templates';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
+import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
 import { OpenApproachesCard } from './OpenApproachesCard';
 import type { Database } from '@/lib/database.types';
@@ -71,6 +72,7 @@ export function CharityDetail() {
       {canAdmin && <InvitationsSection charityId={charityId} />}
       {canAdmin && <JoinCodeCard charityId={charityId} />}
       {canAdmin && <TemplatesSection charityId={charityId} />}
+      {canAdmin && <MaterialsSection charityId={charityId} />}
       {canAdmin && <DonationInstructionsCard charity={charity.data as CharityRow} />}
     </div>
   );
