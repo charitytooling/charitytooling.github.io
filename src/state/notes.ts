@@ -61,8 +61,12 @@ export function useCreateNote() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['notes', vars.customer_id] });
       qc.invalidateQueries({ queryKey: ['customer', vars.customer_id] });
-      // A call, email or meeting can open an approach (card #6).
       if (['call', 'email', 'meeting'].includes(vars.kind)) {
+        // last_contacted_at moved, and the Ledger reads it from the list:
+        // "Contacted, no next date" must not miss a sponsor first spoken to a
+        // moment ago (card #4). The email composer does the same on a send.
+        qc.invalidateQueries({ queryKey: ['customers'] });
+        // A call, email or meeting can open an approach (card #6).
         qc.invalidateQueries({ queryKey: ['approaches'] });
         qc.invalidateQueries({ queryKey: ['approach_signals'] });
       }

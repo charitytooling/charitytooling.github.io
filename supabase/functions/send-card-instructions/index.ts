@@ -34,6 +34,7 @@
 // notes row (kind=email), and bumps customers.last_contacted_at.
 
 import Stripe from 'npm:stripe@16.12.0';
+import { insertEmailNote } from '../_shared/email_note.ts';
 import { handleOptions, json } from '../_shared/cors.ts';
 import {
   assembleEmail,
@@ -300,10 +301,10 @@ Deno.serve(async (req) => {
       sent_by: caller.id,
     });
 
-    await supabase.from('notes').insert({
+    await insertEmailNote(supabase, {
       charity_id: body.charity_id,
       customer_id: body.customer_id,
-      kind: 'email',
+      contact_id: contact.id,
       body: body.mode === 'invoice'
         ? 'Payment instructions sent: card (invoice link)'
         : 'Payment instructions sent: card (recurring checkout)',
