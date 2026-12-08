@@ -2,14 +2,14 @@
 name: "Add a person from Admin, Users, and set which charities their account is in"
 number: 11
 group: building
-status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 is on branch `claude/card-11-step-1-charities-on-users`
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 is pull request 97, on branch `claude/card-11-step-1-charities-on-users`, checked against a stand-in and not merged
 summary: >
   Admin, Users lists every account and says nothing about which charities each one is in, and the
   only place to add a person is one charity's own admin page. The owner wants to add a person from
   Users and put them on the right charity, or on several; or, failing that, let a person who holds
   several accounts switch between them. The app already lets one account be in several charities,
   so the recommended build is small and needs no change to the database.
-next: A session opens step 1 as a pull request (charities on each row of Users, and the sheet), and the owner says yes to its merge. Then step 2, Add a user.
+next: The owner says yes to merging pull request 97 (step 1). A session then looks at Admin, Users on the live site, and builds step 2, Add a user.
 size: M as a train of three (S · S · S)
 blocker: none. Each merge waits on the owner's yes, and step 3 on the owner's word to deploy a function.
 ---
@@ -154,7 +154,7 @@ A button beside the Users heading: an email address, one or more charities, and 
 
 For Option A. Each step is one pull request with `npm run lint` and `npm run build` passing.
 
-1. **Charities on each row, and the sheet (S).** The site only. No migration and no function. It covers every account that already exists.
+1. **Charities on each row, and the sheet (S).** The site only. No migration and no function. It covers every account that already exists. **Pull request 97, open.** Checked against a stand-in with made-up accounts at phone and desktop width; not seen on the live site. The sheet is `src/routes/admin/UserCharitiesSheet.tsx`, and the reads and writes are at the end of `src/state/usersOverview.ts`.
 2. **Add a user (S).** The site only. It uses the invite function as it is deployed today.
 3. **Mend "Invite a new member" (S).** `invite-user` adds an account that has not signed in yet, clears its own line under Pending invitations when it adds an account at once, and tells the screen which of the two happened so it can say "Added" and not "Invited". This one needs the function deployed, on the owner's word.
 
@@ -173,5 +173,7 @@ There is no test database.
 
 - **Before a merge:** `npm run lint` and `npm run build`, then the screen at phone width and wide, light and dark, against a stand-in API on this Mac with made-up accounts, charities and memberships. `to-dos/new-user-tutorial/README.md`, while that card exists, describes such a stand-in under "How to verify".
 - **On the live site, as the owner:** Admin, Users shows each account's charities. Read the top bar first: every session's browser pane shares one sign-in and one remembered charity.
+- **The first add on the live site is worth watching.** It is the first time a super admin's sign-in inserts a membership straight from the browser. The rule in the migrations allows it. A refusal shows as a red line in the sheet.
+- **Any sheet throws the page behind it back to the top** (`src/components/Modal.tsx`). Users goes back to the row when its sheet closes; check that it still does.
 - **A write on the live site needs the owner's word for that very account.** The test accounts card #6 made are in one small charity; adding one of them to the other small charity and taking it out again changes nothing a rep sees. Card #6 needs those accounts for its own check, so ask its session first.
 - **The person's side:** signed in as an account that was just added to a second charity, the top bar shows a picker after a reload. That sign-in is the owner's to type.
