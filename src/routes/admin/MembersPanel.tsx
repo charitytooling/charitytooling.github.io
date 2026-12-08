@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { useAuth } from '@/auth/AuthProvider';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 // Members, pending invites with codes, and the team join code for one charity.
 // Rendered inside admin/charities/:id for charity admins and super admins.
@@ -178,18 +179,18 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
                         inactive ? (
                           <button type="button" className="text-emerald-700 dark:text-emerald-400 font-medium" onClick={() => setActive.mutate({ userId: m.user_id, active: true })}>Reactivate</button>
                         ) : (
-                          <button type="button" className="text-red-600 font-medium" onClick={() => { if (confirm('Deactivate this member? They lose access but their notes and donations stay.')) setActive.mutate({ userId: m.user_id, active: false }); }}>Deactivate</button>
+                          <button type="button" className="text-red-600 font-medium" onClick={async () => { if (await askConfirm('Deactivate this member? They lose access but their notes and donations stay.', { confirmLabel: 'Deactivate', danger: true })) setActive.mutate({ userId: m.user_id, active: false }); }}>Deactivate</button>
                         )
                       )}
                       {isSuper && !isMe && (
                         m.suspended_at ? (
                           <button type="button" className="text-ink-600 dark:text-ink-300" disabled={busy !== null} onClick={() => reset(m.user_id, 'unsuspend')}>Reinstate account</button>
                         ) : (
-                          <button type="button" className="text-ink-600 dark:text-ink-300" disabled={busy !== null} onClick={() => { if (confirm('Suspend this account everywhere? They cannot sign in to any charity until reinstated.')) reset(m.user_id, 'suspend'); }}>Suspend account</button>
+                          <button type="button" className="text-ink-600 dark:text-ink-300" disabled={busy !== null} onClick={async () => { if (await askConfirm('Suspend this account everywhere? They cannot sign in to any charity until reinstated.', { confirmLabel: 'Suspend', danger: true })) reset(m.user_id, 'suspend'); }}>Suspend account</button>
                         )
                       )}
                       {isSuper && !isMe && (
-                        <button type="button" className="text-ink-500 dark:text-ink-400" onClick={() => { if (confirm('Remove this membership entirely? Prefer Deactivate unless this was a mistake.')) remove.mutate(m.user_id); }}>Remove</button>
+                        <button type="button" className="text-ink-500 dark:text-ink-400" onClick={async () => { if (await askConfirm('Remove this membership entirely? Prefer Deactivate unless this was a mistake.', { confirmLabel: 'Remove', danger: true })) remove.mutate(m.user_id); }}>Remove</button>
                       )}
                     </div>
                   </div>
@@ -308,7 +309,7 @@ export function InvitationsSection({ charityId }: { charityId: string }) {
                 {inv.code && (
                   <span className="font-mono text-sm">{inv.code} <Copy text={inv.code} /></span>
                 )}
-                <button type="button" className="text-red-600 text-sm" onClick={() => { if (confirm('Revoke this invitation?')) revoke.mutate(inv.id); }}>Revoke</button>
+                <button type="button" className="text-red-600 text-sm" onClick={async () => { if (await askConfirm('Revoke this invitation?', { confirmLabel: 'Revoke', danger: true })) revoke.mutate(inv.id); }}>Revoke</button>
               </div>
             </li>
           );
@@ -372,7 +373,7 @@ export function JoinCodeCard({ charityId }: { charityId: string }) {
           </div>
           <div className="flex items-center gap-3">
             <Copy text={jc.code} />
-            <button type="button" className="text-red-600 text-sm" onClick={() => { if (confirm('Stop this join code now?')) revoke.mutate(jc.id); }}>Stop</button>
+            <button type="button" className="text-red-600 text-sm" onClick={async () => { if (await askConfirm('Stop this join code now?', { confirmLabel: 'Stop the code', danger: true })) revoke.mutate(jc.id); }}>Stop</button>
           </div>
         </div>
       )}
@@ -381,7 +382,7 @@ export function JoinCodeCard({ charityId }: { charityId: string }) {
           <option value="rep">Joins as rep</option>
           <option value="admin">Joins as admin</option>
         </select>
-        <button type="button" className="btn-ghost sm:w-48" disabled={rotate.isPending} onClick={() => { if (!jc || confirm('Make a new code? The current one stops working.')) rotate.mutate(); }}>
+        <button type="button" className="btn-ghost sm:w-48" disabled={rotate.isPending} onClick={async () => { if (!jc || (await askConfirm('Make a new code? The current one stops working.', { confirmLabel: 'Make a new code' }))) rotate.mutate(); }}>
           {rotate.isPending ? 'Working...' : jc ? 'Regenerate' : 'Create join code'}
         </button>
       </div>

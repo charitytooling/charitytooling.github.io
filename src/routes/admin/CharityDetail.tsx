@@ -23,6 +23,7 @@ import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
 import { OpenApproachesCard } from './OpenApproachesCard';
 import type { Database } from '@/lib/database.types';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 type CharityRow = Database['public']['Tables']['charities']['Row'];
 
@@ -151,8 +152,8 @@ function TemplatesSection({ charityId }: { charityId: string }) {
                 <button className="text-sm text-ink-600 dark:text-ink-300" onClick={() => setEditing(t)}>Edit</button>
                 <button
                   className="text-sm text-red-600"
-                  onClick={() => {
-                    if (confirm('Delete this template?')) del.mutate(t.id);
+                  onClick={async () => {
+                    if (await askConfirm('Delete this template?', { confirmLabel: 'Delete', danger: true })) del.mutate(t.id);
                   }}
                 >
                   Delete

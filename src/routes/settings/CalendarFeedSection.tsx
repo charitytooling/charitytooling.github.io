@@ -3,6 +3,7 @@ import { feedAddress, shortAddress, webcalLink } from '@/lib/calendarFeed';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useCalendarFeed, useNewCalendarFeed, useRemoveCalendarFeed } from '@/state/calendarFeed';
 import { useMyCharities } from '@/state/charities';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 // Settings, "Phone calendar" (card #4, question 7). A rep makes a secret
 // address and subscribes their phone's own calendar to it. The calendar then
@@ -33,9 +34,10 @@ export function CalendarFeedSection() {
   async function onMake(replacing: boolean) {
     if (
       replacing &&
-      !window.confirm(
+      !(await askConfirm(
         'Replace the address? The old one stops working at once. A calendar subscribed to it goes empty until you add the new one.',
-      )
+        { confirmLabel: 'Replace', danger: true },
+      ))
     ) {
       return;
     }
@@ -49,7 +51,7 @@ export function CalendarFeedSection() {
   }
 
   async function onTurnOff() {
-    if (!window.confirm('Turn the address off? A calendar subscribed to it goes empty.')) return;
+    if (!(await askConfirm('Turn the address off? A calendar subscribed to it goes empty.', { confirmLabel: 'Turn off', danger: true }))) return;
     setError(null);
     try {
       await remove.mutateAsync();

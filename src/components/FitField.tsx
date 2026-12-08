@@ -15,6 +15,7 @@ import {
   type FitPatch,
 } from '@/lib/fit';
 import type { CustomerRow } from '@/state/customers';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 // Fit on the sponsor record: whether the sponsor is worth a rep's time.
 // FitEditor is the block on the Update page; FitSummary is the read-only
@@ -39,9 +40,9 @@ export function FitEditor({
   sourceLine: string | null;
   onChange: (patch: FitPatch) => void;
 }) {
-  function onClear() {
+  async function onClear() {
     const losing = fitDetail(value);
-    if (losing && !confirm(`Clear the fit? This also removes: ${losing}`)) return;
+    if (losing && !(await askConfirm(`Clear the fit? This also removes: ${losing}`, { confirmLabel: 'Clear', danger: true }))) return;
     onChange(CLEAR_FIT);
   }
 

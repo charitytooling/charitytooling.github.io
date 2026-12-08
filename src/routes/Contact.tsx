@@ -53,6 +53,7 @@ import {
   toYmd,
   type Teammate,
 } from '@/lib/relationships';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 export function ContactPage() {
   const { id } = useParams<{ id?: string }>();
@@ -200,9 +201,10 @@ export function ContactPage() {
 
   async function onDeletePermanently() {
     if (
-      !confirm(
+      !(await askConfirm(
         `Permanently delete ${name}? This cannot be undone. All notes, follow-ups, and donations for this customer will be deleted.`,
-      )
+        { confirmLabel: 'Delete permanently', danger: true },
+      ))
     )
       return;
     try {
@@ -668,7 +670,7 @@ function PersonRow({
   }
 
   async function onDelete() {
-    if (!confirm(`Delete ${name}?`)) return;
+    if (!(await askConfirm(`Delete ${name}?`, { confirmLabel: 'Delete', danger: true }))) return;
     try {
       await del.mutateAsync({ id: person.id, customer_id: person.customer_id });
     } catch (err) {
