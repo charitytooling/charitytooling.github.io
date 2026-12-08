@@ -1,4 +1,4 @@
--- Test sign-in (to-do card #11): a device asks, a super admin approves on the
+-- Test sign-in (to-do card #12): a device asks, a super admin approves on the
 -- Admin page, and the device is signed in as a test account. No password, code
 -- or link is typed or carried by anyone.
 --

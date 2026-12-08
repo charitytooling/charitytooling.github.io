@@ -52,7 +52,7 @@ export const edgeFunctions = {
       request_id: args.request_id,
     });
   },
-  // Test sign-in (to-do card #11). A device asks and collects; a super admin
+  // Test sign-in (to-do card #12). A device asks and collects; a super admin
   // lists, approves and dismisses. No password, code or link is typed.
   testSignInAsk(args: { secret_hash: string; installed: boolean }) {
     return invoke<{ ok: true; id: string; label: string; expires_at: string } | { ok: false; reason: string }>('test-sign-in', {

@@ -117,6 +117,6 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.test-sign-in]
-# Test sign-in (card #11). A device that asks is not signed in, so no JWT is required here.
+# Test sign-in (card #12). A device that asks is not signed in, so no JWT is required here.
 # The admin actions (list, approve, dismiss) ask the Auth server who is calling and answer a super admin only.
 verify_jwt = false

@@ -1,4 +1,4 @@
-// Tries the test-sign-in function (to-do card #11) without a database and
+// Tries the test-sign-in function (to-do card #12) without a database and
 // without the Auth server.
 //
 //   node scripts/test-sign-in-replay.mjs

@@ -1,7 +1,7 @@
 // test-sign-in
 //
 // Signs a device in as a test account without anyone typing a password, a
-// code or a link (to-do card #11). The device asks; a super admin, already
+// code or a link (to-do card #12). The device asks; a super admin, already
 // signed in on the Admin page, approves it for one test account; the device
 // collects its own sign-in.
 //

@@ -1,6 +1,6 @@
 ---
 name: "Test device: a super admin signs a waiting device in as a test account from the Admin page, with nothing typed"
-number: 11
+number: 12
 group: gated
 status: asked 2026-12-07 by the owner · built the same day on branch claude/test-device-sign-in · not switched on - the migration is not run, the function is not deployed and no account is marked
 summary: >
@@ -15,7 +15,7 @@ size: M
 blocker: The owner's word for the migration, the function deploy and the marks. Until then the page says "not switched on" and the Admin card is hidden.
 ---
 
-# Test device (#11)
+# Test device (#12)
 
 ## The ask
 

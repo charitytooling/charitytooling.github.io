@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Chip } from '@/components/FollowUpParts';
 import { edgeFunctions, type TestSignInAccount, type TestSignInWaiting } from '@/lib/edgeFunctions';
 
-// Admin > Test sign-ins (super admin only; to-do card #11).
+// Admin > Test sign-ins (super admin only; to-do card #12).
 //
 // Devices that opened "Test device" on the sign-in screen and are waiting.
 // Approving one signs that device in as a test account. Nobody types a

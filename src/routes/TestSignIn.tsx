@@ -6,7 +6,7 @@ import { edgeFunctions } from '@/lib/edgeFunctions';
 import { isStandalone } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 
-// Test sign-in (to-do card #11). A device asks to be signed in as a test
+// Test sign-in (to-do card #12). A device asks to be signed in as a test
 // account and shows a label. A super admin, already signed in, approves that
 // label on the Admin page, and this page signs itself in. Nobody types a
 // password, a code or a link.
