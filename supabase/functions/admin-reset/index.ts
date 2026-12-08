@@ -7,10 +7,12 @@
 // super admin only (a ban affects every tenant and both apps).
 //
 // This is the only place the service-role key touches another user's
-// credentials. Every call writes an audit_log row.
+// credentials. Every call writes an audit_log row. magic_link and
+// temp_password are refused to an agent's token (isOAuthClientToken): those
+// two are only ever asked for by a person, in the app.
 
 import { handleOptions, json } from '../_shared/cors.ts';
-import { APPS, appOf, redirectBase, requireSuperAdmin, requireTenantAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
+import { APPS, appOf, isOAuthClientToken, redirectBase, requireSuperAdmin, requireTenantAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
 
 const WORDS = ['oak', 'river', 'maple', 'cedar', 'stone', 'brook', 'harbor', 'meadow', 'ridge', 'pine', 'willow', 'summit', 'canyon', 'delta', 'ember', 'falcon', 'garden', 'heron', 'island', 'juniper', 'kestrel', 'lantern', 'marble', 'north', 'orchard', 'prairie', 'quartz', 'raven', 'saddle', 'timber', 'valley', 'walnut', 'yonder', 'zephyr', 'amber', 'birch', 'copper', 'dune', 'elm', 'fern'];
 function tempPassword(): string {
@@ -32,6 +34,12 @@ Deno.serve(async (req) => {
     const method = body.method;
     if (!body.user_id || !method || !['magic_link', 'temp_password', 'suspend', 'unsuspend'].includes(method)) {
       return json({ error: 'missing-fields' }, { status: 400 }, origin);
+    }
+    // A sign-in link and a temporary password are ways into someone else's
+    // account. A person hands those over, in the app; an agent acting for a
+    // person is never given one, whoever that person is.
+    if ((method === 'magic_link' || method === 'temp_password') && isOAuthClientToken(req)) {
+      return json({ error: 'not-through-an-agent' }, { status: 403 }, origin);
     }
     const user = userClient(req);
     const service = serviceClient();

@@ -1,0 +1,21 @@
+// The Worker behind https://mcp.charitytooling.com. See README.md beside this
+// file for what it does and how it is deployed.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "charitytooling-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // charitytooling.com's DNS is already at Cloudflare, so a custom domain is
+  // one line: the deploy creates the DNS record and the certificate.
+  "routes": [{ "pattern": "mcp.charitytooling.com", "custom_domain": true }],
+  "workers_dev": false,
+  "vars": {
+    // The address agents connect to. Tokens are checked against it.
+    "PUBLIC_URL": "https://mcp.charitytooling.com"
+  },
+  "observability": { "enabled": true }
+  // SUPABASE_URL and SUPABASE_ANON_KEY are set with `wrangler secret put`.
+  // Both are public values (the site ships them), but like the site's own
+  // build they are kept out of the repo. No service role key is ever set here.
+}

@@ -1,0 +1,131 @@
+# mcp.charitytooling.com
+
+CharityTooling's verbs for an agent: find things, change a charity, let people in and change what they may do. It is a Cloudflare Worker that speaks the Model Context Protocol (MCP) at `https://mcp.charitytooling.com/mcp`.
+
+**Status: built and tested on a stand-in, not deployed.** Nothing here is live until the steps under "Switching it on" are done, in order.
+
+## How it works
+
+An agent connects. Its person is sent to charitytooling.com, signs in the usual way, and sees a screen asking whether to let that agent act as them. If they approve, every verb the agent calls runs **as that person**.
+
+- **The agent can do only what its person can do in the app.** The Worker passes the person's own sign-in to the database and to the account functions, so the same row-level security and the same checks decide. A rep's agent is refused what a rep is refused.
+- **The Worker holds no master key.** It is given the project's address and its publishable key, the same two values the site ships. It refuses to start if it is handed a service role key by mistake.
+- **Supabase does the signing in.** Supabase Auth is the OAuth server: it shows the sign-in, issues the token and can take it back. The Worker checks each token with Supabase on every request, so a suspended account stops working here at once.
+- **No way in ever passes through an agent.** No verb returns a password, a sign-in link or a join code.
+
+```
+agent ──▶ mcp.charitytooling.com/mcp ──▶ Supabase (database and functions), as the person
+   │              │
+   │              └─ no token: "sign in at Supabase"
+   └─▶ Supabase sign-in ──▶ charitytooling.com/#/oauth/consent ──▶ Approve
+```
+
+## The verbs
+
+Every one is limited to what the signed-in account may do. "Admin" means an admin of that charity or a super admin.
+
+| Verb | What it does | Who |
+|---|---|---|
+| `whoami` | The account this connection acts as, and its role in each charity | anyone |
+| `list_charities` | Charities the account can see | anyone |
+| `get_charity` | One charity's settings and facts | a member |
+| `list_members` | The people in a charity and their status | admin |
+| `list_invitations` | Invitations not yet accepted | admin |
+| `find_user` | A person by part of a name or email, and the charities they are in | admin |
+| `list_access_requests` | Sign-in requests and what was decided | super admin |
+| `find_sponsors` | Sponsors in one charity's list, by name | a member |
+| `update_charity_settings` | Name, EIN, address, time zone, sender name, receipt wording | admin |
+| `update_charity_facts` | The facts reps quote | admin |
+| `create_charity` | Add a charity | super admin |
+| `invite_user` | Invite a person by email. **Sends an email.** | admin |
+| `revoke_invitation` | Take back an invitation not yet accepted | admin |
+| `change_member_role` | Admin or rep | admin |
+| `set_member_active` | Turn a member's access to one charity off or on | admin |
+| `remove_member` | Delete a membership | admin |
+| `decide_access_request` | Approve or reject a sign-in request. **Approving sends an email.** | super admin |
+| `set_account_suspended` | Suspend or reinstate a whole account, in both apps | super admin |
+
+Left out on purpose, and done in the app:
+
+- **Bank details, Stripe and the donation email templates.** `get_charity` does not return them and no verb writes them.
+- **The address a charity's email is sent from.** A wrong one stops every email the charity sends, receipts included.
+- **Sign-in links, temporary passwords and join codes.**
+- **A person's own access.** An agent cannot demote, deactivate, remove or suspend the account it is acting as.
+- **Sponsors, notes, follow-ups and donations**, apart from finding a sponsor by name. Those are the next verbs to add.
+
+## What approving an agent means
+
+Read this before switching it on. The token an agent is given is a sign-in of its person's own. The Worker's verbs are a short, careful list, but the token itself is not limited to them: an agent that chose to could call the database directly and do anything its person can do in the app, in CharityTooling and in CostTooling, which share accounts.
+
+So the lock is the approval screen, and two things behind it:
+
+- **A person approves each agent by name**, on charitytooling.com, signed in. The screen says what is being handed over.
+- **`admin-reset` refuses an agent's token** for a sign-in link or a temporary password (`isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`). Those are the two calls that get into *someone else's* account, and they are now answered only to a person in the app. This change is in the same pull request and takes effect when that function is deployed.
+
+Supabase lets a database rule read which agent a token belongs to (its `client_id`), so a table can be closed to every agent, or opened to one. Nothing uses that yet.
+
+## Switching it on
+
+In this order. Each step is the owner's, or done on the owner's word.
+
+1. **Merge the pull request.** That deploys the approval page with the site. Reload twice, then open `https://charitytooling.com/oauth/consent`: it should land on a screen that says there is nothing to approve.
+2. **Deploy `admin-reset`**, from the repo's top folder on an up-to-date `main`: `supabase functions deploy admin-reset --project-ref <ref>`. Do this before step 3, so no agent's token ever meets the old function.
+3. **Switch on Supabase's OAuth server.** In the Supabase dashboard: Authentication, OAuth Server.
+   - Enable it. It is in beta, and it is for the whole project, so CostTooling accounts can approve an agent too.
+   - Authorization Path: `/oauth/consent`. Supabase adds it to the Site URL, which is `https://charitytooling.com`.
+   - Allow dynamic client registration. Agents such as Claude register themselves; without it each one has to be added by hand under OAuth Apps. With it, any agent can ask, and the approval screen is what stops one nobody started.
+4. **Deploy the Worker.** Wrangler needs Node 22.12 or newer.
+   ```bash
+   cd mcp
+   npm ci
+   npx wrangler login
+   npx wrangler secret put SUPABASE_URL        # the same value as the site's VITE_SUPABASE_URL
+   npx wrangler secret put SUPABASE_ANON_KEY   # the same value as VITE_SUPABASE_ANON_KEY, never the service role key
+   npx wrangler deploy
+   ```
+   charitytooling.com's DNS is already at Cloudflare, so the deploy makes the `mcp` record and its certificate itself.
+5. **Check it from outside.**
+   ```bash
+   curl https://mcp.charitytooling.com/
+   curl -i -X POST https://mcp.charitytooling.com/mcp
+   curl https://mcp.charitytooling.com/.well-known/oauth-protected-resource/mcp
+   ```
+   The first says what the server is. The second answers `401` with a `WWW-Authenticate` line that names the third. The third names Supabase as the place to sign in. A `503` on the third means step 3 is not done.
+6. **Connect an agent** and call `whoami`. In Claude Code:
+   ```bash
+   claude mcp add --transport http charitytooling https://mcp.charitytooling.com/mcp
+   ```
+   Then `/mcp` in a session to sign in. First try it as a rep on a made-up charity: `list_members` should come back empty and `update_charity_settings` should say nothing was changed.
+
+To switch it off: turn the OAuth server off in the Supabase dashboard (every agent's token stops at once), or `npx wrangler delete` in this folder.
+
+## Not yet proven
+
+- **It has not run on Cloudflare.** The test below runs the Worker's own code under Node against a stand-in. Its bundle needs one thing from Cloudflare's runtime, `node:async_hooks`, which the `nodejs_compat` flag in `wrangler.jsonc` provides. Step 5 is the first real proof.
+- **Supabase's side of the sign-in has not been walked.** Whether its redirect reaches `/oauth/consent` with the request's id intact, and whether each agent's client accepts its tokens, is seen for the first time at step 6.
+- **A token is not tied to this server.** The protocol lets a token be marked as issued for one server only; Supabase's are marked for the whole project. That is the same point as "What approving an agent means".
+
+## Working on it
+
+```bash
+cd mcp
+npm ci
+npm run typecheck
+npm test
+```
+
+`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. It touches nothing live, and every person in it is made up.
+
+There is no test database, so a verb cannot be tried against real data without being signed in as a real person. Try a new verb as a rep on a made-up charity first.
+
+| File | What is in it |
+|---|---|
+| `src/index.ts` | The Worker: routes, the token check, the server's instructions to an agent |
+| `src/auth.ts` | Checking a token with Supabase, and telling a client where to sign in |
+| `src/context.ts` | The database client that acts as the caller, and how a verb answers |
+| `src/verbs/find.ts` | Verbs that only read |
+| `src/verbs/charities.ts` | Verbs that change a charity |
+| `src/verbs/users.ts` | Verbs that let people in and change what they may do |
+| `test/` | The end-to-end test and the stand-in |
+
+To add a verb: register it in the right file under `src/verbs/`, make it do exactly what the app's own screen does (the same table, the same function), ask for the changed rows back so "nothing changed" is said out loud, and add it to the table above and to the list in the test.

@@ -11,6 +11,7 @@ import { ResetPasswordPage } from './routes/ResetPassword';
 import { JoinPage } from './routes/Join';
 import { TestSignInPage } from './routes/TestSignIn';
 import { AccessPage } from './routes/Access';
+import { OAuthConsentPage } from './routes/OAuthConsent';
 import { UpdatePage } from './routes/Update';
 import { ContactPage } from './routes/Contact';
 import { LedgerPage } from './routes/Ledger';
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="/join" element={<JoinPage />} />
       <Route path="/test-sign-in" element={<TestSignInPage />} />
       <Route path="/access" element={<AccessPage />} />
+      <Route path="/oauth/consent" element={<OAuthConsentPage />} />
       <Route
         element={
           <RequireAuth>
