@@ -36,7 +36,7 @@ export function registerUserVerbs(server: McpServer, caller: Caller): void {
     {
       title: 'Invite a person to a charity',
       description:
-        'Invites a person to one charity by email, as an admin or a rep. This sends them a real email at once, so confirm the address and the charity with your person before calling it. Someone who already has an account is added to the charity straight away. Takes an admin of the charity or a super admin.',
+        'Invites a person to one charity by email, as an admin or a rep. A new address is sent a real email at once; an account that already signs in is put in the charity at once, with no email. The answer says which happened. Confirm the address and the charity with your person before calling it. Takes an admin of the charity or a super admin.',
       inputSchema: z.object({
         charity_id: z.string().uuid(),
         email: z.string().email().max(254),
@@ -50,11 +50,21 @@ export function registerUserVerbs(server: McpServer, caller: Caller): void {
       if (!res.ok) return fail(functionRefusal('The invitation was not sent', res.status, res.body));
       // The function also answers with a join code and the new account. Neither
       // is passed on: the code is a way in, and it is on the admin page.
+      // The function says which of three things it did. An older copy of it
+      // says neither, and always emailed a new address.
+      const added = res.body.added === true;
+      const emailed = added ? false : res.body.emailed !== false;
       return ok({
         invited: address,
         charity_id,
         role,
-        note: 'The invitation email is on its way. If it does not arrive, the join code is on the charity\'s admin page in the app.',
+        added,
+        emailed,
+        note: added
+          ? 'This address already signs in, so the account was put in the charity at once. No email was sent.'
+          : emailed
+            ? 'The invitation email is on its way. If it does not arrive, the join code is on the charity\'s admin page in the app.'
+            : 'No email was sent: the sign-in service already knows this address, but it has no account here yet. An invitation is waiting, and its join code is on the charity\'s admin page in the app.',
       });
     },
   );

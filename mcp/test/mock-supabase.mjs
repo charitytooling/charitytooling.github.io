@@ -108,7 +108,11 @@ export function startMock(port) {
       state.functionCalls.push({ name, body, by: user.id });
       if (name === 'invite-user') {
         if (!isAdmin(user, body.charity_id)) return send(403, 'Forbidden');
-        return send(200, { ok: true, code: 'EXAM-9999', user: { id: 'new-user' } });
+        // An address that already signs in is put in at once, with no email.
+        if (state.profiles.some((p) => p.email === body.email)) {
+          return send(200, { ok: true, code: null, user: null, added: true, emailed: false });
+        }
+        return send(200, { ok: true, code: 'EXAM-9999', user: { id: 'new-user' }, added: false, emailed: true });
       }
       if (name === 'admin-reset') return send(403, 'Forbidden'); // nobody here is a super admin
       return send(404, { error: 'no such function' });

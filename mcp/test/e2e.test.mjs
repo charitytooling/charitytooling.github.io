@@ -174,6 +174,8 @@ test('the Worker, end to end', async (t) => {
     const invited = await call(client, 'invite_user', { charity_id: CHARITY, email: 'Someone@Example.test', role: 'rep' });
     assert.equal(invited.isError, false);
     assert.equal(invited.data.invited, 'someone@example.test');
+    assert.equal(invited.data.emailed, true);
+    assert.equal(invited.data.added, false);
     assert.doesNotMatch(invited.text, /EXAM-9999/);
 
     const pending = await call(client, 'list_invitations', { charity_id: CHARITY });
@@ -186,6 +188,14 @@ test('the Worker, end to end', async (t) => {
 
     const state = await (await fetch(`${mock.base}/__state`)).json();
     assert.deepEqual(state.functionCalls, [{ name: 'invite-user', body: { email: 'someone@example.test', charity_id: CHARITY, role: 'rep' }, by: ADMIN }]);
+
+    // An address that already signs in is put in at once, and the agent is
+    // not told an email went out.
+    const added = await call(client, 'invite_user', { charity_id: CHARITY, email: 'rep@example.test', role: 'rep' });
+    assert.equal(added.isError, false);
+    assert.equal(added.data.added, true);
+    assert.equal(added.data.emailed, false);
+    assert.match(added.data.note, /No email was sent/);
     await client.close();
   });
 

@@ -26,7 +26,8 @@
 // Body: { action: 'approve', id, user_id }       super admin
 //   The account must be marked is_test, must not be a super admin or
 //   suspended, and every charity it belongs to must be marked is_sandbox.
-//   Writes an audit_log row.
+//   Writes an audit_log row. Refused to an agent's token (isOAuthClientToken):
+//   a sign-in is handed over by a person, on the Admin page.
 //   -> { ok: true } or { ok: false, reason }
 //
 // Body: { action: 'dismiss', id }                super admin
@@ -36,7 +37,7 @@
 // The marks are set in the SQL editor only (see 20261208010000_test_sign_ins.sql).
 
 import { handleOptions, json } from '../_shared/cors.ts';
-import { requireSuperAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
+import { isOAuthClientToken, requireSuperAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
 
 const ASK_MINUTES = 5;
 // After approval the device has this long to collect.
@@ -180,6 +181,12 @@ Deno.serve(async (req) => {
 
     if (action !== 'list' && action !== 'approve' && action !== 'dismiss') {
       return json({ ok: false, reason: 'bad-request' }, { status: 400 }, origin);
+    }
+    // Approving hands a device a sign-in to someone else's account. A person
+    // does that, on the Admin page; an agent acting for a person never does,
+    // whoever that person is. Same rule as admin-reset.
+    if (action === 'approve' && isOAuthClientToken(req)) {
+      return json({ ok: false, reason: 'not-through-an-agent' }, { status: 403 }, origin);
     }
     const caller = await requireSuperAdmin(userClient(req));
 

@@ -37,7 +37,7 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 | `update_charity_settings` | Name, EIN, address, time zone, sender name, receipt wording | admin |
 | `update_charity_facts` | The facts reps quote | admin |
 | `create_charity` | Add a charity | super admin |
-| `invite_user` | Invite a person by email. **Sends an email.** | admin |
+| `invite_user` | Invite a person by email. **Sends an email** to a new address; an account that already signs in is added at once, with none. | admin |
 | `revoke_invitation` | Take back an invitation not yet accepted | admin |
 | `change_member_role` | Admin or rep | admin |
 | `set_member_active` | Turn a member's access to one charity off or on | admin |
@@ -60,7 +60,7 @@ Read this before switching it on. The token an agent is given is a sign-in of it
 So the lock is the approval screen, and two things behind it:
 
 - **A person approves each agent by name**, on charitytooling.com, signed in. The screen says what is being handed over.
-- **`admin-reset` refuses an agent's token** for a sign-in link or a temporary password (`isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`). Those are the two calls that get into *someone else's* account, and they are now answered only to a person in the app. This change is in the same pull request and takes effect when that function is deployed.
+- **Two functions refuse an agent's token** (`isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`): `admin-reset`, for a sign-in link or a temporary password, and `test-sign-in`, for approving a test device. Those are the three calls that get into *someone else's* account, and they are now answered only to a person in the app. Both changes are in the same pull request and take effect when each function is deployed. A new function that hands out a sign-in needs the same line.
 
 Supabase lets a database rule read which agent a token belongs to (its `client_id`), so a table can be closed to every agent, or opened to one. Nothing uses that yet.
 
@@ -69,7 +69,7 @@ Supabase lets a database rule read which agent a token belongs to (its `client_i
 In this order. Each step is the owner's, or done on the owner's word.
 
 1. **Merge the pull request.** That deploys the approval page with the site. Reload twice, then open `https://charitytooling.com/oauth/consent`: it should land on a screen that says there is nothing to approve.
-2. **Deploy `admin-reset`**, from the repo's top folder on an up-to-date `main`: `supabase functions deploy admin-reset --project-ref <ref>`. Do this before step 3, so no agent's token ever meets the old function.
+2. **Deploy `admin-reset` and `test-sign-in`**, from the repo's top folder on an up-to-date `main`: `supabase functions deploy admin-reset --project-ref <ref>`, then the same for `test-sign-in`. Do this before step 3, so no agent's token ever meets the old functions.
 3. **Switch on Supabase's OAuth server.** In the Supabase dashboard: Authentication, OAuth Server.
    - Enable it. It is in beta, and it is for the whole project, so CostTooling accounts can approve an agent too.
    - Authorization Path: `/oauth/consent`. Supabase adds it to the Site URL, which is `https://charitytooling.com`.
