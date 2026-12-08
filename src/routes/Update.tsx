@@ -42,6 +42,7 @@ import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer'
 import { compactMoney, formatWholeUSD } from '@/lib/format';
 import { useDebouncedSave } from '@/lib/useDebouncedSave';
 import { VisitStopwatch } from '@/components/VisitStopwatch';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 export function UpdatePage() {
   const { activeCharityId } = useActiveCharity();
@@ -380,7 +381,7 @@ function UpdateForm({
   const [params, setParams] = useSearchParams();
 
   async function onArchive() {
-    if (!confirm(`Archive ${displayName(customer)}? Hidden from the ledger but kept for audit; restore from Ledger later.`)) return;
+    if (!(await askConfirm(`Archive ${displayName(customer)}? Hidden from the ledger but kept for audit; restore from Ledger later.`, { confirmLabel: 'Archive' }))) return;
     try {
       await archive.mutateAsync();
       onNext();
@@ -677,7 +678,7 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
   }
 
   async function onDelete() {
-    const ok = window.confirm('Delete this contact?');
+    const ok = await askConfirm('Delete this contact?', { confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await del.mutateAsync({ id: contact.id, customer_id: contact.customer_id });
@@ -1152,8 +1153,8 @@ function ManageCustomFieldRow({
         <button
           type="button"
           className="text-xs text-ink-500 dark:text-ink-400 hover:text-red-600 shrink-0"
-          onClick={() => {
-            if (window.confirm(`Archive "${def.label}"? Values are kept and can be restored.`)) {
+          onClick={async () => {
+            if (await askConfirm(`Archive "${def.label}"? Values are kept and can be restored.`, { confirmLabel: 'Archive' })) {
               onArchive();
             }
           }}

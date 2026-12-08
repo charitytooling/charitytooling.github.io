@@ -3,6 +3,7 @@ import { personName } from '@/lib/relationships';
 import { useDeleteNote, useUpdateNote, type NoteRow } from '@/state/notes';
 import type { Call } from '@/lib/phone';
 import { CallDetails } from './CallDetails';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
@@ -177,7 +178,7 @@ function DeleteButton({ noteId, customerId }: { noteId: string; customerId: stri
   const del = useDeleteNote();
 
   async function handleClick() {
-    if (!confirm('Delete this note? This cannot be undone.')) return;
+    if (!(await askConfirm('Delete this note? This cannot be undone.', { confirmLabel: 'Delete', danger: true }))) return;
     try {
       await del.mutateAsync({ id: noteId, customer_id: customerId });
     } catch (err) {

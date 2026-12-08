@@ -20,8 +20,10 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
 import { CalendarFeedSection } from './settings/CalendarFeedSection';
+import { LeaveCharitySection } from './settings/LeaveCharitySection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 type Prefs = {
   followups_due: boolean;
@@ -120,6 +122,8 @@ export function SettingsPage() {
           Sign out
         </button>
       </section>
+
+      <LeaveCharitySection />
 
       <section className="card space-y-3">
         <div>
@@ -245,7 +249,7 @@ export function SettingsPage() {
           className="btn-ghost w-full"
           onClick={async () => {
             if (reloading) return;
-            if (!window.confirm('Clear cached app files and reload?')) return;
+            if (!(await askConfirm('Clear cached app files and reload?', { confirmLabel: 'Reload' }))) return;
             setReloading(true);
             await hardReloadForUpdate();
           }}

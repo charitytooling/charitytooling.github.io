@@ -11,6 +11,7 @@ import {
 import type { CustomerRow } from '@/state/customers';
 import type { Database } from '@/lib/database.types';
 import { orgToCustomerInsert, upsertCustomerWithContact } from '@/lib/customerHelpers';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 // Use the bare customers row type for drafts/payloads we hand to Supabase.
 // CustomerRow has the embedded `customer_contacts` array which Supabase's
@@ -165,7 +166,7 @@ export function ImportDafPage() {
     const dup = existing.get(ein);
     if (dup) {
       const label = (payload.display_name as string | null) || row.name;
-      if (!confirm(`Overwrite ${label} with these values?`)) return false;
+      if (!(await askConfirm(`Overwrite ${label} with these values?`, { confirmLabel: 'Overwrite' }))) return false;
     }
 
     const contactDraft = contactDrafts[ein] ?? {};

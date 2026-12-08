@@ -908,6 +908,18 @@ export interface Database {
       };
     };
     Functions: {
+      // Whether the caller may leave a charity: null for yes, or
+      // 'not-a-member' or 'only-admin'. Missing until the migration
+      // 20261208200000_leave_charity.sql has run.
+      can_leave_charity: {
+        Args: { c_id: string };
+        Returns: string | null;
+      };
+      // Turns the caller's own membership off.
+      leave_charity: {
+        Args: { c_id: string };
+        Returns: undefined;
+      };
       // Makes the caller's phone-calendar address for a charity, or replaces
       // its secret. Returns the secret.
       new_calendar_feed: {
