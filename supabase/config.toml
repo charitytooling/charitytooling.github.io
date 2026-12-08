@@ -110,3 +110,8 @@ verify_jwt = true
 [functions.phone-webhook]
 # Twilio calls this, with no sign-in. Every message is checked against Twilio's signature inside.
 verify_jwt = false
+
+[functions.calendar-feed]
+# A phone's calendar app calls this, with no sign-in. The long secret in the address is the key:
+# it is made under Settings and looked up inside. Answers with one rep's open follow-ups, nothing else.
+verify_jwt = false

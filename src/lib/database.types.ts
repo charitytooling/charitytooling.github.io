@@ -452,6 +452,22 @@ export interface Database {
         Update: { url?: string };
         Relationships: [];
       };
+      // The secret part of a rep's phone-calendar address, one per person per
+      // charity (card #4, question 7). Added by
+      // 20261207210000_calendar_feeds.sql; until that migration is applied the
+      // table does not exist. A person reads and removes their own rows only;
+      // new_calendar_feed makes one.
+      calendar_feeds: {
+        Row: {
+          user_id: string;
+          charity_id: string;
+          token: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       email_templates: {
         Row: {
           id: string;
@@ -883,6 +899,12 @@ export interface Database {
       };
     };
     Functions: {
+      // Makes the caller's phone-calendar address for a charity, or replaces
+      // its secret. Returns the secret.
+      new_calendar_feed: {
+        Args: { c_id: string };
+        Returns: string;
+      };
       close_approach: {
         Args: { p_id: string; p_outcome: 'declined' | 'withdrawn'; p_note?: string | null };
         Returns: Database['public']['Tables']['approaches']['Row'];
