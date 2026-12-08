@@ -35,7 +35,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    // This device only. With no scope the Auth server ends every session the
+    // account has, so pressing Sign out on a laptop also signed the phone out,
+    // and every other browser the account was open in.
+    await supabase.auth.signOut({ scope: 'local' });
     setSession(null);
   }, []);
 

@@ -22,7 +22,7 @@
 // The auth-email hook cannot send these: it only fires for Supabase Auth's own
 // emails, and a Google sign-in sends none.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireSuperAdmin, requireUser, serviceClient, userClient } from '../_shared/supabase.ts';
 
 const SITE = 'https://charitytooling.com';
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
     }
     return json({ error: 'unknown-action' }, { status: 400 }, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });
