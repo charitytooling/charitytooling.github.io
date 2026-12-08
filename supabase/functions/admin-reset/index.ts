@@ -11,7 +11,7 @@
 // temp_password are refused to an agent's token (isOAuthClientToken): those
 // two are only ever asked for by a person, in the app.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { APPS, appOf, isOAuthClientToken, redirectBase, requireSuperAdmin, requireTenantAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
 
 const WORDS = ['oak', 'river', 'maple', 'cedar', 'stone', 'brook', 'harbor', 'meadow', 'ridge', 'pine', 'willow', 'summit', 'canyon', 'delta', 'ember', 'falcon', 'garden', 'heron', 'island', 'juniper', 'kestrel', 'lantern', 'marble', 'north', 'orchard', 'prairie', 'quartz', 'raven', 'saddle', 'timber', 'valley', 'walnut', 'yonder', 'zephyr', 'amber', 'birch', 'copper', 'dune', 'elm', 'fern'];
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     await audit({});
     return json({ ok: true }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

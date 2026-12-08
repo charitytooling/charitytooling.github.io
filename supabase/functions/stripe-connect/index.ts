@@ -25,7 +25,7 @@
 //      at the chosen interval (defaults to monthly).
 
 import Stripe from 'npm:stripe@16.12.0';
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import {
   requireCharityAdmin,
   requireCharityMember,
@@ -306,7 +306,7 @@ Deno.serve(async (req) => {
 
     return json({ error: 'unknown-action' }, { status: 400 }, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

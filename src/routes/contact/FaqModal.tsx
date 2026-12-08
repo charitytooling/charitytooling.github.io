@@ -13,6 +13,7 @@ import {
   useUpdateFaqEntry,
   type FaqRow,
 } from '@/state/faq';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 export function FaqModal({
   charityId,
@@ -195,7 +196,7 @@ function FaqCard({
 function DeleteButton({ id, charityId }: { id: string; charityId: string }) {
   const del = useDeleteFaqEntry();
   async function onDelete() {
-    if (!confirm('Delete this FAQ?')) return;
+    if (!(await askConfirm('Delete this FAQ?', { confirmLabel: 'Delete', danger: true }))) return;
     await del.mutateAsync({ id, charity_id: charityId });
   }
   return (

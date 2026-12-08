@@ -16,7 +16,7 @@
 // minimal scheduled function that calls this with explicit `user_ids`).
 
 import webpush from 'npm:web-push@3.6.7';
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireUser, serviceClient, userClient } from '../_shared/supabase.ts';
 
 const PREF_KEYS = ['followups_due', 'update_queue_weekly', 'new_donation', 'invited_to_charity'] as const;
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, delivered, removed: expired.length }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

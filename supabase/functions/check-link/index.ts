@@ -12,7 +12,7 @@
 // no bare IP address, no local or internal name, and every redirect is
 // checked the same way before it is followed.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireCharityMember, userClient } from '../_shared/supabase.ts';
 
 const MAX_HOPS = 5;
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     if (!url) return json({ ok: true, access: null }, {}, origin);
     return json({ ok: true, access: await accessOf(url) }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

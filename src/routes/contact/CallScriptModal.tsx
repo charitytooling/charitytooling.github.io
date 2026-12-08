@@ -15,6 +15,7 @@ import {
   useUpdateCallScriptItem,
   type CallScriptItemRow,
 } from '@/state/callScript';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 export function CallScriptModal({
   customerId,
@@ -306,7 +307,7 @@ function EditRow({
   }
 
   async function onDelete() {
-    if (!confirm('Delete this checklist item? Ticks on customers will also be removed.')) return;
+    if (!(await askConfirm('Delete this checklist item? Ticks on customers will also be removed.', { confirmLabel: 'Delete', danger: true }))) return;
     await del.mutateAsync({ id: item.id, charity_id: charityId });
   }
 

@@ -15,7 +15,7 @@
 // the app's welcome screen where the person sets a password. Rate limited per
 // IP by code_attempt_allowed().
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { APPS, appOf, inviteMetadata, redirectBase, serviceClient } from '../_shared/supabase.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     if (newId) await service.from('audit_log').insert({ ...auditBase, actor_id: newId, entity_id: newId, action: 'insert', diff: { event: 'joined-with-code', app, tenant_id: info.tenantId, kind: info.kind, role: info.role, existing: false } });
     return json({ ok: true, existing: false, name: info.name, [cfg.nameKey]: info.name, role: info.role }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

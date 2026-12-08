@@ -14,7 +14,7 @@
 // Auth: caller must be a member of `charity_id`.
 
 import webpush from 'npm:web-push@3.6.7';
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireCharityMember, serviceClient, userClient } from '../_shared/supabase.ts';
 import { issueReceipt } from '../_shared/receipt.ts';
 
@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, ...result }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });
