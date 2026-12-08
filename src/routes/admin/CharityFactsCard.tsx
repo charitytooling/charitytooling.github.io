@@ -46,9 +46,12 @@ export function CharityFactsCard({ charity, canEdit }: { charity: CharityRow; ca
     formState: { isDirty, isSubmitting },
   } = useForm<FactValues>({ defaultValues: valuesOf(charity) });
 
-  // What was saved, or what another admin saved, replaces the boxes.
+  // What was saved, or what another admin saved, replaces the boxes, except a
+  // box this person has typed in and not saved: that one is kept. Saving
+  // Settings or Donation instructions reads the charity again too, and must
+  // not empty what is being typed here.
   useEffect(() => {
-    reset(valuesOf(charity));
+    reset(valuesOf(charity), { keepDirtyValues: true, keepDirty: true });
   }, [charity, reset]);
 
   const save = useMutation({
@@ -58,7 +61,10 @@ export function CharityFactsCard({ charity, canEdit }: { charity: CharityRow; ca
       const { error } = await supabase.from('charities').update(patch).eq('id', charity.id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, values) => {
+      // Nothing here is unsaved now, so the charity read again below fills
+      // every box with what the database holds.
+      reset(values);
       qc.invalidateQueries({ queryKey: ['charity', charity.id] });
       qc.invalidateQueries({ queryKey: ['charities_facts'] });
     },
