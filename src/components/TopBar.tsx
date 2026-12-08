@@ -8,6 +8,7 @@ import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
 import { useIsAnyCharityAdmin } from '@/state/profile';
 import { goToTutorialCard, nudgeTutorial, useTutorialCard } from '@/state/tutorial';
+import { OVER_FOG_ON_FOCUS, TutorialFog } from './TutorialFog';
 
 export function TopBar() {
   const { activeCharityId } = useActiveCharity();
@@ -18,12 +19,13 @@ export function TopBar() {
   const teammates = useTeammates(activeCharityId).data ?? [];
   const mine = useRelationshipColumns() && canOwn(user?.id ?? null, teammates);
   const { data: next } = useNextFollowUpDays(activeCharityId, mine ? user?.id ?? null : null);
-  // The tutorial's last card names the Calendar and Settings: both are lit
-  // while it is up, the way the tab bar lights a card's tab. For as long as
-  // the tutorial is up neither opens its page: a tap turns the walk to that
-  // last card. The mark and the charity's name are held (`data-walk-hold`, see
-  // Tutorial.tsx), so a tap on them lands on the box around them, and the walk
-  // then says how to leave.
+  // While the tutorial is up the bar sits under a grey fog (TutorialFog.tsx).
+  // The tutorial's last card names the Calendar and Settings: on that card the
+  // fog clears and both are lit, the way the tab bar lights a card's tab.
+  // Neither opens its page while the tutorial is up: a tap turns the walk to
+  // that last card. The mark and the charity's name are held
+  // (`data-walk-hold`, see Tutorial.tsx), so a tap on them lands on the box
+  // around them, and the walk then says how to leave.
   const isAdmin = useIsAnyCharityAdmin();
   const card = useTutorialCard(isAdmin);
   const touring = card !== null;
@@ -35,6 +37,7 @@ export function TopBar() {
 
   const iconLook = 'relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800';
   const iconTone = (on: boolean) => (on ? 'text-accent' : 'text-ink-600 dark:text-ink-300');
+  const walkIcon = [iconLook, iconTone(pointedAt), OVER_FOG_ON_FOCUS].join(' ');
   const calendarLabel = next
     ? `Calendar - ${mine ? 'your next' : 'next'} follow-up ${badgeLabel(next.daysUntil)}`
     : 'Calendar';
@@ -93,7 +96,7 @@ export function TopBar() {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              className={[iconLook, iconTone(pointedAt)].join(' ')}
+              className={walkIcon}
               aria-label="Calendar: show this part of the tutorial"
               onClick={toLastCard}
             >
@@ -101,7 +104,7 @@ export function TopBar() {
             </button>
             <button
               type="button"
-              className={[iconLook, iconTone(pointedAt)].join(' ')}
+              className={walkIcon}
               aria-label="Settings: show this part of the tutorial"
               onClick={toLastCard}
             >
@@ -132,6 +135,7 @@ export function TopBar() {
           No charity selected. An admin must invite you, or you can create one from the Admin tab.
         </div>
       )}
+      {touring && <TutorialFog cleared={pointedAt} />}
     </header>
   );
 }

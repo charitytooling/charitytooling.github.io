@@ -3,7 +3,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useIsAnyCharityAdmin } from '@/state/profile';
 import { useStickyCustomer } from '@/state/stickyCustomer';
 import { usePendingAccessCount } from '@/state/accessRequests';
-import { goToTutorialCard, useTutorialCard, type TutorialTab } from '@/state/tutorial';
+import { goToTutorialCard, useTutorialCard, useTutorialClearedTabs, type TutorialTab } from '@/state/tutorial';
+import { TAB_OVER_FOG, TabPatch, TutorialFog } from './TutorialFog';
 
 type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
 
@@ -22,9 +23,12 @@ export function BottomNav() {
   // Sign-in requests waiting for a super admin. Zero for everyone else.
   const waiting = usePendingAccessCount();
   const { pathname } = useLocation();
-  // While the tutorial is up, the tab its card is about is lit and the others
-  // fade. A tab then opens nothing: a tap turns the walk to that tab's card.
+  // While the tutorial is up, the bar sits under a grey fog (TutorialFog.tsx).
+  // The tab the card is about is lit, and its fog clears and stays clear; the
+  // last card clears the whole bar. A tab then opens nothing: a tap turns the
+  // walk to that tab's card.
   const card = useTutorialCard(showAdmin);
+  const cleared = useTutorialClearedTabs(showAdmin);
   if (!session) return null;
 
   const items: NavItem[] = [
@@ -64,10 +68,8 @@ export function BottomNav() {
                 : `${idle} hover:text-ink-800 dark:hover:text-ink-100`
               : lit
                 ? 'text-accent'
-                : card.tab === null
-                  ? idle
-                  : `${idle} opacity-50`;
-          const look = 'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-opacity';
+                : `${idle} hover:text-accent`;
+          const look = 'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium';
           const inside = (
             <>
               <span className="relative">
@@ -99,16 +101,23 @@ export function BottomNav() {
                   type="button"
                   aria-label={`${label}: show this part of the tutorial`}
                   aria-current={lit ? 'step' : undefined}
-                  className={[look, tone, 'w-full hover:text-accent hover:opacity-100 focus-visible:opacity-100 active:scale-95'].join(' ')}
+                  className={[look, tone, TAB_OVER_FOG, 'group w-full'].join(' ')}
                   onClick={() => goToTutorialCard(prefix.slice(1) as TutorialTab, showAdmin)}
                 >
+                  <TabPatch />
                   {inside}
+                  <TutorialFog
+                    tab
+                    cleared={cleared.has(prefix.slice(1) as TutorialTab)}
+                    className="group-focus-visible:opacity-0"
+                  />
                 </button>
               )}
             </li>
           );
         })}
       </ul>
+      {card !== null && <TutorialFog cleared={card.id === 'finish'} />}
     </nav>
   );
 }

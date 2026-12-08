@@ -39,11 +39,18 @@ export function tutorialCards(isAdmin: boolean): TutorialCard[] {
 // read and change it without a provider. null means closed.
 
 let step: number | null = null;
+// The cards shown since the walk was opened, by their place in the list. The
+// bars start under a fog, and a tab comes clear once its card has been shown
+// (see TutorialFog.tsx). Replaced, never changed in place, so a reader can
+// tell a new one from the old.
+let shown: ReadonlySet<number> = new Set();
 const listeners = new Set<() => void>();
 
 function setStep(next: number | null) {
   if (next === step) return;
   step = next;
+  if (next === null) shown = new Set();
+  else if (!shown.has(next)) shown = new Set(shown).add(next);
   listeners.forEach((l) => l());
 }
 
@@ -101,6 +108,22 @@ export function useTutorialCard(isAdmin: boolean): TutorialCard | null {
   if (at === null) return null;
   const cards = tutorialCards(isAdmin);
   return cards[Math.min(at, cards.length - 1)];
+}
+
+// The tabs whose fog has cleared: every tab on the last card, and before that
+// each tab whose card has been shown since the walk was opened.
+export function useTutorialClearedTabs(isAdmin: boolean): ReadonlySet<TutorialTab> {
+  const at = useTutorialStep();
+  const seen = useSyncExternalStore(subscribe, () => shown);
+  const cards = tutorialCards(isAdmin);
+  const cleared = new Set<TutorialTab>();
+  if (at === null) return cleared;
+  const last = Math.min(at, cards.length - 1) === cards.length - 1;
+  cards.forEach((c, n) => {
+    if (c.tab && seen.has(n)) cleared.add(c.tab);
+  });
+  if (last) (['update', 'contact', 'ledger', 'search', 'admin'] as const).forEach((t) => cleared.add(t));
+  return cleared;
 }
 
 // ---- The flag in the browser ------------------------------------------------
