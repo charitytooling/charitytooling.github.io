@@ -1,18 +1,17 @@
 ---
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
-group: gated
-status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04 · the website pass for people and fit was answered in full on 2026-12-07 in another macOS account, then copied into the account in use with the owner's admin password, checked again and dry-run against the database · its first 30 sponsors were loaded on 2026-12-07 on the owner's word, without the website phones the reader flagged as wrong · a look at the live panel found three loader faults, fixed in pull request 85, and the 30 were taken out and loaded again · every live check passed on 2026-12-07 as the owner: accept, reject, the three fit checks and who set a fit · the access rule was checked in the database as a member of another charity · the rest of the load waits on the owner's word
+group: building
+status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · the website pass for people and fit, answered for every active sponsor, is loaded in full as of 2026-12-07: a first 30 and then the rest, each on the owner's word, with the loader fixed in pull request 85 in between · every live check passed on 2026-12-07 as the owner · the owner asked for bulk-accept on 2026-12-07 · building it on the branch `claude/card-2-bulk-accept`
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
-  Scripts can gather most of that from public sources and put each fact in front of a rep as a
-  suggestion. The scripts, the two phone fields, the holding tables and the Suggested panel are
-  built. A pass over every active sponsor's website, for people and fit, is answered and checked.
-  The first 30 sponsors carry suggestions from the filing and from the website pass, and wait for
-  a rep. The rest of the pass waits on that look and on the owner's word.
-next: The owner says whether to load the rest of the website pass now or after a rep has worked through the first 30, and answers open questions 2 and 4.
-size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: The owner's word on the rest of the load, which every load needs, and on open questions 2 and 4.
+  Scripts gathered most of that from public sources, and every active sponsor with a public
+  filing now carries it as suggestions in the Suggested panel: website, both phones, people and
+  fit. Nothing reaches a record until a rep accepts it. What is left is bulk-accept, a way to
+  accept the website and the two phones for many sponsors at once.
+next: A session builds bulk-accept (open question 2) as a pull request, the owner approves it, and it is checked on the live site. Then this card is retired.
+size: L as a run of steps; what is left is S, one pull request
+blocker: none until the pull request is up; then the owner's approval to merge it.
 ---
 
 # Research backfill (#2)
@@ -21,13 +20,12 @@ blocker: The owner's word on the rest of the load, which every load needs, and o
 
 Read this before the rest.
 
-- **The website pass is found, whole, and in reach.** It was answered in another macOS account on the owner's Mac. Late on 2026-12-07 the owner typed the Mac's admin password, a read-only search listed every `scripts/research-pilot/out` folder in every account, and the finished pass's folder was copied, without the downloaded filings, into the account the sessions now run in. See "Where the passes are".
-- **It was checked again after the copy.** Every slice passes `check_answers.py` with nothing missing or invalid, and collecting the answers again gives the same file the pass collected, apart from its label.
-- **The dry run read the live database** and the owner saw its counts, for the whole pass and for a first 30, each with and without the website phones the reader flagged as wrong. The pass covers exactly the active sponsors that have a filing, and no fit suggestion was held back.
-- **The first 30 sponsors are loaded**, on the owner's word, with the flagged website phones left out. See "The second load".
-- **The loader was fixed after a look at the live panel** (pull request 85), and those 30 were taken out and loaded again with it. See "What the live panel showed".
+- **The website pass is loaded in full.** Every active sponsor with a public filing has its suggestions: a first 30 (see "The second load") and then the rest (see "The third load"), each on the owner's word after a dry run.
+- **The loader was fixed in between** (pull request 85), after a look at the live panel. See "What the live panel showed".
 - **Every live check passed**, done as the owner on the owner's word for each change. See "How to verify".
-- **Not done.** The rest of the pass is not loaded, and open questions 2 and 4 are not answered.
+- **The owner answered the open questions** on 2026-12-07: build bulk-accept; no web search for now; the database check of the access rule is enough.
+- **Left: bulk-accept.** New code, one pull request, then a look on the live site. After that the card is retired.
+- **Where the working files are.** See "Where the passes are". They stay outside the repo.
 
 ## The ask
 
@@ -67,9 +65,9 @@ Each fact lands in a holding table as a suggestion with its source, evidence and
 **Open questions.** These are the owner's to answer.
 
 1. **The fit rule.** Answered by the owner on 2026-12-05: use the rule already in `FIT_RULE` in `scripts/research-pilot/tier2_judge.py` (keep a sponsor whose funds can grant outside its own area and that is not tied to one institution or cause), and judge fit for every sponsor the charity works with, not only the ones with a readable website. So the website pass covers every active sponsor, and its results are loaded with `--with-fit`. In the pilot this rule agreed poorly with reps on the sponsors they kept, so watch how often reps disagree in the first batch. Fit is now a field on the record (pull requests 10 and 13; that was card #3, retired 2026-12-06 after its live check): agreeing with a fit suggestion saves the verdict, scope and note to the sponsor's record, and disagreeing asks the rep for their own verdict.
-2. **Review everything, or bulk-accept filing facts?** One-by-one review is several clicks a sponsor. The alternative is to bulk-accept the website and the two phones where the record is blank, and keep people for rep review. Bulk-accept is not built.
+2. **Review everything, or bulk-accept filing facts?** Answered by the owner on 2026-12-07: build bulk-accept. It accepts the website and the two phones where the record is blank, and keeps people and fit for rep review. It is being built.
 3. **Claude API key.** Answered by the owner on 2026-12-05: no key for now. The Claude step runs through agent sessions on Fable 5.2, using `tier2_judge.py --write-prompts` and `--collect`, as it did in the pilot.
-4. **Web search for the remaining kept sponsors.** A first batch was done; whether to run the rest.
+4. **Web search for the remaining kept sponsors.** Answered by the owner on 2026-12-07: not now. If reps later want background on people, it is a new card, and it needs the runner described in step 7.
 
 ## Where it plugs in
 
@@ -217,7 +215,13 @@ A look at the Suggested panel on the live site, signed in as the owner and befor
 
 Pull request 85 fixed all three in `scripts/load-research-findings.mjs`: a reading that cites "form 990" is stored as the public Form 990 with the filing's page as its link, names and titles are re-cased, and a person an earlier load already proposed for that sponsor is held back and counted in the report. On the owner's word the second load was then deleted by its run id in the Supabase SQL editor, where every one of its rows was still pending, and the same 30 were loaded again with the same line and label. Read back in the SQL editor: every row of the new run has a link, no name is in capitals, and no sponsor has the same person twice. The 30 gained the website phone, people read from the site, and a fit suggestion each.
 
-**To load the rest**, run the same line without `--limit`, with a new `--label`, after a rep has worked through the 30 and the owner has said yes. Dry-run first, because records change. The notes list a few answers under `phone_is_general_number`, where a person carries the sponsor's general number. A copy of the collected file with those phones blanked is in `research-passes/`, found again in code by comparing each person's phone with the sponsor's filing phone and website phone; pass it to `--tier2` unless the owner says to keep them.
+### The third load (2026-12-07)
+
+The rest of the pass, every other active sponsor with a filing, on the owner's word. The owner chose to load it before a rep had worked through the 30, since nothing reaches a record until a rep accepts it and a load can be taken out by its run id. It was the same line without `--limit`, with its own label, and with two copies kept outside the repo in place of the originals: the pages without the flagged website phones, and the collected file with a person's phone blanked wherever it is really the sponsor's general number (found in code by comparing it with the filing phone and the website phone; the notes list the same sponsors under `phone_is_general_number`).
+
+The dry run was run again just before and matched what the owner had seen. Read back in the SQL editor: every row of the run is pending, has a link to its source and belongs to the one charity; no name is in capitals; no sponsor has the same person twice. The loader held back the fit suggestion for the sponsors judged in the live checks, and the people the earlier loads had proposed. The run id and the counts are with the owner.
+
+**To load a later pass**, dry-run first, show the owner the counts, and load on their word with a new `--label`.
 
 What the loader does with the pass, read from its code on 2026-12-07:
 
