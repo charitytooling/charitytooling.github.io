@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: gated
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day and not yet seen on screen · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it not yet run there against the live site · not yet seen by a person the app has never let in
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it passed there on 2026-12-07 against the live site, in Safari and in the installed app, with the last card's new Calendar line seen on screen · not yet seen by a person the app has never let in
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner signs in to the live site inside the iPhone simulator, and a session runs part 1 of "The phone check" there, in Safari and in the installed app. Part 2 is the charity's first rep making her first sign-in, which is a step of card 5. After that this card is deleted.
+next: Only part 2 of "The phone check" is left. The charity's first rep makes her first sign-in, which is a step of card 5, and the owner reports what she saw. After that this card is deleted.
 size: M
-blocker: The owner's sign-in inside the simulator for part 1, and a person who has never been let in for part 2, who is to be the first rep of card 5. Nothing is left to build.
+blocker: A person who has never been let in, who is to be the first rep of card 5. Nothing is left to build and nothing else is left to check.
 ---
 
 # A tutorial for new users (#1)
@@ -90,13 +90,13 @@ One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and
 Three pull requests have changed the walk since, and nothing else has touched `src/components/Tutorial.tsx` or `src/state/tutorial.ts`:
 
 - **Pull request 9**: each example fits a short screen. **Pull request 15**: a phone held sideways, the installed app's tab bar, and three changes for clarity. Both are told under "How to verify".
-- **Pull request 26** (2026-12-06, from card #4): one line. Since follow-ups have owners the Calendar opens on Mine, so the last card's Calendar line went from "Follow-ups that are due" to "Your follow-ups that are due". The mock-up was brought level with it on 2026-12-07. Its type check passed; the new line has not been looked at on screen.
+- **Pull request 26** (2026-12-06, from card #4): one line. Since follow-ups have owners the Calendar opens on Mine, so the last card's Calendar line went from "Follow-ups that are due" to "Your follow-ups that are due". The mock-up was brought level with it on 2026-12-07. Its type check passed, and the new line was seen on screen in the simulator on 2026-12-07.
 
 ## The plan
 
 1. Done: the owner's answers, the mock-up, the build, `npm run lint` and `npm run build`.
 2. Done: pushed and opened as pull request 8 on the owner's word. Merging it to `main` deploys it.
-3. The owner runs "The phone check" at the end of this card, then this card is deleted: the folder goes, its row comes out of the table in `to-dos/README.md`, and #1 joins the retired numbers there.
+3. "The phone check" at the end of this card is run, then this card is deleted: the folder goes, its row comes out of the table in `to-dos/README.md`, and #1 joins the retired numbers there.
 
 ## How to verify
 
@@ -138,7 +138,7 @@ A true first run on the live site, on 2026-12-06. A charity admin signed in, in 
 
 This is the "second device" case from the decision: an existing member on a device that has not seen them gets the walk once. It is not a person the app has just let in, who comes through the waiting screen first.
 
-Still not checked: the live site in the simulator (the simulator checks above were of a build pointed at the stand-in), a screen reader, and a person the app has never let in. A real phone is not waited on: see "Phone checks" in the to-dos README.
+Still not checked: a screen reader, and a person the app has never let in. The live site in the simulator was checked on 2026-12-07, as told at the end of this section. A real phone is not waited on: see "Phone checks" in the to-dos README.
 
 Without a new person, two checks are still possible. Settings → Show the tutorial shows the walk to anyone. And on a device where you are already a member, removing the two keys `ct.access.<your user id>` and `ct.tutorial.<your user id>` from the site's local storage and reloading makes the device treat you as newly let in, which shows the walk by itself once.
 
@@ -149,11 +149,26 @@ Checked on 2026-12-07 against `main` at `d96da77`, by reading the code and build
 - Pull requests 18 to 34 renamed nothing the walk shows. The tab bar is still Update, Contact, Ledger, Search, and Admin for a charity admin. The real screens still carry what the examples draw: Filters beside the Ledger's search box; "＋ Add to ledger" and "✓ In ledger" on Search; "% complete" and Next on Update; Call, Email, Donation, "Log a note" and History on Contact; "Invite a new member" and Members under Admin. Calendar and Settings are still the two icons at the top right, and Settings still has the Tutorial card between Appearance and Password.
 - The Calendar does open on Mine for a member of the charity (`src/routes/Calendar.tsx`), so "Your follow-ups" is true for a rep.
 
+Part 1 of "The phone check", run on 2026-12-07 in the iPhone simulator (iPhone 17, iOS 26.4) against the live site. The owner signed in, a charity admin, once in Safari and once in the app added to the Home Screen; a session did the rest by tap and screenshot. Every step passed in both places:
+
+- **A first run, unstaged, twice.** Neither Safari nor the installed app on that simulator had seen the account, so in each the walk was already up over the Ledger after the sign-in, at "1 of 7". In Safari a reload with the walk part-way brought it back at card 1, as designed.
+- **All seven cards whole**, each with its example played to the end: the list narrowed to one row and "Opens the record ›"; the middle result marked "✓ In ledger"; the completeness bar at 80% and the example's own Next drawn soft; the note in History with "Follow-up Friday" on it; the invited person under Members as "Invited". The card's tab was lit with the marker over it and the others faded. Nothing sat under the camera cut-out, Safari's bar or the Home indicator.
+- **A finger on things.** Next and Back answered on the first tap. A swipe on the walk did not move the page behind it. The tabs and the gear did nothing while the walk was up.
+- **The last card.** The Calendar line reads "Your follow-ups that are due", the first time pull request 26's line was seen on screen. The Calendar and Settings icons at the top were lit. No "Example" label and no Skip. Done closed the walk onto the Ledger; in Safari a reload did not bring it back, and the install banner, held back during the walk, showed only then.
+- **From Settings.** The Tutorial card sits between Appearance and Password. "Show the tutorial" opened the walk at "1 of 7" in both places, and Skip or Done returned to Settings.
+- **The installed app.** The tab bar stayed at the bottom of the screen the whole time, and the top bar cleared the camera cut-out.
+
+Seen during that check and left alone, since none of it fails a step:
+
+- On the last card the lit outlines around Calendar and Settings touch, with no gap between them, and the Calendar's red badge sits over its outline. They are lit as the step asks. Drawing the outline inside each icon's box (`ring-inset` on the span in `src/components/TopBar.tsx`) would part them; the owner has not asked for it.
+- The installed app, opened signed out, shows the public page, not the sign-in screen. The only way on is the "Sign in" link in that page's footer, at the very bottom. On that page the top bar also runs under the clock and the camera cut-out (`TopNav` in `src/components/PublicLayout.tsx` has no safe-area padding). Both are the public layout, not the walk. They matter to a rep who adds the app to her Home Screen before signing in, which is card #5's ground.
+- The empty band under the top bar in the installed app, recorded above, is still there.
+
 ## The phone check
 
-What is left, written as a list to follow. By the owner's word on 2026-12-07 the phone is the iPhone simulator, against the live site. Part 1 needs only the owner's sign-in inside the simulator; a session does the rest. Part 2 needs the first rep and is the same moment as card #5's "Have her make that first sign-in". Her own phone is fine for it and is not required: what part 2 checks is the new person, not the device.
+What is left, written as a list to follow. By the owner's word on 2026-12-07 the phone is the iPhone simulator, against the live site. Part 1 passed there on 2026-12-07; what it showed is at the end of "How to verify", and its steps stay below because part 2 points at them. Part 2 is all that is left. It needs the first rep and is the same moment as card #5's "Have her make that first sign-in". Her own phone is fine for it and is not required: what part 2 checks is the new person, not the device.
 
-**Part 1. The simulator, signed in as the owner, any time.**
+**Part 1. The simulator, signed in as the owner. Passed on 2026-12-07.**
 
 1. Open charitytooling.com in the simulator's Safari and sign in (the owner types this). Reload once, so it is not showing an old build.
 2. Settings (the gear at the top right) → Tutorial → Show the tutorial.
@@ -175,6 +190,7 @@ Good to know while doing it:
 
 - The walk is remembered per device. If her very first sign-in happens on a computer, the walk shows there, and still shows once on her phone.
 - On an iPhone the app added to the Home Screen keeps its own storage, apart from Safari's. She signs in again there and should expect the walk once more. That is the design, not a fault.
+- If she opens the Home Screen app before she has signed in there, it shows the public page. The "Sign in" link is at the very bottom of that page.
 - In a private browsing window nothing is remembered, so do not use one for this.
 - A screen reader has still not been tried. It does not hold the card open.
 
@@ -182,11 +198,11 @@ If something is off, note the phone, the browser and the card number, and a scre
 
 ## To close this card
 
-Written on 2026-12-07, when the owner asked what is left. Three steps, in this order:
+Written on 2026-12-07, when the owner asked what is left. Three steps, in this order; the first is done:
 
-1. **Part 1 of "The phone check"**, by the owner alone, any time.
+1. **Part 1 of "The phone check".** Done on 2026-12-07, with no fault found.
 2. **Part 2, the first rep's first sign-in.** This is what holds the card open: the walk opening by itself for a person the app has just let in has never been seen. It waits on card 5, where letting her in is one of the owner's steps.
-3. **A small pull request** from any session, once the owner says both parts passed: delete `to-dos/new-user-tutorial/`, take row 1 out of the table in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15 and 26. If either part found a fault, it is fixed first, in a pull request of its own.
+3. **A small pull request** from any session, once the owner says part 2 passed: delete `to-dos/new-user-tutorial/`, take row 1 out of the table in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15 and 26, and take row #1 out of the table in `to-dos/first-rep-onboarding.md`. If part 2 finds a fault, it is fixed first, in a pull request of its own.
 
 Not needed to close it: a screen reader check.
 
