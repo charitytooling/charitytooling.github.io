@@ -2,7 +2,7 @@
 name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
 number: 10
 group: gated
-status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, and the checks read 16 and 1 · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) is not run · card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, the checks read 16 and 1, and what they switch on was seen on the live site · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) is not run · card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
 summary: >
   Merging to main changes the site, not the database or the server functions. Card #8's two
   migrations are run and the three email functions are deployed. Code from card #7 is on main and
@@ -47,7 +47,7 @@ Every new screen from these cards hides itself until its columns or tables exist
 
 ## Part 1: card #8's two migrations (SQL editor)
 
-**Done 2026-12-07.** The card #9 session ran both in the SQL editor on the owner's word, each pasted whole from its file, and read the two checks back: 16 and 1. The card #10 session then asked the live API, signed out, for all 16 columns on `charities` and for `email_signature` on `profiles`: each answered, where before the run each said "column does not exist". The card #9 session saw **Charity facts** on the live site and typed facts in through it; the card #10 session has not yet looked at the screens signed in. What follows is kept as the record of what was run.
+**Done 2026-12-07.** The card #9 session ran both in the SQL editor on the owner's word, each pasted whole from its file, and read the two checks back: 16 and 1. The card #10 session read them back again the same day, in the SQL editor with the owner signed in: 16 and 1. It then looked at the live site, signed in, after two reloads, and each thing the run switches on is there: **Charity facts** and **Standard FAQ, script and email** on a charity's page, "n facts empty" beside each charity on the charities list, and **Email signature** in Settings. Nothing was typed or saved in that look. What follows is kept as the record of what was run.
 
 Run them in one visit, in this order. Each only adds empty columns and is safe to run twice.
 
