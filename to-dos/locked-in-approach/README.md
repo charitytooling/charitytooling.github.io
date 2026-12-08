@@ -10,9 +10,9 @@ summary: >
   rep is warned and not stopped. Other reps can still approach the sponsor for other charities, and
   are told which charity and which rep is already approaching. The lock never ends by itself: a
   relationship can be a campaign that runs for years.
-next: The owner gives an email address for a test account, names the two charities to use, and signs in twice: their own account in the session's Browser pane and the test account in the iPhone simulator. A session then runs the live check under "How to verify", clears up after it, and retires the card.
+next: The owner gives two email addresses for two test accounts and says yes to their invites. A session sends the invites, the owner types each account's first sign-in in the iPhone simulator, and the session runs the live check under "How to verify", clears up after it, and retires the card.
 size: L as a train of three (M · M · S), then one more M for the two changed answers
-blocker: A second account that is a listed member of the same two charities as the owner's. The owner asked for a test account that a session makes and drives. A session never types a password or a sign-in code, so the owner supplies the address and types both sign-ins.
+blocker: Two test accounts, each a listed member of the same two charities. The owner's own account is a super admin outside every member list, so it cannot be one of them. A session never types a password or a sign-in code, so the owner supplies the two addresses and types both first sign-ins.
 ---
 
 # Locked in (#6)
@@ -21,12 +21,12 @@ blocker: A second account that is a listed member of the same two charities as t
 
 Written 2026-12-07, after pull request 70 was merged, its migration run and its functions deployed. Everything is built and switched on. Three things are left, in this order.
 
-1. **A second account.** The live check needs two signed-in people who are each a listed member of the same two charities. The owner's answer was "an account you make for testing and drive". A session cannot type a password or a sign-in code, so what is asked of the owner is:
-   - an email address the owner controls, for the test account. It never goes in this repo;
-   - which two charities to use. The owner's own account must be a listed member of both, not only able to open them;
-   - two sign-ins typed by the owner: their own account at charitytooling.com in the session's Browser pane, and the test account in the iPhone simulator.
+1. **Two test accounts.** The live check needs two signed-in people who are each a listed member of the same two charities. Found on 2026-12-07: the owner's own account is a super admin and is not listed under Members in any charity, so its notes open no approach and it cannot be one of the two. The owner's answers the same day: use two test accounts, in the two charities that have no members yet, so no real rep sees any of it. A session cannot type a password or a sign-in code, so what is asked of the owner is:
+   - two email addresses the owner controls, one for each test account. They never go in this repo;
+   - the invites to both charities, sent from Admin by a session with the owner signed in, on the owner's word, since each invite is an email;
+   - each test account's first sign-in, typed by the owner in the iPhone simulator: one in Safari, one in the app on the Home Screen, which keeps its own storage.
 
-   With the owner signed in, a session sends the test account's invites to both charities from Admin, on the owner's word, since each invite is an email.
+   The owner's account, signed in in the session's Browser pane, does the invites, the looks at Admin, Open approaches, and the clear-up.
 2. **The live check** under "How to verify", with the sponsor, notes and approaches it leaves removed afterwards, and the test account taken out of both charities.
 3. **A session retires the card.** One pull request: delete `to-dos/locked-in-approach/`, take card 6's row out of the table in `to-dos/README.md`, add #6 to the "Retired" line there with its pull requests (30, 31, 32, 42, 44, 55, 64, 70 and 87), and take its row out of card #5's table. Do not merge it without the owner's word.
 
