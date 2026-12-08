@@ -14,7 +14,7 @@ import {
   totalFileBytes,
   type Material,
 } from '@/lib/materials';
-import { SIGNATURE_LABEL, listWords, openGaps } from '@/lib/fields';
+import { gapHome, listWords, openGaps } from '@/lib/fields';
 import { meetingLinkLabel, meetingMarkdown, meetingService } from '@/lib/meetingLink';
 import { supabase } from '@/lib/supabase';
 import { useFieldValues } from '@/state/fields';
@@ -158,6 +158,8 @@ export function EmailComposer({
   // in the message. While one is left the email does not send: the rep types
   // the value over the marker, or an admin fills the fact in.
   const gaps = openGaps(`${subject}\n${body}`);
+  // Where each gap is closed for good, so the notice points at the right page.
+  const gapHomes = new Set(gaps.map(gapHome));
 
   const qc = useQueryClient();
   const send = useMutation({
@@ -308,16 +310,28 @@ export function EmailComposer({
             </div>
             <p>
               {listWords(gaps)} {gaps.length === 1 ? 'is' : 'are'} still open. Type over each [[...]] marker for this
-              email.{' '}
-              {gaps.some((g) => g !== SIGNATURE_LABEL) &&
-                (isAdmin ? (
-                  <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
-                    Or fill the fact in on the charity's page.
+              email.
+              {gapHomes.has('charity') && (
+                <>
+                  {' '}
+                  {isAdmin ? (
+                    <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
+                      Or fill the fact in on the charity's page.
+                    </Link>
+                  ) : (
+                    "Or ask an admin to fill the fact in on the charity's page."
+                  )}
+                </>
+              )}
+              {gapHomes.has('person') && (
+                <>
+                  {' '}
+                  <Link to={`/update?id=${customer.id}`} className="font-semibold text-accent underline">
+                    A person's name is saved under People, on this sponsor's Update page.
                   </Link>
-                ) : (
-                  "Or ask an admin to fill the fact in on the charity's page."
-                ))}
-              {gaps.includes(SIGNATURE_LABEL) && (
+                </>
+              )}
+              {gapHomes.has('signature') && (
                 <>
                   {' '}
                   <Link to="/settings" className="font-semibold text-accent underline">

@@ -2,7 +2,7 @@
 name: "Charity facts: an admin saves a charity's facts once, and the FAQ, the call script and the emails fill them in for whichever charity is active"
 number: 8
 group: gated
-status: asked 2026-12-07 by the owner · answered "the recommended ones" the same day · all five steps merged that day on the owner's word (pull requests 48, 49, 50, 51, 53 and 54) · `send-email` carries step 5: deployed that day for card 4, and confirmed that day by calling the deployed function · no migration run · not checked on the live site
+status: asked 2026-12-07 by the owner · all five steps merged that day (pull requests 48, 49, 50, 51, 53 and 54) · both migrations run that day (card 9, on the owner's word) · `send-email` confirmed to carry step 5 · the live check walked that day as the owner, at phone width: everything that only reads passed, and two fixes came out of it · three checks left, each waiting on the owner
 summary: >
   Every charity has its own FAQ, call script and email templates, and today each one is typed from
   nothing with the charity's facts written into the wording. This card gives each charity one form
@@ -10,9 +10,9 @@ summary: >
   adds one button that gives a charity the standard questions, script and email with those names
   already in them. A fact that is still empty is shown as empty, so nobody reads a blank out to a
   sponsor or sends one.
-next: The two migrations are run in the SQL editor with the owner's OK (card 10, Part 1). Then the owner signs in on the live site, the first charity's facts go into the form (card 9 gathers them), and a session walks the live check under "How to verify" as the owner. "Where it stands" has the list.
+next: The owner answers the three things under "The live check": a rep to look at the form as, a yes to saving a signature on the owner's own profile, and one test email to an address the owner holds. A session then finishes the check and retires the card.
 size: L as a train of five (M · M · S · M · S)
-blocker: Two migrations run in the SQL editor with the owner's OK (steps 2 and 3). Until then the facts form, the standard set and the signature box stay hidden. Then the owner, signed in: a session cannot sign in, so no screen has been tried against the real database.
+blocker: The owner, for the three checks that change something or need a second person. Nothing waits on a migration or a deploy any more.
 ---
 
 # Charity facts (#8)
@@ -27,15 +27,16 @@ Written 2026-12-07, after the build and the merges. The owner answered the six q
 |---|---|---|---|
 | The composer fix | 48 | yes | Nothing. |
 | 1. Fields from what is stored | 49 | yes | Nothing. It is live as soon as the site deploys. |
-| 2. The facts form | 50 | yes | Run `supabase/migrations/20261207120000_charity_facts.sql`. |
-| 3. The signature | 51 | yes | Run `supabase/migrations/20261207130000_profile_email_signature.sql`. |
+| 2. The facts form | 50 | yes | Nothing. The migration was run on 2026-12-07. |
+| 3. The signature | 51 | yes | Nothing. The migration was run on 2026-12-07. |
 | 4. The standard set | 53 | yes | Nothing of its own: it appears with step 2's migration. |
 | 5. The server check | 54 | yes | Nothing. Deployed from `main` at `e86d51a` and confirmed, both on 2026-12-07. |
 
 - **Live now, with no migration:** `{{charity.name}}`, `{{charity.legal_name}}`, `{{charity.ein}}`, `{{charity.check_payable_to}}`, `{{charity.grant_address}}`, `{{charity.ach}}` and `{{rep.name}}` fill in FAQ answers, script steps and emails; an empty one shows as a gap and stops an email; "Insert a fact"; and a chosen template no longer overwrites what is typed.
-- **The two migrations can be run in one visit** to the SQL editor. Each only adds empty columns. Until a migration is run, its part of the app stays hidden: the facts form, the count on the charities list, the standard set and its pointers wait for the first; the signature box waits for the second.
+- **Both migrations are run** (2026-12-07, by the card 9 session on the owner's word, read back by card 10). The facts form, the count, the standard set and the signature box are on the live site.
 - **The deployed `send-email` carries step 5.** Checked 2026-12-07 by calling the live function signed out, with the site's public key and made-up ids. It answered `unfilled-field`, naming the field, for a `{{charity.ein}}` in the body, for a `[[EIN: not filled in yet]]` marker, for a `[[charity.eni: not a field here]]` marker and for a field left in the subject. A clean body was turned away as not signed in, so the refusal is the rule and not a blanket error. The rule runs before the function looks at who is calling, so nothing was sent and nothing was written. Pull request 43 (card #4) changed the same file; the one deploy carries both.
-- **Then the owner types the first charity's facts** into the form and walks "How to verify".
+- **The facts are in the form for all three charities, and the standard set is on all three** (card 9, retired in pull request 82). What each charity still has empty is the owner's to supply.
+- **The live check is walked** as far as it can go without changing anything. "The live check" below has what passed and what is left.
 
 What was checked: `npm ci` and `npm run build` on every step; scripts over the filling rules, the standard wording and the server's rule; and every new screen clicked through at phone width against a stand-in with made-up records, with and without the new columns. What was not: anything against the real database or the live site, and the changed function was neither run nor type-checked (no Deno on the machine that built it).
 
@@ -48,6 +49,38 @@ Settled while building, and easy to change:
 - **A standard question added later lands at the top of the FAQ,** because the FAQ is newest first. A step added later lands at the end of the script.
 
 This card does not hold up card #5. The owner can still type the first charity's facts in chat and have a session add the held entries by hand. When this card ships, those entries are edited once to name the facts, and the second charity gets them from the button.
+
+## The live check
+
+Walked 2026-12-07 on the live site, with the owner signed in as super admin of three charities, in a browser at phone width (375 wide). Nothing was saved and nothing was sent.
+
+Passed:
+
+- **The form (step 2).** It is on each charity's page, second, under Settings. The values card 9 saved read back after fresh loads. The count on the card agrees with the boxes that are empty, and with the charities list. "Use the standard answer" fills its box and shows "unsaved"; after a reload the saved answer is back, so nothing is kept until Save.
+- **The EIN look-up (step 2).** It answers "The IRS list the app holds has no organization with this EIN" for these charities, which were ruled exempt after that list was loaded. So the offers and their Use buttons were not seen on the live site: no charity here has an EIN in the list.
+- **The standard set (step 4).** On a charity that started empty: fourteen questions in the standard order, nine steps in the order of a call, one email, and the card says "This charity has all 24 already. There is nothing to add", with no button. On the first charity the card says how many it has already and still offers the rest, which the owner chose not to add.
+- **Fields in the FAQ and the script (step 1).** The same standard answer shows each charity's own legal name and EIN under each charity, and so does the script step that names the EIN. Searching the FAQ for part of the EIN finds the two answers that hold it. "Insert a fact" puts the field at the cursor.
+- **An empty fact (step 1).** A question whose fact is empty carries "needs a fact" before it is opened. Opened, it shows the amber "Story: not filled in yet" and "Not ready to read out", with the admin's "Fill it in" link. The empty optional second story leaves no trace. This was seen on facts that are empty today; no EIN was emptied to see it.
+- **The email (step 1).** With "After a call" picked, the body holds the charity's values, and a marker for the person's missing first name and for the missing signature. The notice lists both and Send is off. Words typed into the body stay. With the markers gone, the notice goes and Send comes on. The composer was then cancelled.
+- **The signature box (step 3).** It is in Settings, and its preview fills `{{charity.name}}` from the active charity. Not saved.
+- **The server (step 5).** "Where it stands" has it.
+
+Found, and fixed in the pull request that added this section:
+
+- **The count was on a page nothing links to.** "n facts empty" showed on `/admin/charities`, and not on Admin itself, which is the list an admin sees. It is on both now.
+- **The email notice pointed at the wrong page.** For a person's missing first name it said to fill the fact in on the charity's page. It now says where each kind of gap is closed: a fact on the charity's page, a person's name under People, the signature in Settings.
+
+Found, not fixed:
+
+- **`{{rep.name}}` has nowhere to be filled in.** It reads `profiles.full_name`, which no screen edits, and which is empty for a person who did not sign in with Google. "Your name" in a signature then shows a marker, in the preview and in the email. Until Settings has a box for it, a rep types their name into the signature.
+
+Left, each waiting on the owner:
+
+1. **As a rep (step 2).** The form read-only, with no Save. This needs a sign-in that is a member and not an admin; the owner is super admin everywhere.
+2. **A saved signature (step 3).** Save one with `{{charity.name}}` on the owner's profile, then open a blank email under two charities and read each charity's name in it.
+3. **One email (step 5).** From a template, to an address the owner holds. Card 10's Part 2 asks for the same email.
+
+Not possible any more: seeing the charity's page before the migration (step 2). It was run before anyone looked.
 
 ## The ask
 
