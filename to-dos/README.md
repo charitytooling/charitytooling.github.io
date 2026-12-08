@@ -59,12 +59,10 @@ blocker: What it waits on, or "none".
 | # | Card | Group | Size |
 |---|------|-------|------|
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
-| 2 | [Research backfill](research-backfill.md) | gated | L |
 | 6 | [Locked in: one rep, one charity, one sponsor](locked-in-approach/README.md) | gated | L |
 | 7 | [Calls, texts and meetings from the app](calls-texts-and-history/README.md) | gated | L |
-| 8 | [Charity facts](charity-facts/README.md) | gated | L |
 
-Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13); #9, facts for the three charities (pull requests 60, 76, 77, 78 and 80); #5, onboard the first rep (pull requests 17, 41 and 86; its FAQ, script and email came through cards #8 and #9); #10, switch on what is merged (pull requests 61, 83 and 90; what is left to switch on is card #7's phone calls, in that card); #4, relationships and my calendar (pull requests 18, 19, 20, 26, 27, 43, 71, 73 and 79). The next new card is #11.
+Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13); #9, facts for the three charities (pull requests 60, 76, 77, 78 and 80); #5, onboard the first rep (pull requests 17, 41 and 86; its FAQ, script and email came through cards #8 and #9); #10, switch on what is merged (pull requests 61, 83 and 90; what is left to switch on is card #7's phone calls, in that card); #8, charity facts (pull requests 48, 49, 50, 51, 53, 54, 67, 68 and 89; the live check passed on 2026-12-07, apart from the form as seen by a rep, which the owner chose to skip); #2, research backfill (pull requests 5, 11, 21, 85, 92 and 75; the website pass is loaded for every active sponsor, and bulk-accept saved the high-confidence websites and phones on 2026-12-07; people, fit and the lower-confidence website phones stay in the Suggested panel for reps); #4, relationships and my calendar (pull requests 18, 19, 20, 26, 27, 43, 71, 73 and 79). The next new card is #11.
 
 **Picking up cold?** Start at "Where every card stands", just below. For the phone work, card #7 has a "Pick up here" of its own.
 
@@ -74,11 +72,9 @@ This table was card #5's until that card was retired on 2026-12-07. Each open ca
 
 | Card | Left to do | Who |
 |---|---|---|
-| #8 charity facts | Merged, switched on, and walked on the live site: everything that only reads passed. Three checks are left, under "The live check" in the card: the form as a rep, a saved signature, and one test email. | Owner, then a session |
 | #1 tutorial | Part 1 of its phone check passed on 2026-12-07, in the iPhone simulator against the live site, in Safari and in the installed app. Only part 2 is left: the rep's first sign-in. Then delete the card. | The rep, with the owner reporting what she saw |
 | #6 locked in | The owner answered the five on 2026-12-07 and changed two: warn instead of block, and name the charity and the rep. Both are merged as pull request 70 and switched on: the migration is run and the three functions are deployed. What is left is the live check, which needs two test accounts in the same two charities: the owner gives two email addresses and types each first sign-in. | Owner, then a session |
 | #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Step 4, the meeting link, is switched on since the evening of 2026-12-07 and never used: the owner saves a link in Settings and one email goes out with it. Step 3, materials, waits on its first real link, file and email. Steps 2 and 5 are not built. | Owner at Twilio; then a session |
-| #2 research backfill | The website pass is found, checked and loaded for its first 30 sponsors. Do the live checks on those 30 as the owner, then load the rest on the owner's word; see that card's "Where this stands". | Owner's sign-in, then the owner's OK |
 
 Easy to lose, and not on any card:
 
@@ -89,6 +85,7 @@ Easy to lose, and not on any card:
 - **What only she can set, in Settings.** Her Email signature: until one is saved, an email from a template shows a marker and will not send. Her Contact queue order: it is "Last contacted - oldest first" until she changes it.
 - **Two FAQ answers of the first charity read "not filled in yet":** the example, and "How big are you?". The owner left a story and the count of people helped empty. They are filled in on the charity's page, under Charity facts.
 - **One real follow-up is overdue on the Calendar,** about 175 days, on a sponsor noted as a warm lead. It belongs to the charity's admin.
+- **A rep's own name has nowhere to be typed.** `{{rep.name}}` ("Your name" under Insert a fact, and in the signature box) reads `profiles.full_name`, which no screen edits and which is empty for anyone who did not sign in with Google. It then shows as "not filled in yet". Until Settings has a box for it, a rep types their name into the signature itself. Found by card #8's live check.
 - **Seen and not built, from card #5:** the FAQ and the call script open only from a sponsor's Contact page, and the tutorial never mentions them; the FAQ is one flat list, newest first; any rep can edit or delete any FAQ entry or script step.
 
 ### Notes for any session
