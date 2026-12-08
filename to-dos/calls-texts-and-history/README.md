@@ -2,7 +2,7 @@
 name: "Calls, texts and meetings from the app: every conversation with a sponsor kept in its History, calls recorded with a transcript, and materials sent in two taps"
 number: 7
 group: gated
-status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · step 4, the meeting link, was built on 2026-12-07, checked against a stand-in, and merged as pull request 65 the same day on the owner's word · the live site carries it, hidden: its migration is not applied · steps 2 and 5 are not built
+status: asked 2026-12-06 by the owner · designed with a mock-up the same day · the owner chose Twilio as the phone service and said to build step 3 · step 3, the materials library, was built, merged as pull request 34 and switched on 2026-12-06 on the owner's word, with its migration applied and its two functions deployed · the owner opened the Twilio account and took it off its trial on 2026-12-06 · no number is bought, because Twilio's compliance profile is unfinished and the owner has not picked a number · on 2026-12-07 a session checked this card against the repo, read Twilio's public pages on sub-accounts and on signing, and put questions 2 to 8 to the owner · the owner answered "the recommended ones" the same day · step 1, calls from the app, was built and merged as pull request 52 on 2026-12-07 on the owner's word · it is not switched on: its migration is not applied and its functions are not deployed · step 4, the meeting link, was built on 2026-12-07, checked against a stand-in, and merged as pull request 65 the same day on the owner's word · the live site carries it, hidden: its migration is not applied · steps 2 and 5 are not built · later on 2026-12-07 a session given this card alone checked it against the code and the server again, read Twilio's pages on the profile's form and on the transcript request, and opened Twilio's sign-in page and the live site's for the owner · it changed nothing at Twilio, in the database or on the server · the meeting link's migration was run that evening by the card #10 session on the owner's word, and this card's session then saw Meeting link in Settings and in the composer on the live site, signed in as the owner · no link is saved and no email has gone with one · a third session that day found `node scripts/phone-replay.mjs` failing on `main`: pull request 70 (card #6) had made the lock a warning and taken the refusal out of `phone-call`, and the replay still expected it · it fixed the replay, which now passes fourteen checks, put this card's lock wording right, and read the server again: nothing of step 1 is on it
 summary: >
   Today the Call button opens the rep's own dialer and the app only notes that a call was started.
   The owner wants calls made and taken through the app's own number, recorded, with a transcript
@@ -10,9 +10,9 @@ summary: >
   materials pulled in from Google Docs or attached to an email, and a video call link made and
   shared from the sponsor's page. The app does none of the heavy work itself. Twilio carries the
   calls, records them and writes the transcripts, and the app files what it sends back.
-next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. Step 4, the meeting link, needs none of that. It is merged, pull request 65, and hidden: the owner runs its one migration in the SQL editor, saves a link in Settings and sends one email with it. "Step 4 as built" has the list. For step 3, an admin adds the first real link and file to the library and sends one email with them.
+next: For the phone steps, start at "Pick up here". Step 1 is merged, pull request 52, and not switched on. What is left, in the order under "Step 1 as built": the migration through the SQL editor, the two Twilio secrets, the two functions deployed, a line added once a number is bought, a phone proved in Settings, and one real call. The owner also finishes Twilio's compliance profile and picks a number. Step 4, the meeting link, needs none of that. It is switched on since the evening of 2026-12-07: the owner saves a link in Settings and sends one email with it. "Step 4 as built" has the list. For step 3, an admin adds the first real link and file to the library and sends one email with them.
 size: L as a train of five (L · M · M · S · M)
-blocker: Switching step 1 on waits on the owner's word to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on nothing. Step 4 waits on its migration, which goes through the SQL editor with the owner's OK.
+blocker: Switching step 1 on waits on the owner's word to apply its migration. Buying a number waits on Twilio's compliance profile, which only the owner can fill in. A real call waits on that number, on the main account's id and auth token being put in the functions' secrets, on the two functions being deployed, and most likely on Twilio's review of the profile, which its help page puts at about a week. Step 3 waits on the owner naming the first link and file and the address the test email goes to. Step 4 waits on the owner saving their own link in Settings and on the same kind of yes to one email.
 ---
 
 # Calls, texts and meetings from the app (#7)
@@ -29,6 +29,26 @@ A session on 2026-12-07 did not sign in to Twilio and changed nothing there. It 
 - **It read Twilio's public pages** for items 2 and 4 of "The order from here". What they say is under "What Twilio's own pages say".
 - **It put questions 2 to 8 to the owner**, each with its recommended answer. The owner answered "the recommended ones" the same day.
 - **It built step 1**, calls from the app, in pull request 52, which the owner had merged the same day. Its migration is not applied and its functions are not deployed. "Step 1 as built" says what is in it, how it was checked and how to switch it on.
+
+Later on 2026-12-07 the owner gave each open card a session of its own. This card's session changed nothing at Twilio, in the database or on the server. What it found:
+
+- **`main` still builds and the replay still passes.** `npm ci`, `npm run build` and `node scripts/phone-replay.mjs`, thirteen checks, on `main` at pull request 66.
+- **The server is as this card says.** The Supabase CLI on that Mac is signed in. It lists no `phone-call` and no `phone-webhook` among the deployed functions, and no secret whose name starts with `TWILIO`. Names only were read, never a value.
+- **The meeting link's migration is run.** The card #10 session ran it that evening on the owner's word, and its check read 1. The phone migration is not run, and is this card's.
+- **Step 4 was then seen on the live site**, with the owner signed in to the browser pane. Settings shows **Meeting link** with an empty box. On a sponsor's page the composer shows **Add material**, saying the library is empty, and **Meeting link**, saying no link is saved and pointing to Settings. Nothing was typed, saved or sent.
+- **Settings does not show "Your phone"**, as expected with the phone migration not run.
+- **Twilio was not read.** The browser pane showed Twilio's sign-in page each time it was opened, so where the profile stands is still not known.
+- **The transcript request matches Twilio's pages as they read today**, with two things added. See "The profile's form, and the transcript request".
+- **It asked the owner** to sign in to Twilio and to the live site, where the compliance profile stands, and which link and file go in the library first.
+
+A third session that day, on `main` at pull request 75, changed nothing at Twilio, in the database or on the server. What it found:
+
+- **The replay was failing on `main`.** Pull request 70 (card #6) made the lock a warning and took the refusal out of `phone-call`. `scripts/phone-replay.mjs` still expected the refusal and stopped at its fourth check. The script is put right in the same pull request as this note: a rep locked in elsewhere now gets the call, and the replay passes fourteen checks. The function itself was right and is not changed.
+- **This card said "refused" in six places.** They now say what pull request 70 built: the screen warns, Call asks first, and nothing on the server refuses.
+- **`npm ci` and `npm run build` pass.**
+- **The server, read again, names only.** No `phone-call` and no `phone-webhook` among the deployed functions. No secret whose name starts with `TWILIO`. Asked with the site's public key, the live API says `phone_lines`, `rep_phones` and `calls` do not exist, and that `meeting_links` and `materials` do.
+- **The browser pane was signed out of the live site**, so step 3 and step 4 were not looked at again. Twilio was not opened.
+- **It gave the owner one list** of what only the owner can do, in order. It is "What only the owner can do", below.
 
 ### What is done at Twilio
 
@@ -92,6 +112,22 @@ Read on 2026-12-07 from Twilio's documentation and help centre, signed in to not
 - **Twilio has a newer way to sign, with shared keys in place of the auth token**, general since October 2026 and now the one it recommends. Its rules apply to one account, and whether a main account's keys cover its sub-accounts is not said. Without a rule the auth token still signs, so step 1 starts there. See [the change](https://www.twilio.com/en-us/changelog/webhook-configuration-api-is-now-generally-available).
 - **This bears on question 7.** Twilio's older transcript product lives at an address of its own, which is reached only with the sub-account's own credentials, and its pages do not say its messages are signed. See [its service page](https://www.twilio.com/docs/conversation-intelligence-classic/api/service-resource). [Batch Transcription](https://www.twilio.com/docs/voice/api/batch-transcription-resource) says its messages are signed, the JSON way. Neither page gave a price.
 
+#### The profile's form, and the transcript request
+
+Read later on 2026-12-07, signed in to nothing.
+
+- **Where the form is.** In the console under Account, Trust Hub, Customer Profile. It first asks "Individual" or "Business/Organization". See [making a primary profile](https://www.twilio.com/docs/trust-hub/trusthub-rest-api/console-create-a-primary-customer-profile).
+- **The business path has six parts**: general information, business information, an authorized representative, notification settings, terms, then submit. General information is the business name, as its registration authority writes it, and its street address. Business information is the business type, its industry, a registration id and the regions it works in. The representative is a person at the business whom Twilio may contact to confirm it.
+- **Only the individual path asks for a photo ID and a selfie.** The page names no document for a business.
+- **Once submitted it cannot be edited** until Twilio answers. The answer is approved, or rejected with what to fix.
+- **That page does not name the direct customer or reseller choice**, and gives no review time. Both come from the pages under "The profile matters for calls, not only for buying". The help page on blocked voice did not open for this read, so its "about a week" stands as read earlier the same day.
+- **The ISV guide says who the reseller answer is for**: a business that registers itself and its customers. A business that only messages for itself is sent to the direct guide. Its preferred shape is the one this card designs: a sub-account for each customer, with that customer's own secondary profile under it. See [the ISV guide](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc/onboarding-isv).
+- **The transcript request in `phone-webhook` matches the pages.** The address of each of its two requests, the names of the fields, `twilio_managed` as the engine, the id in the answer, and the shape of the message that comes back are as [the configuration page](https://www.twilio.com/docs/configurations/transcription-configuration-resource) and [Batch Transcription](https://www.twilio.com/docs/voice/api/batch-transcription-resource) give them.
+- **Twilio's examples sign those two requests with an API key.** The function signs them with the account's id and auth token, which the page mentions only in passing. If the first real call's transcript is refused with a 401, that is the first place to look.
+- **Transcripts fall under an addendum to Twilio's terms**, the "Predictive and Generative AI/ML Features Addendum". Accepting terms is the owner's. Whether the console asks for it, or use alone accepts it, is not said.
+- **A transcript message over 1 MB is not delivered**, and Twilio keeps no copy unless the configuration names a conversation, which ours does not. A long call's transcript could be lost that way. Not handled in step 1.
+- **Whether a sub-account may use Batch Transcription is not said.**
+
 ### The order from here
 
 1. **The owner signs in to Twilio and finishes the compliance profile.** A session can open the page and read what it asks. The owner fills it in and presses its buttons: its first page says that going on confirms the information is accurate, and it may ask for a government or business ID. Two things to know before filling it in, both under "What Twilio's own pages say": the direct customer or reseller choice, and the review of about a week before calls flow.
@@ -115,7 +151,7 @@ Written 2026-12-07, when the owner asked what is left. The card closes when all 
 | 1. Calls from the app | Merged, not switched on | The list under "Step 1 as built", then one real call |
 | 2. Calls coming in | Not built | A build, after step 1 has made a real call |
 | 3. Materials | Live | One real link and one real file sent in an email, and the History note read |
-| 4. A meeting link | Merged, not switched on | Its migration through the SQL editor, then one email sent with the link on the live site. See "Step 4 as built" |
+| 4. A meeting link | Switched on 2026-12-07, never used | The owner saves a link in Settings, then one email sent with it on the live site. See "Step 4 as built" |
 | 5. Texts | Not built | Twilio's texting registration for the charity, then a build |
 
 - **Switching step 1 on is the blocker for steps 2 and 5, and it is the owner's.** The order is under "Step 1 as built".
@@ -137,15 +173,15 @@ What is in it:
 To switch it on, in this order:
 
 1. Merge pull request 65. Done 2026-12-07.
-2. Run the migration through the SQL editor, with the owner's OK. This should then say 1:
+2. Run the migration through the SQL editor, with the owner's OK. Done the evening of 2026-12-07 by the card #10 session, and the check read 1:
 
    ```sql
    select count(*) from information_schema.tables
     where table_schema = 'public' and table_name = 'meeting_links';
    ```
 
-3. Reload the site twice. Settings shows **Meeting link**.
-4. Walk the live check: see "How to verify".
+3. Reload the site twice. Settings shows **Meeting link**. Seen the same evening, signed in as the owner.
+4. Walk the live check: see "How to verify". Not done: it starts with the owner's own link.
 
 How it was checked:
 
@@ -155,7 +191,7 @@ How it was checked:
 
 After the merge the deploy ran clean, and the script the live site serves was read: it carries the new wording. Nobody signed in.
 
-Not checked: the new screens on the live site, which stay hidden until the migration is run, and nothing on a real phone or in the iPhone simulator.
+Not checked: a link saved, an email sent with one, the follow-up, and what a teammate sees, all on the live site. Nothing on a real phone or in the iPhone simulator: the one simulator running that evening was in use by another card's session.
 
 ### Decided while building step 4, and easy to change
 
@@ -188,7 +224,7 @@ And, asked whether to write it up:
   - **The live site was looked at, signed in, without changing a record.** The charity's page shows the Materials card, empty, and both of its forms open. The email composer shows Add material and says the library is empty.
   - **Not checked.** No material has been added and no email has been sent with one. The first real one is the first real test: see "How to verify".
 - **Step 1, calls from the app, is merged and not switched on.** Pull request 52, merged 2026-12-07 on the owner's word. See "Step 1 as built".
-- **Step 4, the meeting link, is merged and not switched on.** Pull request 65, merged 2026-12-07 on the owner's word. See "Step 4 as built".
+- **Step 4, the meeting link, is switched on and never used.** Pull request 65, merged 2026-12-07 on the owner's word, and its migration run that evening. See "Step 4 as built".
 - **Steps 2 and 5 are not built.** They need a number, and the Twilio account has none yet. "Pick up here" says how far it got.
 
 ### Step 1 as built
@@ -200,29 +236,38 @@ What is in it:
 - **Settings, "Your phone".** The rep types the phone they answer on. The charity's line calls it and reads a six-digit code out twice. Typing the code proves the phone. Only the rep can read their own number.
 - **Call**, on a sponsor's page and on a Calendar row. The rep's phone rings. When the rep picks up and presses 1, the line dials the sponsor from the charity's number, says the recording notice to the sponsor before the two are connected, and records each side on its own channel. A bar above the bottom tabs follows the call to its end.
 - **History.** The call writes its own call note: "Call through the app, 14 min. Recorded." Under it are the two folds, **Read the transcript** and **Play the recording**. A call nobody answered, a busy line and a call the rep hung up early are filed too, in a line each. A call the rep never picked up writes nothing.
-- **The lock.** A rep locked in with the sponsor for another charity is refused before anything rings, with that charity's name.
+- **The lock.** Since pull request 70 (card #6) it warns and does not refuse. A rep locked in with the sponsor for another charity is asked "Call anyway?" on the screen, with that charity's name, before anything rings. `phone-call` itself refuses nothing. As first built, in pull request 52, the function refused the call.
 - **The migration** `supabase/migrations/20261207150000_phone_calls.sql`: `phone_lines`, `rep_phones`, `calls`, a private bucket `call-recordings`, and a daily job that deletes audio a year old. Members read their own charity's line and calls, a rep reads their own phone, and only the functions write. Twilio's ids and the code fields are granted to nobody signed in. It is safe to run twice.
 - **Two functions.** `phone-call` starts a call, proves a phone and runs the daily sweep. `phone-webhook` takes Twilio's messages, checks the signature on each, writes the note, copies the audio to storage, deletes Twilio's copy, and asks for and saves the transcript.
 
 To switch it on, in this order. Each is the owner's, or a session's on the owner's word:
 
 1. Merge pull request 52. Done 2026-12-07.
-2. Apply the migration through the SQL editor.
-3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
-4. Deploy `phone-call` and `phone-webhook`.
+2. Apply the migration through the SQL editor: `supabase/migrations/20261207150000_phone_calls.sql`, pasted whole. Never `supabase db push`: the project is shared with CostTooling.
+3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. The owner does this in the Supabase dashboard. The values never go in this repo or a chat.
+4. Deploy `phone-call` and `phone-webhook`, from the repo's top folder on an up-to-date `main`: a deploy from an old branch puts old code back. `<ref>` is the project's id, which `supabase projects list` shows. Twilio calls `phone-webhook` with no sign-in, so it must not check for one:
+
+   ```bash
+   supabase functions deploy phone-call --project-ref <ref>
+   ```
+
+   ```bash
+   supabase functions deploy phone-webhook --project-ref <ref> --no-verify-jwt
+   ```
+
 5. Once a number is bought, add one row to `phone_lines` in the SQL editor: the charity, the number, and the id of the Twilio account that holds it. The pull request shows the statement with placeholders. The real values never go in this repo.
 6. Prove a phone in Settings, then place one real call: see "How to verify". This needs real phones: the iPhone simulator has no number, so it cannot take the code call or the call itself. How the screens look at phone size can be checked there.
 
 How it was checked:
 
 - **`npm run build`** passes.
-- **`node scripts/phone-replay.mjs`** runs both functions against a stand-in database and a stand-in Twilio, with signed messages replayed in order. Thirteen checks pass. Among them: the signature example Twilio publishes, a whole answered call, no answer, a rep who never presses 1, a forged signature, a message for another account, the lock, the limits on codes, and the yearly sweep.
+- **`node scripts/phone-replay.mjs`** runs both functions against a stand-in database and a stand-in Twilio, with signed messages replayed in order. Fourteen checks pass. Among them: the signature example Twilio publishes, a whole answered call, no answer, a rep who never presses 1, a forged signature, a message for another account, a rep locked in elsewhere whose call still goes, the limits on codes, and the yearly sweep. It was thirteen until pull request 70 changed the lock: see "Pick up here".
 - **The migration** was run twice on a throwaway local database with a stub of the tables it leans on. As a member, a signed-in user read their own charity's line, calls and audio and their own phone, and was refused Twilio's ids, the code fields and every write. Another charity's member saw nothing. A signed-out visitor was refused.
 - **The screens** were clicked through at phone width against a stand-in with made-up records: proving a phone with a wrong code and the right one, a call from the press of Call to its row in History, and the transcript fold.
 
 Not checked, because it cannot be from here: anything against Twilio itself. The first real call is that test. Two points are the least certain:
 
-- **The transcript request.** It was written from Twilio's pages on batch transcription and has never been run. If it fails, the call, its note and its recording are still filed, and History says no transcript could be written.
+- **The transcript request.** It was written from Twilio's pages on batch transcription and has never been run. It was read against those pages again later on 2026-12-07 and matches them: see "The profile's form, and the transcript request". If it fails, the call, its note and its recording are still filed, and History says no transcript could be written.
 - **Which token signs a message for a call placed through the API.** The function takes the sub-account's token or the main account's, so either answer works.
 
 ### Decided while building step 1, and easy to change
@@ -243,7 +288,7 @@ Not checked, because it cannot be from here: anything against Twilio itself. The
 - **A link must start with https.** A file is at most 10 MB, and one email carries at most ten materials and 15 MB of files.
 - **Removing a material deletes it.** Emails already sent keep its title in their History note.
 - **The link check can say "not checked".** When a page neither opens nor asks for a sign-in, the app says nothing rather than guess.
-- **`send-email` now checks the lock.** A rep locked in for another charity is refused before the email goes. This closes the gap card #6 recorded.
+- **`send-email` checked the lock, and no longer does.** Step 3 made it refuse a rep locked in for another charity. Pull request 70 (card #6) took that out: the composer warns in a line and the email goes.
 
 ## The short answers
 
@@ -261,7 +306,7 @@ Not checked, because it cannot be from here: anything against Twilio itself. The
 | **History** | Notes of five kinds: call, email, meeting, research, other. A rep types what was said. | `notes` table |
 | **Texts** | None. | |
 | **Calls coming in** | None. A sponsor who calls back reaches the rep's own phone, and the app never hears of it. | |
-| **Locked in** (card #6) | A call, email or meeting note opens an approach for the rep who wrote it. A rep locked in for another charity cannot save one. | `approaches`, trigger `notes_open_approach` |
+| **Locked in** (card #6) | A call, email or meeting note opens an approach for the rep who wrote it. A rep locked in for another charity is warned, the note saves, and no second approach opens (pull request 70). | `approaches`, trigger `notes_open_approach` |
 | **Reminders** | The app can already send a push message to a rep's phone. | `supabase/functions/send-push` |
 
 ## What the rep would see
@@ -281,7 +326,7 @@ The app stays what it is: screens, a database and a few small functions. Nothing
 - **One Twilio account, with a sub-account for each charity.** A sub-account has its own number, its own texting registration under the charity's name, and its own usage, so each charity's cost can be read apart.
 - **A phone line belongs to a charity.** New table `phone_lines`: the charity, the number, and Twilio's ids for the sub-account and the number.
 - **A rep saves the phone they answer on.** New table `rep_phones`: the member and their own mobile number, proved once with a code sent to it. There is no seat to buy and no app to install.
-- **The app places the call.** New function `phone-call`. It checks that the caller is a member, that the sponsor has a number, and that the rep is not locked in for another charity. Then it asks Twilio to ring the rep's phone and, when the rep answers, to dial the sponsor from the charity's number.
+- **The app places the call.** New function `phone-call`. It checks that the caller is a member and that the sponsor has a number. It does not check the lock: the screen warns a rep who is locked in for another charity and asks before the call goes. Then it asks Twilio to ring the rep's phone and, when the rep answers, to dial the sponsor from the charity's number.
 - **One function answers Twilio.** New function `phone-webhook`. Twilio asks it what to do with a call, and tells it when a call ends, when the recording is ready and when the transcript is ready. It checks Twilio's signature on every message, with the token of the account the message names, and keeps each call's id, so a repeat is ignored. The functions' secrets hold the main account's id and auth token only: see "Whose secret signs a message". A call is one row in a new table `calls`, and each message fills in more of the same row.
 - **Matching.** The other party's number is compared with the phones of the charity's sponsors and their contacts, digits only. One match files the call. No match, or more than one, puts it in **Calls to file**.
 - **The note.** A filed call that was answered writes one call note for the rep, with the summary as its words. That note is what History shows and what opens the approach. The transcript and the recording link stay on the `calls` row and are read only when a fold is opened.
@@ -290,7 +335,7 @@ The app stays what it is: screens, a database and a few small functions. Nothing
 
 ### The lock
 
-With Twilio the app places the call, so the lock is checked before anything rings. A rep who is locked in for another charity is refused, with the same words the screen uses today.
+With Twilio the app places the call, so the app has its say before anything rings. Since pull request 70 (card #6) that say is a question, not a refusal: a rep who is locked in for another charity is asked "You are locked in with this sponsor for" that charity, "Call anyway?". On a yes the call goes. The call note it writes saves and opens no second approach, so the lock stays where it is.
 
 A rep can still dial a sponsor from their own phone, outside the app. That call is not recorded and the app never hears of it, the same as today.
 
@@ -305,7 +350,7 @@ The owner's other app, for a different business, uses a phone service called **Q
 | | Twilio | Quo |
 |---|---|---|
 | Price | By the minute. A rep who calls twice a month costs cents. | By the person, each month, whether they call or not. |
-| Placing a call | The app does it, so the lock is enforced before the call. | The app can only open Quo's phone app on the number. |
+| Placing a call | The app does it, so the lock is enforced before the call. (True when the owner chose. Since pull request 70 the lock is a warning on the screen.) | The app can only open Quo's phone app on the number. |
 | A call coming in | The app decides who rings. | A number rings the people who share it. |
 | Many charities | A sub-account each, with its own texting registration. | One registration for the whole account. |
 | What a rep installs | Nothing. Their own phone rings. | Quo's app. |
@@ -357,15 +402,20 @@ Answered by building step 3: Google starts with pasted links. Picking from Drive
 
 ### What only the owner can do
 
-- **Open the Twilio account**, with a card on it. Done on 2026-12-06.
-- **Finish Twilio's compliance profile.** Started, not finished. It asks whether the business is a direct customer or a reseller: see "The profile matters for calls, not only for buying".
-- **Make a sub-account for the first charity.** Not done.
-- **Say yes to one local number** in that sub-account. Not done. A session can search and press the buttons, on that yes.
-- **Put the main account's id and its auth token in the functions' secrets**, on the command line or in the Supabase dashboard. Not an API key. They never go in this repo, a card or a chat.
-- **Apply step 1's migration** through the SQL editor, or say that a session may with the owner signed in. Pull request 52 itself is merged.
-- **Deploy `phone-call` and `phone-webhook`**, or say that a session may.
-- **Add the charity's line** to `phone_lines` once the number is bought.
-- **Read the recording notice to a lawyer.** The wording is under "Decided while building step 1".
+One list, in order, as it stood late on 2026-12-07. The first four need nothing from Twilio. A session does the pressing wherever the line says "on the owner's yes".
+
+1. **Sign in to charitytooling.com in the session's browser pane.** It was signed out when last looked at. A session never types a password or a code.
+2. **Step 4: save your own meeting link** in Settings, under Meeting link. Then name a person on a sponsor whose email address you hold, and say yes to one email with the link. A session sends it and walks the rest of "How to verify".
+3. **Step 3: name the first real link and the first real file** for the first charity's library: a Google Doc shared so that anyone with the link can view, and a PDF under 10 MB. Then say yes to one email with both, to an address you hold. A session adds the link and sends. The file is yours to pick in the upload box.
+4. **Say yes to step 1's migration.** With you signed in to the Supabase dashboard, a session pastes `supabase/migrations/20261207150000_phone_calls.sql` whole into the SQL editor and reads it back. It can go before anything at Twilio is done.
+5. **Sign in to Twilio and finish the compliance profile.** Started, not finished, and whether anything was saved is not known. It asks whether the business is a direct customer or a reseller: see "The profile matters for calls, not only for buying". Once sent it cannot be edited until Twilio answers, and its review is put at about a week. Everything from 8 on waits on that answer.
+6. **Put the main account's id and auth token in the functions' secrets**, in the Supabase dashboard, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. Not an API key. They never go in this repo, a card or a chat. This can be done the same day as 5.
+7. **Say yes to deploying `phone-call` and `phone-webhook`.** A session runs the two commands under "Step 1 as built" from an up-to-date `main`.
+8. **Once the profile is approved: make a sub-account for the first charity, and say yes to one local number and its monthly price.** A session can search and press the buttons, on that yes. Then the charity's line goes into `phone_lines` through the SQL editor.
+9. **Prove a real phone in Settings, and place one real call** between two phones you hold. The iPhone simulator cannot do either.
+10. **Read the recording notice to a lawyer.** The wording is under "Decided while building step 1". And accept Twilio's addendum for transcripts, if the console asks for it: see "The profile's form, and the transcript request".
+
+Done before this list was written: the Twilio account is open and off its trial, since 2026-12-06.
 
 ## The plan
 
@@ -374,7 +424,7 @@ Smallest shippable first. Each step is one pull request. A step that changes `sr
 1. **Calls from the app (L). Merged 2026-12-07, pull request 52. Not switched on.** Migration: `phone_lines`, `rep_phones`, `calls`, read by members and written only by the functions. Functions `phone-call` and `phone-webhook`. A place in Settings for a rep to save and prove their phone number. The Call button rings the rep and connects the sponsor when the charity has a line and the rep has a number, and stays a plain dialer for everyone else. The recording notice. The History row with its two folds. A probe hides all of it until the tables exist, as cards #4 and #6 did.
 2. **Calls coming in (M).** Ringing the rep who is locked in. Missed calls and voicemail on the sponsor's page. **Calls to file** for numbers nobody matches, with a way to save the number on a contact. A push message for a missed call.
 3. **Materials (M). Live since 2026-12-06, pull request 34.** A library per charity: a title and either a pasted link or an uploaded file kept in storage. **Add material** in the email composer. `send-email` attaches a file. The app checks that a pasted link opens without signing in, and says so when it does not. History shows what was sent.
-4. **A meeting link (S). Merged 2026-12-07, pull request 65. Not switched on.** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. Migration: `meeting_links`, read and written by its owner only. A fresh link for every meeting, with a calendar invite, comes after Google's review.
+4. **A meeting link (S). Merged 2026-12-07, pull request 65. Switched on the same evening, never used.** Each rep saves a meeting link of their own once. **Add a meeting link** puts it in an email, and offers a follow-up at the meeting's time. Migration: `meeting_links`, read and written by its owner only. A fresh link for every meeting, with a calendar invite, comes after Google's review.
 5. **Texts (M).** After the charity's registration is approved. A new note kind, text, which counts as contact the way a call does. A thread on the sponsor's page, a send box, STOP and HELP honoured, and a contact marked as having agreed before the first text can be sent.
 
 ## How to verify
@@ -401,4 +451,4 @@ Gotchas already known:
 - A rep can belong to two charities. The line the call went out on says which charity the call was for.
 - Twilio charges each month for a recording it keeps, and reading one needs the account's secret. Copy the audio to storage when it arrives, serve it from there, and delete Twilio's copy.
 - A call the app places is two calls joined. The recording must be taken on the joined call, with each side on its own channel, or the transcript cannot tell the speakers apart.
-- `send-email` checks the lock since step 3, and the two functions that send payment instructions since pull request 42. The function that sends a receipt does not.
+- No function checks the lock any more. `send-email` did from step 3, and the two functions that send payment instructions from pull request 42, until pull request 70 (card #6) made the lock a warning on the screen.
