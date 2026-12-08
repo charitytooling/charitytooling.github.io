@@ -98,7 +98,7 @@ class Query {
     let out = [];
     if (this.op === 'insert') {
       for (const r of this.rows) {
-        if (this.name === 'notes' && db.refuseNotes) return { data: null, error: { message: 'locked in elsewhere' } };
+        if (this.name === 'notes' && db.refuseNotes) return { data: null, error: { message: 'refused' } };
         // The columns the database fills in by itself.
         const now = new Date().toISOString();
         const row = { id: randomUUID(), created_at: now, ...(this.name === 'calls' ? { started_at: now } : {}), ...r };
@@ -375,11 +375,6 @@ await check('a call is refused before anything rings when it should be', async (
   table('rep_phones')[0].verified_at = null;
   assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-rep-phone');
   reset();
-  db.signals = [{ ein: '123456789', mine_charity_id: OTHER_CHARITY, mine_charity_name: 'Another Fund' }];
-  const locked = await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER });
-  assert.equal(locked.body.error, 'locked-elsewhere');
-  assert.equal(locked.body.charity_name, 'Another Fund');
-  reset();
   db.tables.phone_lines = [];
   assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-line');
   reset();
@@ -389,6 +384,16 @@ await check('a call is refused before anything rings when it should be', async (
   assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER }, { user: randomUUID() })).status, 403);
   assert.equal(requestsTo('/Calls.json').length, 0, 'Twilio was never asked');
   assert.equal(table('calls').length, 0);
+});
+
+await check('a rep locked in with the sponsor for another charity is warned on the screen, and the call goes', async () => {
+  // Card #6, pull request 70: warn, do not block. The function refuses nothing.
+  reset();
+  db.signals = [{ ein: '123456789', mine_charity_id: OTHER_CHARITY, mine_charity_name: 'Another Fund' }];
+  const r = await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(requestsTo('/Calls.json').length, 1, 'Twilio was asked to ring the rep');
+  assert.equal(table('calls').length, 1);
 });
 
 await check('a call that Twilio will not take is marked failed and tells the rep', async () => {
@@ -548,7 +553,7 @@ await check("the rep hangs up while it rings, and only the rep's side is ever re
   assert.equal(notesFor()[0].body, 'Call through the app, 1 min. Recorded.');
 });
 
-await check('a rep who became locked in elsewhere during the call: the call stays, the note is refused', async () => {
+await check('a call note the database will not save: the call stays, and the reason is kept', async () => {
   reset();
   const id = await startCall();
   await hook('answer', id, { CallSid: 'CAx' });
