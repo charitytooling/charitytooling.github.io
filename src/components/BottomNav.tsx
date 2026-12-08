@@ -3,7 +3,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useIsAnyCharityAdmin } from '@/state/profile';
 import { useStickyCustomer } from '@/state/stickyCustomer';
 import { usePendingAccessCount } from '@/state/accessRequests';
-import { useTutorialCard } from '@/state/tutorial';
+import { goToTutorialCard, useTutorialCard, type TutorialTab } from '@/state/tutorial';
 
 type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
 
@@ -23,7 +23,7 @@ export function BottomNav() {
   const waiting = usePendingAccessCount();
   const { pathname } = useLocation();
   // While the tutorial is up, the tab its card is about is lit and the others
-  // fade. The walk itself makes the bar unreachable (see Tutorial.tsx).
+  // fade. A tab then opens nothing: a tap turns the walk to that tab's card.
   const card = useTutorialCard(showAdmin);
   if (!session) return null;
 
@@ -66,34 +66,45 @@ export function BottomNav() {
                 ? 'text-accent'
                 : card.tab === null
                   ? idle
-                  : `${idle} opacity-30`;
+                  : `${idle} opacity-50`;
+          const look = 'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-opacity';
+          const inside = (
+            <>
+              <span className="relative">
+                {lit && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -inset-x-3 -inset-y-0.5 rounded-full bg-accent/10 ring-2 ring-accent dark:bg-accent/20"
+                  />
+                )}
+                <Icon className="relative h-6 w-6" />
+                {!!badge && (
+                  <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-red-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
+                    {badge > 9 ? '9+' : badge}
+                    <span className="sr-only"> sign-in {badge === 1 ? 'request' : 'requests'} waiting</span>
+                  </span>
+                )}
+              </span>
+              <span>{label}</span>
+            </>
+          );
           return (
             <li key={prefix} className="flex-1">
-              <NavLink
-                to={to}
-                end={false}
-                className={[
-                  'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-opacity',
-                  tone,
-                ].join(' ')}
-              >
-                <span className="relative">
-                  {lit && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -inset-x-3 -inset-y-0.5 rounded-full bg-accent/10 ring-2 ring-accent dark:bg-accent/20"
-                    />
-                  )}
-                  <Icon className="relative h-6 w-6" />
-                  {!!badge && (
-                    <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-red-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
-                      {badge > 9 ? '9+' : badge}
-                      <span className="sr-only"> sign-in {badge === 1 ? 'request' : 'requests'} waiting</span>
-                    </span>
-                  )}
-                </span>
-                <span>{label}</span>
-              </NavLink>
+              {card === null ? (
+                <NavLink to={to} end={false} className={[look, tone].join(' ')}>
+                  {inside}
+                </NavLink>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`${label}: show this part of the tutorial`}
+                  aria-current={lit ? 'step' : undefined}
+                  className={[look, tone, 'w-full hover:text-accent hover:opacity-100 focus-visible:opacity-100 active:scale-95'].join(' ')}
+                  onClick={() => goToTutorialCard(prefix.slice(1) as TutorialTab, showAdmin)}
+                >
+                  {inside}
+                </button>
+              )}
             </li>
           );
         })}

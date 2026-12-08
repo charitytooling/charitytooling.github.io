@@ -17,7 +17,7 @@ export function Layout() {
       <SessionTracker />
       <div className="min-h-screen flex flex-col bg-ink-50 dark:bg-ink-950">
         <TopBar />
-        <main data-shell="main" className="flex-1 overflow-y-auto pb-24 safe-top">
+        <main data-shell="main" data-walk-hold className="flex-1 overflow-y-auto pb-24 safe-top">
           <Outlet />
         </main>
         {!touring && <InstallPrompt />}

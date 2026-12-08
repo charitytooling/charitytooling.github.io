@@ -73,7 +73,9 @@
   .tab svg { width:24px; height:24px; }
   .tab .ico { display:flex; padding:3px 12px; border-radius:999px; }
   .tab.here { color:var(--accent); }
-  .touring .tab { opacity:.3; }
+  .touring .tab { opacity:.5; cursor:pointer; }
+  .touring .tab:hover { opacity:1; color:var(--accent); }
+  .touring .topbar .right svg { cursor:pointer; }
   .touring .tab.lit { opacity:1; color:var(--accent); }
   .touring .tab.lit .ico { background:var(--tint); box-shadow:0 0 0 2px var(--accent); }
   .touring .nav.all .tab { opacity:1; color:var(--muted); }
@@ -329,7 +331,7 @@
     $('nav').className = 'nav' + (state.open && step.tab === null ? ' all' : '');
     $('nav').innerHTML = tabList.map(function (t) {
       var cls = state.open ? (step.tab === t[0] ? ' lit' : '') : (here === t[0] ? ' here' : '');
-      return '<div class="tab' + cls + '"><span class="ico">' + icon(t[0]) + '</span><span>' + t[1] + '</span></div>';
+      return '<div class="tab' + cls + '" data-tab="' + t[0] + '"><span class="ico">' + icon(t[0]) + '</span><span>' + t[1] + '</span></div>';
     }).join('');
 
     $('strip').innerHTML = list.map(function (s, n) {
@@ -358,6 +360,16 @@
     else if (state.i === steps().length - 1) state.open = false;
     else state.i++;
     render();
+  });
+  // While the walk is up a tab opens nothing: it turns the walk to its own card.
+  // The Calendar and Settings icons turn it to the last card, which is about them.
+  $('nav').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tab]'); if (!t || !state.open) return;
+    var n = steps().map(function (s) { return s.tab; }).indexOf(t.dataset.tab);
+    if (n >= 0) { state.i = n; render(); }
+  });
+  document.querySelector('.topbar .right').addEventListener('click', function () {
+    if (state.open) { state.i = steps().length - 1; render(); }
   });
   function pick(e) {
     var b = e.target.closest('.thumb'); if (!b) return;

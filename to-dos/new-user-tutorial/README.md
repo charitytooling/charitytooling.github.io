@@ -1,16 +1,16 @@
 ---
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
-group: gated
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it passed there on 2026-12-07 against the live site, in Safari and in the installed app, with the last card's new Calendar line seen on screen · not yet seen by a person the app has never let in
+group: building
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it passed there on 2026-12-07 against the live site, in Safari and in the installed app, with the last card's new Calendar line seen on screen · on 2026-12-07 the owner found that the top bar and the tabs do nothing while the walk is up, which reads as a broken app, and asked for better · changed on `claude/card-1-retire-428c85` so that a tab turns the walk to its own card, checked against a stand-in API on this Mac, not yet merged or seen live · part 2 of the phone check passed on 2026-12-08 as a test account that is a Rep, signed in through Test device (card 12) on a simulator that had never seen it · not seen by a real new person, which the owner chose not to wait for
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: Only part 2 of "The phone check" is left. The charity's first rep makes her first sign-in, which is a step of card 5, and the owner reports what she saw. After that this card is deleted.
+next: The owner says yes to merging pull request 95, the change to the two bars. A session then looks at it on the live site, in the simulator where the test rep is still signed in. Then this card is deleted.
 size: M
-blocker: A person who has never been let in, who is to be the first rep of card 5. Nothing is left to build and nothing else is left to check.
+blocker: The owner's yes to merge pull request 95.
 ---
 
 # A tutorial for new users (#1)
@@ -62,7 +62,7 @@ So each card now plays a short example of its tab being used, and the text is cu
 
 What it fixes:
 
-- The walk fills the space between the top bar and the tabs. Most of it is the example, marked "Example"; under that a title, one line, the dots, and Back and Next. The tab the card is about lights up in the bar, the others fade, and a marker points down at it. The tabs cannot be tapped while the walk is up.
+- The walk fills the space between the top bar and the tabs. Most of it is the example, marked "Example"; under that a title, one line, the dots, and Back and Next. The tab the card is about lights up in the bar, the others fade, and a marker points down at it. The tabs cannot be tapped while the walk is up. (Changed on 2026-12-07: a tab now turns the walk to its own card. See "The bars answer a tap".)
 - **The examples are drawn by the walk, not read from the charity's records.** They look the same for a charity whose list is still empty, and nothing real is opened, changed or timed. Each plays in a loop of about seven seconds. Where the device asks for reduced motion, the finished picture shows instead.
 - The seven cards and what each one plays:
   1. Welcome (all tabs): the four jobs light up in order, Find, Keep, Fill in, Call, each named with its tab.
@@ -83,14 +83,27 @@ One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and
 - **`src/components/Tutorial.tsx`** (new): the walk and the seven examples. The animation classes (`tut-*`) are at the end of `src/index.css`.
 - **`src/state/accessRequests.ts`**: where the `ct.access.<user id>` hint is written, the walk is marked as due the first time the answer is "member" and the hint was not.
 - **`src/components/Layout.tsx`**: renders the walk over the app shell, which every member passes whichever door they came in by, and holds the install banner back while the walk is up.
-- **`src/components/BottomNav.tsx`**: lights the tab the card is about and fades the others. **`src/components/TopBar.tsx`**: only a marker so the walk can measure it. While the walk is up the top bar, the page and the tabs are set `inert`.
+- **`src/components/BottomNav.tsx`**: lights the tab the card is about and fades the others. **`src/components/TopBar.tsx`**: only a marker so the walk can measure it. While the walk is up the top bar, the page and the tabs were set `inert`; since 2026-12-07 only the page and the left of the top bar are.
 - **`src/routes/Settings.tsx`**: the Tutorial card, between Appearance and Password.
 - **Not touched**: `src/routes/Access.tsx`, `src/routes/Welcome.tsx`, the database, and `supabase/functions/access-requests/index.ts`. Nothing to migrate and nothing to deploy by hand.
 
-Three pull requests have changed the walk since, and nothing else has touched `src/components/Tutorial.tsx` or `src/state/tutorial.ts`:
+Four pull requests have changed the walk since, the fourth not merged yet, and nothing else has touched `src/components/Tutorial.tsx` or `src/state/tutorial.ts`:
 
 - **Pull request 9**: each example fits a short screen. **Pull request 15**: a phone held sideways, the installed app's tab bar, and three changes for clarity. Both are told under "How to verify".
 - **Pull request 26** (2026-12-06, from card #4): one line. Since follow-ups have owners the Calendar opens on Mine, so the last card's Calendar line went from "Follow-ups that are due" to "Your follow-ups that are due". The mock-up was brought level with it on 2026-12-07. Its type check passed, and the new line was seen on screen in the simulator on 2026-12-07.
+
+- **Pull request 95, the bars answer a tap** (2026-12-07, on `claude/card-1-retire-428c85`, not merged yet). The owner, looking at the first card on a wide screen:
+
+  > when in toutorial mode you can't click any of these sections and they are non reactive which is confusing for a user please help me improve this
+
+  Both bars were switched off for as long as the walk was up, so a tap, a hover or a key did nothing at all. Now nothing behind the walk opens, and every part of the bars answers:
+  - **A tab** turns the walk to that tab's card. It brightens under a pointer, and the tabs the card is not about fade to half, not to a third, so they no longer look switched off.
+  - **The Calendar and Settings icons** turn the walk to the last card, which is the one about them.
+  - **The mark and the charity's name** have no card. A tap there brings up one line for four seconds, "Press Skip to leave the tutorial and use the app." ("Press Done to start using the app." on the last card), and Skip turns blue for as long.
+
+  In the code: `goToTutorialCard`, `nudgeTutorial` and `useTutorialNudge` in `src/state/tutorial.ts`; the tab bar and the two icons draw buttons in place of links while the walk is up (`src/components/BottomNav.tsx`, `src/components/TopBar.tsx`); the walk now holds only what carries `data-walk-hold`, the page and the left of the top bar (`src/components/Layout.tsx`, `src/components/TopBar.tsx`), and draws the line (`src/components/Tutorial.tsx`). A held part passes its tap to the box around it, which is how the top bar hears it. The mock-up's tabs and icons turn its walk the same way; it does not draw the line.
+
+  Rejected: letting a tab open its page and end the walk (a new person loses the walk by one stray tap), and leaving the bars dead with a notice.
 
 ## The plan
 
@@ -164,6 +177,36 @@ Seen during that check and left alone, since none of it fails a step:
 - The installed app, opened signed out, shows the public page, not the sign-in screen. The only way on is the "Sign in" link in that page's footer, at the very bottom. On that page the top bar also runs under the clock and the camera cut-out (`TopNav` in `src/components/PublicLayout.tsx` has no safe-area padding). Both are the public layout, not the walk. They matter to a rep who adds the app to her Home Screen before signing in, which is card #5's ground.
 - The empty band under the top bar in the installed app, recorded above, is still there.
 
+The bars answer a tap, checked on 2026-12-07 on this Mac, not on the live site. The dev server ran against a stand-in API with a made-up person and charity, in a phone-sized browser (375 by 812), dark theme. The stand-in is a few lines of Node outside the repo: it answers `charity_access_state` with "member", gives one profile, one charity and one membership row, and an empty list for everything else; a made-up session is put in the browser's storage under `sb-localhost-auth-token`. Seen there:
+
+- **As a charity admin**, a first run at "1 of 7". A tap on Search turned the walk to "3 of 7" with Search lit and the marker over it. A tap on Settings turned it to "7 of 7" with both icons lit. A tap on the charity's name brought up "Press Done to start using the app."
+- **As a rep**, a first run at "1 of 6" with four tabs. A tap on Update turned the walk to "4 of 6". A tap on the mark brought up "Press Skip to leave the tutorial and use the app." with Skip in blue; the line was gone five seconds later. A tap on Calendar turned the walk to "6 of 6".
+- **Nothing opened.** The address stayed on the Ledger throughout and the flag stayed `due`. After Done the flag was `seen`, the tabs and the icons were links again, and nothing was left held.
+- `npm run lint` and `npm run build` pass.
+
+- **On a wide window** (800 by 600), opened from Settings as a rep: a tap on Contact turned the walk to "5 of 6" with Contact lit, and the address stayed on Settings.
+
+Not checked for this change: the live site, the iPhone simulator, the light theme, and a keyboard.
+
+Part 2 of "The phone check", run on 2026-12-08 against the live site, with a test account in place of the first rep, as the owner asked. The account is one of the two marked for card #12, a Rep in the two sandbox charities and an admin of nothing. The simulator was an iPhone Air on iOS 26.4 that no session had booted before, in Safari. Nothing was typed: the simulator opened `#/test-sign-in`, pressed "Ask to sign in" and showed a label, and the same label was picked in the owner's signed-in pane under Admin, Test sign-ins. Every step passed:
+
+- **The walk was already up.** About six seconds after the approval the simulator was on the Ledger with the walk over it, and nothing had been touched. This is the step that had never been seen.
+- **"1 of 6", four tabs, no Admin card.** The six cards were Welcome, Ledger, Search, Update, Contact and "You're set".
+- **Each card whole, the right tab lit.** With four tabs the marker sat over the card's own tab each time. The examples played to their ends: "Opens the record ›", "✓ In ledger", 80% complete, the note in History with "Follow-up Friday". Nothing sat under the camera cut-out or Safari's bar.
+- **The last card.** "Your follow-ups that are due", the Calendar and Settings icons lit, no "Example" label and no Skip.
+- **After Done** the Ledger showed, with the sandbox charity's one test sponsor, and the install banner came up only then. The site was opened again from a fresh address, which loads the page anew: the walk did not come back, and the gear opened Settings.
+- **Settings, Tutorial, "Show the tutorial"** opened the walk at "1 of 6". Skip closed it.
+
+What this run is and is not. The account had signed in before, on another simulator, so this was its first time on this device and not its first sign-in ever. The app decides the same way in both cases: the walk is due when a device first sees an account answer "member" (`writeAccessHint` in `src/state/accessRequests.ts`). An invited person's own first sign-in passes the welcome screen first, which this run did not. And a test account stops at nothing and asks nothing, which is the part only a real new person shows. The owner chose not to wait for that.
+
+The live site still had the bars as they were before pull request 95, so the taps on a tab and on the top bar were not tried here.
+
+Seen in passing and left alone:
+
+- Settings has a "Your charities" card under Account since pull request 106. The Tutorial card is still directly above Password.
+- The iPhone 17e simulator booted for this on 2026-12-07 was found signed in as an admin account with the walk up at "1 of 7". This session did not sign it in, and left it as it was.
+- A plus-coded test account invited to the first sandbox charity on 2026-12-07 shows as "not signed in yet". It is not marked as a test account, so Test device cannot pick it, and it was not used.
+
 ## The phone check
 
 What is left, written as a list to follow. By the owner's word on 2026-12-07 the phone is the iPhone simulator, against the live site. Part 1 passed there on 2026-12-07; what it showed is at the end of "How to verify", and its steps stay below because part 2 points at them. Part 2 is all that is left. It needs the first rep and is the same moment as card #5's "Have her make that first sign-in". Her own phone is fine for it and is not required: what part 2 checks is the new person, not the device.
@@ -173,11 +216,13 @@ What is left, written as a list to follow. By the owner's word on 2026-12-07 the
 1. Open charitytooling.com in the simulator's Safari and sign in (the owner types this). Reload once, so it is not showing an old build.
 2. Settings (the gear at the top right) → Tutorial → Show the tutorial.
 3. Step through with Next. A charity admin gets seven cards, and the counter at the top says "1 of 7". On each card look for: the example whole, with nothing cut off at the bottom; the card's tab lit in the bar with the marker pointing at it and the other tabs faded; nothing hidden under the camera cut-out or the bar at the bottom of the screen.
-4. Try a finger on things: Back and Next answer on the first tap, a swipe on the walk does not move the page behind it, and the tabs do nothing while the walk is up.
+4. Try a finger on things: Back and Next answer on the first tap, and a swipe on the walk does not move the page behind it. A tap on a tab opens nothing and turns the walk to that tab's card; a tap on Calendar or Settings turns it to the last card; a tap on the charity's name brings up a line saying how to leave. (When part 1 passed, the bars still did nothing; this step was rewritten the same day.)
 5. On the last card, "You're set": the Calendar line reads "Your follow-ups that are due", and the Calendar and Settings icons at the top are lit. Done closes the walk.
 6. If the app is on the Home Screen, do steps 2 to 5 there too. The tab bar should stay at the bottom of the screen the whole time.
 
 **Part 2. The first rep's first sign-in.**
+
+On 2026-12-07 the owner asked for this part to be run with a test account let in as a Rep, in place of waiting for her. That shows everything below except step 4's last clause, what a real new person stops at or asks about. It was run that way on 2026-12-08, once card #12's Test device could sign a test account in with nothing typed, and passed; what it showed is at the end of "How to verify". The steps stay below as they were written for her.
 
 1. Let her in as a Rep by either door: Admin, the charity, Invite a new member; or she presses Continue with Google and the owner approves her under Admin → Sign-in requests. If she is on the waiting screen when she is approved, it moves on by itself within a minute.
 2. She lands on the Ledger with the walk already up, without touching anything. This is the one thing never yet seen: the walk opening for a person the app has just let in.
@@ -198,11 +243,12 @@ If something is off, note the phone, the browser and the card number, and a scre
 
 ## To close this card
 
-Written on 2026-12-07, when the owner asked what is left. Three steps, in this order; the first is done:
+Rewritten on 2026-12-07, after the owner found the dead bars, and brought up to date on 2026-12-08. In this order:
 
 1. **Part 1 of "The phone check".** Done on 2026-12-07, with no fault found.
-2. **Part 2, the first rep's first sign-in.** This is what holds the card open: the walk opening by itself for a person the app has just let in has never been seen. It waits on card 5, where letting her in is one of the owner's steps.
-3. **A small pull request** from any session, once the owner says part 2 passed: delete `to-dos/new-user-tutorial/`, take row 1 out of the table in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15 and 26, and take row #1 out of the table in `to-dos/first-rep-onboarding.md`. If part 2 finds a fault, it is fixed first, in a pull request of its own.
+2. **The bars answer a tap, pull request 95.** Built and checked against a stand-in API. Left: the owner's yes to merge it, then a look on the live site after two reloads, in the simulator and on a wide screen.
+3. **Part 2, with a test account that is a Rep.** Done on 2026-12-08, with no fault found.
+4. **A small pull request** from any session, once step 2 is done: delete `to-dos/new-user-tutorial/`, take row 1 out of both tables in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15, 26 and 95. The bullet there about the first rep stays, without its line about this card. If the look on the live site finds a fault, it is fixed first, in a pull request of its own.
 
 Not needed to close it: a screen reader check.
 

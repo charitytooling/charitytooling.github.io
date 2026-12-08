@@ -66,6 +66,28 @@ export function goToTutorialStep(n: number) {
   if (step !== null) setStep(Math.max(0, n));
 }
 
+// A tap on a tab while the walk is up, or on the Calendar or Settings icon:
+// the walk turns to the card about it. Nothing behind the walk opens.
+export function goToTutorialCard(id: TutorialCard['id'], isAdmin: boolean) {
+  if (step === null) return;
+  const n = tutorialCards(isAdmin).findIndex((c) => c.id === id);
+  if (n >= 0) setStep(n);
+}
+
+// A tap on something the walk has no card for (the charity's name, the mark
+// beside it): the walk says how to leave. A count, so each tap is a new one.
+let nudges = 0;
+
+export function nudgeTutorial() {
+  if (step === null) return;
+  nudges += 1;
+  listeners.forEach((l) => l());
+}
+
+export function useTutorialNudge(): number {
+  return useSyncExternalStore(subscribe, () => nudges);
+}
+
 // Skip, Done or Esc: the walk goes away and does not show by itself again.
 export function closeTutorial(userId: string | undefined) {
   if (userId) write(userId, 'seen');

@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
 import { useIsAnyCharityAdmin } from '@/state/profile';
-import { useTutorialCard } from '@/state/tutorial';
+import { goToTutorialCard, nudgeTutorial, useTutorialCard } from '@/state/tutorial';
 
 export function TopBar() {
   const { activeCharityId } = useActiveCharity();
@@ -19,74 +19,113 @@ export function TopBar() {
   const mine = useRelationshipColumns() && canOwn(user?.id ?? null, teammates);
   const { data: next } = useNextFollowUpDays(activeCharityId, mine ? user?.id ?? null : null);
   // The tutorial's last card names the Calendar and Settings: both are lit
-  // while it is up, the way the tab bar lights a card's tab.
-  const pointedAt = useTutorialCard(useIsAnyCharityAdmin())?.id === 'finish';
+  // while it is up, the way the tab bar lights a card's tab. For as long as
+  // the tutorial is up neither opens its page: a tap turns the walk to that
+  // last card. The mark and the charity's name are held (`data-walk-hold`, see
+  // Tutorial.tsx), so a tap on them lands on the box around them, and the walk
+  // then says how to leave.
+  const isAdmin = useIsAnyCharityAdmin();
+  const card = useTutorialCard(isAdmin);
+  const touring = card !== null;
+  const pointedAt = card?.id === 'finish';
+  const toLastCard = () => goToTutorialCard('finish', isAdmin);
   const lit = pointedAt ? (
     <span aria-hidden="true" className="absolute inset-0 rounded-lg bg-accent/10 ring-2 ring-accent dark:bg-accent/20" />
   ) : null;
 
+  const iconLook = 'relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800';
+  const iconTone = (on: boolean) => (on ? 'text-accent' : 'text-ink-600 dark:text-ink-300');
+  const calendarLabel = next
+    ? `Calendar - ${mine ? 'your next' : 'next'} follow-up ${badgeLabel(next.daysUntil)}`
+    : 'Calendar';
+  const calendar = (
+    <>
+      {lit}
+      <CalendarIcon className="relative h-5 w-5" />
+      {next && (
+        <span
+          aria-hidden="true"
+          className={[
+            'absolute -top-1 -left-1 min-w-[1.125rem] h-[1.125rem] px-1',
+            'rounded-full text-[10px] font-semibold leading-[1.125rem] text-center text-white',
+            next.daysUntil < 0
+              ? 'bg-red-600'
+              : next.daysUntil === 0
+                ? 'bg-red-500'
+                : next.daysUntil <= 2
+                  ? 'bg-amber-500'
+                  : 'bg-accent',
+          ].join(' ')}
+        >
+          {badgeText(next.daysUntil)}
+        </span>
+      )}
+    </>
+  );
+  const settings = (
+    <>
+      {lit}
+      <SettingsIcon className="relative h-5 w-5" />
+    </>
+  );
+
   return (
     <header data-shell="top" className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
       <div className="mx-auto max-w-3xl flex items-center justify-between px-4 py-3 safe-top">
-        <div className="flex items-center gap-2 min-w-0">
-          <NavLink
-            to="/me"
-            aria-label="My activity"
-            className={({ isActive }) =>
-              [
-                'rounded-lg p-1 shrink-0 hover:bg-ink-100 dark:hover:bg-ink-800',
-                isActive ? 'ring-2 ring-accent/40' : '',
-              ].join(' ')
-            }
-          >
-            <BrandMark className="h-7 w-7 text-accent" />
-          </NavLink>
-          <CharitySwitcher />
+        <div className="flex items-center gap-2 min-w-0" onClick={touring ? nudgeTutorial : undefined}>
+          <div data-walk-hold className="contents">
+            <NavLink
+              to="/me"
+              aria-label="My activity"
+              className={({ isActive }) =>
+                [
+                  'rounded-lg p-1 shrink-0 hover:bg-ink-100 dark:hover:bg-ink-800',
+                  isActive ? 'ring-2 ring-accent/40' : '',
+                ].join(' ')
+              }
+            >
+              <BrandMark className="h-7 w-7 text-accent" />
+            </NavLink>
+            <CharitySwitcher />
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          <NavLink
-            to="/calendar"
-            className={({ isActive }) =>
-              ['relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive || pointedAt ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
-            }
-            aria-label={
-              next
-                ? `Calendar - ${mine ? 'your next' : 'next'} follow-up ${badgeLabel(next.daysUntil)}`
-                : 'Calendar'
-            }
-          >
-            {lit}
-            <CalendarIcon className="relative h-5 w-5" />
-            {next && (
-              <span
-                aria-hidden="true"
-                className={[
-                  'absolute -top-1 -left-1 min-w-[1.125rem] h-[1.125rem] px-1',
-                  'rounded-full text-[10px] font-semibold leading-[1.125rem] text-center text-white',
-                  next.daysUntil < 0
-                    ? 'bg-red-600'
-                    : next.daysUntil === 0
-                      ? 'bg-red-500'
-                      : next.daysUntil <= 2
-                        ? 'bg-amber-500'
-                        : 'bg-accent',
-                ].join(' ')}
-              >
-                {badgeText(next.daysUntil)}
-              </span>
-            )}
-          </NavLink>
-          <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              ['relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800', isActive || pointedAt ? 'text-accent' : 'text-ink-600 dark:text-ink-300'].join(' ')
-            }
-            aria-label="Settings"
-          >
-            {lit}
-            <SettingsIcon className="relative h-5 w-5" />
-          </NavLink>
-        </div>
+        {touring ? (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className={[iconLook, iconTone(pointedAt)].join(' ')}
+              aria-label="Calendar: show this part of the tutorial"
+              onClick={toLastCard}
+            >
+              {calendar}
+            </button>
+            <button
+              type="button"
+              className={[iconLook, iconTone(pointedAt)].join(' ')}
+              aria-label="Settings: show this part of the tutorial"
+              onClick={toLastCard}
+            >
+              {settings}
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1">
+            <NavLink
+              to="/calendar"
+              className={({ isActive }) => [iconLook, iconTone(isActive)].join(' ')}
+              aria-label={calendarLabel}
+            >
+              {calendar}
+            </NavLink>
+            <NavLink
+              to="/settings"
+              className={({ isActive }) => [iconLook, iconTone(isActive)].join(' ')}
+              aria-label="Settings"
+            >
+              {settings}
+            </NavLink>
+          </div>
+        )}
       </div>
       {!activeCharityId && (
         <div className="bg-amber-50 text-amber-900 text-xs px-4 py-2 text-center border-t border-amber-100">
