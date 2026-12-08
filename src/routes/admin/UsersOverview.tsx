@@ -1,7 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatStopwatch } from '@/state/visitTimer';
 import type { ActivityRange } from '@/state/myActivity';
-import { useUsersOverview, type UserOverviewRow } from '@/state/usersOverview';
+import { useAuth } from '@/auth/AuthProvider';
+import { useMyCharities } from '@/state/charities';
+import {
+  useAccountFlags,
+  useAllMemberships,
+  useUsersOverview,
+  type AccountFlags,
+  type AccountMembership,
+  type UserOverviewRow,
+} from '@/state/usersOverview';
+import { UserCharitiesSheet } from './UserCharitiesSheet';
 
 const RANGES: { id: ActivityRange; label: string }[] = [
   { id: '7d', label: '7d' },
@@ -17,11 +27,47 @@ function userName(r: UserOverviewRow): string {
 // Renders as a section so it can be embedded at the bottom of the Admin page.
 // Callers gate visibility on super-admin; the RPC also returns no rows for
 // non-super callers.
+//
+// Each row also says which charities the account is in, and opens a sheet to
+// change them (to-do card #11). The activity table does not wait on that: if
+// the memberships cannot be read, the rows show as they did before.
 export function UsersOverview() {
+  const { user: me } = useAuth();
   const [range, setRange] = useState<ActivityRange>('30d');
   const { data, isLoading, error } = useUsersOverview(range);
+  const { data: memberships } = useAllMemberships();
+  const { data: flags } = useAccountFlags();
+  const { data: charities } = useMyCharities();
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  // The sheet locks the page behind it, which throws the page back to its
+  // top, and Users is the last thing on a long page. Remember where the row
+  // was and go back there when the sheet closes.
+  const scrollBack = useRef<number | null>(null);
+  function openSheet(userId: string) {
+    scrollBack.current = window.scrollY;
+    setOpenId(userId);
+  }
+  useEffect(() => {
+    if (openId === null && scrollBack.current !== null) {
+      window.scrollTo(0, scrollBack.current);
+      scrollBack.current = null;
+    }
+  }, [openId]);
 
   const rows = data ?? [];
+  const canEdit = !!memberships && !!charities;
+  const open = canEdit ? rows.find((r) => r.userId === openId) : undefined;
+  const charityName = (id: string) => charities?.find((c) => c.id === id)?.name ?? 'A charity';
+  const chips = (r: UserOverviewRow) =>
+    canEdit && (
+      <CharityChips
+        memberships={memberships.get(r.userId) ?? []}
+        flags={flags?.get(r.userId)}
+        charityName={charityName}
+        onOpen={() => openSheet(r.userId)}
+      />
+    );
 
   return (
     <section className="space-y-3">
@@ -31,6 +77,7 @@ export function UsersOverview() {
         </h2>
         <p className="text-ink-500 dark:text-ink-400 text-xs">
           Activity across all charities. Active days are counted in UTC.
+          {canEdit && ' Press Change on a row to put that account in a charity or take it out.'}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {RANGES.map((r) => (
@@ -77,6 +124,7 @@ export function UsersOverview() {
                   {r.email && (
                     <div className="text-xs text-ink-500 dark:text-ink-400">{r.email}</div>
                   )}
+                  {chips(r)}
                 </div>
                 <dl className="grid grid-cols-3 gap-2 text-center">
                   <Stat label="App time" value={formatStopwatch(r.appSeconds)} />
@@ -113,6 +161,7 @@ export function UsersOverview() {
                       {r.email && r.fullName?.trim() && (
                         <div className="text-xs text-ink-500 dark:text-ink-400">{r.email}</div>
                       )}
+                      {chips(r)}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {formatStopwatch(r.appSeconds)}
@@ -130,7 +179,64 @@ export function UsersOverview() {
           </div>
         </>
       )}
+
+      {open && (
+        <UserCharitiesSheet
+          name={userName(open)}
+          email={open.email}
+          userId={open.userId}
+          isMe={open.userId === me?.id}
+          flags={flags?.get(open.userId)}
+          memberships={memberships?.get(open.userId) ?? []}
+          charities={charities ?? []}
+          onClose={() => setOpenId(null)}
+        />
+      )}
     </section>
+  );
+}
+
+const CHIP = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium';
+const CHIP_PLAIN = `${CHIP} bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200`;
+const CHIP_DIM = `${CHIP} border border-dashed border-ink-200 text-ink-500 dark:border-ink-700 dark:text-ink-400`;
+
+// The charities one account is in, with its role in each, and the way in to
+// the sheet that changes them.
+function CharityChips({
+  memberships,
+  flags,
+  charityName,
+  onOpen,
+}: {
+  memberships: AccountMembership[];
+  flags: AccountFlags | undefined;
+  charityName: (id: string) => string;
+  onOpen: () => void;
+}) {
+  const sorted = [...memberships].sort((a, b) => charityName(a.charityId).localeCompare(charityName(b.charityId)));
+  const active = sorted.filter((m) => !m.deactivatedAt);
+  const off = sorted.filter((m) => m.deactivatedAt);
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {flags?.isSuperAdmin && <span className={`${CHIP} bg-accent/10 text-accent`}>Super admin</span>}
+      {flags?.suspended && (
+        <span className={`${CHIP} bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300`}>Suspended</span>
+      )}
+      {active.map((m) => (
+        <span key={m.charityId} className={CHIP_PLAIN}>
+          {charityName(m.charityId)} · {m.role === 'admin' ? 'Admin' : 'Rep'}
+        </span>
+      ))}
+      {off.map((m) => (
+        <span key={m.charityId} className={CHIP_DIM}>
+          {charityName(m.charityId)} · taken out
+        </span>
+      ))}
+      {sorted.length === 0 && !flags?.isSuperAdmin && <span className={CHIP_DIM}>In no charity</span>}
+      <button type="button" className="px-1 text-xs font-medium text-accent hover:underline" onClick={onOpen}>
+        Change
+      </button>
+    </div>
   );
 }
 
