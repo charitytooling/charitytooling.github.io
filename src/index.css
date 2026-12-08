@@ -29,6 +29,11 @@
   .safe-top {
     padding-top: max(env(safe-area-inset-top), 0.5rem);
   }
+  /* For a layer inside one tab of the tab bar that must reach the bar's bottom
+     edge, through the padding .safe-bottom adds under the tabs (TutorialFog). */
+  .safe-bottom-reach {
+    bottom: calc(-1 * max(env(safe-area-inset-bottom), 0.5rem));
+  }
   /* Allow horizontal scrolling without rendering a scrollbar. Useful for
      mobile-style chip rows where the row should still be draggable but the
      bar itself adds visual noise (and shows up persistently on macOS when the

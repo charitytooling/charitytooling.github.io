@@ -1,8 +1,11 @@
 // The tutorial: a walk through the tabs for a person who has just been let in.
 //
 // It fills the space between the top bar and the tab bar. Each card plays a
-// short example of its tab being used, with a title and one line under it,
-// and the tab bar lights the tab the card is about (see BottomNav).
+// short example of its tab being used, with a title and one line under it.
+// The two bars sit under a grey fog while it is up. The tab the card is about
+// is lit, and its fog clears and stays clear, so the bars come clear as the
+// person works through the cards and the way through reads at a glance: the
+// card, then Next (see BottomNav and TutorialFog).
 //
 // The two bars answer a tap while it is up, without opening anything: a tab
 // turns the walk to its own card, the Calendar and Settings icons to the last
