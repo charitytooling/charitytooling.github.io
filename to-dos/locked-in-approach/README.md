@@ -10,9 +10,9 @@ summary: >
   rep is warned and not stopped. Other reps can still approach the sponsor for other charities, and
   are told which charity and which rep is already approaching. The lock never ends by itself: a
   relationship can be a campaign that runs for years.
-next: The owner gives two email addresses for two test accounts and says yes to their invites. A session sends the invites, the owner types each account's first sign-in in the iPhone simulator, and the session runs the live check under "How to verify", clears up after it, and retires the card.
+next: Card #11 (test device) is switched on, on the owner's word. A session then signs the two test accounts in on the iPhone simulator, one in Safari and one in the installed app, adds both to the second charity from Admin, runs the live check under "How to verify", clears up after it, and retires the card.
 size: L as a train of three (M · M · S), then one more M for the two changed answers
-blocker: Two test accounts, each a listed member of the same two charities. The owner's own account is a super admin outside every member list, so it cannot be one of them. A session never types a password or a sign-in code, so the owner supplies the two addresses and types both first sign-ins.
+blocker: Card #11. Found on 2026-12-07 - two test accounts already exist as invited members of the first of the two charities, at addresses the owner controls; neither has signed in and neither is in the second charity. A session never types a password or a sign-in code, and on 2026-12-07 the owner asked for card #11 so that a session can sign test accounts in without one. The owner's own account is a super admin outside every member list, so it cannot be one of the two.
 ---
 
 # Locked in (#6)

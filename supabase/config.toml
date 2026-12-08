@@ -115,3 +115,8 @@ verify_jwt = false
 # A phone's calendar app calls this, with no sign-in. The long secret in the address is the key:
 # it is made under Settings and looked up inside. Answers with one rep's open follow-ups, nothing else.
 verify_jwt = false
+
+[functions.test-sign-in]
+# Test sign-in (card #11). A device that asks is not signed in, so no JWT is required here.
+# The admin actions (list, approve, dismiss) ask the Auth server who is calling and answer a super admin only.
+verify_jwt = false

@@ -26,6 +26,10 @@ export interface Database {
           // profile_email_signature migration; read by its own query, never
           // by the profile's, so the app runs before the column exists.
           email_signature: string | null;
+          // A test account (to-do card #11): one a super admin may sign a
+          // device in as from the Admin page. Set in the SQL editor only, and
+          // read by the test-sign-in function, never by the app.
+          is_test?: boolean;
           created_at: string;
         };
         Insert: Partial<Database['public']['Tables']['profiles']['Row']> & { id: string };

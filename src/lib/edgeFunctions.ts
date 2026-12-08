@@ -26,6 +26,11 @@ export type JoinResult =
   | { ok: true; existing: boolean; charity_name: string; role: 'admin' | 'rep' }
   | { ok: false; reason: string };
 
+// A device waiting to be signed in as a test account, and the accounts it can
+// be signed in as. `ready` is false for an account the server would refuse.
+export type TestSignInWaiting = { id: string; label: string; device: string | null; created_at: string; expires_at: string };
+export type TestSignInAccount = { id: string; email: string | null; name: string | null; charities: string[]; ready: boolean };
+
 export const edgeFunctions = {
   inviteUser(args: { email: string; charity_id: string; role: 'admin' | 'rep' }) {
     return invoke<{ ok: true; code: string | null } | { error: string }>('invite-user', args);
@@ -46,6 +51,29 @@ export const edgeFunctions = {
       action: 'notify-approved',
       request_id: args.request_id,
     });
+  },
+  // Test sign-in (to-do card #11). A device asks and collects; a super admin
+  // lists, approves and dismisses. No password, code or link is typed.
+  testSignInAsk(args: { secret_hash: string; installed: boolean }) {
+    return invoke<{ ok: true; id: string; label: string; expires_at: string } | { ok: false; reason: string }>('test-sign-in', {
+      action: 'ask',
+      ...args,
+    });
+  },
+  testSignInCollect(args: { id: string; secret: string }) {
+    return invoke<{ ok: true; status: 'waiting' | 'gone' } | { ok: true; status: 'approved'; token_hash: string }>(
+      'test-sign-in',
+      { action: 'collect', ...args },
+    );
+  },
+  testSignInList() {
+    return invoke<{ ok: true; waiting: TestSignInWaiting[]; accounts: TestSignInAccount[] }>('test-sign-in', { action: 'list' });
+  },
+  testSignInApprove(args: { id: string; user_id: string }) {
+    return invoke<{ ok: true } | { ok: false; reason: string }>('test-sign-in', { action: 'approve', ...args });
+  },
+  testSignInDismiss(args: { id: string }) {
+    return invoke<{ ok: true }>('test-sign-in', { action: 'dismiss', ...args });
   },
   adminReset(args: { user_id: string; charity_id?: string; method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend' }) {
     return invoke<{ ok: true; link?: string | null; expires_minutes?: number; password?: string } | { error: string }>('admin-reset', args);

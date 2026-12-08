@@ -5,6 +5,7 @@ import { usePendingAccessCount } from '@/state/accessRequests';
 import { useFactsEmptyCounts } from '@/state/fields';
 import { FactsCountBadge } from './FactsCountBadge';
 import { UsersOverview } from './UsersOverview';
+import { TestSignInsCard } from './TestSignInsCard';
 
 export function AdminIndex() {
   const isSuper = useIsSuperAdmin();
@@ -46,6 +47,9 @@ export function AdminIndex() {
           </span>
         </Link>
       )}
+
+      {/* Hidden until the function is deployed and an account is marked. */}
+      {isSuper && <TestSignInsCard />}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
