@@ -524,13 +524,27 @@ function CustomerRowItem({
           to={`/contact/${customer.id}`}
           className="min-w-0 flex-1 active:bg-ink-100/60 dark:active:bg-ink-800/60 -my-3 py-3"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-medium truncate">{displayName(customer)}</span>
-            {customer.fit && <FitPill fit={customer.fit} />}
+          {/* A long name wraps onto a second line and is not cut short: two
+              sponsors can share their first thirty letters. The list measures
+              each row, so a taller one pushes the rest down. The pills follow
+              the last word, so the name has the whole width to itself. */}
+          <div className="min-w-0 break-words">
+            <span className="font-medium">{displayName(customer)}</span>
+            {customer.fit && (
+              <>
+                {' '}
+                <span className="ml-1 inline-block align-middle">
+                  <FitPill fit={customer.fit} />
+                </span>
+              </>
+            )}
             {isArchived && !archivedView && (
-              <span className="shrink-0 text-[10px] uppercase tracking-wide bg-ink-100 dark:bg-ink-800 text-ink-500 dark:text-ink-400 px-2 py-0.5 rounded-full">
-                Archived
-              </span>
+              <>
+                {' '}
+                <span className="ml-1 inline-block align-middle text-[10px] uppercase tracking-wide bg-ink-100 dark:bg-ink-800 text-ink-500 dark:text-ink-400 px-2 py-0.5 rounded-full">
+                  Archived
+                </span>
+              </>
             )}
           </div>
           <div className="text-xs text-ink-500 dark:text-ink-400 truncate">
