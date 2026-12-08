@@ -58,7 +58,12 @@ export function CharityDetail() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
+    // Keyed by the charity: going from one charity's page straight to
+    // another's keeps this route mounted, and every form below keeps what it
+    // held (the first charity's payee, address and bank details among them)
+    // unless it starts again. A refetch of the same charity keeps the key, so
+    // nothing typed is lost to one.
+    <div key={charityId} className="mx-auto max-w-3xl px-4 py-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold truncate">{charity.data.name}</h1>
         <Link to="/admin" className="text-ink-500 dark:text-ink-400 text-sm">Back</Link>
