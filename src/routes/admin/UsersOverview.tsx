@@ -11,6 +11,7 @@ import {
   type AccountMembership,
   type UserOverviewRow,
 } from '@/state/usersOverview';
+import { AddUserSheet } from './AddUserSheet';
 import { UserCharitiesSheet } from './UserCharitiesSheet';
 
 const RANGES: { id: ActivityRange; label: string }[] = [
@@ -39,6 +40,7 @@ export function UsersOverview() {
   const { data: flags } = useAccountFlags();
   const { data: charities } = useMyCharities();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   // The sheet locks the page behind it, which throws the page back to its
   // top, and Users is the last thing on a long page. Remember where the row
@@ -72,9 +74,16 @@ export function UsersOverview() {
   return (
     <section className="space-y-3">
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-          Users
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+            Users
+          </h2>
+          {canEdit && (
+            <button type="button" className="text-accent text-sm font-medium" onClick={() => setAdding(true)}>
+              + Add a user
+            </button>
+          )}
+        </div>
         <p className="text-ink-500 dark:text-ink-400 text-xs">
           Activity across all charities. Active days are counted in UTC.
           {canEdit && ' Press Change on a row to put that account in a charity or take it out.'}
@@ -180,6 +189,18 @@ export function UsersOverview() {
         </>
       )}
 
+      {adding && (
+        <AddUserSheet
+          accounts={rows}
+          charities={charities ?? []}
+          onClose={() => setAdding(false)}
+          onOpenAccount={(userId) => {
+            setAdding(false);
+            openSheet(userId);
+          }}
+        />
+      )}
+
       {open && (
         <UserCharitiesSheet
           name={userName(open)}
@@ -225,6 +246,7 @@ function CharityChips({
       {active.map((m) => (
         <span key={m.charityId} className={CHIP_PLAIN}>
           {charityName(m.charityId)} · {m.role === 'admin' ? 'Admin' : 'Rep'}
+          {!m.acceptedAt && ' · not signed in yet'}
         </span>
       ))}
       {off.map((m) => (

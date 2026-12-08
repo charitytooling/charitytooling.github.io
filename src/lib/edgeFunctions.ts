@@ -33,7 +33,9 @@ export type TestSignInAccount = { id: string; email: string | null; name: string
 
 export const edgeFunctions = {
   inviteUser(args: { email: string; charity_id: string; role: 'admin' | 'rep' }) {
-    return invoke<{ ok: true; code: string | null } | { error: string }>('invite-user', args);
+    // `user` is the account the invite made. It is null when the address
+    // already had an account, which the function then adds at once.
+    return invoke<{ ok: true; code: string | null; user?: { id: string } | null } | { error: string }>('invite-user', args);
   },
   checkCode(args: { code: string }) {
     return invoke<JoinCheck>('join-with-code', { action: 'check', code: args.code });

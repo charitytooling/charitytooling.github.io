@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
+import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { supabase } from '@/lib/supabase';
 import { useIsSuperAdmin } from '@/state/profile';
 import { rangeStartIso, type ActivityRange } from '@/state/myActivity';
@@ -63,6 +64,8 @@ export interface AccountMembership {
   userId: string;
   charityId: string;
   role: MemberRole;
+  // Empty until the account's first sign-in, for a membership an invite made.
+  acceptedAt: string | null;
   deactivatedAt: string | null;
 }
 
@@ -75,12 +78,18 @@ export function useAllMemberships() {
     queryFn: async (): Promise<Map<string, AccountMembership[]>> => {
       const { data, error } = await supabase
         .from('charity_members')
-        .select('charity_id, user_id, role, deactivated_at');
+        .select('charity_id, user_id, role, accepted_at, deactivated_at');
       if (error) throw error;
       const byUser = new Map<string, AccountMembership[]>();
       for (const m of data ?? []) {
         const list = byUser.get(m.user_id) ?? [];
-        list.push({ userId: m.user_id, charityId: m.charity_id, role: m.role, deactivatedAt: m.deactivated_at });
+        list.push({
+          userId: m.user_id,
+          charityId: m.charity_id,
+          role: m.role,
+          acceptedAt: m.accepted_at,
+          deactivatedAt: m.deactivated_at,
+        });
         byUser.set(m.user_id, list);
       }
       return byUser;
@@ -163,5 +172,93 @@ export function useSetMembershipActive() {
       .eq('charity_id', args.charityId)
       .eq('user_id', args.userId);
     if (error) throw error;
+  });
+}
+
+export interface AddUserResult {
+  email: string;
+  // The code that goes with the invite, for when the email does not arrive.
+  code: string | null;
+  // True when the address turned out to have an account already: it was added
+  // at once and not emailed.
+  existed: boolean;
+  // Charities that could not be added after the invite went out.
+  failed: string[];
+}
+
+// Adds a person by email address to one or more charities in one role.
+//
+// The invite function takes one charity, so it gets the first: it makes the
+// account and sends the one invite email. The other charities are then written
+// for the new account directly, as the sheet writes them, each with a line
+// under that charity's Pending invitations so its own admin page shows the
+// person as waiting too. Their joined date stays empty until the first
+// sign-in stamps it.
+//
+// A second call to the invite function would not do: for an account that has
+// not signed in yet it sends the email again and adds no membership.
+export function useAddUser() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { email: string; charityIds: string[]; role: MemberRole }): Promise<AddUserResult> => {
+      const email = args.email.trim().toLowerCase();
+      const [first, ...rest] = args.charityIds;
+      if (!email || !first) throw new Error('Give an email address and at least one charity.');
+
+      let answer: Awaited<ReturnType<typeof edgeFunctions.inviteUser>>;
+      try {
+        answer = await edgeFunctions.inviteUser({ email, charity_id: first, role: args.role });
+      } catch (err) {
+        const refusal = await functionRefusal(err);
+        throw new Error(refusal?.error ?? (err instanceof Error ? err.message : 'The invite did not go out.'));
+      }
+      if ('error' in answer) throw new Error(answer.error);
+
+      const existed = 'user' in answer && answer.user === null;
+      const failed: string[] = [];
+      if (rest.length > 0) {
+        let accountId = answer.user?.id ?? null;
+        if (!accountId) {
+          const { data } = await supabase.from('profiles').select('id').eq('email', email).maybeSingle();
+          accountId = data?.id ?? null;
+        }
+        const now = new Date().toISOString();
+        for (const charityId of rest) {
+          if (!accountId) {
+            failed.push(charityId);
+            continue;
+          }
+          const { error } = await supabase.from('charity_members').insert({
+            charity_id: charityId,
+            user_id: accountId,
+            role: args.role,
+            invited_by: user?.id ?? null,
+            invited_at: now,
+            accepted_at: existed ? now : null,
+            deactivated_at: null,
+          });
+          // 23505: already a member there, which is what was asked for.
+          if (error && error.code !== '23505') {
+            failed.push(charityId);
+            continue;
+          }
+          // The waiting line on that charity's page. The membership stands without it.
+          if (!error && !existed) {
+            await supabase.rpc('create_invite_code', { c_id: charityId, p_role: args.role, p_email: email });
+          }
+        }
+      }
+      return { email, code: answer.code ?? null, existed, failed };
+    },
+    onSettled: (_d, _e, args) => {
+      qc.invalidateQueries({ queryKey: ['users-overview'] });
+      qc.invalidateQueries({ queryKey: ['users-memberships'] });
+      qc.invalidateQueries({ queryKey: ['users-flags'] });
+      for (const charityId of args.charityIds) {
+        qc.invalidateQueries({ queryKey: ['members', charityId] });
+        qc.invalidateQueries({ queryKey: ['invitations', charityId] });
+      }
+    },
   });
 }
