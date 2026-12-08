@@ -33,8 +33,11 @@ export const STARTER_FAQ: StarterFaq[] = [
   },
   {
     question: 'Are you a 501(c)(3)? What is your EIN?',
+    // Says no more than every 501(c)(3) can. A private foundation is not a
+    // public charity, and a new charity has no Form 990 to offer yet. A
+    // charity that wants to say which it is adds that to its own copy.
     answer:
-      'Yes. We are a 501(c)(3) public charity. Our legal name is {{charity.legal_name}} and our EIN is {{charity.ein}}. You can check us on the IRS Tax Exempt Organization Search under that number, and I can email our determination letter and our latest Form 990.',
+      'Yes. We are a 501(c)(3) organization. Our legal name is {{charity.legal_name}} and our EIN is {{charity.ein}}. You can check us on the IRS Tax Exempt Organization Search under that number, and I can email our IRS determination letter.',
   },
   {
     question: 'How big are you? What is your annual budget?',
