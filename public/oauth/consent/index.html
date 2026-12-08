@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+  Where Supabase sends a person who is letting an agent act as them (the
+  agent connects through mcp.charitytooling.com; see mcp/README.md). Supabase
+  can only send them to a plain path, and the app's pages live behind the #,
+  so this page passes them on to the app's own approval screen with the
+  request's id intact.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CharityTooling</title>
+    <script>
+      location.replace('/#/oauth/consent' + location.search);
+    </script>
+  </head>
+  <body>
+    <noscript>CharityTooling needs JavaScript to continue.</noscript>
+  </body>
+</html>

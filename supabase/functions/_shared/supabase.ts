@@ -60,6 +60,25 @@ export function redirectBase(app: AppKey, origin: string | null): URL {
   return u;
 }
 
+// Whether the caller is an agent acting for a person, not the person in the
+// app. A token Supabase's OAuth server issues to a client (an agent connected
+// through mcp.charitytooling.com, see mcp/README.md) carries that client's id;
+// a sign-in made in the app carries none. The token's signature is checked
+// before this by the platform (verify_jwt) and again by requireUser, so the
+// claim can be read as it stands.
+export function isOAuthClientToken(req: Request): boolean {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const part = token.split('.')[1];
+  if (!part) return false;
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+    return typeof claims?.client_id === 'string' && claims.client_id.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function requireUser(client: SupabaseClient) {
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) {

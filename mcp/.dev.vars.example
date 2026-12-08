@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `npm run dev`. .dev.vars is git-ignored.
+# The same two values the site uses (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY).
+# Never the service role key: this Worker only ever acts as the signed-in person.
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+PUBLIC_URL=http://localhost:8787
