@@ -8,7 +8,7 @@ export const CHARITYTOOLING_FOOTER_HTML = `
   <p style="font-size:12px;color:#64748b;line-height:1.5;margin:0">
     Sent via <a href="https://charitytooling.com" style="color:#2563eb;text-decoration:none">CharityTooling</a> -
     we only work with charities that spend 95%+ of revenue on charitable programs,
-    verified against their IRS Form 990.
+    verified against their latest IRS filing, or their books if they have not filed yet.
     <a href="https://charitytooling.com" style="color:#2563eb;text-decoration:none">Learn how we verify.</a>
   </p>
 `;
