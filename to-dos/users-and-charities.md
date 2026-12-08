@@ -2,16 +2,16 @@
 name: "Add a person from Admin, Users, and set which charities their account is in"
 number: 11
 group: building
-status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, merged as pull request 102 the same day, and `invite-user` was deployed on the owner's word (version 11) · all three steps are live · nothing has been written or sent from the new screens on the live site yet · the owner took the recommended answer to all four questions on 2026-12-08 · the one that needs code, a filter for accounts in no charity, is pull request 109 on branch `claude/card-11-no-charity-filter`, not merged
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, merged as pull request 102 the same day, and `invite-user` was deployed on the owner's word (version 11) · all three steps are live · nothing has been written or sent from the new screens on the live site yet · the owner took the recommended answer to all four questions on 2026-12-08 · the one that needs code, a filter for accounts in no charity, merged as pull request 109 the same day and is live · everything this card set out to build is built
 summary: >
   Admin, Users lists every account and says nothing about which charities each one is in, and the
   only place to add a person is one charity's own admin page. The owner wants to add a person from
   Users and put them on the right charity, or on several; or, failing that, let a person who holds
   several accounts switch between them. The app already lets one account be in several charities,
   so the recommended build is small and needs no change to the database.
-next: The owner says yes to merging pull request 109 (the filter). The owner adds or moves the first real account from Admin, Users, and sends the first real invite; each is the first proof of its screen on the live site. Then the owner says, one person at a time, which account each person keeps and which spare accounts to take out.
+next: The owner adds or moves the first real account from Admin, Users, and sends the first real invite; each is the first proof of its screen on the live site. Then the owner says, one person at a time, which account each person keeps and which spare accounts to take out.
 size: M as a train of three (S · S · S)
-blocker: none. The merge of 109 waits on the owner's yes. The first write and the first invite on the live site are the owner's to press, and every account moved or taken out waits for the owner to name it.
+blocker: none. The first write and the first invite on the live site are the owner's to press, and every account moved or taken out waits for the owner to name it.
 ---
 
 # Users and their charities (#11)
@@ -171,7 +171,7 @@ The four questions the card left open. On 2026-12-08 the owner said to go with t
 1. **Which account does each person keep?** The owner says in chat, one person at a time, and a session or the owner adds that account to the person's other charities from the sheet. No name or address goes in this repo. Nobody has been named yet.
 2. **What happens to the spare and test accounts?** They are taken out of their charities and left as they are. They are then found under the "In no charity" filter; a row that was taken out reads "{charity} · taken out". Suspending one is already on the Members screen, account by account. Each one is a write on the live site, so it waits for the owner to name the account. The test accounts cards #6 and #12 use are not spare: ask those cards before touching one.
 3. **Should a person be emailed when they are added to another charity?** No. The owner tells them. That is how the sheet already works, so nothing was built.
-4. **Should accounts that are in no charity be hidden from Users?** No. Everyone stays listed, with a filter: Everyone, In a charity, In no charity, each with its count. **Pull request 109, open.** `src/routes/admin/UsersOverview.tsx` only. "In no charity" is an account with no membership that is still on, so one taken out of every charity counts; a super admin does not.
+4. **Should accounts that are in no charity be hidden from Users?** No. Everyone stays listed, with a filter: Everyone, In a charity, In no charity, each with its count. **Merged as pull request 109 and live.** `src/routes/admin/UsersOverview.tsx` only. Seen on the live site after the deploy, reading only: Everyone 15, In a charity 10, In no charity 5, and each filter lists that many rows. "In no charity" is an account with no membership that is still on, so one taken out of every charity counts; a super admin does not.
 
 ## How to verify
 
