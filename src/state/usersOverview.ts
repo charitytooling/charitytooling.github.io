@@ -215,7 +215,7 @@ export function useAddUser() {
       }
       if ('error' in answer) throw new Error(answer.error);
 
-      const existed = 'user' in answer && answer.user === null;
+      const existed = answer.added ?? ('user' in answer && answer.user === null);
       const failed: string[] = [];
       if (rest.length > 0) {
         let accountId = answer.user?.id ?? null;

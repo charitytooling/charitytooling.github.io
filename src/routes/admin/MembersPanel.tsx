@@ -217,15 +217,22 @@ function InviteForm({ charityId }: { charityId: string }) {
       if (trimmed) {
         const r = await edgeFunctions.inviteUser({ email: trimmed, charity_id: charityId, role });
         if ('error' in r) throw new Error(r.error);
-        return { email: trimmed, code: r.code };
+        // An older copy of the function sends no `added`; there a null `user`
+        // means the same thing.
+        const added = r.added ?? ('user' in r && r.user === null);
+        return { email: trimmed, code: r.code, added, emailed: r.emailed ?? !added };
       }
       const { data, error } = await supabase.rpc('create_invite_code', { c_id: charityId, p_role: role, p_email: null });
       if (error) throw error;
-      return { email: null, code: (data as { code: string | null } | null)?.code ?? null };
+      return { email: null, code: (data as { code: string | null } | null)?.code ?? null, added: false, emailed: false };
     },
     onSuccess: (r) => {
       setMessage(
-        r.email ? (
+        r.email && r.added ? (
+          <>Added {r.email}. They already have an account, so they are in this charity now and were not emailed.</>
+        ) : r.email && !r.emailed ? (
+          <>No email went to {r.email}.{r.code ? <> Give them code <span className="font-mono font-semibold">{r.code}</span> to use at charitytooling.com/#/join.</> : null}</>
+        ) : r.email ? (
           <>Invited {r.email}.{r.code ? <> If the email doesn't arrive, give them code <span className="font-mono font-semibold">{r.code}</span> to use at charitytooling.com/#/join.</> : null}</>
         ) : (
           <>Code <span className="font-mono font-semibold">{r.code}</span> created. Anyone with it can join once at charitytooling.com/#/join. It expires in 7 days.</>
