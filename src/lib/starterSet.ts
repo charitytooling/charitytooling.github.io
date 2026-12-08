@@ -42,12 +42,12 @@ export const STARTER_FAQ: StarterFaq[] = [
   {
     question: 'How big are you? What is your annual budget?',
     answer:
-      'Our most recent Form 990, for {{charity.form_990_year}}, shows revenue of {{charity.revenue}}, and we helped {{charity.people_helped}} that year.',
+      'Our most recent IRS filing, for {{charity.form_990_year}}, shows revenue of {{charity.revenue}}, and we helped {{charity.people_helped}} that year.',
   },
   {
     question: 'How much of a donation reaches people?',
     answer:
-      '{{charity.program_percent}} of what we receive goes to the work itself, per our most recent Form 990, for {{charity.form_990_year}}. I can email you the filing.',
+      '{{charity.program_percent}} of what we receive goes to the work itself, per our most recent IRS filing, for {{charity.form_990_year}}. I can email you the filing.',
   },
   {
     question: 'Who runs the organization?',
@@ -116,7 +116,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     name: 'After a call',
     subject: 'Our details for your files',
     body_md:
-      'Hi {{contact.first_name}},\n\nThank you for taking my call today.\n\nAs promised, here are our details for your files:\n\nLegal name: {{charity.legal_name}}\nEIN: {{charity.ein}}\nMailing address for grants: {{charity.grant_address}}\nOur most recent Form 990: {{charity.form_990_url}}\n\nIn short: {{charity.what_we_do}} {{charity.program_percent}} of what we receive goes to that work.\n\nIf one of your donors would like to recommend a grant, or if there is a list or portal where we should be, I would be glad to send whatever you need.\n\nThank you,\n{{rep.signature}}',
+      'Hi {{contact.first_name}},\n\nThank you for taking my call today.\n\nAs promised, here are our details for your files:\n\nLegal name: {{charity.legal_name}}\nEIN: {{charity.ein}}\nMailing address for grants: {{charity.grant_address}}\nOur most recent IRS filing: {{charity.form_990_url}}\n\nIn short: {{charity.what_we_do}} {{charity.program_percent}} of what we receive goes to that work.\n\nIf one of your donors would like to recommend a grant, or if there is a list or portal where we should be, I would be glad to send whatever you need.\n\nThank you,\n{{rep.signature}}',
   },
 ];
 
