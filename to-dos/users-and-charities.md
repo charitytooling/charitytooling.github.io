@@ -1,0 +1,179 @@
+---
+name: "Add a person from Admin, Users, and set which charities their account is in"
+number: 11
+group: building
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 is pull request 97, on branch `claude/card-11-step-1-charities-on-users`, checked against a stand-in and not merged
+summary: >
+  Admin, Users lists every account and says nothing about which charities each one is in, and the
+  only place to add a person is one charity's own admin page. The owner wants to add a person from
+  Users and put them on the right charity, or on several; or, failing that, let a person who holds
+  several accounts switch between them. The app already lets one account be in several charities,
+  so the recommended build is small and needs no change to the database.
+next: The owner says yes to merging pull request 97 (step 1). A session then looks at Admin, Users on the live site, and builds step 2, Add a user.
+size: M as a train of three (S · S · S)
+blocker: none. Each merge waits on the owner's yes, and step 3 on the owner's word to deploy a function.
+---
+
+# Users and their charities (#11)
+
+## The ask
+
+Typed by the owner on 2026-12-07, with a screenshot of Admin, Users:
+
+> when signed in, these are all the listed users, can you help me make it so we can add a user from this screen and not just the charity admin page. this way we can put people on the right charity or with their account multiple charities? or make it easy for a user on a charity to be able to switch between multiple of their accounts so long as their accounts are linked
+
+What the screenshot shows, without the names: about fifteen accounts, most with no activity. Several are plainly one person holding a separate account for each email address, and a few are test accounts. Nothing on the screen says which charity an account is in.
+
+## What exists today
+
+Read in the code on 2026-12-07. None of it was tried on the live site for this card.
+
+### The Users screen
+
+- **Only a super admin sees it.** It is the last section of the Admin page (`src/routes/admin/UsersOverview.tsx`, drawn by `AdminIndex.tsx` only for a super admin). The function behind it, `super_admin_user_overview`, answers nobody else.
+- **It lists every account on the project,** one row for each `profiles` row. The project is shared with CostTooling and CaseTooling, so an account that only ever used one of those sites is listed too.
+- **It shows activity only:** app time, contact time, active days, notes and calls. No charity, no role, no way to act on a row.
+
+### How a person is added today
+
+| Path | Where | What it does |
+|---|---|---|
+| Invite by email | Admin, a charity, Members, **Invite a new member** | Sends the invite email. The membership is made when the account is made. |
+| One-time code | The same form with the email left empty | A code the person types at `/#/join` with their own address. |
+| Team join code | Admin, a charity, **Team join code** | One code for up to 25 people. |
+| Sign-in request | Admin, **Sign-in requests** | A person who signed in and is in no charity. The super admin approves them into one charity in one role. |
+
+Each of these puts a person in one charity. None of them starts from the person.
+
+### One account in several charities already works
+
+- **The database allows it.** A membership is one row in `charity_members`: an account, a charity, a role. An account can have as many as there are charities.
+- **The app shows it.** When an account is in more than one charity, the name in the top bar becomes a picker (`src/components/CharitySwitcher.tsx`). Choosing another charity starts the app again on it.
+- **Card #6 is built on it.** "One rep, one charity, one sponsor" warns a rep who is locked in at a sponsor for one charity when they open the same sponsor under another of their charities. It knows the rep by their account.
+
+### Adding an account that already exists to a second charity
+
+It can be done today, by three paths, none of them on the Users screen:
+
+1. **Invite a new member, with the address the account already signs in with.** The function (`supabase/functions/invite-user/index.ts`) is told by the sign-in service that the address is already registered, and adds the account to the charity at once. No email goes to the person. Card #6 describes this under "Before the live check".
+2. **A code at `/#/join`, typed with that address.** `join-with-code` finds the account and adds it at once.
+3. **Sign-in requests,** but only for a person who has a request waiting or rejected.
+
+Three faults in path 1, found while reading:
+
+- **An account that was invited and has never signed in is not added.** The sign-in service sends the invite email again and reports no error, so the function writes a line under Pending invitations and no membership. Nothing reads that line later: memberships are made from invitations only at the moment an account is made. Card #6's session met this on the live site on 2026-12-07.
+- **The line under Pending invitations stays** for an account that has already signed in, until someone presses Revoke or it expires. Only a first sign-in clears those lines.
+- **The screen says "Invited"** and shows a code whether the person was emailed or added at once.
+
+### What the database already allows
+
+A super admin can read every membership row and can add, change and remove them, under their own sign-in. The rule on `charity_members` is "an admin of the charity, or a super admin", for every action. A super admin can also read every profile. So the recommended option needs no migration and no new function for its first step.
+
+## The choice
+
+The ask names two different things. **The owner chose Option A on 2026-12-07:** one account, several charities. Option B is kept here so the reasons are not worked out again.
+
+### Option A: one account, several charities (chosen)
+
+On Admin, Users:
+
+- each row shows the charities the account is in, with the role;
+- a row opens a sheet to add the account to another charity, change its role, or take it out;
+- an **Add a user** control takes an email address, one or more charities and a role.
+
+The person signs in once and changes charity with the picker in the top bar.
+
+- **Size:** three small pull requests. The first is the site only: no migration, no function to deploy.
+- **Risk:** low. It writes the same rows the charity's own Members screen writes, under the same rules.
+- **For a person who holds several accounts today:** the owner picks the one they keep and adds it to their other charities. The spare accounts are turned off in each charity with Deactivate, which keeps their notes and donations. What a spare account wrote stays under that account's name.
+
+### Option B: linked accounts (not chosen)
+
+A person keeps several accounts, one for each email address, and changes between them without typing a password again.
+
+What it would take, in this app's sign-in (Supabase Auth):
+
+- **The sign-in service has no such thing.** An account is one id with one email address, and a browser holds one sign-in at a time. What the service calls linking adds a second way in, such as Google, to one account. It does not join two accounts.
+- **So it would be built by hand.** A new table saying which accounts are one person. A new server function that gives a signed-in account a sign-in for another account. A change to how the app keeps its sign-in, and to Sign out, which today signs the account out everywhere.
+- **That function is the risk.** It makes a sign-in for an account without that account's password. A mistake in it lets one account become another. The accounts are shared with CostTooling and CaseTooling, so a mistake reaches those sites too.
+- **It leaves the person split.** Notes, time on the Users screen, follow-ups, the calendar feed, the email signature and Settings all stay with each account. Card #6's lock is by account, so a person approaching one sponsor for two charities from two accounts is never warned.
+- **Size:** L or more, with a migration, a function and a change to sign-in.
+
+### Why Option A
+
+It was the recommendation. The app already works this way, it is small, and it is what card #6 assumes. Option B costs far more, carries the one real risk in this card, and leaves each person's work spread over several accounts.
+
+Not offered: **joining two accounts into one**, with the history moved across. About forty columns across the tables of the three sites point at an account. It is a card of its own if the owner wants it after Option A.
+
+## The design, for Option A
+
+There is no mock-up file. Step 1 is small enough that the screen itself is the drawing: its pull request shows it against a stand-in with made-up accounts.
+
+### On each row
+
+Under the name, the account's charities, each with its role: "First Charity · Rep". Marks where they apply:
+
+- **Super admin**, for an account that can open every charity without being a member of any;
+- **In no charity**, for an account with no membership. This is where an account from another site, a spare account and a test account all show;
+- **Turned off**, for a membership that is deactivated;
+- **Suspended**, for an account that cannot sign in anywhere.
+
+### The sheet
+
+Pressing a row opens "Charities for (name)":
+
+- each charity the account is in, with a Rep or Admin choice and **Take out**. Take out is the Members screen's Deactivate: the person loses that charity, and their notes and donations stay. A turned-off membership shows **Put back**;
+- **Add to a charity**: a charity the account is not in, a role, and a button. The person is in at once, and the charity is in their picker the next time the app loads. Nothing is emailed, and the sheet says so;
+- no Take out on the row of the account that is signed in. The Members screen does not offer it on a person's own row either.
+
+### Add a user
+
+A button beside the Users heading: an email address, one or more charities, and a role.
+
+- **An address that is already on the list** opens that row's sheet. No invite is sent.
+- **A new address** gets the invite email for the first charity, as today. The other charities are added to the new account straight after, by the same write the sheet uses, so the fault in "Invite a new member" for an account that has not signed in yet is not met.
+
+### What this does not do
+
+- **Change what a charity's admin sees.** Users stays for a super admin. A charity's admin keeps the Members screen of their own charity.
+- **Send an email** when an existing account is added to a charity.
+- **Delete an account**, or move anything from one account to another.
+- **Change the picker in the top bar.**
+
+## Where it plugs in
+
+- **The screen:** `src/routes/admin/UsersOverview.tsx` and `src/state/usersOverview.ts`.
+- **Reading:** every `charity_members` row, the list of charities from `useMyCharities`, and `is_super_admin` and `suspended_at` from `profiles`. A super admin's sign-in may read all three. They are joined to the activity rows by account id in the browser.
+- **Writing:** `charity_members` directly, under the super admin's sign-in, as `MembersPanel.tsx` does for a role change and Deactivate. The table's audit trigger records the super admin as the one who did it. The sign-in request trigger settles a waiting request when a membership appears, so a person approved this way leaves the Pending tab by themselves.
+- **The joined date.** The Members screen leaves out a member with no joined date and no turned-off date. A membership written from Users is stamped as joined now, the way an approved sign-in request is, or it would not show under Members. For a brand-new account made by Add a user it is left empty, and the first sign-in stamps it.
+- **Add a user:** `edgeFunctions.inviteUser` for a new address, which answers with the new account's id.
+- **The sheet:** `src/components/Modal.tsx`, as the approve sheet in `AccessRequests.tsx` uses it, with the same charity and role controls.
+- **Not touched:** `src/components/TopBar.tsx` and `BottomNav.tsx`, which pull request 95 (card #1) changes.
+
+## The plan
+
+For Option A. Each step is one pull request with `npm run lint` and `npm run build` passing.
+
+1. **Charities on each row, and the sheet (S).** The site only. No migration and no function. It covers every account that already exists. **Pull request 97, open.** Checked against a stand-in with made-up accounts at phone and desktop width; not seen on the live site. The sheet is `src/routes/admin/UserCharitiesSheet.tsx`, and the reads and writes are at the end of `src/state/usersOverview.ts`.
+2. **Add a user (S).** The site only. It uses the invite function as it is deployed today.
+3. **Mend "Invite a new member" (S).** `invite-user` adds an account that has not signed in yet, clears its own line under Pending invitations when it adds an account at once, and tells the screen which of the two happened so it can say "Added" and not "Invited". This one needs the function deployed, on the owner's word.
+
+## Questions for the owner
+
+Not answered yet. Each has a recommended answer that the plan assumes, and none of them holds up step 1.
+
+1. **Which account does each person keep?** Recommended: the owner says in chat, one person at a time, once step 1 is live, and adds it to their other charities from the sheet. No name or address goes in this repo.
+2. **What happens to the spare and test accounts?** Recommended: take them out of their charities and leave them. They then show as "In no charity". Suspending them is already on the Members screen, account by account.
+3. **Should a person be emailed when they are added to another charity?** Recommended: no. The owner tells them.
+4. **Should accounts that are in no charity be hidden from Users?** Recommended: listed, with a filter for "In no charity", so a spare account can still be found.
+
+## How to verify
+
+There is no test database.
+
+- **Before a merge:** `npm run lint` and `npm run build`, then the screen at phone width and wide, light and dark, against a stand-in API on this Mac with made-up accounts, charities and memberships. `to-dos/new-user-tutorial/README.md`, while that card exists, describes such a stand-in under "How to verify".
+- **On the live site, as the owner:** Admin, Users shows each account's charities. Read the top bar first: every session's browser pane shares one sign-in and one remembered charity.
+- **The first add on the live site is worth watching.** It is the first time a super admin's sign-in inserts a membership straight from the browser. The rule in the migrations allows it. A refusal shows as a red line in the sheet.
+- **Any sheet throws the page behind it back to the top** (`src/components/Modal.tsx`). Users goes back to the row when its sheet closes; check that it still does.
+- **A write on the live site needs the owner's word for that very account.** The test accounts card #6 made are in one small charity; adding one of them to the other small charity and taking it out again changes nothing a rep sees. Card #6 needs those accounts for its own check, so ask its session first.
+- **The person's side:** signed in as an account that was just added to a second charity, the top bar shows a picker after a reload. That sign-in is the owner's to type.
