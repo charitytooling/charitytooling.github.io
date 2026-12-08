@@ -60,12 +60,11 @@ blocker: What it waits on, or "none".
 |---|------|-------|------|
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
 | 2 | [Research backfill](research-backfill.md) | gated | L |
-| 4 | [Relationships and my calendar](relationships-and-my-calendar/README.md) | gated | L |
 | 6 | [Locked in: one rep, one charity, one sponsor](locked-in-approach/README.md) | gated | L |
 | 7 | [Calls, texts and meetings from the app](calls-texts-and-history/README.md) | gated | L |
 | 8 | [Charity facts](charity-facts/README.md) | gated | L |
 
-Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13); #9, facts for the three charities (pull requests 60, 76, 77, 78 and 80); #5, onboard the first rep (pull requests 17, 41 and 86; its FAQ, script and email came through cards #8 and #9); #10, switch on what is merged (pull requests 61, 83 and 90; what is left to switch on is card #7's phone calls, in that card). The next new card is #11.
+Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13); #9, facts for the three charities (pull requests 60, 76, 77, 78 and 80); #5, onboard the first rep (pull requests 17, 41 and 86; its FAQ, script and email came through cards #8 and #9); #10, switch on what is merged (pull requests 61, 83 and 90; what is left to switch on is card #7's phone calls, in that card); #4, relationships and my calendar (pull requests 18, 19, 20, 26, 27, 43, 71, 73 and 79). The next new card is #11.
 
 **Picking up cold?** Start at "Where every card stands", just below. For the phone work, card #7 has a "Pick up here" of its own.
 
@@ -77,7 +76,6 @@ This table was card #5's until that card was retired on 2026-12-07. Each open ca
 |---|---|---|
 | #8 charity facts | Merged, switched on, and walked on the live site: everything that only reads passed. Three checks are left, under "The live check" in the card: the form as a rep, a saved signature, and one test email. | Owner, then a session |
 | #1 tutorial | Part 1 of its phone check passed on 2026-12-07, in the iPhone simulator against the live site, in Safari and in the installed app. Only part 2 is left: the rep's first sign-in. Then delete the card. | The rep, with the owner reporting what she saw |
-| #4 relationships | Eight of ten steps passed in the simulator, as an account that is not a member. Left: Mine and "Me" as a member, the hand-over to a teammate, one email sent, the 8am push, and the owner's word on seven answers. The made-up sponsors from that run are deleted. | Owner signs in as a member; a session walks it |
 | #6 locked in | The owner answered the five on 2026-12-07 and changed two: warn instead of block, and name the charity and the rep. Both are merged as pull request 70 and switched on: the migration is run and the three functions are deployed. What is left is the live check, which needs two test accounts in the same two charities: the owner gives two email addresses and types each first sign-in. | Owner, then a session |
 | #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Step 4, the meeting link, is switched on since the evening of 2026-12-07 and never used: the owner saves a link in Settings and one email goes out with it. Step 3, materials, waits on its first real link, file and email. Steps 2 and 5 are not built. | Owner at Twilio; then a session |
 | #2 research backfill | The website pass is found, checked and loaded for its first 30 sponsors. Do the live checks on those 30 as the owner, then load the rest on the owner's word; see that card's "Where this stands". | Owner's sign-in, then the owner's OK |
