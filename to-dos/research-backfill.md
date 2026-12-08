@@ -1,17 +1,18 @@
 ---
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
-group: building
-status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · the website pass for people and fit, answered for every active sponsor, is loaded in full as of 2026-12-07: a first 30 and then the rest, each on the owner's word, with the loader fixed in pull request 85 in between · every live check passed on 2026-12-07 as the owner · the owner asked for bulk-accept on 2026-12-07 · building it on the branch `claude/card-2-bulk-accept`
+group: gated
+status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · the website pass for people and fit, answered for every active sponsor, is loaded in full as of 2026-12-07: a first 30 and then the rest, each on the owner's word, with the loader fixed in pull request 85 in between · every live check passed on 2026-12-07 as the owner · the owner asked for bulk-accept on 2026-12-07, and it is merged as pull request 92 and live · its first press on the live site waits on the owner
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts gathered most of that from public sources, and every active sponsor with a public
   filing now carries it as suggestions in the Suggested panel: website, both phones, people and
-  fit. Nothing reaches a record until a rep accepts it. What is left is bulk-accept, a way to
-  accept the website and the two phones for many sponsors at once.
-next: A session builds bulk-accept (open question 2) as a pull request, the owner approves it, and it is checked on the live site. Then this card is retired.
-size: L as a run of steps; what is left is S, one pull request
-blocker: none until the pull request is up; then the owner's approval to merge it.
+  fit. Nothing reaches a record until a rep accepts it. Bulk-accept, a way for an admin to accept
+  the website and the two phones for many sponsors at once, is built and live. What is left is
+  its first press on the live site.
+next: The owner signs in on the live site and says yes to the first press of bulk-accept. A session presses it as the owner, reads the result back, and retires this card.
+size: L as a run of steps; what is left is S, one press and a read-back
+blocker: the owner's sign-in on the live site and the owner's yes to the press.
 ---
 
 # Research backfill (#2)
@@ -24,7 +25,8 @@ Read this before the rest.
 - **The loader was fixed in between** (pull request 85), after a look at the live panel. See "What the live panel showed".
 - **Every live check passed**, done as the owner on the owner's word for each change. See "How to verify".
 - **The owner answered the open questions** on 2026-12-07: build bulk-accept; no web search for now; the database check of the access rule is enough.
-- **Left: bulk-accept.** New code, one pull request, then a look on the live site. After that the card is retired.
+- **Bulk-accept is built and live** (pull request 92, merged 2026-12-07). An admin sees a card, "Suggested websites and phones", on the charity's page under Admin. It saves a suggested website or phone only where the record has none and there is a single suggestion, and it leaves people and fit to reps. It needed no database change.
+- **Left: its first press on the live site.** It was tested against a stand-in backend, not the live one, because there is no test database. The first press is the real thing, so it waits on the owner's sign-in and the owner's yes. After the press and a read-back the card is retired.
 - **Where the working files are.** See "Where the passes are". They stay outside the repo.
 
 ## The ask
@@ -65,7 +67,7 @@ Each fact lands in a holding table as a suggestion with its source, evidence and
 **Open questions.** These are the owner's to answer.
 
 1. **The fit rule.** Answered by the owner on 2026-12-05: use the rule already in `FIT_RULE` in `scripts/research-pilot/tier2_judge.py` (keep a sponsor whose funds can grant outside its own area and that is not tied to one institution or cause), and judge fit for every sponsor the charity works with, not only the ones with a readable website. So the website pass covers every active sponsor, and its results are loaded with `--with-fit`. In the pilot this rule agreed poorly with reps on the sponsors they kept, so watch how often reps disagree in the first batch. Fit is now a field on the record (pull requests 10 and 13; that was card #3, retired 2026-12-06 after its live check): agreeing with a fit suggestion saves the verdict, scope and note to the sponsor's record, and disagreeing asks the rep for their own verdict.
-2. **Review everything, or bulk-accept filing facts?** Answered by the owner on 2026-12-07: build bulk-accept. It accepts the website and the two phones where the record is blank, and keeps people and fit for rep review. It is being built.
+2. **Review everything, or bulk-accept filing facts?** Answered by the owner on 2026-12-07: build bulk-accept. It accepts the website and the two phones where the record is blank, and keeps people and fit for rep review. Built and merged as pull request 92.
 3. **Claude API key.** Answered by the owner on 2026-12-05: no key for now. The Claude step runs through agent sessions on Fable 5.2, using `tier2_judge.py --write-prompts` and `--collect`, as it did in the pilot.
 4. **Web search for the remaining kept sponsors.** Answered by the owner on 2026-12-07: not now. If reps later want background on people, it is a new card, and it needs the runner described in step 7.
 
@@ -89,7 +91,7 @@ In order. Only steps 3 and 7 need new code.
 
 2. **Get the pilot output.** If `scripts/research-pilot/out/tier1.json` is not on your machine, rebuild it with the tier 1 run order in `scripts/research-pilot/README.md`. It downloads about 540 MB of public Form 990 files and uses no AI. The sponsor EINs come from the public `daf_eins` list in daftooling's `bootstrap.json`.
 
-3. **Bulk-accept, if the owner picks it** (open question 2). New code: a way to accept the website and both phones for many records at once, where the record is blank.
+3. **Bulk-accept** (open question 2). Done: pull request 92. A card on the charity's page under Admin accepts the website and both phones for many records at once, where the record is blank. Its first press on the live site waits on the owner.
 
 4. **Load the filing facts.** A first batch of 30 is in (see "The first load" below); the rest waits on a rep's look and the owner's OK. Dry-run first. With the database env set it reads customers, writes nothing and prints counts:
 

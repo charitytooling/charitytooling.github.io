@@ -59,7 +59,7 @@ blocker: What it waits on, or "none".
 | # | Card | Group | Size |
 |---|------|-------|------|
 | 1 | [A tutorial for new users](new-user-tutorial/README.md) | gated | M |
-| 2 | [Research backfill](research-backfill.md) | building | L |
+| 2 | [Research backfill](research-backfill.md) | gated | L |
 | 4 | [Relationships and my calendar](relationships-and-my-calendar/README.md) | gated | L |
 | 6 | [Locked in: one rep, one charity, one sponsor](locked-in-approach/README.md) | gated | L |
 | 7 | [Calls, texts and meetings from the app](calls-texts-and-history/README.md) | gated | L |
@@ -78,7 +78,7 @@ This table was card #5's until that card was retired on 2026-12-07. Each open ca
 | #4 relationships | Eight of ten steps passed in the simulator, as an account that is not a member. Left: Mine and "Me" as a member, the hand-over to a teammate, one email sent, the 8am push, and the owner's word on seven answers. The made-up sponsors from that run are deleted. | Owner signs in as a member; a session walks it |
 | #6 locked in | The owner answered the five on 2026-12-07 and changed two: warn instead of block, and name the charity and the rep. Both are merged as pull request 70 and switched on: the migration is run and the three functions are deployed. What is left is the live check, which needs two test accounts in the same two charities: the owner gives two email addresses and types each first sign-in. | Owner, then a session |
 | #7 calls and texts | Step 1 is merged and not switched on: migration, two Twilio secrets, two functions, a number, a phone proved, one real call. Twilio's compliance profile first. Step 4, the meeting link, is switched on since the evening of 2026-12-07 and never used: the owner saves a link in Settings and one email goes out with it. Step 3, materials, waits on its first real link, file and email. Steps 2 and 5 are not built. | Owner at Twilio; then a session |
-| #2 research backfill | The website pass is loaded in full and every live check passed. Left: bulk-accept, being built on `claude/card-2-bulk-accept`, then a look on the live site. | Session; then the owner's approval |
+| #2 research backfill | The website pass is loaded in full and every live check passed. Bulk-accept is merged as pull request 92 and live. Left: its first press on the live site, then the card is retired. | Owner signs in and says yes; a session presses it |
 
 Easy to lose, and not on any card:
 
