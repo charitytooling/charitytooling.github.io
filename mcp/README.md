@@ -2,7 +2,7 @@
 
 CharityTooling's verbs for an agent: find things, change a charity, let people in and change what they may do. It is a Cloudflare Worker that speaks the Model Context Protocol (MCP) at `https://mcp.charitytooling.com/mcp`.
 
-**Status: built and tested on a stand-in, not deployed.** Nothing here is live until the steps under "Switching it on" are done, in order.
+**Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
 
 ## How it works
 
@@ -66,7 +66,7 @@ Supabase lets a database rule read which agent a token belongs to (its `client_i
 
 ## Switching it on
 
-In this order. Each step is the owner's, or done on the owner's word.
+In this order. Each step is the owner's, or done on the owner's word. Steps 1 to 5 were done on 2026-12-08; they stay here for the day it has to be done again.
 
 1. **Merge the pull request.** That deploys the approval page with the site. Reload twice, then open `https://charitytooling.com/oauth/consent`: it should land on a screen that says there is nothing to approve.
 2. **Deploy `admin-reset` and `test-sign-in`**, from the repo's top folder on an up-to-date `main`: `supabase functions deploy admin-reset --project-ref <ref>`, then the same for `test-sign-in`. Do this before step 3, so no agent's token ever meets the old functions.
@@ -101,8 +101,8 @@ To switch it off: turn the OAuth server off in the Supabase dashboard (every age
 
 ## Not yet proven
 
-- **It has not run on Cloudflare.** The test below runs the Worker's own code under Node against a stand-in. Its bundle needs one thing from Cloudflare's runtime, `node:async_hooks`, which the `nodejs_compat` flag in `wrangler.jsonc` provides. Step 5 is the first real proof.
-- **Supabase's side of the sign-in has not been walked.** Whether its redirect reaches `/oauth/consent` with the request's id intact, and whether each agent's client accepts its tokens, is seen for the first time at step 6.
+- **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
+- **No verb has been called on live data.** The test below runs on a stand-in.
 - **A token is not tied to this server.** The protocol lets a token be marked as issued for one server only; Supabase's are marked for the whole project. That is the same point as "What approving an agent means".
 
 ## Working on it
