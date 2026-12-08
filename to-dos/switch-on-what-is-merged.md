@@ -2,16 +2,15 @@
 name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
 number: 10
 group: gated
-status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, the checks read 16 and 1, and what they switch on was seen on the live site · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) is not run · card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, the checks read 16 and 1, and what they switch on was seen on the live site · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) was run that evening by the card #10 session on the owner's word, the check read 1, and what it switches on was seen on the live site · card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
 summary: >
   Merging to main changes the site, not the database or the server functions. Card #8's two
-  migrations are run and the three email functions are deployed. Code from card #7 is on main and
-  still waits on two migrations, two secrets and two function deploys. This card lists each step,
-  in the order to do them, with what it switches on and how to check it took. The meeting link's
-  part is one paste in the SQL editor.
-next: The owner signs in to the Supabase dashboard and Part 4 (card #7's meeting link) is run in the SQL editor, with its check read back. Then one test email is sent under Part 2, by a member, to an address the owner holds. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
+  migrations and card #7's meeting link migration are run and checked, and the three email
+  functions are deployed. What is left here is one test email through those functions. Card #7's
+  phone calls still wait on a migration, two secrets and two function deploys, and on Twilio.
+next: One ordinary email is sent from the app to an address the owner holds, and the three things under Part 2 are checked. The owner says which sponsor and person, and gives the word to send. Then this card is retired. Part 3 (card #7's phone calls) waits until the owner wants calls switched on, and stays with card #7.
 size: S
-blocker: The owner, signed in. A session never signs in and never types a password or a code. A session may run a step on the owner's word once the owner has signed the CLI in on that Mac, as was done for cards #4, #6 and #7.
+blocker: The owner's word on the test email: which person it goes to, and the yes to send. A session never signs in and never types a password or a code.
 ---
 
 # Switch on what is merged (#10)
@@ -118,7 +117,9 @@ Card #7's step 1 is merged as pull request 52 and is not switched on. It needs m
 
 ## Part 4: card #7's meeting link (SQL editor)
 
-Card #7's step 4 is merged as pull request 65. It needs one migration, no secret and no function. It does not wait on Part 3. **Not run as of 2026-12-07:** the live API still says there is no `meeting_links` table.
+Card #7's step 4 is merged as pull request 65. It needs one migration, no secret and no function. It does not wait on Part 3.
+
+**Done 2026-12-07.** The card #10 session ran it in the SQL editor on the owner's word, with the owner signed in. The file was pasted whole: what the editor held was compared with the file before the run, and matched byte for byte. The editor asked first, "Potential issue detected", because the file drops a trigger and four rules before making them again; all of that is on the new table only. The check below read 1. A second look, read only, found row security on, four rules, one trigger, no rows, and nothing granted to a signed-out visitor. On the live site, signed in, after two reloads: **Meeting link** is in Settings, and the email composer has a **Meeting link** block that says no link is saved yet and points to Settings. **Add a meeting link** is the button that block shows once a link is saved; no link was saved in that look, because the link is the owner's own. What follows is kept as the record of what was run.
 
 1. Paste all of `supabase/migrations/20261207180000_meeting_links.sql` and run it. It adds one table, `meeting_links`, with a row for each person that only that person reads and writes. It is safe to run twice.
 
@@ -135,12 +136,13 @@ What it switches on, after a reload of the site: in Settings, **Meeting link**; 
 
 - **Card #8:** the facts are typed in and the standard set is added for the three charities, by the card #9 session on 2026-12-07. What is left is "How to verify" in [card #8](charity-facts/README.md).
 - **Card #4:** the live check in [card #4](relationships-and-my-calendar/README.md), step 7.
-- **Card #7, step 4:** the owner saves a meeting link in Settings and sends one email with it, as card #7's "How to verify" says.
+- **Card #7, step 4:** the migration is run. The owner saves a meeting link in Settings and sends one email with it, as card #7's "How to verify" says.
 - **This card** is retired, in a pull request, once Parts 1 and 4 are done and checked and the test email in Part 2 has gone, with what is left of Part 3 moved to card #7.
 
 ## Gotchas
 
 - **Run a migration file whole.** Pasting part of one can leave a table half made. Each file here is written to be run again safely if that happens.
+- **The SQL editor asks before a file that drops anything.** "Potential issue detected" comes up for `drop trigger if exists` and `drop policy if exists`, which the files here use so they can be run twice. Read what the file drops before pressing "Run query".
 - **The SQL editor runs as the service role.** It is not refused by the app's rules, so a typo in a statement typed by hand, rather than pasted from a file, reaches everything.
 - **A deploy from a stale checkout undoes merged work.** `git pull` on `main` first, every time.
 - **`supabase db push` is never used here.** The project is shared with CostTooling.
