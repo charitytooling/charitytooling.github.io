@@ -2,16 +2,16 @@
 name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
 number: 10
 group: gated
-status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, the checks read 16 and 1, and what they switch on was seen on the live site · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) was run that evening by the card #10 session on the owner's word, the check read 1, and what it switches on was seen on the live site · card #7's phone steps (Part 3) are not done · one email went through `send-email` on 2026-12-07 at 18:31, sent by the card #4 session, and its note names the person · this card's own test email was tried twice that evening on the owner's word and refused by the mail service both times: the first charity's own sender address is at a domain the mail key may not send from · nothing was sent by this card
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, the checks read 16 and 1, and what they switch on was seen on the live site · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) was run that evening by the card #10 session on the owner's word, the check read 1, and what it switches on was seen on the live site · card #7's phone steps (Part 3) are not done · one email went through `send-email` on 2026-12-07 at 18:31, sent by the card #4 session, and its note names the person · this card's own test email was tried twice that evening on the owner's word and refused by the mail service both times: the first charity's own sender address was at a domain the mail key may not send from · the owner said to clear that address, and the test email then went at 20:26, with its note in History naming the person · whether it arrived is the owner's to say
 summary: >
   Merging to main changes the site, not the database or the server functions. Card #8's two
   migrations and card #7's meeting link migration are run and checked, and the three email
-  functions are deployed. What is left here is one test email, and it found a fault that is not in
-  the code: the mail service refuses every email from the first charity, because of the sender
-  address saved on that charity. Card #7's phone calls still wait on Twilio.
-next: The owner chooses how the first charity sends email, under "The first charity cannot send email" in Part 2. Then the one test email is sent again and the three things under Part 2 are checked, the made-up sponsor is deleted, and this card is retired. Part 3 (card #7's phone calls) stays with card #7.
+  functions are deployed. The one test email went on 2026-12-07 at 20:26, after a fault that was
+  not in the code was found and cleared: the first charity's own sender address. Card #7's phone
+  calls still wait on Twilio.
+next: The owner says whether the test email arrived, and gives the word to delete the made-up sponsor it was sent to. Then this card is retired. Part 3 (card #7's phone calls) stays with card #7.
 size: S
-blocker: The owner's choice on the first charity's sender address: clear it, or get its domain allowed at the mail service. A session never signs in and never types a password or a code.
+blocker: The owner's word that the test email arrived, and the yes to delete the made-up sponsor.
 ---
 
 # Switch on what is merged (#10)
@@ -89,7 +89,7 @@ Each answered a browser's preflight after each deploy, so each starts. A signed-
 - History on that sponsor shows the note, "With" the person it went to (card #4's live check, step 7);
 - if it was sent from a template, nothing in it reads "not filled in yet".
 
-### The first charity cannot send email (found 2026-12-07)
+### The first charity could not send email (found and cleared 2026-12-07)
 
 The test was set up on the owner's word: a made-up sponsor, "ZZ Test Sponsor (card 10, made up)", in the first charity's ledger, with one made-up person at an address the owner holds, and the standard "After a call" email to that person. The owner read the email and said to send it. Send was pressed twice, at 19:55 and about 20:02, signed in as the owner's own account. That account is a super admin and not a member of the charity; the function lets it through.
 
@@ -101,12 +101,19 @@ Both times the app said only "Edge Function returned a non-2xx status code". The
 - **What does work, seen in this run.** The function (version 12) took the request, found the charity, the sponsor and the person, and reached the mail service. In the composer, with the sender's own signature empty, the template's last line read "not filled in yet", the app said "This email is not ready to send" and Send stayed off until the line was typed over. Every other field in the template was filled from the charity's facts.
 - **What the card #4 email shows.** It was written from nothing, not from a template, to a made-up sponsor. That sponsor has one email note, and the note names a person. That is the first real test of pull request 43, on version 11. Whether it arrived is in card #4.
 
-The two ways out, the owner's to choose:
+There were two ways out: clear the box, so the charity sends from the default sender as the other two do, or get the domain allowed at the mail service. **The owner said to clear it.** The box was cleared on the admin page and saved, and read back in the SQL editor: empty, with the form's ten other settings unchanged.
 
-1. **Clear the box.** The first charity then sends from the default sender, as the other two do. One save on the admin page, and it can be put back.
-2. **Get the domain allowed.** At the mail service: the domain is verified and the key the functions hold may send from it. The key lives in the functions' secrets and never goes in this repo or in chat.
+**To send from the charity's own address again**, the domain is first verified at the mail service and the key the functions hold is allowed to send from it. The key lives in the functions' secrets and never goes in this repo or in chat. Only then is the address typed back into the box. Typed back sooner, every email from that charity fails as above.
 
-Until one is done, a rep at the first charity cannot send an email from the app.
+### The test email, sent 2026-12-07 at 20:26
+
+With the box cleared, the same email was sent again, signed in as the owner's own account. The function (version 12) answered 200 with the mail service's id.
+
+- **It arrives:** the owner's to say. Not yet heard.
+- **History shows the note, "With" the person:** yes. The made-up sponsor's History reads EMAIL, "With Test Recipient", "Email sent: Our details for your files", and the person's row reads "Last spoke Dec 7, email, you".
+- **From a template, nothing reads "not filled in yet":** yes. Every field came from the charity's facts except the sender's own signature, which was empty and was typed over by hand before the app would send.
+
+The send also opened an approach on the made-up sponsor, "Account man: you", as card #6 built it. The made-up sponsor is still in the first charity's ledger and is deleted on the owner's word once the email is seen.
 
 **How the reason was read.** The app does not show the function's answer, and the function's Logs page in the dashboard shows only "POST | 502". A read-only hook in the page, on the answer's `ok`, caught the body on the second press. Worth a small change one day: the composer could show the reason the function gives.
 
