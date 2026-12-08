@@ -17,6 +17,7 @@ import { fillFields, listWords } from '@/lib/fields';
 import { useCharityFactsColumns } from '@/state/fields';
 import { CharityFactsCard } from './CharityFactsCard';
 import { StarterSetCard } from './StarterSetCard';
+import { BulkAcceptCard } from './BulkAcceptCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
@@ -82,6 +83,7 @@ export function CharityDetail() {
 
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
       {canAdmin && <OpenApproachesCard charityId={charityId} />}
+      {canAdmin && <BulkAcceptCard charityId={charityId} />}
       {canAdmin && <InvitationsSection charityId={charityId} />}
       {canAdmin && <JoinCodeCard charityId={charityId} />}
       {canAdmin && <TemplatesSection charityId={charityId} />}
