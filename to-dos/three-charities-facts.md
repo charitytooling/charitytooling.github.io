@@ -2,16 +2,17 @@
 name: "Facts for the three charities: what the public record gives, what to check, and what only the owner can say"
 number: 9
 group: gated
-status: asked 2026-12-07 by the owner · public sources read twice that day · the six checks answered by the owner the same day · the footer and the standard wording changed on the owner's word (pull requests 76 and 77) · the owner's own facts not yet given · nothing typed into the app
+status: asked 2026-12-07 by the owner · public sources read twice that day · the six checks and the owner's own facts answered the same day · the footer and the standard wording changed and the footer deployed (pull requests 76 and 77) · the coaching and research charities created in the app, with their check details · no fact typed into the Charity facts form, which is still hidden
 summary: >
   Card #5 waits on facts about the charity before the FAQ and the "After a call" email can be
   finished, and card #8 gives each charity a form to keep them in. On 2026-12-07 a session read
   the three charities' websites, the IRS documents they publish and the IRS records, and wrote down
-  what each fact is and where it came from. The owner answered the six checks. What is left is the
-  facts only the owner has, and typing everything into the form once it is switched on.
-next: The owner supplies what is under "Still the owner's to supply" and signs in at charitytooling.com in a session's browser pane. Card #10 runs card #8's two migrations. Then a session types the facts into the Charity facts form for each charity and walks "How to verify".
+  what each fact is and where it came from. The owner answered the six checks and gave the facts
+  only the owner has, leaving a few empty on purpose. What is left is typing everything into the
+  form once it is switched on, and reading it back.
+next: Card #10 runs card #8's two migrations with the owner. Then a session, with the owner signed in at charitytooling.com in its browser pane, types the facts from the fact sheet's "What to type" list into the Charity facts form for each of the three charities, presses "Add the standard FAQ, script and email" on each, makes the wording edits under "Edits to make in the app", and walks "How to verify".
 size: S
-blocker: The facts only the owner has; the owner's sign-in; card #8's migrations (card #10, Part 1), without which the form is hidden.
+blocker: Card #8's migrations (card #10, Part 1), without which the form is hidden, and the owner's sign-in on the day.
 ---
 
 # Facts for the three charities (#9)
@@ -61,45 +62,40 @@ All six were put to the owner on 2026-12-07, one question each, and answered.
 5. **The coaching charity's site reads as unfinished.** Its donate page says "Test mode" and its impact page says the figures can be updated later. **Answered: the figures and the stories are real and may be used.** Which two stories go in the form is still to be said.
 6. **What the family-assistance charity does.** **Answered: the return's sentence, in plain words:** it gives low-income families caring for someone with special needs the adaptive household goods, safety equipment and wellness products they need at home.
 
-## Still the owner's to supply
+## What the owner supplied
 
-Asked in the card's thread on 2026-12-07, not yet answered.
+Asked and answered in the card's thread on 2026-12-07. The values are in the fact sheet.
 
-For all three:
+- **The tax-receipt answer,** the same for all three: a written receipt goes out for every gift received, whatever the amount. This replaces card #5's draft, which said no.
+- **The reporting promise,** the same for all three: a short note to the sponsor within a year of a grant, on what it paid for.
+- **Who a sponsor speaks to next:** "usually another sales rep", so no name and title are saved for any of the three. See "Edits to make in the app".
+- **The coaching and research charities were not in the app.** The owner said to create both. Done 2026-12-07 under Admin, Charities, each with its name, EIN and the shared address. No member was invited.
+- **Check payee for those two:** each charity's name as the IRS has it, mailed to the shared address, no ACH. Saved under each charity's Donation instructions and read back after a reload.
+- **Where the research charity serves:** anywhere in the United States, through what it publishes online.
+- **The standard set:** the owner said to press "Add the standard FAQ, script and email" on all three once the form is there. On the family-assistance charity only what is missing is added; its six live answers stay.
 
-- The tax-receipt answer: is the draft the form offers right for each?
-- What each charity can promise on reporting back.
+Left empty, because the owner did not answer: people helped and stories for the family-assistance charity; a story and people helped for the research charity. The owner said the coaching charity's stories are real and did not pick two, so the session wrote two from its site without names; the owner can change them in the form.
 
-Family-assistance:
+## Edits to make in the app
 
-- Roughly how many people were helped in 2025.
-- Whether the three stories on its Connect page are real and may be used. The three on its Donate page say what the charity would do, so they are not stories of help given.
-- The name and title of the person a sponsor speaks to next. The site and the return give a name; the return gives two titles.
+Once a charity has the standard set, with the owner signed in:
 
-Coaching:
-
-- Which two of the site's stories.
-- Who checks are payable to and whether ACH is taken. Each must match Admin, the charity, Donation instructions.
-- Who a sponsor speaks to next, and their title.
-
-Research:
-
-- Who checks are payable to, whether ACH is taken, and who a sponsor speaks to next, with a title.
-- Where it serves, a story if there is one, and people helped. Its site has none of these.
-
-How a rep signs is each rep's signature in Settings (card #8), once that migration is run.
+- **"Who runs the organization?"**, all three: the standard answer needs a name and title that will stay empty. Reword each charity's copy to say that a colleague on the team will follow up, and that the rep can set up a call or pass on the question today. The owner agreed to this wording.
+- **Family-assistance charity:** "Are you a 501(c)(3)?" says "private operating foundation"; the two answers about size and share, and the "After a call" email, say "Form 990-PF" where the standard set says "IRS filing". The two older live answers that say "99%, per our most recent Form 990" take the share-to-the-work fact and "Form 990-PF".
+- **Coaching and research charities:** they have no filing, so "How big are you?" and "How much of a donation reaches people?" cannot be filled. Reword each charity's copy to say it was recognized by the IRS in 2026 and its first return is not due yet, and take the filing line out of each one's "After a call" email. Put the wording to the owner first.
 
 ## Found along the way
 
-- **The email footer's claim. Changed.** Every email said the charity was "verified against their IRS Form 990". Two of the three have no filing, and the third files a 990-PF. Pull request 76, merged 2026-12-07 on the owner's word, makes it "verified against their latest IRS filing, or their books if they have not filed yet", in `supabase/functions/_shared/footer.ts` and its copy in `src/lib/emailTemplate.ts`. **Not deployed:** `send-email`, `send-receipt`, `send-payment-instructions` and `activity-digest` send the old line until each is deployed again from `main`, on the owner's word.
+- **The email footer's claim. Changed.** Every email said the charity was "verified against their IRS Form 990". Two of the three have no filing, and the third files a 990-PF. Pull request 76, merged 2026-12-07 on the owner's word, makes it "verified against their latest IRS filing, or their books if they have not filed yet", in `supabase/functions/_shared/footer.ts` and its copy in `src/lib/emailTemplate.ts`. **Deployed** the same day on the owner's word, from `main` at `d12e555`: `send-email`, `send-payment-instructions`, `send-card-instructions` and `activity-digest`, the four functions that carry the footer. Each answered a browser's preflight afterwards. No email was sent. `send-receipt` does not use the footer, whatever the comment in `footer.ts` says.
 - **The standard wording. Changed.** The standard FAQ and email said "our most recent Form 990". Pull request 77, merged the same day, makes it "our most recent IRS filing", and the form's group "From the latest IRS filing". Pull request 68 (card #8) had already taken "public charity" out. A charity that already has the standard set keeps its wording, so the family-assistance charity's own copies are edited in the app to say "private foundation" and "Form 990-PF".
 - **The two live FAQ answers that say "99%, per our most recent Form 990"** belong to the family-assistance charity. On the owner's answer to check 2 they should say "Form 990-PF", and the figure should be the share-to-the-work fact. Not edited yet: it needs the owner's sign-in.
+- **A charity's forms keep the last charity's values.** Go straight from one charity's page under Admin to another's, without a reload, and Donation instructions still shows the first charity's payee and address, with its bank details in the unseen part of the form. Save would write them onto the second charity. Read in `src/routes/admin/DonationInstructionsCard.tsx`: the form takes its values once and is not reset when the charity changes. Not fixed; proposed as a session of its own on 2026-12-07. Until it is, reload after opening a charity's page.
 - **The family-assistance filing names a second officer at a home address.** That person is not a contact for sponsors and should not be copied anywhere.
 - **The phone in the header of the filing differs from the phone on the site.**
 - **The research charity's legal name is one word on its IRS letter** and three on its site. The IRS spelling is the legal name.
 
 ## How to verify
 
-When the facts are in the Charity facts form: open each charity in the top-bar switcher, open the FAQ on a sponsor's Contact page, and read the answers that name a fact. None should show "not filled in yet". Then open Email, pick "After a call", and read the legal name, EIN, address and link against the fact sheet. Do not press Send.
+When the facts are in the Charity facts form and each charity has the standard set: open each charity in the top-bar switcher, open the FAQ on a sponsor's Contact page, and read the answers that name a fact. None should show "not filled in yet". Then open Email, pick "After a call", and read the legal name, EIN, address and link against the fact sheet. Do not press Send.
 
 When this card's facts are in and checked, delete this card. Card #5 then goes on with the held FAQ entries and the email template.
