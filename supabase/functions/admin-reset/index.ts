@@ -9,7 +9,7 @@
 // This is the only place the service-role key touches another user's
 // credentials. Every call writes an audit_log row.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { APPS, appOf, redirectBase, requireSuperAdmin, requireTenantAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
 
 const WORDS = ['oak', 'river', 'maple', 'cedar', 'stone', 'brook', 'harbor', 'meadow', 'ridge', 'pine', 'willow', 'summit', 'canyon', 'delta', 'ember', 'falcon', 'garden', 'heron', 'island', 'juniper', 'kestrel', 'lantern', 'marble', 'north', 'orchard', 'prairie', 'quartz', 'raven', 'saddle', 'timber', 'valley', 'walnut', 'yonder', 'zephyr', 'amber', 'birch', 'copper', 'dune', 'elm', 'fern'];
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
     await audit({});
     return json({ ok: true }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

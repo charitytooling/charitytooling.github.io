@@ -39,3 +39,22 @@ export function json(body: unknown, init: ResponseInit = {}, origin: string | nu
     },
   });
 }
+
+// The sign-in helpers in supabase.ts refuse by throwing a bare Response, with
+// no CORS headers on it. A browser keeps such an answer from the page, so the
+// page learns only that the request failed ("Failed to send a request to the
+// Edge Function"). This gives the refusal its headers and the JSON shape every
+// other answer has, so the page can read why: `unauthorized` when there is no
+// sign-in or it has ended, `forbidden` when the person may not do this.
+// Any other status keeps the words the helper gave it.
+export async function refusal(res: Response, origin: string | null): Promise<Response> {
+  let error = res.status === 401 ? 'unauthorized' : res.status === 403 ? 'forbidden' : '';
+  if (!error) {
+    try {
+      error = (await res.text()) || 'failed';
+    } catch {
+      error = 'failed';
+    }
+  }
+  return json({ error }, { status: res.status }, origin);
+}

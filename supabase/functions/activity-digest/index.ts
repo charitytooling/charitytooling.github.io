@@ -13,7 +13,7 @@
 // charities or a specific subset per recipient. See _shared/activity_report.ts
 // for the metric definitions and rendering.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
 import { requireSuperAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
 import {
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, sent }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });
