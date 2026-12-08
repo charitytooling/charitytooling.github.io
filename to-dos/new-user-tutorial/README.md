@@ -87,12 +87,12 @@ One change on `claude/new-user-tutorial-c4a521`, front end only. The wording and
 - **`src/routes/Settings.tsx`**: the Tutorial card, between Appearance and Password.
 - **Not touched**: `src/routes/Access.tsx`, `src/routes/Welcome.tsx`, the database, and `supabase/functions/access-requests/index.ts`. Nothing to migrate and nothing to deploy by hand.
 
-Three pull requests have changed the walk since, and nothing else has touched `src/components/Tutorial.tsx` or `src/state/tutorial.ts`:
+Four pull requests have changed the walk since, the fourth not merged yet, and nothing else has touched `src/components/Tutorial.tsx` or `src/state/tutorial.ts`:
 
 - **Pull request 9**: each example fits a short screen. **Pull request 15**: a phone held sideways, the installed app's tab bar, and three changes for clarity. Both are told under "How to verify".
 - **Pull request 26** (2026-12-06, from card #4): one line. Since follow-ups have owners the Calendar opens on Mine, so the last card's Calendar line went from "Follow-ups that are due" to "Your follow-ups that are due". The mock-up was brought level with it on 2026-12-07. Its type check passed, and the new line was seen on screen in the simulator on 2026-12-07.
 
-- **The bars answer a tap** (2026-12-07, on `claude/card-1-retire-428c85`). The owner, looking at the first card on a wide screen:
+- **Pull request 95, the bars answer a tap** (2026-12-07, on `claude/card-1-retire-428c85`, not merged yet). The owner, looking at the first card on a wide screen:
 
   > when in toutorial mode you can't click any of these sections and they are non reactive which is confusing for a user please help me improve this
 
@@ -227,9 +227,9 @@ If something is off, note the phone, the browser and the card number, and a scre
 Rewritten on 2026-12-07, after the owner found the dead bars. In this order:
 
 1. **Part 1 of "The phone check".** Done on 2026-12-07, with no fault found.
-2. **The bars answer a tap.** Built and checked against a stand-in API. Left: the owner's yes to merge it, then a look on the live site after two reloads, in the simulator and on a wide screen.
+2. **The bars answer a tap, pull request 95.** Built and checked against a stand-in API. Left: the owner's yes to merge it, then a look on the live site after two reloads, in the simulator and on a wide screen.
 3. **Part 2, with a test account let in as a Rep.** The walk opening by itself for an account the app has just let in has never been seen. The owner sends the invite and opens its link; a session walks the six cards, with a tap on a tab and on the top bar along the way. The test member is then removed on the owner's word.
-4. **A small pull request** from any session, once part 2 has passed: delete `to-dos/new-user-tutorial/`, take row 1 out of both tables in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15 and 26 and the one for the bars. The bullet there about the first rep stays, without its line about this card. If part 2 finds a fault, it is fixed first, in a pull request of its own.
+4. **A small pull request** from any session, once part 2 has passed: delete `to-dos/new-user-tutorial/`, take row 1 out of both tables in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15, 26 and 95. The bullet there about the first rep stays, without its line about this card. If part 2 finds a fault, it is fixed first, in a pull request of its own.
 
 Not needed to close it: a screen reader check.
 
