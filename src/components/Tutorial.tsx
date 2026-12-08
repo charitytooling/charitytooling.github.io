@@ -4,6 +4,11 @@
 // short example of its tab being used, with a title and one line under it,
 // and the tab bar lights the tab the card is about (see BottomNav).
 //
+// The two bars answer a tap while it is up, without opening anything: a tab
+// turns the walk to its own card, the Calendar and Settings icons to the last
+// card, which is about them, and the rest of the top bar brings up a line
+// saying how to leave. A bar that did nothing read as a broken app.
+//
 // The examples are drawn here from made-up rows. They are not the charity's
 // records: a new charity's list is empty, and a walk must not open, change or
 // time anything real. The animation classes (tut-*) are in src/index.css; each
@@ -21,6 +26,7 @@ import {
   isTutorialDue,
   openTutorial,
   tutorialCards,
+  useTutorialNudge,
   useTutorialStep,
   type TutorialCard,
   type TutorialTab,
@@ -65,14 +71,15 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
     return () => window.clearInterval(t);
   }, [card.id]);
 
-  // The app behind the walk is out of reach while it is up: no taps, no
-  // keyboard focus, and the page does not scroll. The page is held by turning
+  // The page behind the walk is out of reach while it is up, and so is the
+  // part of the top bar the walk has no card for (`data-walk-hold`): no taps,
+  // no keyboard focus, and the page does not scroll. The page is held by turning
   // away the swipe or the wheel itself. `overflow: hidden` on the page would do
   // it too, but in the app installed on an iPhone that lifts the tab bar off
   // the bottom of the screen for as long as it is set.
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const shell = Array.from(document.querySelectorAll<HTMLElement>('[data-shell]'));
+    const shell = Array.from(document.querySelectorAll<HTMLElement>('[data-walk-hold]'));
     shell.forEach((el) => el.setAttribute('inert', ''));
     const hold = (e: TouchEvent | WheelEvent) => {
       // Two fingers, a trackpad pinch or Ctrl+wheel: the browser's zoom, left alone.
@@ -101,6 +108,18 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [userId, at, last]);
+
+  // A tap on a held part of the top bar: say how to leave, for a few seconds.
+  const nudge = useTutorialNudge();
+  const answered = useRef(nudge);
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (nudge === answered.current) return;
+    answered.current = nudge;
+    setHint(true);
+    const t = window.setTimeout(() => setHint(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [nudge]);
 
   // Where the marker under the card points: the middle of the card's tab.
   const tabs: TutorialTab[] = ['update', 'contact', 'ledger', 'search', ...(isAdmin ? (['admin'] as const) : [])];
@@ -132,7 +151,7 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
             {/* The negative margins give a finger-sized target without making the row taller. */}
             <button
               type="button"
-              className={`-my-2 -mr-3 px-3 py-3 text-sm ${last ? 'invisible' : ''}`}
+              className={`-my-2 -mr-3 px-3 py-3 text-sm ${last ? 'invisible' : ''} ${hint ? 'font-semibold text-accent' : ''}`}
               onClick={close}
               disabled={last}
             >
@@ -170,6 +189,14 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
             </div>
           </div>
         </div>
+      </div>
+
+      <div role="status" className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-4 flat:top-2">
+        {hint && (
+          <span className="tut-in rounded-full bg-ink-900 px-3.5 py-2 text-center text-xs font-medium text-white shadow-lg dark:bg-ink-100 dark:text-ink-900">
+            {last ? 'Press Done to start using the app.' : 'Press Skip to leave the tutorial and use the app.'}
+          </span>
+        )}
       </div>
 
       {tabAt >= 0 && (
