@@ -234,9 +234,18 @@ What is in it:
 To switch it on, in this order. Each is the owner's, or a session's on the owner's word:
 
 1. Merge pull request 52. Done 2026-12-07.
-2. Apply the migration through the SQL editor.
-3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
-4. Deploy `phone-call` and `phone-webhook`.
+2. Apply the migration through the SQL editor: `supabase/migrations/20261207150000_phone_calls.sql`, pasted whole. Never `supabase db push`: the project is shared with CostTooling.
+3. Put the main account's id and auth token in the functions' secrets, as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. The owner does this in the Supabase dashboard. The values never go in this repo or a chat.
+4. Deploy `phone-call` and `phone-webhook`, from the repo's top folder on an up-to-date `main`: a deploy from an old branch puts old code back. `<ref>` is the project's id, which `supabase projects list` shows. Twilio calls `phone-webhook` with no sign-in, so it must not check for one:
+
+   ```bash
+   supabase functions deploy phone-call --project-ref <ref>
+   ```
+
+   ```bash
+   supabase functions deploy phone-webhook --project-ref <ref> --no-verify-jwt
+   ```
+
 5. Once a number is bought, add one row to `phone_lines` in the SQL editor: the charity, the number, and the id of the Twilio account that holds it. The pull request shows the statement with placeholders. The real values never go in this repo.
 6. Prove a phone in Settings, then place one real call: see "How to verify". This needs real phones: the iPhone simulator has no number, so it cannot take the code call or the call itself. How the screens look at phone size can be checked there.
 
