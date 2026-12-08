@@ -90,10 +90,14 @@ export function UserCharitiesSheet({
                   <div className="flex items-center justify-between gap-2">
                     <div className={`min-w-0 ${off ? 'opacity-60' : ''}`}>
                       <div className="font-medium truncate">{charity}</div>
-                      {off && (
+                      {off ? (
                         <div className="text-xs text-ink-500 dark:text-ink-400">
                           Taken out {new Date(m.deactivatedAt!).toLocaleDateString()}
                         </div>
+                      ) : (
+                        !m.acceptedAt && (
+                          <div className="text-xs text-ink-500 dark:text-ink-400">Invited, not signed in yet</div>
+                        )
                       )}
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
