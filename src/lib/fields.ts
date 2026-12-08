@@ -90,6 +90,21 @@ export function fieldsFor(scope: FieldScope, has: { facts: boolean; signature: b
 // The label a gap shows for the signature, so a screen can point at Settings.
 export const SIGNATURE_LABEL = 'Your signature';
 
+// Where a gap is closed for good, by the name the email notice shows for it:
+// on the charity's page, in Settings (the signature), or under People on the
+// sponsor's record. Anything else is typed over in the email: a rep's own
+// name, or a name typed by hand that is not a field.
+export type GapHome = 'charity' | 'signature' | 'person' | 'email';
+
+export function gapHome(name: string): GapHome {
+  const f = FIELDS.find((x) => x.label === name || x.key === name);
+  if (!f) return 'email';
+  if (f.signature) return 'signature';
+  if (f.group === 'person') return 'person';
+  if (f.group === 'charity') return 'charity';
+  return 'email';
+}
+
 export function fieldToken(key: string): string {
   return `{{${key}}}`;
 }

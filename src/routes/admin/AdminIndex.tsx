@@ -2,12 +2,17 @@ import { Link } from 'react-router-dom';
 import { useIsSuperAdmin } from '@/state/profile';
 import { useMyCharities } from '@/state/charities';
 import { usePendingAccessCount } from '@/state/accessRequests';
+import { useFactsEmptyCounts } from '@/state/fields';
+import { FactsCountBadge } from './FactsCountBadge';
 import { UsersOverview } from './UsersOverview';
 
 export function AdminIndex() {
   const isSuper = useIsSuperAdmin();
   const { data: charities, isLoading } = useMyCharities();
   const waiting = usePendingAccessCount();
+  // Each charity's count of facts still empty (to-do card #8). This is the
+  // list an admin lands on, so it is where an unfinished charity has to show.
+  const factsEmpty = useFactsEmptyCounts();
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
@@ -72,13 +77,16 @@ export function AdminIndex() {
               <li key={c.id}>
                 <Link
                   to={`/admin/charities/${c.id}`}
-                  className="card flex items-center justify-between hover:border-accent/40 transition"
+                  className="card flex items-center justify-between gap-2 hover:border-accent/40 transition"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-semibold">{c.name}</div>
                     <div className="text-xs text-ink-500 dark:text-ink-400 capitalize">{c.role.replace('_', ' ')}</div>
                   </div>
-                  <span className="text-ink-400 dark:text-ink-500">›</span>
+                  <span className="flex items-center gap-2">
+                    <FactsCountBadge empty={factsEmpty?.get(c.id)} />
+                    <span className="text-ink-400 dark:text-ink-500">›</span>
+                  </span>
                 </Link>
               </li>
             ))}

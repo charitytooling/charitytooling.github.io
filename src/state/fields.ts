@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/auth/AuthProvider';
-import { charityFieldValues, repFieldValues, signatureValue, type FieldValues } from '@/lib/fields';
+import { charityFieldValues, factsMissing, repFieldValues, signatureValue, type FieldValues } from '@/lib/fields';
 import { useProfile } from '@/state/profile';
 import type { Database } from '@/lib/database.types';
 
@@ -71,4 +71,21 @@ export function useCharityFactsColumns(): boolean {
     retry: false,
   });
   return q.data === true;
+}
+
+// How many facts are still empty for each charity the person can read, by
+// charity id (to-do card #8), so an admin of several sees which one is
+// unfinished. Undefined until the fact columns exist and the rows have loaded.
+export function useFactsEmptyCounts(): Map<string, number> | undefined {
+  const hasFacts = useCharityFactsColumns();
+  const q = useQuery({
+    queryKey: ['charities_facts'],
+    enabled: hasFacts,
+    queryFn: async (): Promise<Map<string, number>> => {
+      const { data, error } = await supabase.from('charities').select('*');
+      if (error) throw error;
+      return new Map((data ?? []).map((c) => [c.id, factsMissing(c as CharityRow).length]));
+    },
+  });
+  return q.data;
 }

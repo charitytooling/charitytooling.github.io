@@ -24,7 +24,7 @@ The sessions of 2026-12-07 were wound down that evening and archived. Nothing is
 
 | Card | Left to do | Who |
 |---|---|---|
-| #8 charity facts | All five steps are merged and hidden, and `send-email` is confirmed to carry step 5. Run its two migrations in the SQL editor (card #10), put the first charity's facts into the form (card #9), then walk its "How to verify" with the owner signed in. | Owner, then a session |
+| #8 charity facts | Merged, switched on, and walked on the live site: everything that only reads passed. Three checks are left, under "The live check" in the card: the form as a rep, a saved signature, and one test email. | Owner, then a session |
 | #5 this card | The FAQ, the script and the email are done, from card #8's button. Left: delete the three test entries, let the rep in and tell her where to start; she signs in, saves a signature and picks her queue order. Then retire this card. | Owner, then the rep |
 | #1 tutorial | Part 1 of its phone check passed on 2026-12-07, in the iPhone simulator against the live site, in Safari and in the installed app. Only part 2 is left: the rep's first sign-in. Then delete the card. | The rep, with the owner reporting what she saw |
 | #4 relationships | Eight of ten steps passed in the simulator, as an account that is not a member. Left: Mine and "Me" as a member, the hand-over to a teammate, one email sent, the 8am push, and the owner's word on seven answers. The made-up sponsors from that run are deleted. | Owner signs in as a member; a session walks it |
