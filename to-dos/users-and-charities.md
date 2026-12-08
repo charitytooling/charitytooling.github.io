@@ -124,7 +124,7 @@ Pressing a row opens "Charities for (name)":
 
 - each charity the account is in, with a Rep or Admin choice and **Take out**. Take out is the Members screen's Deactivate: the person loses that charity, and their notes and donations stay. A turned-off membership shows **Put back**;
 - **Add to a charity**: a charity the account is not in, a role, and a button. The person is in at once, and the charity is in their picker the next time the app loads. Nothing is emailed, and the sheet says so;
-- no Take out on the row of the account that is signed in. The Members screen does not offer it on a person's own row either.
+- no Take out on the row of the account that is signed in. The Members screen does not offer it on a person's own row either. Since 2026-12-08 the Members screen does offer a super admin "Remove my membership" on their own row, and Settings lets a member leave a charity once its migration has run; the sheet is unchanged.
 
 ### Add a user
 

@@ -20,6 +20,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
 import { CalendarFeedSection } from './settings/CalendarFeedSection';
+import { LeaveCharitySection } from './settings/LeaveCharitySection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
 import { askConfirm } from '@/components/ConfirmDialog';
@@ -121,6 +122,8 @@ export function SettingsPage() {
           Sign out
         </button>
       </section>
+
+      <LeaveCharitySection />
 
       <section className="card space-y-3">
         <div>

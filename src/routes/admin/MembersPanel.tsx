@@ -75,8 +75,17 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
     mutationFn: async (userId: string) => {
       const { error } = await supabase.from('charity_members').delete().eq('charity_id', charityId).eq('user_id', userId);
       if (error) throw error;
+      return userId;
     },
-    onSuccess: refresh,
+    onSuccess: (userId) => {
+      refresh();
+      // Their own row: the top bar, Settings and the role checks read these.
+      if (userId === me?.id) {
+        qc.invalidateQueries({ queryKey: ['memberships', me.id] });
+        qc.invalidateQueries({ queryKey: ['charities', me.id] });
+        qc.invalidateQueries({ queryKey: ['leave_options', me.id] });
+      }
+    },
   });
 
   async function reset(userId: string, method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend') {
@@ -191,6 +200,12 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
                       )}
                       {isSuper && !isMe && (
                         <button type="button" className="text-ink-500 dark:text-ink-400" onClick={async () => { if (await askConfirm('Remove this membership entirely? Prefer Deactivate unless this was a mistake.', { confirmLabel: 'Remove', danger: true })) remove.mutate(m.user_id); }}>Remove</button>
+                      )}
+                      {/* A super admin can still open and run the charity with no
+                          membership, so taking their own row out locks nobody out.
+                          A charity's own admin leaves from Settings instead. */}
+                      {isSuper && isMe && (
+                        <button type="button" className="text-ink-500 dark:text-ink-400" onClick={async () => { if (await askConfirm('Remove your own membership of this charity? As a super admin you can still open and manage it.', { confirmLabel: 'Remove', danger: true })) remove.mutate(m.user_id); }}>Remove my membership</button>
                       )}
                     </div>
                   </div>
