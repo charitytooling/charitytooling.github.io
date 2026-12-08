@@ -2,15 +2,15 @@
 name: "A tutorial for new users: what a person sees the first time they are let in"
 number: 1
 group: building
-status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it passed there on 2026-12-07 against the live site, in Safari and in the installed app, with the last card's new Calendar line seen on screen · on 2026-12-07 the owner found that the top bar and the tabs do nothing while the walk is up, which reads as a broken app, and asked for better · changed on `claude/card-1-retire-428c85` so that a tab turns the walk to its own card, checked against a stand-in API on this Mac, not yet merged or seen live · not yet seen by a person the app has never let in
+status: asked 2026-12-04 by the owner · built and merged as pull request 8, live since 2026-12-05 · checked on the live site from Settings as a charity admin · a fix for short screens merged as pull request 9 and checked live the same day · first run, Skip and five phone sizes checked live in a phone-sized browser · checked in the iPhone simulator in Safari and as the installed app · fixes for a phone held sideways and for the installed app's tab bar, and three changes for clarity, merged as pull request 15 · a true first run seen on the live site on 2026-12-06, on a browser the account had never been opened in · the last card's Calendar line changed to "Your follow-ups that are due" in pull request 26, merged the same day · card, mock-up and code checked against `main` on 2026-12-07 · the owner said on 2026-12-07 that the phone check is done in the iPhone simulator, not on a real phone · part 1 of it passed there on 2026-12-07 against the live site, in Safari and in the installed app, with the last card's new Calendar line seen on screen · on 2026-12-07 the owner found that the top bar and the tabs do nothing while the walk is up, which reads as a broken app, and asked for better · changed on `claude/card-1-retire-428c85` so that a tab turns the walk to its own card, checked against a stand-in API on this Mac, not yet merged or seen live · part 2 of the phone check passed on 2026-12-08 as a test account that is a Rep, signed in through Test device (card 12) on a simulator that had never seen it · not seen by a real new person, which the owner chose not to wait for
 summary: >
   Since pull request 4 anyone can sign in with Google, wait for approval and be let in. The first
   thing they then see is the Ledger with no explanation of what the app is for or what the tabs do.
   The owner picked a short walk: a few cards over the app, one per tab, shown once to a new person
   and reopenable from Settings, with one extra card for a charity admin. No database or email change.
-next: The owner says yes to merging the change to the two bars, and a session then looks at it on the live site. After that part 2 of "The phone check", which the owner asked on 2026-12-07 to have run with a test account let in as a Rep. The owner sends that invite and opens its link; a session walks the rest. Then this card is deleted.
+next: The owner says yes to merging pull request 95, the change to the two bars. A session then looks at it on the live site, in the simulator where the test rep is still signed in. Then this card is deleted.
 size: M
-blocker: The owner's yes to a merge, then one invite sent and its link opened, both the owner's.
+blocker: The owner's yes to merge pull request 95.
 ---
 
 # A tutorial for new users (#1)
@@ -188,6 +188,25 @@ The bars answer a tap, checked on 2026-12-07 on this Mac, not on the live site. 
 
 Not checked for this change: the live site, the iPhone simulator, the light theme, and a keyboard.
 
+Part 2 of "The phone check", run on 2026-12-08 against the live site, with a test account in place of the first rep, as the owner asked. The account is one of the two marked for card #12, a Rep in the two sandbox charities and an admin of nothing. The simulator was an iPhone Air on iOS 26.4 that no session had booted before, in Safari. Nothing was typed: the simulator opened `#/test-sign-in`, pressed "Ask to sign in" and showed a label, and the same label was picked in the owner's signed-in pane under Admin, Test sign-ins. Every step passed:
+
+- **The walk was already up.** About six seconds after the approval the simulator was on the Ledger with the walk over it, and nothing had been touched. This is the step that had never been seen.
+- **"1 of 6", four tabs, no Admin card.** The six cards were Welcome, Ledger, Search, Update, Contact and "You're set".
+- **Each card whole, the right tab lit.** With four tabs the marker sat over the card's own tab each time. The examples played to their ends: "Opens the record ›", "✓ In ledger", 80% complete, the note in History with "Follow-up Friday". Nothing sat under the camera cut-out or Safari's bar.
+- **The last card.** "Your follow-ups that are due", the Calendar and Settings icons lit, no "Example" label and no Skip.
+- **After Done** the Ledger showed, with the sandbox charity's one test sponsor, and the install banner came up only then. The site was opened again from a fresh address, which loads the page anew: the walk did not come back, and the gear opened Settings.
+- **Settings, Tutorial, "Show the tutorial"** opened the walk at "1 of 6". Skip closed it.
+
+What this run is and is not. The account had signed in before, on another simulator, so this was its first time on this device and not its first sign-in ever. The app decides the same way in both cases: the walk is due when a device first sees an account answer "member" (`writeAccessHint` in `src/state/accessRequests.ts`). An invited person's own first sign-in passes the welcome screen first, which this run did not. And a test account stops at nothing and asks nothing, which is the part only a real new person shows. The owner chose not to wait for that.
+
+The live site still had the bars as they were before pull request 95, so the taps on a tab and on the top bar were not tried here.
+
+Seen in passing and left alone:
+
+- Settings has a "Your charities" card under Account since pull request 106. The Tutorial card is still directly above Password.
+- The iPhone 17e simulator booted for this on 2026-12-07 was found signed in as an admin account with the walk up at "1 of 7". This session did not sign it in, and left it as it was.
+- A plus-coded test account invited to the first sandbox charity on 2026-12-07 shows as "not signed in yet". It is not marked as a test account, so Test device cannot pick it, and it was not used.
+
 ## The phone check
 
 What is left, written as a list to follow. By the owner's word on 2026-12-07 the phone is the iPhone simulator, against the live site. Part 1 passed there on 2026-12-07; what it showed is at the end of "How to verify", and its steps stay below because part 2 points at them. Part 2 is all that is left. It needs the first rep and is the same moment as card #5's "Have her make that first sign-in". Her own phone is fine for it and is not required: what part 2 checks is the new person, not the device.
@@ -203,7 +222,7 @@ What is left, written as a list to follow. By the owner's word on 2026-12-07 the
 
 **Part 2. The first rep's first sign-in.**
 
-On 2026-12-07 the owner asked for this part to be run with a test account let in as a Rep, in place of waiting for her. That shows everything below except step 4's last clause, what a real new person stops at or asks about. The first sign-in is still the owner's: the owner sends the invite to an address whose mail they can read and opens the link from that email; a session does the rest by tap and screenshot. A simulator no session had used, an iPhone 17e, was booted for it, so the device has never seen any account. The test member is taken out of the charity afterwards, on the owner's word.
+On 2026-12-07 the owner asked for this part to be run with a test account let in as a Rep, in place of waiting for her. That shows everything below except step 4's last clause, what a real new person stops at or asks about. It was run that way on 2026-12-08, once card #12's Test device could sign a test account in with nothing typed, and passed; what it showed is at the end of "How to verify". The steps stay below as they were written for her.
 
 1. Let her in as a Rep by either door: Admin, the charity, Invite a new member; or she presses Continue with Google and the owner approves her under Admin → Sign-in requests. If she is on the waiting screen when she is approved, it moves on by itself within a minute.
 2. She lands on the Ledger with the walk already up, without touching anything. This is the one thing never yet seen: the walk opening for a person the app has just let in.
@@ -224,12 +243,12 @@ If something is off, note the phone, the browser and the card number, and a scre
 
 ## To close this card
 
-Rewritten on 2026-12-07, after the owner found the dead bars. In this order:
+Rewritten on 2026-12-07, after the owner found the dead bars, and brought up to date on 2026-12-08. In this order:
 
 1. **Part 1 of "The phone check".** Done on 2026-12-07, with no fault found.
 2. **The bars answer a tap, pull request 95.** Built and checked against a stand-in API. Left: the owner's yes to merge it, then a look on the live site after two reloads, in the simulator and on a wide screen.
-3. **Part 2, with a test account let in as a Rep.** The walk opening by itself for an account the app has just let in has never been seen. The owner sends the invite and opens its link; a session walks the six cards, with a tap on a tab and on the top bar along the way. The test member is then removed on the owner's word.
-4. **A small pull request** from any session, once part 2 has passed: delete `to-dos/new-user-tutorial/`, take row 1 out of both tables in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15, 26 and 95. The bullet there about the first rep stays, without its line about this card. If part 2 finds a fault, it is fixed first, in a pull request of its own.
+3. **Part 2, with a test account that is a Rep.** Done on 2026-12-08, with no fault found.
+4. **A small pull request** from any session, once step 2 is done: delete `to-dos/new-user-tutorial/`, take row 1 out of both tables in `to-dos/README.md`, and add #1 to the "Retired" line there, naming pull requests 8, 9, 15, 26 and 95. The bullet there about the first rep stays, without its line about this card. If the look on the live site finds a fault, it is fixed first, in a pull request of its own.
 
 Not needed to close it: a screen reader check.
 
