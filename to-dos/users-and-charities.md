@@ -1,17 +1,17 @@
 ---
 name: "Add a person from Admin, Users, and set which charities their account is in"
 number: 11
-group: gated
-status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner with one recommended · nothing built
+group: building
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 is on branch `claude/card-11-step-1-charities-on-users`
 summary: >
   Admin, Users lists every account and says nothing about which charities each one is in, and the
   only place to add a person is one charity's own admin page. The owner wants to add a person from
   Users and put them on the right charity, or on several; or, failing that, let a person who holds
   several accounts switch between them. The app already lets one account be in several charities,
   so the recommended build is small and needs no change to the database.
-next: The owner picks one of the two options under "The choice". Then a session builds step 1 of the plan.
-size: M as a train of three (S · S · S) for the recommended option. Linked accounts would be L or more.
-blocker: The owner's choice between the two options.
+next: A session opens step 1 as a pull request (charities on each row of Users, and the sheet), and the owner says yes to its merge. Then step 2, Add a user.
+size: M as a train of three (S · S · S)
+blocker: none. Each merge waits on the owner's yes, and step 3 on the owner's word to deploy a function.
 ---
 
 # Users and their charities (#11)
@@ -71,9 +71,9 @@ A super admin can read every membership row and can add, change and remove them,
 
 ## The choice
 
-The ask names two different things.
+The ask names two different things. **The owner chose Option A on 2026-12-07:** one account, several charities. Option B is kept here so the reasons are not worked out again.
 
-### Option A: one account, several charities (recommended)
+### Option A: one account, several charities (chosen)
 
 On Admin, Users:
 
@@ -87,7 +87,7 @@ The person signs in once and changes charity with the picker in the top bar.
 - **Risk:** low. It writes the same rows the charity's own Members screen writes, under the same rules.
 - **For a person who holds several accounts today:** the owner picks the one they keep and adds it to their other charities. The spare accounts are turned off in each charity with Deactivate, which keeps their notes and donations. What a spare account wrote stays under that account's name.
 
-### Option B: linked accounts
+### Option B: linked accounts (not chosen)
 
 A person keeps several accounts, one for each email address, and changes between them without typing a password again.
 
@@ -99,15 +99,15 @@ What it would take, in this app's sign-in (Supabase Auth):
 - **It leaves the person split.** Notes, time on the Users screen, follow-ups, the calendar feed, the email signature and Settings all stay with each account. Card #6's lock is by account, so a person approaching one sponsor for two charities from two accounts is never warned.
 - **Size:** L or more, with a migration, a function and a change to sign-in.
 
-### Recommendation
+### Why Option A
 
-Option A. The app already works this way, it is small, and it is what card #6 assumes. Option B costs far more, carries the one real risk in this card, and leaves each person's work spread over several accounts.
+It was the recommendation. The app already works this way, it is small, and it is what card #6 assumes. Option B costs far more, carries the one real risk in this card, and leaves each person's work spread over several accounts.
 
 Not offered: **joining two accounts into one**, with the history moved across. About forty columns across the tables of the three sites point at an account. It is a card of its own if the owner wants it after Option A.
 
 ## The design, for Option A
 
-Not drawn yet. A mock-up goes beside this card before step 1 is built, once the owner has chosen.
+There is no mock-up file. Step 1 is small enough that the screen itself is the drawing: its pull request shows it against a stand-in with made-up accounts.
 
 ### On each row
 
@@ -160,7 +160,7 @@ For Option A. Each step is one pull request with `npm run lint` and `npm run bui
 
 ## Questions for the owner
 
-After the choice above. Each has a recommended answer that the plan assumes.
+Not answered yet. Each has a recommended answer that the plan assumes, and none of them holds up step 1.
 
 1. **Which account does each person keep?** Recommended: the owner says in chat, one person at a time, once step 1 is live, and adds it to their other charities from the sheet. No name or address goes in this repo.
 2. **What happens to the spare and test accounts?** Recommended: take them out of their charities and leave them. They then show as "In no charity". Suspending them is already on the Members screen, account by account.
@@ -169,7 +169,7 @@ After the choice above. Each has a recommended answer that the plan assumes.
 
 ## How to verify
 
-There is no test database. Until the owner has chosen, there is nothing to check.
+There is no test database.
 
 - **Before a merge:** `npm run lint` and `npm run build`, then the screen at phone width and wide, light and dark, against a stand-in API on this Mac with made-up accounts, charities and memberships. `to-dos/new-user-tutorial/README.md`, while that card exists, describes such a stand-in under "How to verify".
 - **On the live site, as the owner:** Admin, Users shows each account's charities. Read the top bar first: every session's browser pane shares one sign-in and one remembered charity.
