@@ -50,6 +50,14 @@ A third session that day, on `main` at pull request 75, changed nothing at Twili
 - **The browser pane was signed out of the live site**, so step 3 and step 4 were not looked at again. Twilio was not opened.
 - **It gave the owner one list** of what only the owner can do, in order. It is "What only the owner can do", below.
 
+The same session, after pull request 69 was merged, with the owner signed in to the live site in the browser pane:
+
+- **Settings shows Meeting link with nothing saved, and the first charity's Materials card reads zero.**
+- **One made-up sponsor is on the live site, in the first charity: "Test sponsor, card 7".** It has one person, "Test Person", at an address the owner holds. The owner said yes to it and chose the address. It is where the one test email for steps 3 and 4 goes. Its History is empty: nothing has been sent. **It is deleted once both checks are walked**, on the owner's plain word, as "Notes for any session" in `to-dos/README.md` says.
+- **The email composer opens on it** with the address filled in. Add material says the library is empty and links to the charity's page. The meeting link line says none is saved and links to Settings. It was closed with Cancel.
+- **The tutorial came up by itself in the pane and was closed with Skip.** That is remembered in the pane only.
+- **Still the owner's before the email can go:** the meeting link, a Google Doc link shared so anyone with the link can view, and a PDF picked in the upload box. A session cannot pick a file in the browser pane.
+
 ### What is done at Twilio
 
 - **The account exists.** The owner made it on 2026-12-06, and typed the password and the codes.
