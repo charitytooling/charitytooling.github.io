@@ -9,6 +9,7 @@ import { WelcomePage } from './routes/Welcome';
 import { ForgotPasswordPage } from './routes/ForgotPassword';
 import { ResetPasswordPage } from './routes/ResetPassword';
 import { JoinPage } from './routes/Join';
+import { TestSignInPage } from './routes/TestSignIn';
 import { AccessPage } from './routes/Access';
 import { UpdatePage } from './routes/Update';
 import { ContactPage } from './routes/Contact';
@@ -41,6 +42,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/join" element={<JoinPage />} />
+      <Route path="/test-sign-in" element={<TestSignInPage />} />
       <Route path="/access" element={<AccessPage />} />
       <Route
         element={

@@ -226,6 +226,11 @@ export function SignIn() {
             </div>
           </form>
         )}
+        {/* For test accounts (to-do card #12). The app on the Home Screen has
+            no address bar, so the way in has to be on this page. */}
+        <p className="mt-6 text-center text-xs">
+          <Link to="/test-sign-in" className="text-ink-400 dark:text-ink-500 hover:underline">Test device</Link>
+        </p>
       </div>
     </div>
   );
