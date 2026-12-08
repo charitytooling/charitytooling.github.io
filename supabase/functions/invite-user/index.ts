@@ -17,7 +17,7 @@
 //     email goes out, and no line is left under Pending invitations.
 //     Answer: added true, emailed false.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { APPS, appOf, inviteMetadata, redirectBase, requireTenantAdmin, serviceClient, userClient } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
@@ -144,7 +144,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, code, user: invited, added: false, emailed: true }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

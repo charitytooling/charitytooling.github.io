@@ -17,7 +17,7 @@
 //   exactly like `send-email`.
 
 import { insertEmailNote } from '../_shared/email_note.ts';
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import {
   assembleEmail,
   escapeHtml,
@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, resend_id: payload.id ?? null }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });

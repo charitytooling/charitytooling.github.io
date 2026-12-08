@@ -20,7 +20,7 @@
 // the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
 
 import { insertEmailNote } from '../_shared/email_note.ts';
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
 import { requireCharityMember, userClient } from '../_shared/supabase.ts';
 import { unfilledFields } from '../_shared/unfilled_fields.ts';
@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, resend_id: payload.id ?? null, attached: attachments.length }, {}, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });
