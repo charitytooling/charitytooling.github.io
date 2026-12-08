@@ -305,6 +305,11 @@ export interface Database {
           // (same migration). Null: no person yet / belongs to nobody.
           contact_id: string | null;
           assigned_to: string | null;
+          // The time of day, 'HH:MM:SS', on the clock where the charity is.
+          // Null: the day as a whole. Added by
+          // 20261207230000_follow_up_due_time.sql; until that migration is
+          // applied a row has no such field and it must never be written.
+          due_time: string | null;
           created_by: string | null;
           created_at: string;
         };

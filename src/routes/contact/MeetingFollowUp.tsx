@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
-import { meetingReason } from '@/lib/meetingLink';
+import { hhmm } from '@/lib/followUpTime';
+import { meetingReason, timeWords } from '@/lib/meetingLink';
 import { canOwn, personFirstName, shortDate, toYmd } from '@/lib/relationships';
 import { useCreateFollowUp } from '@/state/notes';
-import { useRelationshipColumns, useTeammates } from '@/state/relationships';
+import { useFollowUpTime, useRelationshipColumns, useTeammates } from '@/state/relationships';
 
 // Asked once an email with the rep's meeting link has gone (card #7, step 4):
 // when is the call? A date, and a time if there is one, set a follow-up on
-// the rep's own calendar under the person the email went to. A follow-up
-// holds a date and no time of day, so the time is kept in its words: "Video
-// call at 2:00 pm". Nothing is written unless the rep presses Set.
+// the rep's own calendar under the person the email went to. Once a
+// follow-up can hold a time of day (card #4, question 6) the time goes there
+// and the words are "Video call". Until then the time is kept in the words:
+// "Video call at 2:00 pm". Nothing is written unless the rep presses Set.
 export function MeetingFollowUp({
   customerId,
   charityId,
@@ -37,8 +39,12 @@ export function MeetingFollowUp({
   const create = useCreateFollowUp();
   const [error, setError] = useState<string | null>(null);
 
+  // True once the database has follow_ups.due_time.
+  const withTime = useFollowUpTime();
   const who = person ? personFirstName(person) : null;
-  const reason = meetingReason(time);
+  const reason = meetingReason(withTime ? '' : time);
+  // Said after the words when the time is held beside them, not in them.
+  const at = withTime && timeWords(time) ? ` at ${timeWords(time)}` : '';
 
   async function set() {
     if (!date) return;
@@ -51,6 +57,7 @@ export function MeetingFollowUp({
         reason,
         // The database gives it to whoever made it.
         ...(withPeople ? { contact_id: person?.id ?? null } : {}),
+        ...(withTime ? { due_time: hhmm(time) } : {}),
       });
       onClose();
     } catch (e) {
@@ -108,8 +115,8 @@ export function MeetingFollowUp({
       </div>
       <p className="text-xs text-ink-500 dark:text-ink-400">
         {ownsFollowUps
-          ? `It goes on your calendar as "${reason}"${who ? `, under ${who}` : ''}.`
-          : `You are not a member of this charity, so "${reason}" belongs to nobody until a member takes it under Everyone.`}
+          ? `It goes on your calendar as "${reason}"${at}${who ? `, under ${who}` : ''}.`
+          : `You are not a member of this charity, so "${reason}"${at} belongs to nobody until a member takes it under Everyone.`}
       </p>
     </div>
   );

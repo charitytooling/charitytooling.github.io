@@ -3,10 +3,15 @@
 // and of the database so the rules can be read and checked on their own.
 //
 // Dates are 'YYYY-MM-DD' strings in the device's own day, which compare
-// correctly as text.
+// correctly as text. Late is counted in whole days: a follow-up for 9:00 this
+// morning is due today all day, and is overdue from tomorrow.
+
+import { byDayThenTime } from '@/lib/followUpTime';
 
 export type AgendaRow = {
   due_date: string;
+  // 'HH:MM' or 'HH:MM:SS'. Missing or null: the day as a whole.
+  due_time?: string | null;
   status: 'open' | 'done' | 'snoozed';
 };
 
@@ -33,11 +38,12 @@ export function splitAgenda<T extends AgendaRow>(rows: T[], todayYmd: string): A
     list.push(r);
     byDay.set(r.due_date, list);
   }
-  // A stable sort, so rows due the same day keep the order they came in.
-  overdue.sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0));
+  // A stable sort, so rows due the same day keep the order they came in,
+  // except that the ones with a time of day lead, in the order of the clock.
+  overdue.sort(byDayThenTime);
   const days = [...byDay.entries()]
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([ymd, items]) => ({ ymd, items }));
+    .map(([ymd, items]) => ({ ymd, items: items.sort(byDayThenTime) }));
   return { overdue, days };
 }
 

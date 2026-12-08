@@ -30,6 +30,22 @@ export function useRelationshipColumns(): boolean {
   return q.data === true;
 }
 
+// Whether the database has follow_ups.due_time (card #4, question 6), asked
+// the same way. Until the answer is yes no form offers a time, no row shows
+// one and nothing writes one.
+export function useFollowUpTime(): boolean {
+  const q = useQuery({
+    queryKey: ['follow_up_time_column'],
+    queryFn: async (): Promise<boolean> => {
+      const { error } = await supabase.from('follow_ups').select('due_time').limit(1);
+      return !error;
+    },
+    staleTime: (query) => (query.state.data ? Infinity : 5 * 60_000),
+    retry: false,
+  });
+  return q.data === true;
+}
+
 // The people a follow-up can belong to: accepted members of the charity who
 // have not been deactivated. Any member can read these (the "members read
 // charity_members" and "members read profiles of co-members" policies), so a

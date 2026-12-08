@@ -4,6 +4,8 @@
 //
 // Dates are 'YYYY-MM-DD' strings in the device's own day.
 
+import { byDayThenTime } from '@/lib/followUpTime';
+
 // ---------------------------------------------------------------------------
 // Dates
 // ---------------------------------------------------------------------------
@@ -183,13 +185,11 @@ export function lastSpoke<T extends SpokenNote>(notes: T[], contactId: string): 
 }
 
 // The follow-up to show beside a person: their earliest one still open.
-export function nextFollowUpFor<T extends { contact_id: string | null; status: string; due_date: string }>(
-  followUps: T[],
-  contactId: string,
-): T | null {
-  const open = followUps
-    .filter((f) => f.contact_id === contactId && f.status !== 'done')
-    .sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0));
+// On a day with several, the earliest one with a time of day.
+export function nextFollowUpFor<
+  T extends { contact_id: string | null; status: string; due_date: string; due_time?: string | null },
+>(followUps: T[], contactId: string): T | null {
+  const open = followUps.filter((f) => f.contact_id === contactId && f.status !== 'done').sort(byDayThenTime);
   return open[0] ?? null;
 }
 
