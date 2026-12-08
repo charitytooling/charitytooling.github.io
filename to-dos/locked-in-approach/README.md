@@ -28,7 +28,7 @@ Written 2026-12-07, after pull request 70 was merged, its migration run and its 
 
    With the owner signed in, a session sends the test account's invites to both charities from Admin, on the owner's word, since each invite is an email.
 2. **The live check** under "How to verify", with the sponsor, notes and approaches it leaves removed afterwards, and the test account taken out of both charities.
-3. **A session retires the card.** One pull request: delete `to-dos/locked-in-approach/`, take card 6's row out of the table in `to-dos/README.md`, add #6 to the "Retired" line there with its pull requests (30, 31, 32, 42, 44, 55, 64, 70 and the one that wrote this section), and take its row out of card #5's table. Do not merge it without the owner's word.
+3. **A session retires the card.** One pull request: delete `to-dos/locked-in-approach/`, take card 6's row out of the table in `to-dos/README.md`, add #6 to the "Retired" line there with its pull requests (30, 31, 32, 42, 44, 55, 64, 70 and 87), and take its row out of card #5's table. Do not merge it without the owner's word.
 
 If the live check finds something wrong, fix it on a branch with a pull request, then run the affected step again.
 
