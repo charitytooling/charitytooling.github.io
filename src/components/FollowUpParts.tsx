@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { hhmm, timeLabel } from '@/lib/followUpTime';
 import {
   WHEN_LABEL,
   WHEN_LATER,
@@ -14,6 +15,7 @@ import {
   type Teammate,
   type WhenChoice,
 } from '@/lib/relationships';
+import { useFollowUpTime } from '@/state/relationships';
 
 // The pieces a follow-up is made and moved with (card #4): who it is with,
 // when, why and whose. Shared by the Contact page, the Calendar and the
@@ -117,6 +119,53 @@ export function WhenPicker({
   );
 }
 
+// A time of day, which most follow-ups do not have (card #4, question 6). It
+// is one chip until the rep asks for it, so a form is no longer for the many
+// follow-ups that are for the day as a whole. `value` is 'HH:MM' or null.
+export function TimePicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string | null;
+  onChange: (time: string | null) => void;
+  disabled?: boolean;
+}) {
+  const [asked, setAsked] = useState(false);
+  if (!asked && value === null) {
+    return (
+      <div className="flex">
+        <Chip active={false} disabled={disabled} onClick={() => setAsked(true)}>
+          Add a time
+        </Chip>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="time"
+        className="field !w-auto min-w-0 flex-1"
+        aria-label="Time"
+        value={value ?? ''}
+        disabled={disabled}
+        onChange={(e) => onChange(hhmm(e.target.value))}
+      />
+      <button
+        type="button"
+        className="btn-ghost shrink-0 px-3 py-2 text-sm"
+        disabled={disabled}
+        onClick={() => {
+          setAsked(false);
+          onChange(null);
+        }}
+      >
+        No time
+      </button>
+    </div>
+  );
+}
+
 // A person on this sponsor, or nobody.
 export function WithPicker({
   people,
@@ -180,6 +229,8 @@ export type FollowUpDraft = {
   // Left out entirely when the database cannot hold them yet.
   contact_id?: string | null;
   assigned_to?: string | null;
+  // 'HH:MM', or null for the day as a whole.
+  due_time?: string | null;
 };
 
 // The new follow-up form: With, When, Why, Whose. Without the relationship
@@ -208,6 +259,9 @@ export function FollowUpForm({
     nameablePeople(people).some((p) => p.id === initialContactId) ? initialContactId : null,
   );
   const [dueDate, setDueDate] = useState(() => whenYmd('week', todayYmd));
+  // True once the database has follow_ups.due_time.
+  const withTime = useFollowUpTime();
+  const [dueTime, setDueTime] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [picked, setWhose] = useState<string | null>(myId);
   // Someone who is not a member of this charity cannot own a follow-up.
@@ -227,6 +281,7 @@ export function FollowUpForm({
         // Null lets the database give it to whoever made it.
         draft.assigned_to = whose;
       }
+      if (withTime) draft.due_time = dueTime;
       await onSubmit(draft);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the follow-up.');
@@ -245,6 +300,7 @@ export function FollowUpForm({
       <div className="space-y-1.5">
         <GroupLabel>When</GroupLabel>
         <WhenPicker value={dueDate} onChange={setDueDate} />
+        {withTime && <TimePicker value={dueTime} onChange={setDueTime} disabled={saving} />}
       </div>
       <div className="space-y-1.5">
         <GroupLabel>Why</GroupLabel>
@@ -274,35 +330,51 @@ export function FollowUpForm({
           Cancel
         </button>
         <button type="button" className="btn-primary flex-1 py-2 text-sm" onClick={save} disabled={saving || !dueDate}>
-          {saving ? 'Saving...' : `Save for ${shortDate(dueDate, todayYmd)}`}
+          {saving
+            ? 'Saving...'
+            : `Save for ${shortDate(dueDate, todayYmd)}${withTime && dueTime ? `, ${timeLabel(dueTime)}` : ''}`}
         </button>
       </div>
     </div>
   );
 }
 
-// What opens under a follow-up when Later is pressed: a new date, and whose
-// it is. Picking a date moves it at once; picking a person hands it over.
+// What opens under a follow-up when Later is pressed: a new date, a time of
+// day, and whose it is. Picking a date moves it at once and keeps its time;
+// picking a person hands it over. A time is set with its own button, because
+// a phone's time wheel passes through other times on the way.
 export function LaterBox({
   dueDate,
+  dueTime,
   assignedTo,
   myId,
   teammates,
   withPeople,
   busy,
   onMove,
+  onTime,
   onHandOver,
 }: {
   dueDate: string;
+  // As the database holds it, or null or missing for the day as a whole.
+  dueTime: string | null | undefined;
   assignedTo: string | null;
   myId: string | null;
   teammates: Teammate[];
   withPeople: boolean;
   busy: boolean;
   onMove: (ymd: string) => void;
+  // 'HH:MM' to set the time, null to take it off.
+  onTime: (time: string | null) => void;
   onHandOver: (userId: string) => void;
 }) {
   const todayYmd = toYmd(new Date());
+  const withTime = useFollowUpTime();
+  const savedTime = hhmm(dueTime);
+  const [time, setTime] = useState(savedTime ?? '');
+  useEffect(() => {
+    setTime(savedTime ?? '');
+  }, [savedTime]);
   // A chip is only lit when the follow-up already sits on that date.
   const showWhose = withPeople && (teammates.some((t) => t.user_id !== myId) || assignedTo !== myId);
   return (
@@ -316,6 +388,40 @@ export function LaterBox({
           onChange={onMove}
         />
       </div>
+      {withTime && (
+        <div className="space-y-1.5">
+          <GroupLabel>Time</GroupLabel>
+          {/* On a narrow phone "No time" drops to a line of its own. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="time"
+              className="field !w-auto min-w-[9rem] flex-1"
+              aria-label="Time"
+              value={time}
+              disabled={busy}
+              onChange={(e) => setTime(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn-primary shrink-0 px-3 py-2 text-sm"
+              disabled={busy || hhmm(time) === null || hhmm(time) === savedTime}
+              onClick={() => onTime(hhmm(time))}
+            >
+              Set time
+            </button>
+            {savedTime && (
+              <button
+                type="button"
+                className="btn-ghost shrink-0 px-3 py-2 text-sm"
+                disabled={busy}
+                onClick={() => onTime(null)}
+              >
+                No time
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {showWhose && (
         <div className="space-y-1.5">
           <GroupLabel>Whose</GroupLabel>

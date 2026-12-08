@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FollowUpForm, LaterBox, type PersonChoice } from '@/components/FollowUpParts';
+import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { dueLabel, ownerLabel, personName, shortDate, toYmd, type Teammate } from '@/lib/relationships';
 import { useCreateFollowUp, useUpdateFollowUp, type FollowUpRow } from '@/state/notes';
 
@@ -35,7 +36,8 @@ export function FollowUpList({
   onShowNewChange: (next: boolean) => void;
 }) {
   const todayYmd = toYmd(new Date());
-  const open = followUps.filter((f) => f.status !== 'done');
+  // Earliest first; within a day the ones with a time lead.
+  const open = followUps.filter((f) => f.status !== 'done').sort(byDayThenTime);
   const done = followUps.filter((f) => f.status === 'done').slice(0, 3);
   const personById = new Map(people.map((p) => [p.id, p] as const));
 
@@ -127,6 +129,7 @@ function OpenFollowUp({
   const update = useUpdateFollowUp();
   const [laterOpen, setLaterOpen] = useState(false);
   const due = dueLabel(f.due_date, todayYmd);
+  const at = timeLabel(f.due_time);
 
   return (
     <li className="bg-ink-50 dark:bg-ink-950 rounded-lg px-3 py-2">
@@ -146,10 +149,14 @@ function OpenFollowUp({
           <div className="text-xs text-ink-500 dark:text-ink-400">
             {due.late ? (
               <>
-                Due {shortDate(f.due_date, todayYmd)} · <span className="text-red-600 font-medium">{due.text}</span>
+                Due {shortDate(f.due_date, todayYmd)}
+                {at && `, ${at}`} · <span className="text-red-600 font-medium">{due.text}</span>
               </>
             ) : (
-              <>Due {due.text}</>
+              <>
+                Due {due.text}
+                {at && `, ${at}`}
+              </>
             )}
             {withPeople && f.assigned_to !== myId && <> · {ownerLabel(f.assigned_to, myId, teammates)}</>}
           </div>
@@ -176,6 +183,7 @@ function OpenFollowUp({
       {laterOpen && (
         <LaterBox
           dueDate={f.due_date}
+          dueTime={f.due_time}
           assignedTo={f.assigned_to ?? null}
           myId={myId}
           teammates={teammates}
@@ -184,6 +192,10 @@ function OpenFollowUp({
           onMove={(ymd) => {
             // A moved follow-up is an open one with a new date.
             update.mutate({ id: f.id, due_date: ymd, status: 'open' });
+            setLaterOpen(false);
+          }}
+          onTime={(time) => {
+            update.mutate({ id: f.id, due_time: time });
             setLaterOpen(false);
           }}
           onHandOver={(userId) => {

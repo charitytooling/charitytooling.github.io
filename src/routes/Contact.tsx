@@ -21,6 +21,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
+import { timeLabel } from '@/lib/followUpTime';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@/state/approaches';
 import { useMyCharities } from '@/state/charities';
@@ -720,7 +721,9 @@ function PersonRow({
                       : 'bg-accent/10 text-accent',
                   ].join(' ')}
                 >
-                  Next: {nextDue.text} · {ownerLabel(next.assigned_to ?? null, myId, teammates)}
+                  Next: {nextDue.text}
+                  {!nextDue.late && timeLabel(next.due_time) ? `, ${timeLabel(next.due_time)}` : ''} ·{' '}
+                  {ownerLabel(next.assigned_to ?? null, myId, teammates)}
                 </span>
               ) : (
                 <>

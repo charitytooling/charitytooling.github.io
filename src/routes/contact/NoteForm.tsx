@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { WhenPicker, WithPicker, type PersonChoice } from '@/components/FollowUpParts';
+import { TimePicker, WhenPicker, WithPicker, type PersonChoice } from '@/components/FollowUpParts';
+import { timeLabel } from '@/lib/followUpTime';
 import {
   asksWhenNext,
   nameablePeople,
@@ -8,6 +9,7 @@ import {
   toYmd,
   whenYmd,
 } from '@/lib/relationships';
+import { useFollowUpTime } from '@/state/relationships';
 import {
   useCreateFollowUp,
   useCreateNote,
@@ -180,6 +182,9 @@ function WhenNext({
 }) {
   const todayYmd = toYmd(new Date());
   const [dueDate, setDueDate] = useState(() => whenYmd('month', todayYmd));
+  // True once the database has follow_ups.due_time.
+  const withTime = useFollowUpTime();
+  const [dueTime, setDueTime] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const create = useCreateFollowUp();
   const update = useUpdateFollowUp();
@@ -207,6 +212,7 @@ function WhenNext({
           reason: reason.trim() || null,
           // The database gives it to whoever made it.
           ...(withPeople ? { contact_id: person?.id ?? null } : {}),
+          ...(withTime ? { due_time: dueTime } : {}),
         });
       }
       onClose();
@@ -223,6 +229,7 @@ function WhenNext({
         Saved. {who ? `When do you speak to ${who} next?` : 'When do you follow up next?'}
       </p>
       <WhenPicker value={dueDate} onChange={setDueDate} disabled={busy} />
+      {withTime && <TimePicker value={dueTime} onChange={setDueTime} disabled={busy} />}
       <input
         type="text"
         className="field"
@@ -252,6 +259,7 @@ function WhenNext({
         </button>
         <button type="button" className="btn-primary flex-1 py-2 text-sm" onClick={() => finish(true)} disabled={busy || !dueDate}>
           Set for {shortDate(dueDate, todayYmd)}
+          {withTime && dueTime ? `, ${timeLabel(dueTime)}` : ''}
         </button>
       </div>
       <p className="text-xs text-ink-500 dark:text-ink-400">

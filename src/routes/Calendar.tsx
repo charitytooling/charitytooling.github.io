@@ -6,6 +6,7 @@ import { Chip, LaterBox } from '@/components/FollowUpParts';
 import { useActiveCharity } from '@/state/activeCharity';
 import { displayName, primaryContact } from '@/state/customers';
 import { daysLate, lateLabel, monthCells, shiftMonth, splitAgenda } from '@/lib/followUpAgenda';
+import { timeLabel } from '@/lib/followUpTime';
 import {
   canOwn,
   ownerLabel,
@@ -369,6 +370,7 @@ function FollowUpRowItem({
   const [laterOpen, setLaterOpen] = useState(false);
   const sponsor = displayName(item.customer);
   const isDone = item.status === 'done';
+  const at = timeLabel(item.due_time);
 
   const people = item.customer.customer_contacts ?? [];
   const person = item.contact_id ? people.find((p) => p.id === item.contact_id) ?? null : null;
@@ -385,7 +387,7 @@ function FollowUpRowItem({
   // Close the Later box when the row changes under it (moved, handed over).
   useEffect(() => {
     setLaterOpen(false);
-  }, [item.due_date, item.assigned_to]);
+  }, [item.due_date, item.due_time, item.assigned_to]);
 
   return (
     <li className="px-4 py-3">
@@ -412,13 +414,15 @@ function FollowUpRowItem({
             {person && late !== undefined && ' · '}
             {late !== undefined && (
               <>
-                Due {formatDueDate(parseYmd(item.due_date))} ·{' '}
+                Due {formatDueDate(parseYmd(item.due_date))}
+                {at && `, ${at}`} ·{' '}
                 <span className="text-red-600 font-medium">{lateLabel(late)}</span>
               </>
             )}
           </div>
         )}
         <div className="text-sm text-ink-700 dark:text-ink-200">
+          {at && late === undefined && <span className="font-medium">{at} · </span>}
           {item.reason ?? 'Follow up'}
           {isDone && <span className="text-xs text-ink-500 dark:text-ink-400"> - done</span>}
         </div>
@@ -494,6 +498,7 @@ function FollowUpRowItem({
       {laterOpen && !isDone && (
         <LaterBox
           dueDate={item.due_date}
+          dueTime={item.due_time}
           assignedTo={item.assigned_to ?? null}
           myId={myId}
           teammates={teammates}
@@ -501,6 +506,7 @@ function FollowUpRowItem({
           busy={update.isPending}
           // A moved follow-up is an open one with a new date.
           onMove={(ymd) => update.mutate({ id: item.id, due_date: ymd, status: 'open' })}
+          onTime={(time) => update.mutate({ id: item.id, due_time: time })}
           onHandOver={(userId) => update.mutate({ id: item.id, assigned_to: userId })}
         />
       )}
