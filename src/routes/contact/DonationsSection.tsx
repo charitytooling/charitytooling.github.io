@@ -8,6 +8,7 @@ import {
 } from '@/state/donations';
 import { DonationModal } from './DonationModal';
 import type { CustomerRow } from '@/state/customers';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 export function DonationsSection({ customer }: { customer: CustomerRow }) {
   const donations = useDonations(customer.id);
@@ -71,8 +72,8 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
               <button
                 type="button"
                 className="text-xs text-red-600"
-                onClick={() => {
-                  if (confirm('Delete this donation? The audit log keeps a record.')) delMut.mutate(d.id);
+                onClick={async () => {
+                  if (await askConfirm('Delete this donation? The audit log keeps a record.', { confirmLabel: 'Delete', danger: true })) delMut.mutate(d.id);
                 }}
               >
                 Delete

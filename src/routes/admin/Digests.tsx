@@ -11,6 +11,7 @@ import {
   type DigestRecipient,
   type UpsertRecipientInput,
 } from '@/state/digests';
+import { askConfirm } from '@/components/ConfirmDialog';
 
 function recipientName(r: { full_name: string | null; email: string | null }): string {
   return r.full_name?.trim() || r.email || 'Unknown user';
@@ -141,8 +142,8 @@ function RecipientCard({
         <button
           type="button"
           className="btn-ghost text-sm text-red-600 ml-auto"
-          onClick={() => {
-            if (confirm(`Remove ${recipientName(recipient)} from digests?`)) del.mutate(recipient.id);
+          onClick={async () => {
+            if (await askConfirm(`Remove ${recipientName(recipient)} from digests?`, { confirmLabel: 'Remove', danger: true })) del.mutate(recipient.id);
           }}
         >
           Remove

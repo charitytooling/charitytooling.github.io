@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { functionRefusal } from '@/lib/edgeFunctions';
+import { askConfirm } from '@/components/ConfirmDialog';
 import { refusalWords, usNumber } from '@/lib/phone';
 import { followCall, useActiveCall, useAppCalling, useStartCall } from '@/state/phone';
 import { useAuth } from '@/auth/AuthProvider';
@@ -50,7 +51,9 @@ export function CallButton({
   const blocked = !phone;
   const title = !phone ? noPhoneTitle : lockedFor ? `You are locked in here for ${lockedFor}` : undefined;
   // A rep locked in elsewhere is asked before the call goes (card #6).
-  const goAhead = () => !lockedFor || confirm(`You are locked in with this sponsor for ${lockedFor}. Call anyway?`);
+  const goAhead = async () =>
+    !lockedFor ||
+    (await askConfirm(`You are locked in with this sponsor for ${lockedFor}. Call anyway?`, { confirmLabel: 'Call anyway' }));
   // The line calls US numbers only. Anything else keeps the rep's own dialer.
   const throughApp = calling.ready && !!usNumber(phone);
 
@@ -61,9 +64,19 @@ export function CallButton({
         href={!blocked ? `tel:${phone}` : undefined}
         aria-disabled={blocked}
         title={title ?? phone ?? undefined}
-        onClick={(e) => {
-          if (blocked || !goAhead()) {
+        onClick={async (e) => {
+          if (blocked) {
             e.preventDefault();
+            return;
+          }
+          if (lockedFor) {
+            // The question is the app's own and answers later than the link
+            // would have opened. So hold the link, ask, and open the dialer
+            // from the answer: the tap on "Call anyway" is what opens it.
+            e.preventDefault();
+            if (!(await goAhead())) return;
+            onDialerNote();
+            window.location.href = `tel:${phone}`;
             return;
           }
           // Fire-and-forget so the dialer launch is not held up.
@@ -89,7 +102,7 @@ export function CallButton({
         (going ? 'A call is already going' : 'Rings your phone, then connects the call from the charity’s number')
       }
       onClick={async () => {
-        if (blocked || busy || !goAhead()) return;
+        if (blocked || busy || !(await goAhead())) return;
         setError(null);
         try {
           await start.mutateAsync({ charityId, customerId, contactId, who });
