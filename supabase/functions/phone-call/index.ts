@@ -23,7 +23,7 @@
 // Nothing from Twilio's account is ever returned to the caller: not an id,
 // not a token. A refusal is one word.
 
-import { handleOptions, json } from '../_shared/cors.ts';
+import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireCharityMember, requireUser, serviceClient, userClient } from '../_shared/supabase.ts';
 import {
   mainAccount,
@@ -332,7 +332,7 @@ Deno.serve(async (req) => {
 
     return json({ error: 'unknown-action' }, { status: 400 }, origin);
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof Response) return refusal(err, origin);
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });
