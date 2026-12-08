@@ -305,12 +305,12 @@ const settingsSchema = z.object({
 function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const { register, handleSubmit, formState: { isSubmitting, isDirty } } = useForm({
+  const { register, handleSubmit, reset, formState: { isSubmitting, isDirty } } = useForm({
     defaultValues: charity as Record<string, string>,
   });
 
   const update = useMutation({
-    mutationFn: async (values: Record<string, unknown>) => {
+    mutationFn: async (values: Record<string, string>) => {
       const parsed = settingsSchema.partial().parse(values);
       const { error } = await supabase
         .from('charities')
@@ -318,7 +318,12 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
         .eq('id', charity.id as string);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['charity', charity.id] }),
+    onSuccess: (_data, values) => {
+      qc.invalidateQueries({ queryKey: ['charity', charity.id] });
+      // What was saved is where the form starts from now, so "unsaved" goes
+      // and Save waits for the next change.
+      reset(values);
+    },
   });
 
   const headerId = `settings-header-${charity.id as string}`;
