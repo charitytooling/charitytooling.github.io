@@ -2,7 +2,7 @@
 name: "Test device: a super admin signs a waiting device in as a test account from the Admin page, with nothing typed"
 number: 12
 group: gated
-status: asked 2026-12-07 by the owner · built the same day on branch claude/test-device-sign-in · not switched on - the migration is not run, the function is not deployed and no account is marked
+status: asked 2026-12-07 by the owner · built the same day and merged as pull request 98 on 2026-12-08 · switched on the same day on the owner's word - the migration is run, the function is deployed, two small charities are sandboxes and two accounts are test accounts · the first live sign-ins passed, in the simulator's Safari and in the installed app · live-run steps 6 and 7 are not run
 summary: >
   A session never types a password or a sign-in code, so every check that needs a second or third
   person has waited on the owner typing a sign-in into the simulator. With this, a device opens
@@ -10,9 +10,9 @@ summary: >
   owner's signed-in pane, picks that label on the Admin page and a test account, and the device is
   signed in. It works only for accounts marked as test accounts, and those can belong only to
   charities marked as sandboxes. Both marks are set in the SQL editor.
-next: The owner says yes to four things, in this order - run the migration, deploy the function, mark the sandbox charities, mark the test accounts. A session then signs one test account in on the simulator and reports what it saw.
+next: A session runs live-run step 6 (an ask that runs out, and one dismissed). Step 7 presses Invite on a real charity, so it waits on the owner's word. The owner answers the one open question, the Test device link on the public sign-in screen. Then the card is retired.
 size: M
-blocker: The owner's word for the migration, the function deploy and the marks. Until then the page says "not switched on" and the Admin card is hidden.
+blocker: The owner's word for step 7, and the owner's answer about the link on the sign-in screen.
 ---
 
 # Test device (#12)
@@ -66,11 +66,11 @@ Touched: `src/App.tsx` (the route), `src/auth/SignIn.tsx` (the link), `src/route
 
 ## The plan
 
-One pull request, this one. A merge before the migration is safe: the page says "not switched on" and the card stays hidden.
+One pull request, 98, merged on 2026-12-08. Its commit on `main` is titled "(card 11)": the card was renumbered to #12 while the pull request was open, and the squash kept the old title.
 
 ## Switch it on
 
-Each step on the owner's word.
+Done on 2026-12-08, each step on the owner's word, and read back: the two small charities with no real members are sandboxes, and the two accounts made for card #6's live check are test accounts, each a Rep in both. The charity with real members is not a sandbox. What follows is the recipe, for the next account or charity.
 
 1. **Run the migration.** Paste `20261208010000_test_sign_ins.sql` whole into the SQL editor. The editor will ask about three `drop trigger if exists` lines; they are there so the file can be run twice. To check without signing in, ask the live API for `charities?select=is_sandbox&limit=1` with the site's public key: an answer, even an empty list, means run.
 2. **Deploy the function** from an up-to-date `main`: `supabase functions deploy test-sign-in --project-ref <ref>`.
@@ -91,12 +91,13 @@ Done before the pull request, with nothing live:
 - The migration, run twice on a throwaway database with made-up rows: 21 cases, among them each refusal listed under "The decision".
 - `npm run build`, and the page and the card looked at at phone width against a stand-in function.
 
-Not proved yet, and what the first live run is for:
+Proved by the first live run, on 2026-12-08:
 
-- **That the Auth server accepts the hand-over.** The replay stands in for it. One real sign-in proves it.
-- **A first sign-in.** An invited account that has never signed in should come out signed in and listed as accepted, like after its emailed link.
+- **The Auth server accepts the hand-over.** Two real sign-ins, one in Safari and one in the installed app.
+- **A first sign-in.** Both accounts had been invited and had never signed in. Each came out signed in, and is listed under Members with the day it joined, not under Pending invitations.
+- **The approval is used once.** Read back after the first one: approved, collected, and the sign-in wiped.
 
-The live run, once switched on:
+The live run. Steps 1 to 5 passed on 2026-12-08; 6 and 7 are not run:
 
 1. Before any account is marked: `#/test-sign-in`, "Ask to sign in" says "Test sign-in is not switched on", and Admin shows no Test sign-ins card.
 2. After the marks: in the simulator's Safari, sign-in screen, Test device, "Ask to sign in". A label and a countdown show.
@@ -106,12 +107,27 @@ The live run, once switched on:
 6. Let one ask run out, and dismiss another: the device says the ask is over and offers "Ask again".
 7. Admin, a charity that is not a sandbox, Invite a new member, a test account's address: refused. The app will say only that the function failed; the reason is the database's.
 
-## When it is on
+## Now that it is on
 
-Three lines in `to-dos/README.md` then change, in the pull request that reports the first live run:
-
-- "Phone checks": a sign-in is the owner's for a real account; a test account is signed in from the Admin page.
-- "Notes for any session", "A session cannot sign in": the same.
-- The note that every pane shares one sign-in stays true. The pane stays the owner's; test accounts live in the simulator.
+`to-dos/README.md` says so in two places, "Phone checks" and "A session cannot sign in to a real account": a sign-in is the owner's for a real account, and a test account is signed in from the Admin page. The note that every pane shares one sign-in stays true. The pane stays the owner's; test accounts live in the simulator.
 
 A session still never signs out in the pane, and never approves a label it did not just put on a screen itself.
+
+What a session does to use it:
+
+1. In the simulator, on the sign-in screen, Test device, "Ask to sign in". Read the label.
+2. In the owner's signed-in pane, Admin, Test sign-ins: the same label, with "iPhone, browser" or "iPhone, installed app". Pick the account and press "Sign in as ...".
+3. The simulator is on the Ledger within a few seconds. Safari and the installed app keep separate storage, so they can hold two different test accounts at once.
+
+To put a test account into a second sandbox charity: Admin, Users, the account, add it to the charity. An invite to an account that has never signed in adds nothing until its first sign-in.
+
+## Driving the simulator
+
+Learned on 2026-12-08, on the iPhone 17 Pro simulator with iOS 26.2, while running card #6's live check with the two test accounts.
+
+- **The Search page crashes the simulator's browser.** Five times in one morning, in Safari and in the installed app, with and without typing. Each crash was inside the JavaScript engine's compiler threads. After it, no web page starts on that simulator until it is restarted: `xcrun simctl shutdown <udid>`, `xcrun simctl boot <udid>`, `xcrun simctl bootstatus <udid> -b`. Sign-ins survive the restart. It is not shown to be a fault in the app; one try on a real iPhone would settle it. Until then, read a Search result in a desktop browser.
+- **After a restart, Safari reopens the tab that crashed.** Open another page first, such as `https://charitytooling.com/#/ledger`, or it crashes again.
+- **A menu ignores a plain tap on one of its items.** The charity switcher and Safari's own menus are iOS menus. Tap to open the menu, then make one touch that presses on the first item, drags to the wanted one and lets go.
+- **Long text arrives cut short.** Type in pieces of seven characters or fewer, and read the field before saving. Text can take several seconds to show.
+- **A tap right after a scroll or an animation is often dropped.** Look, then tap once more. A second tap made without looking can land on the keyboard and type a letter.
+- **The installed app can show an old Ledger when it is reopened.** Pressing another tab and coming back loads the current one.
