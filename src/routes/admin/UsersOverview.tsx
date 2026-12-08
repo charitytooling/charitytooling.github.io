@@ -21,6 +21,19 @@ const RANGES: { id: ActivityRange; label: string }[] = [
   { id: 'all', label: 'All time' },
 ];
 
+// Which accounts the list shows (to-do card #11). Everyone stays listed by
+// default; the filter is how a spare account that is in no charity is found.
+type CharityFilter = 'all' | 'some' | 'none';
+
+function pill(on: boolean): string {
+  return [
+    'rounded-full px-3 py-1.5 text-xs font-medium border',
+    on
+      ? 'bg-accent text-white border-accent'
+      : 'bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-900',
+  ].join(' ');
+}
+
 function userName(r: UserOverviewRow): string {
   return r.fullName?.trim() || r.email || 'Unknown user';
 }
@@ -41,6 +54,7 @@ export function UsersOverview() {
   const { data: charities } = useMyCharities();
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [filter, setFilter] = useState<CharityFilter>('all');
 
   // The sheet locks the page behind it, which throws the page back to its
   // top, and Users is the last thing on a long page. Remember where the row
@@ -61,6 +75,21 @@ export function UsersOverview() {
   const canEdit = !!memberships && !!charities;
   const open = canEdit ? rows.find((r) => r.userId === openId) : undefined;
   const charityName = (id: string) => charities?.find((c) => c.id === id)?.name ?? 'A charity';
+
+  // In no charity: no membership that is still on. An account taken out of
+  // every charity counts, and a super admin does not, since a super admin
+  // opens every charity without being a member of it.
+  const inNoCharity = (r: UserOverviewRow) =>
+    !!memberships &&
+    !flags?.get(r.userId)?.isSuperAdmin &&
+    !(memberships.get(r.userId) ?? []).some((m) => !m.deactivatedAt);
+  const noneCount = canEdit ? rows.filter(inNoCharity).length : 0;
+  const shown = !canEdit || filter === 'all' ? rows : rows.filter((r) => inNoCharity(r) === (filter === 'none'));
+  const filters: { id: CharityFilter; label: string }[] = [
+    { id: 'all', label: `Everyone (${rows.length})` },
+    { id: 'some', label: `In a charity (${rows.length - noneCount})` },
+    { id: 'none', label: `In no charity (${noneCount})` },
+  ];
   const chips = (r: UserOverviewRow) =>
     canEdit && (
       <CharityChips
@@ -95,17 +124,27 @@ export function UsersOverview() {
               type="button"
               onClick={() => setRange(r.id)}
               aria-pressed={range === r.id}
-              className={[
-                'rounded-full px-3 py-1.5 text-xs font-medium border',
-                range === r.id
-                  ? 'bg-accent text-white border-accent'
-                  : 'bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-900',
-              ].join(' ')}
+              className={pill(range === r.id)}
             >
               {r.label}
             </button>
           ))}
         </div>
+        {canEdit && rows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Which accounts to show">
+            {filters.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                aria-pressed={filter === f.id}
+                className={pill(filter === f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -122,11 +161,15 @@ export function UsersOverview() {
         </ul>
       ) : rows.length === 0 ? (
         <div className="card text-sm text-ink-500 dark:text-ink-400">No users yet.</div>
+      ) : shown.length === 0 ? (
+        <div className="card text-sm text-ink-500 dark:text-ink-400" role="status">
+          {filter === 'none' ? 'Every account is in a charity.' : 'No account is in a charity yet.'}
+        </div>
       ) : (
         <>
           {/* Mobile: stacked cards */}
           <ul className="space-y-2 sm:hidden">
-            {rows.map((r) => (
+            {shown.map((r) => (
               <li key={r.userId} className="card space-y-2">
                 <div>
                   <div className="font-semibold">{userName(r)}</div>
@@ -160,7 +203,7 @@ export function UsersOverview() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr
                     key={r.userId}
                     className="border-b border-ink-50 last:border-0 dark:border-ink-900"
