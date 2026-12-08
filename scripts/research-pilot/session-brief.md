@@ -11,7 +11,7 @@ came out of that run.
 
 This is one of several parallel sessions doing the same job on different
 slices, for the research backfill in the CharityTooling repo (punch-list card
-`to-dos/research-backfill.md`). A charity's reps look up donor-advised fund
+#2, retired on 2026-12-07; its pull requests carry the record). A charity's reps look up donor-advised fund
 sponsors by hand; scripts have gathered each sponsor's public Form 990 facts
 and the text of its own public website, and written one self-contained prompt
 file per sponsor. Each prompt asks for a keep-or-archive "fit" suggestion with
