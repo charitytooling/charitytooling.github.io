@@ -2,7 +2,7 @@
 name: "Research backfill: fill in each sponsor's website, phones and people from public sources, for reps to accept"
 number: 2
 group: gated
-status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04 · the website pass for people and fit was answered in full on 2026-12-07 in another macOS account, then copied into the account in use with the owner's admin password, checked again and dry-run against the database · its first 30 sponsors were loaded on 2026-12-07 on the owner's word, without the website phones the reader flagged as wrong · a look at the live panel found three loader faults, fixed in pull request 85, and the 30 were taken out and loaded again · accepting and rejecting a suggestion passed on the live site as the owner · the three fit checks and the rest of the load are still open
+status: asked 2026-12-04 by the owner · pilot, review panel and database change shipped in pull request 5 · first batch of filing facts for 30 sponsors loaded 2026-12-04 · the website pass for people and fit was answered in full on 2026-12-07 in another macOS account, then copied into the account in use with the owner's admin password, checked again and dry-run against the database · its first 30 sponsors were loaded on 2026-12-07 on the owner's word, without the website phones the reader flagged as wrong · a look at the live panel found three loader faults, fixed in pull request 85, and the 30 were taken out and loaded again · every live check passed on 2026-12-07 as the owner: accept, reject, the three fit checks and who set a fit · the access rule was checked in the database as a member of another charity · the rest of the load waits on the owner's word
 summary: >
   Reps look up each donor-advised fund sponsor's website, phone and a person to call by hand.
   Scripts can gather most of that from public sources and put each fact in front of a rep as a
@@ -10,9 +10,9 @@ summary: >
   built. A pass over every active sponsor's website, for people and fit, is answered and checked.
   The first 30 sponsors carry suggestions from the filing and from the website pass, and wait for
   a rep. The rest of the pass waits on that look and on the owner's word.
-next: The owner signs in at charitytooling.com in the browser pane (the account was signed out everywhere on 2026-12-07), and a session does the three fit checks under "How to verify" as the owner, who has already said which sponsors and which verdicts. Then the owner says whether to load the rest of the website pass.
+next: The owner says whether to load the rest of the website pass now or after a rep has worked through the first 30, and answers open questions 2 and 4.
 size: L as a run of steps, most of them running scripts that exist (only bulk-accept and a web-search runner need new code)
-blocker: The owner's sign-in for the live checks, since a session never types a password or a code. Then the owner's OK for the rest of the load, which every load needs. Open questions 2 and 4 are still the owner's.
+blocker: The owner's word on the rest of the load, which every load needs, and on open questions 2 and 4.
 ---
 
 # Research backfill (#2)
@@ -26,8 +26,8 @@ Read this before the rest.
 - **The dry run read the live database** and the owner saw its counts, for the whole pass and for a first 30, each with and without the website phones the reader flagged as wrong. The pass covers exactly the active sponsors that have a filing, and no fit suggestion was held back.
 - **The first 30 sponsors are loaded**, on the owner's word, with the flagged website phones left out. See "The second load".
 - **The loader was fixed after a look at the live panel** (pull request 85), and those 30 were taken out and loaded again with it. See "What the live panel showed".
-- **Accept and reject passed on the live site**, done as the owner. See "How to verify".
-- **Not done.** The three fit checks and the read of who set a fit, which wait on the owner's sign-in; the check with a member of another charity; the rest of the pass.
+- **Every live check passed**, done as the owner on the owner's word for each change. See "How to verify".
+- **Not done.** The rest of the pass is not loaded, and open questions 2 and 4 are not answered.
 
 ## The ask
 
@@ -217,7 +217,7 @@ A look at the Suggested panel on the live site, signed in as the owner and befor
 
 Pull request 85 fixed all three in `scripts/load-research-findings.mjs`: a reading that cites "form 990" is stored as the public Form 990 with the filing's page as its link, names and titles are re-cased, and a person an earlier load already proposed for that sponsor is held back and counted in the report. On the owner's word the second load was then deleted by its run id in the Supabase SQL editor, where every one of its rows was still pending, and the same 30 were loaded again with the same line and label. Read back in the SQL editor: every row of the new run has a link, no name is in capitals, and no sponsor has the same person twice. The 30 gained the website phone, people read from the site, and a fit suggestion each.
 
-**To load the rest**, run the same line without `--limit`, with a new `--label`, after a rep has worked through the 30 and the owner has said yes. Dry-run first, because records change. Before that load, look at the answers the notes list under `phone_is_general_number`, where a person carries the sponsor's general number, and ask the owner whether to blank those phones.
+**To load the rest**, run the same line without `--limit`, with a new `--label`, after a rep has worked through the 30 and the owner has said yes. Dry-run first, because records change. The notes list a few answers under `phone_is_general_number`, where a person carries the sponsor's general number. A copy of the collected file with those phones blanked is in `research-passes/`, found again in code by comparing each person's phone with the sponsor's filing phone and website phone; pass it to `--tier2` unless the owner says to keep them.
 
 What the loader does with the pass, read from its code on 2026-12-07:
 
@@ -262,10 +262,10 @@ What was checked:
 
 What was not checked, and is the live-test recipe now that the first batch is in:
 
-- **The Suggested panel against the real backend: passed on 2026-12-07**, as the owner in the browser pane, on the owner's word for each change. Accepting a suggested website put it on the record, raised the completeness score, marked the suggestion accepted with who and when, and took it out of the panel. Rejecting a suggested person marked that suggestion rejected, read back in the SQL editor. Still to read: that the rejected person's record has no new contact, since the sign-in ended on that click.
-- **The access rules with a real member sign-in.** A member of another charity should see no suggestions for this one, and can neither see nor change a sponsor's fit.
-- **A fit suggestion against the real backend**, passed on from card #3. Fit set by hand was checked on the live site on 2026-12-06 (the Update and Contact pages, the Ledger filter and label, the queue order, Clear). No fit suggestion was loaded then. Thirty are loaded now (see "The second load"), and the owner has said which sponsors and verdicts to use, so these three run as soon as the owner signs in again: Agree on one sponsor and check the record took the verdict, scope and note, with "From a suggestion a rep agreed with"; Disagree on another, pick a verdict, and check the record took only the verdict; Disagree and Skip on a third and check the record did not change. In all three the suggestion leaves the panel.
-- **Who set a fit, in the database**, also from card #3. After any of the three above, the row's `fit_set_by` should be the person who pressed and `fit_set_at` the time, with an entry in `audit_log`. The live check on 2026-12-06 saw the date and "Set by a rep" on the page but did not read the row.
+- **The Suggested panel against the real backend: passed on 2026-12-07**, as the owner in the browser pane, on the owner's word for each change. Accepting a suggested website put it on the record, raised the completeness score, marked the suggestion accepted with who and when, and took it out of the panel. Rejecting a suggested person marked that suggestion rejected and wrote nothing to the record.
+- **The access rules: passed on 2026-12-07 in the database**, not through a second sign-in. In the SQL editor, a read-only query run as a real member of another charity (the `authenticated` role with that member's id) saw no suggestions, no runs and none of this charity's sponsors, so that member can neither see nor change a sponsor's fit. The owner's own account is a super admin and sees every charity, so it cannot stand in for this check.
+- **A fit suggestion against the real backend: all three passed on 2026-12-07**, on three sponsors the owner named. Agree: the record took the verdict, scope and note, and the page shows "From a suggestion a rep agreed with". Disagree with a verdict picked: the record took only the verdict, and the page shows "Set by a rep". Disagree and Skip: the record did not change and still shows "Not judged yet". In all three the suggestion left the panel.
+- **Who set a fit, in the database: passed on 2026-12-07.** Read as the signed-in owner after the checks above: `fit_set_by` is the person who pressed, `fit_set_at` the time, `fit_source` is `suggestion` after Agree (with the suggestion's id) and `rep` after a picked verdict, and `audit_log` has an update on the sponsor by that person at that time.
 
 Gotchas met along the way:
 
