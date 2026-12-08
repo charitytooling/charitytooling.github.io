@@ -33,9 +33,14 @@ export type TestSignInAccount = { id: string; email: string | null; name: string
 
 export const edgeFunctions = {
   inviteUser(args: { email: string; charity_id: string; role: 'admin' | 'rep' }) {
-    // `user` is the account the invite made. It is null when the address
-    // already had an account, which the function then adds at once.
-    return invoke<{ ok: true; code: string | null; user?: { id: string } | null } | { error: string }>('invite-user', args);
+    // `added` is true when the address already signs in: the account is in
+    // the charity at once and nothing is emailed. Otherwise `emailed` says
+    // whether an invite went out, and `user` is the account it went to. An
+    // older copy of the function sends neither flag; there, `user` is null
+    // when it added the account at once.
+    return invoke<
+      { ok: true; code: string | null; user?: { id: string } | null; added?: boolean; emailed?: boolean } | { error: string }
+    >('invite-user', args);
   },
   checkCode(args: { code: string }) {
     return invoke<JoinCheck>('join-with-code', { action: 'check', code: args.code });

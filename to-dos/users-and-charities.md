@@ -2,16 +2,16 @@
 name: "Add a person from Admin, Users, and set which charities their account is in"
 number: 11
 group: building
-status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, is pull request 100 on branch `claude/card-11-step-2-add-a-user`, checked against a stand-in and not merged
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, is pull request 102 on branch `claude/card-11-step-3-invite-mend`, not merged and not deployed
 summary: >
   Admin, Users lists every account and says nothing about which charities each one is in, and the
   only place to add a person is one charity's own admin page. The owner wants to add a person from
   Users and put them on the right charity, or on several; or, failing that, let a person who holds
   several accounts switch between them. The app already lets one account be in several charities,
   so the recommended build is small and needs no change to the database.
-next: The owner says yes to merging pull request 100 (step 2), and adds or moves the first real account from Admin, Users. Then step 3, the mend to the invite function.
+next: The owner says yes to merging pull request 102 (step 3), then gives the word to deploy `invite-user`. The owner adds or moves the first real account from Admin, Users; nothing has been written from there on the live site yet.
 size: M as a train of three (S · S · S)
-blocker: none. Each merge waits on the owner's yes, and step 3 on the owner's word to deploy a function.
+blocker: none. The merge of 102 waits on the owner's yes, and the function on the owner's word to deploy it.
 ---
 
 # Users and their charities (#11)
@@ -155,8 +155,14 @@ A button beside the Users heading: an email address, one or more charities, and 
 For Option A. Each step is one pull request with `npm run lint` and `npm run build` passing.
 
 1. **Charities on each row, and the sheet (S). Merged as pull request 97 and live.** The site only. It covers every account that already exists. The sheet is `src/routes/admin/UserCharitiesSheet.tsx`, and the reads and writes are in `src/state/usersOverview.ts`. Seen on the live site after the deploy, signed in as the owner, reading only: every row carries its marks and a Change button. No sheet was used there, so nothing has been written from it yet.
-2. **Add a user (S). Pull request 100, open.** The site only. `src/routes/admin/AddUserSheet.tsx`, and `useAddUser` in `src/state/usersOverview.ts`. A new address gets the invite function, as deployed today, for the first charity ticked; the other charities are written for the new account directly, each with a line under that charity's Pending invitations (`create_invite_code`). An address already on the list is handed to step 1's sheet with no invite. A row now reads "not signed in yet" beside a charity whose membership has no joined date. Checked against a stand-in at phone and desktop width; no address was typed on the live site.
-3. **Mend "Invite a new member" (S).** `invite-user` adds an account that has not signed in yet, clears its own line under Pending invitations when it adds an account at once, and tells the screen which of the two happened so it can say "Added" and not "Invited". This one needs the function deployed, on the owner's word.
+2. **Add a user (S). Merged as pull request 100 and live.** The site only. `src/routes/admin/AddUserSheet.tsx`, and `useAddUser` in `src/state/usersOverview.ts`. A new address gets the invite function, as deployed today, for the first charity ticked; the other charities are written for the new account directly, each with a line under that charity's Pending invitations (`create_invite_code`). An address already on the list is handed to step 1's sheet with no invite. A row now reads "not signed in yet" beside a charity whose membership has no joined date. Checked against a stand-in at phone and desktop width. Seen on the live site after the deploy, reading only: the button shows and its sheet opens with the charities to tick. No address was typed there and no invite was sent.
+3. **Mend "Invite a new member" (S). Pull request 102, open.** `supabase/functions/invite-user/index.ts`, and the two screens that read its answer (`MembersPanel.tsx`, and `useAddUser`). The function now answers with `added` and `emailed`:
+   - **A new address:** as before. An invite line, the invite email, and the trigger writes the membership. `added: false, emailed: true`.
+   - **An account that was invited before and never signed in:** the email goes again and the function writes the membership itself, to show at the first sign-in. Before, it wrote nothing. `added: false, emailed: true`.
+   - **An account that already signs in:** in the charity at once, no email, and every waiting invite line for that address in that charity is settled. Before, the line stayed for ever. `added: true, emailed: false`, and the screen says "Added".
+   - A membership that is already there keeps the date it was accepted, one that was taken out is put back, and a failed email leaves no pending line.
+
+   The site half reads the answer of the copy deployed today as well, so it can merge first. The function half does nothing until `invite-user` is deployed, on the owner's word: from an up-to-date `main`, `supabase functions deploy invite-user --project-ref <ref>`. No migration. CostTooling calls the same function with `app: 'ct'` and gets the same mend; that side was read, not run.
 
 ## Questions for the owner
 
@@ -173,6 +179,8 @@ There is no test database.
 
 - **Before a merge:** `npm run lint` and `npm run build`, then the screen at phone width and wide, light and dark, against a stand-in API on this Mac with made-up accounts, charities and memberships. `to-dos/new-user-tutorial/README.md`, while that card exists, describes such a stand-in under "How to verify".
 - **On the live site, as the owner:** Admin, Users shows each account's charities. Read the top bar first: every session's browser pane shares one sign-in and one remembered charity.
+- **The function can be run on this Mac without Supabase.** Bundle `supabase/functions/invite-user/index.ts` with esbuild, with `npm:@supabase/supabase-js@2.45.4` pointed at the copy in `node_modules`; set `globalThis.Deno` to an `env.get` and a `serve` that keeps the handler; and answer its calls from a small server holding made-up rows. Step 3 was checked that way, 21 checks. It copies what the sign-in service is understood to do, refusing an invite to a confirmed address and resending one to an unconfirmed address, so the first real invite after the deploy is the proof.
+- **After `invite-user` is deployed,** invite an address that already signs in, on a charity it is not in: the screen says "Added", the person is under Members, and nothing new is under Pending invitations.
 - **The first invite from Add a user sends a real email.** It is the owner's to press, or to ask a session for with the address given in chat. Afterwards the new row shows each charity with "not signed in yet", and each of those charities shows the person under Pending invitations.
 - **The first add on the live site is worth watching.** It is the first time a super admin's sign-in inserts a membership straight from the browser. The rule in the migrations allows it. A refusal shows as a red line in the sheet.
 - **Any sheet throws the page behind it back to the top** (`src/components/Modal.tsx`). Users goes back to the row when its sheet closes; check that it still does.
