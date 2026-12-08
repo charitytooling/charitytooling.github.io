@@ -2,13 +2,14 @@
 name: "Switch on what is merged: the migrations to run and the functions to deploy, so the code already on main does what it says"
 number: 10
 group: gated
-status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word · card #8's two migrations (Part 1) and card #7's phone steps (Part 3) are not done · no email has been sent through the new functions · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) is not done
+status: written 2026-12-07 at the owner's ask, after cards #4, #7 and #8 were merged · numbered #10 because pull request 60 had already taken #9 · the three email functions in Part 2 were deployed the same day from `main` at `e86d51a`, by the card #4 session on the owner's word, and twice more that day (see Part 2) · card #8's two migrations (Part 1) were run the same day by the card #9 session on the owner's word, and the checks read 16 and 1 · card #7's meeting link was merged later the same day as pull request 65, and its one migration (Part 4) is not run · card #7's phone steps (Part 3) are not done · no email has been sent through the new functions
 summary: >
-  Merging to main changes the site, not the database or the server functions. Code from cards #7
-  and #8 is on main and still waits on four migrations, two secrets and two function deploys; the
-  three email functions are already deployed. This card lists each step, in the order to do them,
-  with what it switches on and how to check it took. Card #8's part is ten minutes in the SQL editor, and the meeting link's is one more paste in the same visit.
-next: The owner runs Part 1 (card #8's two migrations) in the SQL editor and reads the checks back, then sends the one test email under Part 2. Part 4 (card #7's meeting link) is one more migration and can be run in the same visit as Part 1. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
+  Merging to main changes the site, not the database or the server functions. Card #8's two
+  migrations are run and the three email functions are deployed. Code from card #7 is on main and
+  still waits on two migrations, two secrets and two function deploys. This card lists each step,
+  in the order to do them, with what it switches on and how to check it took. The meeting link's
+  part is one paste in the SQL editor.
+next: The owner signs in to the Supabase dashboard and Part 4 (card #7's meeting link) is run in the SQL editor, with its check read back. Then one test email is sent under Part 2, by a member, to an address the owner holds. Part 3 (card #7's phone calls) waits until the owner wants calls switched on.
 size: S
 blocker: The owner, signed in. A session never signs in and never types a password or a code. A session may run a step on the owner's word once the owner has signed the CLI in on that Mac, as was done for cards #4, #6 and #7.
 ---
@@ -46,6 +47,8 @@ Every new screen from these cards hides itself until its columns or tables exist
 
 ## Part 1: card #8's two migrations (SQL editor)
 
+**Done 2026-12-07.** The card #9 session ran both in the SQL editor on the owner's word, each pasted whole from its file, and read the two checks back: 16 and 1. The card #10 session then asked the live API, signed out, for all 16 columns on `charities` and for `email_signature` on `profiles`: each answered, where before the run each said "column does not exist". The card #9 session saw **Charity facts** on the live site and typed facts in through it; the card #10 session has not yet looked at the screens signed in. What follows is kept as the record of what was run.
+
 Run them in one visit, in this order. Each only adds empty columns and is safe to run twice.
 
 1. Paste all of `supabase/migrations/20261207120000_charity_facts.sql` and run it. It adds 16 columns to `public.charities`: 15 `fact_*` columns and `facts_updated_at`.
@@ -75,7 +78,12 @@ What it switches on, after a reload of the site: on the charity's page, **Charit
 | `send-card-instructions` | Card #4, pull request 43: the note names the person. |
 | `send-payment-instructions` | Card #4, pull request 43: the note names the person. |
 
-Each answered a browser's preflight after the deploy, so each starts. Nothing more was checked: no email was sent, and these functions were never run or type-checked before (the Macs that built them had no Deno). **What is left** is one ordinary email from the app, by a member, to an address the owner controls:
+**Deployed twice more the same day**, each time on the owner's word:
+
+- from `main` at `daf7cd2`, by the card #6 session: `send-email` as version 11, the other two as version 7. It carries pull request 70, which takes out the refusal of a rep who is locked in elsewhere.
+- from `main` at `d12e555`, by the card #9 session: `send-email` as version 12, the other two as version 8, and `activity-digest` as version 5. It carries pull request 76, the footer's wording. These are the versions the server listed on 2026-12-07.
+
+Each answered a browser's preflight after each deploy, so each starts. A signed-out request to `send-email` with a field left unfilled is refused with `unfilled-field`, which the card #8 session saw on 2026-12-07, so step 5 is there. Nothing more was checked: no email was sent, and these functions were never run or type-checked before (the Macs that built them had no Deno). **What is left** is one ordinary email from the app, by a member, to an address the owner controls:
 
 - it arrives;
 - History on that sponsor shows the note, "With" the person it went to (card #4's live check, step 7);
@@ -87,7 +95,7 @@ If one of them is deployed again later, use the same command for each, from an u
 supabase functions deploy send-email --project-ref <ref>
 ```
 
-If the test email does not arrive, read the function's logs in the dashboard first. The quickest way back is to deploy the same function from `c9883cd`, the commit before the card #8 and card #4 merges.
+If the test email does not arrive, read the function's logs in the dashboard first. The quickest way back is to deploy the same function from `c9883cd`, the commit before the card #8 and card #4 merges. That also puts back the refusal that pull request 70 took out and the old footer, so deploy from `main` again once the fault is found.
 
 ## Part 3: card #7's phone calls (later)
 
@@ -110,7 +118,7 @@ Card #7's step 1 is merged as pull request 52 and is not switched on. It needs m
 
 ## Part 4: card #7's meeting link (SQL editor)
 
-Card #7's step 4 is merged as pull request 65. It needs one migration, no secret and no function. It does not wait on Part 3 and can be run in the same visit as Part 1.
+Card #7's step 4 is merged as pull request 65. It needs one migration, no secret and no function. It does not wait on Part 3. **Not run as of 2026-12-07:** the live API still says there is no `meeting_links` table.
 
 1. Paste all of `supabase/migrations/20261207180000_meeting_links.sql` and run it. It adds one table, `meeting_links`, with a row for each person that only that person reads and writes. It is safe to run twice.
 
@@ -125,7 +133,7 @@ What it switches on, after a reload of the site: in Settings, **Meeting link**; 
 
 ## Then
 
-- **Card #8:** the owner types the first charity's facts into the form, presses the standard set's button and walks "How to verify" in [card #8](charity-facts/README.md).
+- **Card #8:** the facts are typed in and the standard set is added for the three charities, by the card #9 session on 2026-12-07. What is left is "How to verify" in [card #8](charity-facts/README.md).
 - **Card #4:** the live check in [card #4](relationships-and-my-calendar/README.md), step 7.
 - **Card #7, step 4:** the owner saves a meeting link in Settings and sends one email with it, as card #7's "How to verify" says.
 - **This card** is retired, in a pull request, once Parts 1 and 4 are done and checked and the test email in Part 2 has gone, with what is left of Part 3 moved to card #7.
