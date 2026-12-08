@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Chip } from '@/components/FollowUpParts';
 import {
+  ACCOUNT_MAN,
   agoLabel,
   historyLine,
   holderGone,
@@ -15,7 +16,8 @@ import { useActiveCharity } from '@/state/activeCharity';
 
 // Locked in (card #6). Who is approaching this sponsor, as the person looking
 // sees it, and the three ways an approach ends: They declined, Withdraw and
-// Hand over. Nothing here looks at the clock: an approach is open until one
+// Hand over. The rep who holds it for this charity is named as the sponsor's
+// account man. Nothing here looks at the clock: an approach is open until one
 // of those is pressed. A rep locked in for another of their charities is
 // warned, not stopped.
 export function ApproachStrip({
@@ -59,8 +61,8 @@ export function ApproachStrip({
       <section className="card border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40 space-y-1" aria-label="Locked in">
         <h2 className="font-semibold">{othersLine(view.others)}</h2>
         <p className="text-sm text-ink-700 dark:text-ink-200">
-          You can still approach {sponsor} for {charityName}. Your first call, email or meeting locks you in for{' '}
-          {charityName} here.
+          You can still approach {sponsor} for {charityName}. Your first call, email or meeting makes you its account
+          man for {charityName}.
         </p>
       </section>
     );
@@ -75,8 +77,10 @@ export function ApproachStrip({
 
   if (view.kind === 'mine') {
     return (
-      <section className="card border-accent/40 bg-accent/5 space-y-2" aria-label="Locked in">
-        <h2 className="font-semibold">Locked in: you, for {charityName}</h2>
+      <section className="card border-accent/40 bg-accent/5 space-y-2" aria-label={ACCOUNT_MAN}>
+        <h2 className="font-semibold">
+          {ACCOUNT_MAN}: you, for {charityName}
+        </h2>
         <p className="text-sm text-ink-700 dark:text-ink-200">
           Since {since}.{ago ? ` Last contact ${ago}.` : ''} Nobody else approaches {sponsor} for {charityName} while
           this is open.
@@ -87,14 +91,14 @@ export function ApproachStrip({
   }
 
   return (
-    <section className="card border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 space-y-2" aria-label="Locked in">
+    <section className="card border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 space-y-2" aria-label={ACCOUNT_MAN}>
       <h2 className="font-semibold">
-        Locked in: {who}, for {charityName}
+        {ACCOUNT_MAN}: {who}, for {charityName}
       </h2>
       <p className="text-sm text-ink-700 dark:text-ink-200">
         Since {since}.{' '}
         {gone
-          ? `The rep who held this is no longer on the team. An admin can hand it to someone else.`
+          ? `The account man is no longer on the team. An admin can hand it to someone else.`
           : `This relationship is ${capital(who)}'s. Talk to ${capital(who)} before you contact ${sponsor}.`}
       </p>
       {isAdmin && <EndApproach approach={a} myId={myId} teammates={teammates} />}
@@ -181,7 +185,7 @@ function EndApproach({
             <p className="text-sm text-ink-500 dark:text-ink-400">There is no other teammate in this charity to hand it to.</p>
           ) : (
             <>
-              <p className="text-sm">Who takes it? The history keeps both names.</p>
+              <p className="text-sm">Who is the new account man? The history keeps both names.</p>
               <div className="flex flex-wrap gap-1.5">
                 {others.map((t) => (
                   <Chip key={t.user_id} active={to === t.user_id} onClick={() => setTo(t.user_id)} disabled={busy}>

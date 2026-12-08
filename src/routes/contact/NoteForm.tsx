@@ -150,7 +150,7 @@ export function NoteForm({
         </p>
       ) : heldBy && spoken ? (
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          Saved under your name. The lock stays {heldBy.charAt(0).toUpperCase() + heldBy.slice(1)}'s.
+          Saved under your name. {heldBy.charAt(0).toUpperCase() + heldBy.slice(1)} stays the account man.
         </p>
       ) : null}
     </div>
