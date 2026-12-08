@@ -16,12 +16,18 @@
 //   filing_phone   only when the record has none
 //   website_phone  only when the record has none
 //   contact        up to two people not already on the record; web search
-//                  first, then the sponsor's site, then the Form 990 officer
+//                  first, then the sponsor's site, then the Form 990 officer.
+//                  A person an earlier load already proposed is held back,
+//                  whatever the spelling or the capitals, and counted.
 //   fit            only with --with-fit, and only when no rep has judged the
 //                  sponsor yet (customers.fit is empty)
 //
 // Safe to run twice: a (customer, field, value) that was already proposed,
 // including one a rep rejected, is skipped by the table's unique key.
+//
+// A site reading can take a person or its fit reason from the filing instead
+// of a page; it then cites "form 990" in place of a link. Those are loaded as
+// coming from the public Form 990, with the filing's page as the source.
 //
 // SECURITY: needs the project's service role key. NEVER COMMIT THE KEY. Pass
 // it via env on the command line only. Prints counts, never names.
@@ -105,6 +111,22 @@ function titleCase(v) {
   return s.toLowerCase().replace(/(^|[\s\-'.])([a-z])/g, (_, a, b) => a + b.toUpperCase());
 }
 
+// A job title from a filing: "VP OF DONOR SERVICES" reads better as "VP of
+// Donor Services". Only fully upper-case titles are touched.
+const TITLE_ACRONYMS = /\b(ceo|cfo|coo|cio|cto|cdo|vp|evp|svp|avp)\b/gi;
+const TITLE_SMALL = /(?<=\S\s)(Of|And|For|The|To|In|At)(?=\s)/g;
+function titleCaseTitle(v) {
+  const s = strOrNull(v);
+  if (!s || s !== s.toUpperCase()) return s;
+  return s
+    .toLowerCase()
+    .replace(/(^|[\s\-/&(.])([a-z])/g, (_, a, b) => a + b.toUpperCase())
+    .replace(TITLE_SMALL, (m) => m.toLowerCase())
+    .replace(TITLE_ACRONYMS, (m) => m.toUpperCase());
+}
+
+const isLink = (v) => /^https?:\/\//i.test(strOrNull(v) ?? '');
+
 function domainOf(v) {
   const s = strOrNull(v);
   if (!s) return null;
@@ -180,32 +202,36 @@ function people(ein) {
       model: null,
     });
   }
+  const t1 = tier1[ein];
   const t2 = tier2.get(ein);
   if (t2?.result?.site_matches_sponsor) {
     for (const p of t2.result.contacts ?? []) {
       if (!strOrNull(p.name)) continue;
+      // The reading names where it found each person: a page on the site, or
+      // "form 990" for someone it took from the filing facts in its prompt.
+      const onSite = isLink(p.source_url);
       out.push({
         value: {
-          name: p.name.trim(),
-          title: strOrNull(p.title),
+          name: titleCase(p.name),
+          title: titleCaseTitle(p.title),
           email: strOrNull(p.email),
           phone: formatPhone(p.phone),
           role: strOrNull(p.role),
           background: null,
         },
-        source_kind: 'website',
-        source_url: strOrNull(p.source_url),
+        source_kind: onSite ? 'website' : 'filing',
+        source_url: onSite ? p.source_url.trim() : t1?.source_page ?? null,
+        evidence: onSite || !t1 ? null : `Listed on the Form 990 for the tax period ending ${t1.tax_period_end}.`,
         confidence: CONFIDENCE.has(p.confidence) ? p.confidence : 'medium',
         fetched_at: t2._fetched_at,
         model: strOrNull(t2.model),
       });
     }
   }
-  const t1 = tier1[ein];
   const officer = (t1?.contact_candidates ?? []).find((p) => p.role === 'donor' || p.role === 'chief');
   if (officer?.name) {
     out.push({
-      value: { name: titleCase(officer.name), title: titleCase(officer.title), email: null, phone: null, role: officer.role, background: null },
+      value: { name: titleCase(officer.name), title: titleCaseTitle(officer.title), email: null, phone: null, role: officer.role, background: null },
       source_kind: 'filing',
       source_url: t1.source_page,
       evidence: `Listed on the Form 990 for the tax period ending ${t1.tax_period_end}.`,
@@ -225,6 +251,13 @@ function people(ein) {
 
 // Fit suggestions held back because a rep has already judged the sponsor.
 let fitAlreadyJudged = 0;
+
+// People an earlier load already proposed, by customer id, as name keys. The
+// table's unique key only catches the same value letter for letter, and the
+// same person can come back from another source with other capitals or
+// another title. Filled from the database before findings are built.
+const proposedPeople = new Map();
+let peopleAlreadyProposed = 0;
 
 // `c` is a customer row, or a stand-in with every field empty.
 function findingsFor(c) {
@@ -272,7 +305,14 @@ function findingsFor(c) {
   }
 
   const known = new Set((c.customer_contacts ?? []).map((p) => nameKey(`${p.first_name ?? ''} ${p.last_name ?? ''}`)));
+  const proposed = proposedPeople.get(c.id);
+  // Take the best two first and hold back afterwards, so a second run does
+  // not reach further down the list and propose a third and a fourth person.
   for (const p of people(ein).filter((p) => !known.has(nameKey(p.value.name))).slice(0, 2)) {
+    if (proposed?.has(nameKey(p.value.name))) {
+      peopleAlreadyProposed += 1;
+      continue;
+    }
     add('contact', p.value, {
       source_kind: p.source_kind, source_url: p.source_url, evidence: p.evidence ?? null,
       confidence: p.confidence, fetched_at: p.fetched_at, model: p.model,
@@ -288,14 +328,17 @@ function findingsFor(c) {
       fitAlreadyJudged += 1;
       return out;
     }
+    // The quoted reason is from a page on the site, or from the filing facts,
+    // which the reading cites as "form 990".
+    const onSite = isLink(fit.evidence_url);
     add('fit', {
       suggestion: ['keep', 'archive'].includes(fit.suggestion) ? fit.suggestion : 'unsure',
       scope: strOrNull(fit.geographic_scope),
       restriction: strOrNull(fit.restriction),
       note: strOrNull(fit.note),
     }, {
-      source_kind: 'website',
-      source_url: strOrNull(fit.evidence_url),
+      source_kind: onSite ? 'website' : 'filing',
+      source_url: onSite ? fit.evidence_url.trim() : t1?.source_page ?? null,
       evidence: strOrNull(fit.evidence_quote),
       confidence: CONFIDENCE.has(fit.confidence) ? fit.confidence : 'medium',
       fetched_at: tier2.get(ein)._fetched_at,
@@ -312,6 +355,7 @@ function report(findings, customers) {
   console.log(`Findings: ${findings.length} for ${withAny} of ${customers} records`);
   for (const [k, v] of Object.entries(byField).sort()) console.log(`  ${k}: ${v}`);
   if (fitAlreadyJudged) console.log(`  fit held back, a rep has already judged the sponsor: ${fitAlreadyJudged}`);
+  if (peopleAlreadyProposed) console.log(`  people held back, an earlier load already proposed them: ${peopleAlreadyProposed}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -355,6 +399,29 @@ for (let from = 0; ; from += 1000) {
 
 const matched = customers.filter((c) => tier1[digits(c.ein)]).slice(0, LIMIT);
 console.log(`Active customers with an EIN: ${customers.length} | with a filing on file: ${matched.length}`);
+
+// Every person already proposed for this charity, pending or reviewed.
+for (let from = 0; ; from += 1000) {
+  const { data, error } = await supabase
+    .from('research_findings')
+    .select('customer_id, proposed_value')
+    .eq('charity_id', flags.charity)
+    .eq('field', 'contact')
+    .order('id')
+    .range(from, from + 999);
+  if (error) {
+    console.error(`Reading earlier suggestions failed: ${error.message}`);
+    process.exit(1);
+  }
+  for (const r of data) {
+    const k = nameKey(r.proposed_value?.name);
+    if (!k) continue;
+    if (!proposedPeople.has(r.customer_id)) proposedPeople.set(r.customer_id, new Set());
+    proposedPeople.get(r.customer_id).add(k);
+  }
+  if (data.length < 1000) break;
+}
+
 const findings = matched.flatMap(findingsFor);
 report(findings, matched.length);
 
