@@ -2,7 +2,7 @@
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
 group: open
-status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 and not deployed · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request PRNUM, switched off, and waits on the owner's answer · step 4 is not built
+status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 and not deployed · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130, switched off, and waits on the owner's answer · step 4 is not built
 summary: >
   The MCP server at mcp.charitytooling.com gives an agent 18 verbs, all about charities and
   accounts. Two things were left out. A person has no screen that shows the agents they
@@ -37,7 +37,7 @@ On 2026-12-07 the owner asked for the server itself: "I would like to build MCP 
 - **Step 1, Agents in Settings, is merged as pull request 127 and live with the site.** `src/routes/settings/AgentsSection.tsx` and `src/state/agents.ts`. Each agent the signed-in person approved, by the name it gave, with the day it was approved, the site it named and **Take back**, which asks first. Hidden when the person has approved none and when the server does not answer, so today nobody sees it: no agent has been approved yet.
 - **It can be built, and this is what was found.** The installed `@supabase/auth-js` (2.106.1) has `supabase.auth.oauth.listGrants()` and `revokeGrant({ clientId })`. They call Supabase Auth at `GET` and `DELETE /auth/v1/user/oauth/grants` with the person's own sign-in, and Supabase's guide for the OAuth server has a section, "Managing user grants", that says a user lists and revokes their own. No master key and no function of ours is involved. Revoking "marks consent as revoked, deletes active sessions for that OAuth client, and invalidates associated refresh tokens".
 - **What has not been seen:** the project's real answer. Supabase's guide shows a grant as `client_id`, `client_name`, `created_at`; the library's types say `client: { id, name, uri }`, `granted_at`. The screen reads both. It was checked at phone width against a local stand-in with no agent, one and several, a refusal, and both themes.
-- **Step 3, the writing verbs, is merged as pull request PRNUM and switched off.** `mcp/src/verbs/work.ts`: `add_note`, `add_follow_up` and `complete_follow_up`. They are built to the recommended answer to the open question below, which is a recommendation and not the owner's answer. So they are not offered to any agent until `REP_WORK_WRITES` in `mcp/wrangler.jsonc` reads `"on"`; it is committed as `"off"`, and a deploy of `main` gives the reading verbs only. `mcp/README.md`, "The switch for notes and follow-ups", has what "on" means for teammates and how to turn it on.
+- **Step 3, the writing verbs, is merged as pull request 130 and switched off.** `mcp/src/verbs/work.ts`: `add_note`, `add_follow_up` and `complete_follow_up`. They are built to the recommended answer to the open question below, which is a recommendation and not the owner's answer. So they are not offered to any agent until `REP_WORK_WRITES` in `mcp/wrangler.jsonc` reads `"on"`; it is committed as `"off"`, and a deploy of `main` gives the reading verbs only. `mcp/README.md`, "The switch for notes and follow-ups", has what "on" means for teammates and how to turn it on.
 - **Step 4, card #11's two ways of adding a person, is not built.**
 
 ## The decision
@@ -69,7 +69,7 @@ Each step is one pull request. The site's check is `npm run lint` and `npm run b
 
 1. **Agents in Settings (M).** Done: pull request 127. The site only. Not yet seen with a real agent.
 2. **Reading verbs (M).** Done: pull request 122. `mcp/src/verbs/sponsors.ts`, with cases added to `mcp/test/e2e.test.mjs` and `mock-supabase.mjs`. Not deployed.
-3. **Writing verbs for notes and follow-ups (M).** Done: pull request PRNUM, with a case for each refusal. Switched off until the owner answers.
+3. **Writing verbs for notes and follow-ups (M).** Done: pull request 130, with a case for each refusal. Switched off until the owner answers.
 4. **Card #11's verbs (S).**
 
 A merge deploys the site and not the Worker. The Worker is deployed by hand: `mcp/README.md`, "Switching it on", step 4.
