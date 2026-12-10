@@ -2,7 +2,7 @@
 name: "The Search page crashes the iPhone simulator's browser: find out whether a real iPhone does the same, and why"
 number: 18
 group: gated
-status: seen 2026-12-08 by card #12's session · reproduced and narrowed 2026-12-10 with nothing live · the page's own fault is fixed in pull request 140 · the crash itself is the iOS 26.2 simulator's on the owner's Mac, not the page's · the Ledger's row drawing mended in pull request 149 and the search box made to stay at the top in pull request 158 · all three merged and deployed · the six steps were run on 2026-12-10 on the live site in an iOS 26.4 simulator, which the owner chose over a real iPhone · nothing crashed, in Safari or in the installed app · one step was wrong, Back from a sponsor in Safari landed at the top of the Ledger, and pull request PRNUM mends it and waits for the owner's yes
+status: seen 2026-12-08 by card #12's session · reproduced and narrowed 2026-12-10 with nothing live · the page's own fault is fixed in pull request 140 · the crash itself is the iOS 26.2 simulator's on the owner's Mac, not the page's · the Ledger's row drawing mended in pull request 149 and the search box made to stay at the top in pull request 158 · all three merged and deployed · the six steps were run on 2026-12-10 on the live site in an iOS 26.4 simulator, which the owner chose over a real iPhone · nothing crashed, in Safari or in the installed app · one step was wrong, Back from a sponsor in Safari landed at the top of the Ledger, and pull request 176 mends it and waits for the owner's yes
 summary: >
   Two faults were found. The page's own: Search loaded and drew the whole result list by
   itself, page after page without a scroll, which is fixed. The crash: the iOS 26.2 simulator's
@@ -12,17 +12,17 @@ summary: >
   Ledger scrolled away instead of staying at the top (pull request 158). The owner had the six
   steps run on a simulator, not a real iPhone. On the live site, iOS 26.4, nothing crashed.
   In Safari, Back from a sponsor did not land on the same sponsor, because the charity in view
-  arrived one draw late; pull request PRNUM mends that and is not merged.
-next: The owner says yes to merging pull request PRNUM. A session then does step 6 again on the live site in the iOS 26.4 simulator's Safari, and if Back lands on the same sponsor, retires the card.
+  arrived one draw late; pull request 176 mends that and is not merged.
+next: The owner says yes to merging pull request 176. A session then does step 6 again on the live site in the iOS 26.4 simulator's Safari, and if Back lands on the same sponsor, retires the card.
 size: M
-blocker: The owner's yes to merging pull request PRNUM, which deploys the live site.
+blocker: The owner's yes to merging pull request 176, which deploys the live site.
 ---
 
 # The Search page crash (#18)
 
 ## Where it stands (read this first if you are picking the card up)
 
-Last worked on 2026-12-10. Pull requests 140, 149 and 158 are merged to `main` and deployed to charitytooling.com. Pull request PRNUM is open and waits for the owner's yes: a merge deploys the live site. No migration is waiting. On the live site the only things written were ledger rows in a sandbox charity (see "The try on a simulator").
+Last worked on 2026-12-10. Pull requests 140, 149 and 158 are merged to `main` and deployed to charitytooling.com. Pull request 176 is open and waits for the owner's yes: a merge deploys the live site. No migration is waiting. On the live site the only things written were ledger rows in a sandbox charity (see "The try on a simulator").
 
 | Pull request | What it did | Checked | Not checked |
 |---|---|---|---|
@@ -30,9 +30,9 @@ Last worked on 2026-12-10. Pull requests 140, 149 and 158 are merged to `main` a
 | 149 | The Ledger draws only the rows near the screen, and Back from a sponsor lands on the same row. The stand-in takes `LEDGER=<n>`. | Lint, build; a desktop browser against the stand-in with 3,000 sponsors, at a phone's width and a wide one; the iOS 26.4 simulator by touch | The live site signed in, a super admin's long-press delete, rows with an "account man" line, the installed app, a real iPhone |
 | 158 | The search box on Search and the Ledger stays just under the top bar while the list scrolls, and lets go while Filters is open. Typing, the sort, Filters and Show archived go back to the top of the list. | Lint, build; a desktop browser against the stand-in at both widths; the iOS 26.4 simulator's Safari by touch | The live site signed in, the installed app, a real iPhone, dark mode looked at closely |
 
-| PRNUM | The charity in view is known on a page's first draw, so the Ledger is drawn whole when Safari comes Back from a sponsor, and Back lands on the same sponsor. The stand-in no longer remembers a charity. | Lint, build; the iOS 26.4 simulator's Safari against the stand-in: the page as it was landed at the top, the fix landed on the sponsor, 2 of 2 | The live site, which needs the merge; the installed app with the fix; a desktop pass of the other pages; 3,000 sponsors; a real iPhone |
+| 176 | The charity in view is known on a page's first draw, so the Ledger is drawn whole when Safari comes Back from a sponsor, and Back lands on the same sponsor. The stand-in no longer remembers a charity. | Lint, build; the iOS 26.4 simulator's Safari against the stand-in: the page as it was landed at the top, the fix landed on the sponsor, 2 of 2 | The live site, which needs the merge; the installed app with the fix; a desktop pass of the other pages; 3,000 sponsors; a real iPhone |
 
-**What is left:** the owner's yes to merging pull request PRNUM, then step 6 once more on the live site in the iOS 26.4 simulator's Safari. If Back lands on the same sponsor, retire the card. The owner chose the simulator over a real iPhone on 2026-12-10 ("do it on a simulator"), so a real iPhone is no longer waited for. It has still never been tried.
+**What is left:** the owner's yes to merging pull request 176, then step 6 once more on the live site in the iOS 26.4 simulator's Safari. If Back lands on the same sponsor, retire the card. The owner chose the simulator over a real iPhone on 2026-12-10 ("do it on a simulator"), so a real iPhone is no longer waited for. It has still never been tried.
 
 **What did not travel with the repo.** The work was done on the owner's Mac, and a few things stayed there:
 
@@ -207,7 +207,7 @@ node scripts/standin-backend.mjs
 xcrun simctl openurl <udid> "http://localhost:4318/standin"
 ```
 
-`/standin` signs the browser in as a made-up rep with nothing typed and lands on Search. It remembers no charity, as a person who has never picked one in the top bar (pull request PRNUM; before it, the stand-in stored one and hid a fault). `/standin?to=/ledger` lands on the Ledger, and `LEDGER=3000` before `node` starts it with that many made-up sponsors. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page. The app's service worker keeps its own copy of the page, so after a rebuild use another port. Put the two `tsconfig.*.tsbuildinfo` files back after the build, and do not deploy that `dist`.
+`/standin` signs the browser in as a made-up rep with nothing typed and lands on Search. It remembers no charity, as a person who has never picked one in the top bar (pull request 176; before it, the stand-in stored one and hid a fault). `/standin?to=/ledger` lands on the Ledger, and `LEDGER=3000` before `node` starts it with that many made-up sponsors. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page. The app's service worker keeps its own copy of the page, so after a rebuild use another port. Put the two `tsconfig.*.tsbuildinfo` files back after the build, and do not deploy that `dist`.
 
 Gotchas:
 
