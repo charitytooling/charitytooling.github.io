@@ -122,6 +122,19 @@ export const edgeFunctions = {
   phoneForget() {
     return invoke<{ ok: true }>('phone-call', { action: 'forget-phone' });
   },
+  // Talk here (card #7): the rep talks through the browser and no phone rings
+  // on their side. `token` is what Twilio's Voice SDK connects with; it lasts
+  // an hour and is never stored.
+  phoneTalkStart(args: { charity_id: string; customer_id: string; contact_id?: string }) {
+    return invoke<{ ok: true; call_id: string; token: string }>('phone-call', { action: 'talk-start', ...args });
+  },
+  phoneTalkToken(args: { call_id: string }) {
+    return invoke<{ ok: true; token: string }>('phone-call', { action: 'talk-token', ...args });
+  },
+  // The browser never got through: close the call's row so the next can start.
+  phoneTalkEnd(args: { call_id: string; reason: string }) {
+    return invoke<{ ok: true; closed: boolean }>('phone-call', { action: 'talk-end', ...args });
+  },
   sendReceipt(args: {
     donation_id?: string;
     charity_id: string;
