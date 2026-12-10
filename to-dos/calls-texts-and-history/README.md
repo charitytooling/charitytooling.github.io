@@ -54,11 +54,12 @@ A session on 2026-12-10, given this card alone, with the owner at hand:
 
 - **Step 1's migration is run.** The owner said yes and signed in to the Supabase dashboard in the session's browser pane. The session put `supabase/migrations/20261207150000_phone_calls.sql` whole into the SQL editor, checked the editor's text against the file by its SHA-256, and ran it. The editor asked first, as "Notes for any session" says it does, for the four `drop policy if exists` lines. It answered "Success. No rows returned".
 - **It was read back.** Three tables, each with row level security on and one read rule. No table-wide grant to a signed-in or signed-out visitor. A signed-in member may read 6 columns of `phone_lines`, 4 of `rep_phones` and 22 of `calls`, and none of them is one of Twilio's ids or a code field. The bucket `call-recordings` is private. The job `charitytooling-phone-audio-sweep` is scheduled daily. All three tables are empty.
-- **Nothing a rep can use has changed.** No charity has a line, so Call is still the rep's own dialer. What Settings shows now that the tables exist was not looked at: the pane was signed out of the live site.
+- **Nothing a rep can use has changed.** No charity has a line, so Call is still the rep's own dialer. Later that day, with the owner signed in to the live site in the pane, Settings showed **Your phone** for the first time, saying the charity has no phone line yet, so Call opens your own dialer. **Meeting link** was there with an empty box.
 - **Both functions are deployed**, on the owner's yes, typed in the session: its own permission check refuses a deploy without one. They went from a working copy checked out at `origin/main`, fetched just before, at pull request 133. Each is at version 1. `phone-call` checks for a sign-in and `phone-webhook` does not.
 - **Each was then asked once, with made-up values and no sign-in.** `phone-call` answers 401. `phone-webhook` answers 503, "phone-not-configured", with no signature and with a forged one: it refuses everything until the two Twilio secrets are set. A secret set later is read on the next request, so neither function needs deploying again for it.
 - **`npm ci --ignore-scripts` and the replay pass** on `main` as it stood that day: fourteen checks.
-- **Twilio and the live site were signed out** in the pane, both times they were opened.
+- **Twilio and the live site were signed out** in the pane until the owner signed in to each, later the same day.
+- **Twilio was read, with the owner signed in.** The compliance profile is a draft: see "What is not done at Twilio". The form was opened and nothing was typed or pressed in it.
 - **Two things about the pane.** A paste from the Mac's clipboard does not reach the SQL editor, and the page may not read the clipboard. The file went in through the editor's own text model, and the hash is what says it arrived whole. And a session can read the database's shape and counts through the Supabase connector, with nobody signed in: that is how the read-back was made.
 
 ### What is done at Twilio
@@ -69,7 +70,7 @@ A session on 2026-12-10, given this card alone, with the owner at hand:
 
 ### What is not done at Twilio
 
-- **The primary compliance profile.** Twilio's number search says a number cannot be bought without one. The owner started it and reached its "Provide details" page. Twilio then signed the account out for inactivity. Whether anything on that page was saved is not known.
+- **The primary compliance profile.** Twilio's number search says a number cannot be bought without one. The owner started it and reached its "Provide details" page. Twilio then signed the account out for inactivity. Read on 2026-12-10, with the owner signed in: the profile is a **Draft**, of the Business kind, with "ISV Reseller" saved as its business identity and no legal name and no address. **Complete profile** opens its form. The form's first page asks nothing: it says that pressing **Next** is consent to Twilio's vendor, Persona, collecting and using biometric information to verify identity, kept for up to three years. That press is the owner's.
 - **No number is bought, and none is chosen.** See "What the number search showed".
 - **No sub-account is made.** The design below buys each charity's number in that charity's sub-account.
 - **The account's id and secret are not in the functions' secrets.**
@@ -87,6 +88,8 @@ Read from Twilio's console on 2026-12-06, after the upgrade. Stock changes by th
 ### How Twilio's console behaves
 
 - **It is the new One Console**, at `1console.twilio.com`. A link into the old console is sent there, and the search words in an old link are dropped.
+- **The compliance profile is under Communications, Trust Hub, Primary profile.** The sidebar's menus do not name it, and the page's search for "trust" finds nothing. The old console's address for Trust Hub's customer profiles is sent to the right page.
+- **The account's home page said on 2026-12-10: "Buy a number and start making calls immediately"**, with registration needed only to text US numbers. That is not what the number search said on 2026-12-06. Not tried.
 - **The number search is called Buy a Number.** Tick Voice and SMS, pick Local as the number type, then search by Number or by Locality. A Number search takes the area code alone, with no 1 in front, and "First part of number".
 - **The account signs out when it sits idle.** It was signed in during the evening and signed out by the next morning. The owner signs in again each time.
 
@@ -129,7 +132,7 @@ Read later on 2026-12-07, signed in to nothing.
 
 - **Where the form is.** In the console under Account, Trust Hub, Customer Profile. It first asks "Individual" or "Business/Organization". See [making a primary profile](https://www.twilio.com/docs/trust-hub/trusthub-rest-api/console-create-a-primary-customer-profile).
 - **The business path has six parts**: general information, business information, an authorized representative, notification settings, terms, then submit. General information is the business name, as its registration authority writes it, and its street address. Business information is the business type, its industry, a registration id and the regions it works in. The representative is a person at the business whom Twilio may contact to confirm it.
-- **Only the individual path asks for a photo ID and a selfie.** The page names no document for a business.
+- **Only the individual path asks for a photo ID and a selfie.** The page names no document for a business. The console did not agree on 2026-12-10: the Business draft's form opens with a consent to biometric verification by Persona. See "What is not done at Twilio".
 - **Once submitted it cannot be edited** until Twilio answers. The answer is approved, or rejected with what to fix.
 - **That page does not name the direct customer or reseller choice**, and gives no review time. Both come from the pages under "The profile matters for calls, not only for buying". The help page on blocked voice did not open for this read, so its "about a week" stands as read earlier the same day.
 - **The ISV guide says who the reseller answer is for**: a business that registers itself and its customers. A business that only messages for itself is sent to the direct guide. Its preferred shape is the one this card designs: a sub-account for each customer, with that customer's own secondary profile under it. See [the ISV guide](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc/onboarding-isv).
