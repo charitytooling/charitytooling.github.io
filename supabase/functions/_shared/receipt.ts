@@ -11,6 +11,10 @@
 // the donor was sent one before, the new PDF and its email say which one
 // they replace (`replacesNote`).
 //
+// A gift also leaves a line in the sponsor's History (`logGift`): when it is
+// first recorded, and each time a receipt for it goes. The line is a note of
+// kind `other`, which nothing counts as contact with the sponsor.
+//
 // The function returns `{ donation_id, receipt_number }` on success. It
 // refuses with `ReceiptRefused` before anything is written, and with
 // `ReceiptNotSent` when the gift's row is written and its receipt did not go:
@@ -115,6 +119,50 @@ export function replacesNote(
   return number && !editedSinceSent
     ? `This replaces receipt #${number}.`
     : 'This replaces the receipt sent earlier for this gift.';
+}
+
+// "$30 by check", "$1,234.56 in cash", "$30" when the way is "other": a gift
+// as a line of History says it.
+const HOW: Record<string, string> = {
+  check: 'by check',
+  cash: 'in cash',
+  card: 'by card',
+  ach: 'by ACH / wire',
+  stock: 'in stock',
+};
+export function giftWords(amountCents: number, method: string): string {
+  const amount = (amountCents / 100)
+    .toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+    .replace(/\.00$/, '');
+  const how = HOW[method];
+  return how ? `${amount} ${how}` : amount;
+}
+
+// One line in the sponsor's History, where an email sent from the app leaves
+// its own (`email_note.ts`). It is a note of kind `other` with no person on
+// it. That is on purpose: the database opens an approach, and the app stamps
+// "last contacted" and "last spoke", only for a call, an email or a meeting,
+// and a gift is none of those. "Never contacted" stays as it was.
+//
+// A gift is never held up by its History line: if the note is refused, the
+// gift and its receipt stand.
+async function logGift(
+  client: SupabaseClient,
+  gift: { charity_id: string; customer_id: string; created_by?: string | null },
+  body: string,
+): Promise<void> {
+  try {
+    const { error } = await client.from('notes').insert({
+      charity_id: gift.charity_id,
+      customer_id: gift.customer_id,
+      kind: 'other',
+      body,
+      created_by: gift.created_by ?? null,
+    });
+    if (error) console.error('gift note: not written', error.message);
+  } catch (err) {
+    console.error('gift note: not written', err instanceof Error ? err.message : err);
+  }
 }
 
 export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceiptResult> {
@@ -226,7 +274,15 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   // Nowhere to send a receipt: the gift is saved, and no receipt is made. The
   // row keeps no PDF and no "sent" stamp, so the app shows "receipt not sent".
   // The send, once there is an address, is an edit of this gift.
-  if (!donorEmail) throw new ReceiptNotSent(NO_EMAIL_REASON, donationId!, receiptNumber, 'no-email');
+  // What the gift is called in History, and whether this save recorded it.
+  // A later try at sending is an edit of the gift, and leaves a line only
+  // when a receipt goes.
+  const gift = giftWords(args.amount_cents, args.method);
+  const firstSave = !args.donation_id;
+  if (!donorEmail) {
+    if (firstSave) await logGift(supabase, args, `Gift of ${gift}, receipt not sent.`);
+    throw new ReceiptNotSent(NO_EMAIL_REASON, donationId!, receiptNumber, 'no-email');
+  }
 
   // Pass the primary contact alongside the customer so the PDF can render
   // the donor's name + email without reading dropped columns off customers.
@@ -280,6 +336,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : ((err as { message?: string })?.message ?? String(err));
+    if (firstSave) await logGift(supabase, args, `Gift of ${gift}, receipt not sent.`);
     throw new ReceiptNotSent(reason, donationId!, receiptNumber);
   }
 
@@ -299,6 +356,14 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
       receipt_sent_at: new Date().toISOString(),
     })
     .eq('id', donationId);
+
+  await logGift(
+    supabase,
+    args,
+    firstSave
+      ? `Gift of ${gift}, receipt #${receiptNumber} sent.`
+      : `Receipt #${receiptNumber} sent for the gift of ${gift}.${replaces ? ` ${replaces}` : ''}`,
+  );
 
   return { donation_id: donationId!, receipt_number: receiptNumber };
 }

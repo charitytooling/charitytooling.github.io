@@ -298,6 +298,8 @@ function RecordForm({
           // both changed behind this form.
           qc.invalidateQueries({ queryKey: ['donations', customer.id] });
           qc.invalidateQueries({ queryKey: ['customer', customer.id] });
+          // A gift that is first saved leaves a line in History, sent or not.
+          qc.invalidateQueries({ queryKey: ['notes', customer.id] });
         }
         const words = receiptRefusalWords(refusal);
         if (words) throw new Error(words);
