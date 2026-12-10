@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
-import { edgeFunctions } from '@/lib/edgeFunctions';
+import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { isGateOpen } from '@/lib/donationGate';
 import {
   formishFromCharity,
@@ -262,26 +262,40 @@ function RecordForm({
 }) {
   const qc = useQueryClient();
   const [amount, setAmount] = useState(existing ? (existing.amount_cents / 100).toFixed(2) : '');
-  const [receivedDate, setReceivedDate] = useState(
-    existing?.received_date ?? new Date().toISOString().slice(0, 10),
-  );
+  // Today on this device's own calendar. The UTC date is already tomorrow on
+  // a Texas evening.
+  const [receivedDate, setReceivedDate] = useState(existing?.received_date ?? toLocalYmd(new Date()));
   const [reference, setReference] = useState(existing?.reference ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  // A gift this form has saved whose receipt then failed to go. The next
+  // press sends for that gift again; without this it would record a second one.
+  const [saved, setSaved] = useState<{ id: string; number: string } | null>(null);
 
   const send = useMutation({
     mutationFn: async () => {
       const amountCents = Math.round(parseFloat(amount) * 100);
       if (!amountCents || Number.isNaN(amountCents)) throw new Error('Enter a valid amount');
-      return edgeFunctions.sendReceipt({
-        donation_id: existing?.id,
-        charity_id: customer.charity_id,
-        customer_id: customer.id,
-        amount_cents: amountCents,
-        method,
-        received_date: receivedDate,
-        reference: reference || undefined,
-        notes: notes || undefined,
-      });
+      try {
+        return await edgeFunctions.sendReceipt({
+          donation_id: existing?.id ?? saved?.id,
+          charity_id: customer.charity_id,
+          customer_id: customer.id,
+          amount_cents: amountCents,
+          method,
+          received_date: receivedDate,
+          reference: reference || undefined,
+          notes: notes || undefined,
+        });
+      } catch (e) {
+        const refusal = await functionRefusal(e);
+        if (refusal?.error === 'receipt-not-sent' && typeof refusal.donation_id === 'string') {
+          setSaved({ id: refusal.donation_id, number: typeof refusal.receipt_number === 'string' ? refusal.receipt_number : '' });
+          qc.invalidateQueries({ queryKey: ['donations', customer.id] });
+        }
+        const words = receiptRefusalWords(refusal);
+        if (words) throw new Error(words);
+        throw e;
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donations', customer.id] });
@@ -348,6 +362,8 @@ function RecordForm({
         <p className="text-xs text-ink-500 dark:text-ink-400">
           {existing
             ? 'Saving updates the donation, allocates a new receipt #, and re-sends the PDF.'
+            : saved
+            ? 'The gift is saved and shows under Donations. Sending again gives it a new receipt # and emails the PDF; it is not recorded twice.'
             : 'Saving issues receipt #YYMMDDHHMM and emails the donor a PDF acknowledgment via Resend.'}
         </p>
         <div className="flex gap-2 pt-2">
@@ -360,12 +376,45 @@ function RecordForm({
             disabled={!amount || send.isPending}
             onClick={() => send.mutate()}
           >
-            {send.isPending ? 'Sending...' : existing ? 'Save & resend' : 'Save & send receipt'}
+            {send.isPending ? 'Sending...' : existing ? 'Save & resend' : saved ? 'Send receipt again' : 'Save & send receipt'}
           </button>
         </div>
       </div>
     </Modal>
   );
+}
+
+// What send-receipt said when it refused, in words for the person at the
+// form. Null when the failure carried nothing to read.
+function receiptRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
+  if (!refusal) return null;
+  switch (refusal.error) {
+    case 'receipt-not-sent': {
+      const number = typeof refusal.receipt_number === 'string' && refusal.receipt_number ? ` as #${refusal.receipt_number}` : '';
+      const reason = typeof refusal.reason === 'string' && refusal.reason ? ` What came back: ${refusal.reason}` : '';
+      return `The gift is saved${number}, but its receipt was not emailed.${reason}`;
+    }
+    case 'customer-missing-primary-email':
+      return 'The primary person on this sponsor has no email address, so there is nowhere to send the receipt. Add one, then record the gift.';
+    case 'customer-not-found':
+      return 'This sponsor is not in this charity. Reload the page and try again.';
+    case 'donation-not-found':
+      return 'This donation is no longer there. Close this and reload the page.';
+    case 'unauthorized':
+      return 'Your sign-in has ended. Sign in again, then record the gift.';
+    case 'forbidden':
+      return 'You are not a member of this charity.';
+    default:
+      // The function's own words beat "Edge Function returned a non-2xx status
+      // code". Whether the gift was saved is not known here, so it says where
+      // to look.
+      return `This did not go through: ${refusal.error}. Look under Donations before you try again.`;
+  }
+}
+
+function toLocalYmd(d: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
 // -----------------------------------------------------------------------------

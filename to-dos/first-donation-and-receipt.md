@@ -2,14 +2,16 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · nothing run yet
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read and a receipt rendered on this Mac the same day, with what that found fixed in pull request 124 · the live walk is not run
 summary: >
   Donations and receipts were built in the first phases and have never carried a real gift. The
   live database holds no donation, no charity has connected Stripe, and two emails have ever
-  been logged. The home page is written for a donor holding a receipt from us. This card is the
-  first walk: one made-up gift recorded in a sandbox charity, its receipt emailed to an address
-  the owner holds, and the PDF read line by line.
-next: A session reads the code path and renders a receipt on this Mac with made-up records. Then the owner signs in to charitytooling.com in the session's browser pane, names an address they hold, and says yes to one receipt email.
+  been logged. The home page is written for a donor holding a receipt from us. The path is now
+  read and written down below, a receipt is rendered from made-up records by
+  `node scripts/receipt-replay.mjs`, and the faults that were plainly the code's are fixed.
+  Left: one made-up gift recorded in a sandbox charity on the live site, its receipt emailed to
+  an address the owner holds, and the PDF read line by line; and the owner's answers on wording.
+next: The owner signs in to charitytooling.com in the session's browser pane, names an address they hold, and says yes to one receipt email. A session then walks step 3.
 size: S
 blocker: The owner's sign-in, an address the owner holds, and a yes to one real email. A session never types a password or a code.
 ---
@@ -38,29 +40,118 @@ Known before starting, from `to-dos/README.md`:
 
 One walk, and a pull request only for what it finds.
 
-1. **Read the path** from the modal to the PDF, and write down what each line of the receipt reads from.
-2. **Render a receipt on this Mac**, with made-up records and nothing live: bundle `_shared/receipt.ts` and `_shared/pdf.ts` the way `scripts/phone-replay.mjs` runs the phone functions, and open the PDF. If that takes a script, it is `scripts/receipt-replay.mjs` and goes in a pull request.
-3. **The live walk, in a sandbox charity** (card #12 has the two), with the owner signed in:
+1. **Read the path** from the modal to the PDF, and write down what each line of the receipt reads from. Done on 2026-12-10: "The path, as read" below.
+2. **Render a receipt on this Mac**, with made-up records and nothing live: bundle `_shared/receipt.ts` and `_shared/pdf.ts` the way `scripts/phone-replay.mjs` runs the phone functions, and open the PDF. Done on 2026-12-10: `scripts/receipt-replay.mjs`, in pull request 124.
+3. **The live walk, in a sandbox charity** (card #12 has the two), with the owner signed in. Not run:
    - a made-up sponsor with one person whose email is an address the owner holds;
    - one gift by check, a small round amount, dated today, "Save & send receipt";
    - the email arrives, the PDF opens, and every line is read: charity name, EIN, address, donor, amount, date, receipt number, signatory, disclaimer. Check too whether it says anything about goods or services given in return: a quick search of `_shared/receipt.ts` found no such sentence apart from the charity's own disclaimer, and whether one is needed is a question for the owner;
    - the gift shows under Donations on the sponsor's page with its number, and its PDF opens from there;
    - edit the amount: a new number and a second email, and note which PDF the sponsor's page then opens;
    - a teammate in the same charity sees the gift; a member of another charity does not.
-4. **Write down what is wrong** in this card, fix what is the code's, and list for the owner what is theirs: the receipt wording on each real charity.
+4. **Write down what is wrong** in this card, fix what is the code's, and list for the owner what is theirs: the receipt wording on each real charity. Done for steps 1 and 2, below; the live walk adds to it.
 
 Not in this walk, unless the owner says so:
 
 - **A card gift through Stripe.** No charity has connected an account, and connecting one is the owner's. It is a second walk.
 - **A real gift in a real charity.**
 
+## The path, as read
+
+Read on 2026-12-10, from the form to the PDF. What is said here of the code is true after pull request 124.
+
+**Saving.** "Save & send receipt" in `DonationModal.tsx` sends the amount, method, date, reference and notes to the function `send-receipt`. The function checks the caller is a member of the charity, then `issueReceipt` in `_shared/receipt.ts` does the rest in this order, as the signed-in person and under the database's own rules:
+
+1. reads the charity, the sponsor and the sponsor's primary person. No primary person with an email: refused, and nothing is written. A gift cannot be recorded for a sponsor with nowhere to send the receipt;
+2. asks the database for a receipt number;
+3. writes the row in `donations`, or changes it when it is an edit;
+4. makes the PDF and stores it in the private bucket `receipts` at `<charity id>/<donation id>.pdf`;
+5. emails the PDF through the mail service;
+6. writes a row in `email_log`, and stamps the gift with where its PDF is and when it was sent;
+7. for a new gift, pushes "New donation" to teammates who asked for it. No device is subscribed, so this has never run.
+
+**What each line of the PDF reads from.** One page, Helvetica, top to bottom:
+
+| Line | Reads from |
+|---|---|
+| The charity's name, large | `charities.name` |
+| Its address, one line | `charities.address_line1`, `address_line2`, `city`, `state`, `postal_code`. Settings on the charity's admin page has no box for the second line |
+| `EIN: ...` | `charities.ein`. The line is left out when it is empty |
+| `Official Donation Receipt` | Fixed wording in `_shared/pdf.ts` |
+| `Receipt #...` | `donations.receipt_number`: `YYMMDDHHMM` on the charity's own clock (`charities.default_tz`) at the minute the gift was saved, not the day it was received |
+| `Date received: ...` | `donations.received_date`, the date typed in the form, printed as `2026-12-10` |
+| `Donor`, then a name | `customers.display_name`, the sponsor. The primary person's name is used only when the sponsor has none |
+| The donor's address | The sponsor's `address_line1`, `address_line2`, `city`, `state`, `postal_code` |
+| `Email: ...` | The primary person's email, which is also where the receipt is sent |
+| `Amount: $250.00` | `donations.amount_cents`, in US dollars |
+| `Method: check (1042)` | `donations.method` as the database holds it (`check`, `cash`, `card`, `ach`, `stock`, `other`), and the reference in brackets when one was typed |
+| The disclaimer | `charities.receipt_disclaimer`, whatever it says. The column starts out as "No goods or services were provided in exchange for this contribution." |
+| `Acknowledged by ...` | `charities.receipt_signatory_name`. The line is left out when it is empty |
+
+Not on the PDF: the form's Notes, who recorded the gift, the day the receipt was made, and any word that it replaces an earlier one.
+
+**What the email reads from.** From: the charity's "Resend from name", or its name when that is empty, at its "Resend from email", or the default sender when that is empty. To: the primary person. No reply-to is set, so a donor's reply goes to the sender's address. The subject and body come from the charity's Cash tab under Donation instructions when one is written there, whatever the gift's method; otherwise the subject is "Donation receipt #N from the charity" and the body is a thank-you, the number, the amount and the disclaimer. The CharityTooling footer with the 95% promise is always added. The PDF is attached as `receipt-N.pdf`.
+
+**The receipt number, and two gifts in one minute.** The second gift saved in the same minute for one charity gets `2612101005-2`, the third `-3`. The database also refuses a number used twice in one charity. Two people saving at the very same moment could both be handed the same number, because it is handed out in one request and the row is written in the next; the later save was then refused with the database's error. It now asks for the next number and goes through. One gap is left: a gift saved and then edited inside the same minute gives its first number up, and another gift saved in that minute can be handed it, so two donors hold a PDF with one number. Closing it needs the numbers to come from a counter the database keeps, which is a migration.
+
+**What an edit does to the old PDF.** An edit keeps the gift's row, gives it a new number, writes the new PDF over the old one at the same place in storage, and emails the new one. Afterwards the first PDF exists only in the donor's first email, and its number is on no gift: only the audit log still has it. Neither the second email nor the second PDF says it replaces the first. The sponsor's page shows the gift once, with the new number and "edited", and its PDF link opens the new one.
+
+**Goods or services.** The PDF says nothing about goods or services given in return except through the charity's own disclaimer. A charity that has rewritten its disclaimer prints its own words and no such sentence, and one that has emptied the box prints nothing there at all: the fixed sentence is used only when the column was never set. Whether a receipt must always carry such a sentence, apart from the disclaimer, is the owner's to say.
+
+**Who can see a gift.** By the database's rules as written in the migrations, every member of the charity, rep or admin, can read, edit and delete every gift of that charity and open its PDF; a member of another charity can do none of it. The live walk checks this on the real thing.
+
+## Found by reading and by the local render
+
+`node scripts/receipt-replay.mjs` runs `send-receipt` as it is against a stand-in database and a stand-in mail service, records gifts the way the app does, and writes the PDFs to a folder to be opened: 15 checks. It proves the function's own logic and what the PDF says. It cannot prove the live database's rules, the storage bucket or the mail service.
+
+Fixed in pull request 124, each one seen failing first:
+
+- **A letter outside plain ASCII came out garbled, and broke the file's own bookkeeping.** "André’s" printed with stray marks where the accent and the apostrophe belong, and a strict PDF reader could refuse the file. An accent, a curly apostrophe or a long dash in a charity's name, a sponsor's name, a signatory or a disclaimer did it. They now print as themselves.
+- **A long disclaimer ran off the right edge of the page** and was cut mid-word; a line break typed in it was swallowed. Long lines now wrap between the margins, a typed line break starts a new line, and very long wording runs on to a second page.
+- **A failed email left the gift saved and the form open, and a second press recorded the gift twice.** The function now answers with which gift was saved; the form keeps it, its button becomes "Send receipt again", and the second press sends for the same gift. A gift whose receipt never went shows "receipt not sent" under Donations.
+- **The form showed "Edge Function returned a non-2xx status code" for every failure.** It now shows why: no email on the primary person, the mail service's own words, a sign-in that has ended.
+- **A refusal from the database reached the app as "[object Object]".**
+- **An edit of a gift that was gone still made and emailed a receipt** for a row that did not change. It is refused now. So is an edit that names a gift of another charity, and a gift for another charity's sponsor: a person who is a member of both could have crossed them.
+- **An edit made in the app wiped a card gift's link to its Stripe payment.**
+- **"Date received" started on tomorrow's date in the evening,** because the form took today from the UTC clock. It takes it from the device now.
+- **A "Resend from name" saved empty sent with no name at all.** The charity's name is used.
+- **The plain email body put the charity's name and disclaimer in as HTML, unescaped.**
+- **The address read "Springfield, TX, 75001"** and dropped a second address line. It reads "Springfield, TX 75001" and keeps the line.
+
+`send-receipt` has to be deployed for the function's half of these to be live. `stripe-webhook` shares the same code and takes it up the next time it is deployed; it has never run.
+
+Seen and left alone:
+
+- **A paid card gift can be lost.** `stripe-webhook` records that it has seen an event before it does the work. If the receipt then fails, or the sponsor's primary person has no email, it answers with an error, Stripe sends the event again, and the second time it is answered "already seen": the gift is never recorded. It also dates a card gift by the UTC clock. Both belong to the Stripe walk, which is not this card's.
+- **The receipt number's one gap,** above: a counter in the database, by migration.
+- **A sender name with a comma in it** ("Helping Hands, Inc.") is put in the From line as typed. Whether the mail service takes that is not proved; the live walk's sandbox charity is a place to try it.
+- **A stored PDF is never deleted.** Deleting a gift under Donations leaves its PDF in storage.
+- **The delete question on a gift says "The audit log keeps a record".** True of the row; the receipt the donor holds is not called back.
+
+## For the owner
+
+Wording and choices, none of them the code's to make:
+
+- **Each real charity's "Receipt signatory" and "Receipt disclaimer"**, under Settings on its admin page. The first charity's still hold test wording, and its "Resend from name" is a first name. A receipt prints them exactly as typed.
+- **The sender.** Every charity sends from the default sender. A charity's own address goes back in only after its domain is verified at the mail service and the functions' key may send from it. A donor's reply to a receipt goes to the sender's address: whether anyone reads that mailbox, or a reply-to should be set, is open.
+- **Goods or services.** Should every receipt carry the sentence, whatever the disclaimer says? Should an emptied disclaimer fall back to it?
+- **A gift recorded as "Other" or "Stock"** prints a dollar amount like any other. The form's own hint calls it "fair market value". Whether a receipt for a gift that was not money should state a value at all is a question for whoever advises the charities on receipts.
+- **How the date and method read.** `Date received: 2026-12-10` and `Method: check (1042)` are the database's own forms. "December 10, 2026" and "Check no. 1042" are a small change if wanted.
+- **An edited receipt.** Should the second one say it replaces the first, by number?
+- **No email, no gift.** A gift cannot be recorded for a sponsor whose primary person has no email. Is that wanted, or should the gift save and the receipt wait?
+- **What a receipt does not print:** the day it was made, the charity's phone or website, and a line on the charity's tax-exempt status.
+
 ## How to verify
 
 The walk is the verification. It passes when the PDF a donor would get reads right on every line, and the gift, its number and its PDF agree on the sponsor's page.
+
+Before the walk, and after any change to `_shared/receipt.ts`, `_shared/pdf.ts` or `send-receipt`: `node scripts/receipt-replay.mjs`, then open the PDFs it names.
 
 Gotchas:
 
 - **A receipt email is a real email.** It goes only to an address the owner named in chat for this walk. The address never goes in this repo.
 - **The made-up sponsor and its gift stay in the sandbox charity.** If they are deleted afterwards, it is through the app on the owner's word, as `to-dos/README.md` says.
 - **Every session's browser pane shares one sign-in and one remembered charity.** Read the top bar right before any write.
-- **A receipt number is made from the time**, as `YYMMDDHHMM`. Two gifts saved in the same minute for one charity is worth one look.
+- **A receipt number is made from the time**, as `YYMMDDHHMM`. Two gifts saved in the same minute for one charity is worth one look: the second should end in `-2`.
+- **Which charity is a sandbox is not marked in the app.** A test account can belong only to sandbox charities, so the charities named beside a test account under Admin, Test sign-ins, are sandboxes. Ask the owner when in doubt.
+- **A sandbox charity may have no signatory, disclaimer, EIN or address saved.** The receipt then leaves those lines out; that is the charity's settings, not a fault. Read them under Settings on its admin page before the gift, and say in the write-up what was there.
