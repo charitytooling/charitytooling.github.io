@@ -20,7 +20,7 @@ import { registerUserVerbs } from './verbs/users';
 import { registerWorkVerbs } from './verbs/work';
 
 const ROUTE = '/mcp';
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 const instructions = (writes: boolean) => [
   'CharityTooling keeps each charity\'s list of sponsors and the people who work them.',
@@ -30,7 +30,7 @@ const instructions = (writes: boolean) => [
     ? 'Sponsors, their notes, follow-ups and donations can be read here. Three verbs write, and what they write is read by the person\'s teammates: add_note, add_follow_up and complete_follow_up. Read a note\'s words back to your person before add_note, and use the kinds call, email and meeting only for a contact they really had: those mark the sponsor as contacted and can lock your person in on it. A gift is recorded, an email sent and a call placed by a person, in the app.'
     : 'Sponsors, their notes, follow-ups and donations can be read here and not changed: a note, a follow-up and a gift are written by a person, in the app.',
   'A refusal that says "not allowed" is the app\'s own rule, not a fault: tell your person, do not look for a way round it.',
-  'invite_user and an approved decide_access_request send a real email. remove_member, revoke_invitation and set_account_suspended take access away. Confirm each of those with your person before calling it.',
+  'invite_user, add_user and an approved decide_access_request send a real email. add_member and add_user let a person into a charity; add_member emails nobody, so the person has to be told. remove_member, revoke_invitation and set_account_suspended take access away. Confirm each of those with your person before calling it.',
   'This server never hands out a password, a sign-in link or a join code. Those are given by a person, in the app.',
 ].join(' ');
 

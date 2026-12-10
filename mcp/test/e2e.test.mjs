@@ -19,7 +19,7 @@ import { Readable } from 'node:stream';
 import { build } from 'esbuild';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import {
-  ADMIN, CHARITY, INVITATION, OTHER_CHARITY, OTHER_SPONSOR, OUTSIDER, PERSON, REP, SECRETS, SPONSOR, SPONSOR_ARCHIVED, SPONSOR_WEST, startMock, tokenFor,
+  ADMIN, CHARITY, INVITATION, LONER, OTHER_CHARITY, OTHER_SPONSOR, OUTSIDER, PERSON, REP, SECRETS, SPONSOR, SPONSOR_ARCHIVED, SPONSOR_WEST, SUPER, startMock, tokenFor,
 } from './mock-supabase.mjs';
 
 const MOCK_PORT = 58731;
@@ -103,7 +103,14 @@ async function call(client, name, args = {}) {
 }
 
 test('the Worker, end to end', async (t) => {
-  await start();
+  // If the Worker cannot be built, say so and stop: a stand-in left listening
+  // would keep this process alive for ever.
+  try {
+    await start();
+  } catch (err) {
+    await stop();
+    throw err;
+  }
   try {
   await t.test('a request with no token is told where to sign in', async () => {
     await fetch(`${mock.base}/__reset`);
@@ -122,7 +129,7 @@ test('the Worker, end to end', async (t) => {
     assert.deepEqual(meta.authorization_servers, [`${mock.base}/auth/v1`]);
 
     // The root address names the version, so a deploy can be told from outside.
-    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.3\.0\. Notes and follow-ups: read and write\./);
+    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.4\.0\. Notes and follow-ups: read and write\./);
   });
 
   await t.test('a token that names nobody is refused', async () => {
@@ -141,7 +148,7 @@ test('the Worker, end to end', async (t) => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
-      'add_follow_up', 'add_note', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'find_sponsors',
+      'add_follow_up', 'add_member', 'add_note', 'add_user', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'find_sponsors',
       'find_user', 'get_charity', 'get_sponsor', 'invite_user', 'list_access_requests', 'list_charities', 'list_donations', 'list_follow_ups',
       'list_invitations', 'list_members', 'list_notes', 'list_sponsors', 'remove_member', 'revoke_invitation', 'set_account_suspended',
       'set_member_active', 'update_charity_facts', 'update_charity_settings', 'whoami',
@@ -149,7 +156,7 @@ test('the Worker, end to end', async (t) => {
     // Exactly these write. So nothing records a gift, sends a sponsor an email,
     // places a call, or deletes or archives a sponsor, a note or a follow-up.
     assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name).sort(), [
-      'add_follow_up', 'add_note', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'invite_user',
+      'add_follow_up', 'add_member', 'add_note', 'add_user', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'invite_user',
       'remove_member', 'revoke_invitation', 'set_account_suspended', 'set_member_active', 'update_charity_facts', 'update_charity_settings',
     ]);
     for (const t of tools) assert.ok(t.description && t.description.length > 40, `${t.name} has a description`);
@@ -202,9 +209,10 @@ test('the Worker, end to end', async (t) => {
     assert.equal(invited.data.added, false);
     assert.doesNotMatch(invited.text, /EXAM-9999/);
 
+    // The one that was waiting and the one just made, and neither one's code.
     const pending = await call(client, 'list_invitations', { charity_id: CHARITY });
-    assert.equal(pending.data.invitations.length, 1);
-    assert.doesNotMatch(pending.text, /EXAM-1234/);
+    assert.equal(pending.data.invitations.length, 2);
+    assert.doesNotMatch(pending.text, /EXAM-1234|EXAM-9999/);
 
     const revoked = await call(client, 'revoke_invitation', { charity_id: CHARITY, invitation_id: INVITATION });
     assert.equal(revoked.data.revoked.email, 'new@example.test');
@@ -221,6 +229,158 @@ test('the Worker, end to end', async (t) => {
     assert.equal(added.data.emailed, false);
     assert.match(added.data.note, /No email was sent/);
     await client.close();
+  });
+
+  await t.test('a super admin puts an account that exists straight into a charity, and nobody is emailed', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(SUPER);
+
+    // The account is found though it is in no charity.
+    const found = await call(client, 'find_user', { query: 'loner' });
+    assert.deepEqual(found.data.users.map((u) => [u.user_id, u.memberships.length]), [[LONER, 0]]);
+
+    const added = await call(client, 'add_member', { charity_id: CHARITY, user_id: LONER, role: 'rep' });
+    assert.equal(added.isError, false, added.text);
+    assert.equal(added.data.member.role, 'rep');
+    assert.equal(added.data.member.user_id, LONER);
+    assert.deepEqual(added.data.person, { email: 'loner@example.test', full_name: 'Lou Loner' });
+    assert.deepEqual(added.data.changed, { added: true });
+    assert.equal(added.data.emailed, false);
+    assert.match(added.data.note, /Nothing was emailed/);
+
+    let state = await (await fetch(`${mock.base}/__state`)).json();
+    const row = state.members.find((m) => m.user_id === LONER);
+    // Written as Admin, Users writes it: by the signed-in person, joined now, in one charity only.
+    assert.equal(row.charity_id, CHARITY);
+    assert.equal(row.invited_by, SUPER);
+    assert.ok(row.accepted_at && row.invited_at, 'joined now, so the Members screen lists them');
+    assert.equal(row.deactivated_at, null);
+    assert.equal(state.members.filter((m) => m.user_id === LONER).length, 1);
+    assert.deepEqual(state.functionCalls, [], 'no function, so no email');
+
+    // A second time changes nothing, and does not change the role either.
+    const again = await call(client, 'add_member', { charity_id: CHARITY, user_id: LONER, role: 'admin' });
+    assert.equal(again.isError, false);
+    assert.deepEqual(again.data.changed, {});
+    assert.match(again.data.note, /Already a member as rep\. Nothing was changed\./);
+
+    // A member who was turned off is not let back in by this verb.
+    await call(client, 'set_member_active', { charity_id: CHARITY, user_id: LONER, active: false });
+    const off = await call(client, 'add_member', { charity_id: CHARITY, user_id: LONER, role: 'rep' });
+    assert.match(off.data.note, /turned off\. set_member_active lets them back in\. Nothing was changed\./);
+    state = await (await fetch(`${mock.base}/__state`)).json();
+    assert.ok(state.members.find((m) => m.user_id === LONER).deactivated_at, 'still turned off');
+    assert.equal(state.members.find((m) => m.user_id === LONER).role, 'rep');
+
+    const self = await call(client, 'add_member', { charity_id: CHARITY, user_id: SUPER, role: 'admin' });
+    assert.equal(self.isError, true);
+    assert.match(self.text, /your own account/);
+
+    const nobody = await call(client, 'add_member', { charity_id: CHARITY, user_id: '12121212-1212-4212-8212-121212121212', role: 'rep' });
+    assert.equal(nobody.isError, true);
+    assert.match(nobody.text, /No such account/);
+    await client.close();
+  });
+
+  await t.test('add_member is held to who the person can see and where they are an admin', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const before = await (await fetch(`${mock.base}/__state`)).json();
+
+    // A charity's admin cannot see an account outside their charities, so cannot name it.
+    const admin = await connect(ADMIN);
+    const unseen = await call(admin, 'add_member', { charity_id: CHARITY, user_id: LONER, role: 'rep' });
+    assert.equal(unseen.isError, true);
+    assert.match(unseen.text, /No such account, or your account cannot see it\..*invite_user/);
+    // And cannot put someone they do see into a charity they do not run.
+    const elsewhere = await call(admin, 'add_member', { charity_id: OTHER_CHARITY, user_id: REP, role: 'admin' });
+    assert.equal(elsewhere.isError, true);
+    assert.match(elsewhere.text, /not allowed/);
+    await admin.close();
+
+    // The other charity's admin cannot put themself, or anyone, into this one.
+    const outsider = await connect(OUTSIDER);
+    const self = await call(outsider, 'add_member', { charity_id: CHARITY, user_id: OUTSIDER, role: 'admin' });
+    assert.equal(self.isError, true);
+    const other = await call(outsider, 'add_member', { charity_id: CHARITY, user_id: REP, role: 'admin' });
+    assert.equal(other.isError, true);
+    await outsider.close();
+
+    // A rep adds nobody anywhere.
+    const rep = await connect(REP);
+    const byRep = await call(rep, 'add_user', { email: 'friend@example.test', charity_ids: [CHARITY], role: 'admin' });
+    assert.equal(byRep.isError, true);
+    assert.match(byRep.text, /not added to any charity: your account is not allowed/);
+    await rep.close();
+
+    const after = await (await fetch(`${mock.base}/__state`)).json();
+    assert.deepEqual(after.members, before.members);
+    assert.deepEqual(after.invitations, before.invitations);
+    assert.deepEqual(after.profiles, before.profiles);
+  });
+
+  await t.test('a person is added to several charities at once, and no join code reaches the agent', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(SUPER);
+    const codes = /EXAM-9999|EXAM-7777|EXAM-1234/;
+
+    // A new address: one email, for the first charity, and a place in each.
+    const fresh = await call(client, 'add_user', { email: 'New.Person@Example.test', charity_ids: [CHARITY, OTHER_CHARITY, CHARITY], role: 'rep' });
+    assert.equal(fresh.isError, false, fresh.text);
+    assert.equal(fresh.data.email, 'new.person@example.test');
+    assert.equal(fresh.data.account, 'invited');
+    assert.equal(fresh.data.emailed, true);
+    assert.deepEqual(fresh.data.charities, [{ charity_id: CHARITY, outcome: 'invited' }, { charity_id: OTHER_CHARITY, outcome: 'invited' }]);
+    assert.match(fresh.data.note, /One invitation email/);
+    assert.doesNotMatch(fresh.text, codes);
+
+    let state = await (await fetch(`${mock.base}/__state`)).json();
+    assert.deepEqual(state.functionCalls, [{ name: 'invite-user', body: { email: 'new.person@example.test', charity_id: CHARITY, role: 'rep' }, by: SUPER }], 'one email, not one for each charity');
+    const account = state.profiles.find((p) => p.email === 'new.person@example.test');
+    const theirs = state.members.filter((m) => m.user_id === account.id);
+    assert.deepEqual(theirs.map((m) => [m.charity_id, m.role, m.accepted_at]), [[CHARITY, 'rep', null], [OTHER_CHARITY, 'rep', null]], 'in both, to show at the first sign-in');
+    // Each charity's own admin page lists the person as waiting.
+    assert.deepEqual(state.invitations.filter((i) => i.email === 'new.person@example.test').map((i) => i.charity_id), [CHARITY, OTHER_CHARITY]);
+
+    // An account that already signs in: in each at once, and no email.
+    const known = await call(client, 'add_user', { email: 'loner@example.test', charity_ids: [CHARITY, OTHER_CHARITY], role: 'admin' });
+    assert.equal(known.data.account, 'already signs in');
+    assert.equal(known.data.emailed, false);
+    assert.deepEqual(known.data.charities, [{ charity_id: CHARITY, outcome: 'added' }, { charity_id: OTHER_CHARITY, outcome: 'added' }]);
+    assert.match(known.data.note, /nothing was emailed/);
+    assert.doesNotMatch(known.text, codes);
+    state = await (await fetch(`${mock.base}/__state`)).json();
+    const loners = state.members.filter((m) => m.user_id === LONER);
+    assert.equal(loners.length, 2);
+    assert.ok(loners.every((m) => m.role === 'admin' && m.accepted_at && m.invited_by === SUPER));
+    assert.equal(state.invitations.filter((i) => i.email === 'loner@example.test').length, 0, 'no waiting line for a person who is already in');
+
+    // Asked again: a membership that is there is said to be there, and left.
+    const repeat = await call(client, 'add_user', { email: 'loner@example.test', charity_ids: [OTHER_CHARITY, CHARITY], role: 'rep' });
+    assert.equal(repeat.data.charities[0].outcome, 'added');
+    assert.equal(repeat.data.charities[1].outcome, 'already_member');
+    assert.match(repeat.data.charities[1].note, /Already a member as admin\. Left as it is\./);
+    await client.close();
+
+    // A charity's admin gets the charity they run and is refused the other, and is told which.
+    const admin = await connect(ADMIN);
+    const partial = await call(admin, 'add_user', { email: 'helper@example.test', charity_ids: [CHARITY, OTHER_CHARITY], role: 'rep' });
+    assert.equal(partial.isError, false);
+    assert.equal(partial.data.charities[0].outcome, 'invited');
+    assert.equal(partial.data.charities[1].outcome, 'failed');
+    assert.match(partial.data.charities[1].note, /not allowed/);
+    assert.match(partial.data.note, /1 of 2 charities failed/);
+    state = await (await fetch(`${mock.base}/__state`)).json();
+    const helper = state.profiles.find((p) => p.email === 'helper@example.test');
+    assert.deepEqual(state.members.filter((m) => m.user_id === helper.id).map((m) => m.charity_id), [CHARITY]);
+
+    // Their own address is refused before anything is sent.
+    const calls = state.functionCalls.length;
+    const self = await call(admin, 'add_user', { email: 'Admin@Example.test', charity_ids: [CHARITY], role: 'rep' });
+    assert.equal(self.isError, true);
+    assert.match(self.text, /your own account/);
+    state = await (await fetch(`${mock.base}/__state`)).json();
+    assert.equal(state.functionCalls.length, calls);
+    await admin.close();
   });
 
   await t.test('a rep is held to what a rep may do', async () => {
@@ -423,7 +583,7 @@ test('the Worker, end to end', async (t) => {
     await client.close();
   });
 
-  await t.test('with the switch off, as it is deployed until the owner says yes, the three writing verbs are not offered', async () => {
+  await t.test('with the switch off, the three writing verbs are not offered', async () => {
     await fetch(`${mock.base}/__reset`);
     const before = await (await fetch(`${mock.base}/__state`)).json();
     for (const setting of ['off', undefined, 'yes', 'ON']) {
@@ -433,7 +593,7 @@ test('the Worker, end to end', async (t) => {
         const client = await connect(REP);
         const { tools } = await client.listTools();
         const names = tools.map((t) => t.name);
-        assert.equal(names.length, 23);
+        assert.equal(names.length, 25);
         for (const name of ['add_note', 'add_follow_up', 'complete_follow_up']) assert.ok(!names.includes(name), `${name} is not offered when the switch is ${setting}`);
         assert.ok(names.includes('list_notes') && names.includes('list_follow_ups'), 'the reading verbs stay');
         assert.doesNotMatch(client.getInstructions() ?? '', /add_note/);
