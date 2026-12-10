@@ -2,7 +2,7 @@
 name: "A verification record behind the 95% promise: each charity's Form 990 check, when it was made, and when the next is due"
 number: 16
 group: gated
-status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration was run on the owner's word the same day and read back · `activity-digest` was deployed the same day, on the owner's word · no check is recorded, and nobody has looked at the live screens signed in
+status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration was run on the owner's word the same day and read back · `activity-digest` was deployed the same day, on the owner's word · the owner answered the four questions the same day, each with the recommended answer · no check is recorded, and nobody has looked at the live screens signed in
 summary: >
   The home page says every charity is verified against its Form 990, that a new charity shows
   its books and signs an attestation, and that each is checked again every year. Nothing in the
@@ -12,7 +12,7 @@ summary: >
   screens and the digest's line are built and merged, and the table exists on the live project
   since 2026-12-10. A super admin now sees the card and the marks; no check has been recorded,
   and the digest's line is deployed but reaches nobody until a super admin is a digest recipient.
-next: The owner signs in and looks at the card and the marks, tries the form on a sandbox charity, enters the first real record, and answers the four questions. A super admin's account is added as a digest recipient if the digest's block is wanted.
+next: The owner signs in and looks at the card and the marks, tries the form on a sandbox charity, and enters the first real record. A super admin's account is added as a digest recipient if the digest's block is wanted.
 size: M as a train of three (M · S · S)
 blocker: The first real record is the owner's to enter. The live screens need a super admin's sign-in to be looked at.
 ---
@@ -41,7 +41,7 @@ There is no ask in the owner's own words for this piece. A session reviewing the
 
 ## The decision
 
-Not made by the owner. The four questions below are still open. On 2026-12-10 a session built on the recommended answers, as its task said to, and told the owner so; "The design as built", further down, is what exists. What was recommended:
+Made by the owner on 2026-12-10: the four questions below were put to the owner, who chose the recommended answer to each. A session had built on those answers earlier the same day, as its task said to, so the answers changed nothing; "The design as built", further down, is what exists. What was recommended:
 
 - **A table of checks, `charity_verifications`.** One row for each check, never edited afterwards: the charity; the basis, a 990 or books with an attestation; the filing year; program services expenses and total functional expenses as whole dollars; the link the figures were read from; who checked and when; a note; and when the next check is due. The ratio is worked out from the two figures, not typed.
 - **Only a super admin writes a row.** The charity's members read their own charity's rows. Nobody else reads any.
@@ -50,16 +50,16 @@ Not made by the owner. The four questions below are still open. On 2026-12-10 a 
 - **It flags and does not lock.** A ratio under 95%, or an overdue check, shows in red to the super admin. Access is still turned off by a person. A switch that locks a charity out by itself is a later card, once the record has run for a year.
 - **The figures are typed by a person from the filing**, with the link beside them. Fetching them from ProPublica's Nonprofit Explorer is a later step: read its documentation for the field names before promising it.
 
-Questions for the owner, each with the recommended answer:
+The four questions, each with the owner's answer of 2026-12-10:
 
-1. **Flag only, or lock out?** Recommended: flag only, for now.
-2. **May a charity's own members see their record?** Recommended: yes, the latest check, read-only.
-3. **Does the home page change before every active charity has a record?** Recommended: no change to the wording; enter the first charity's check as soon as the table exists.
-4. **A public roster of verified charities**, which the home page's "a charity on our roster" hints at? Recommended: not in this card.
+1. **Flag only, or lock out?** Answered: flag only. A check under 95%, or an overdue one, shows in red to the super admin, and access is still turned off by a person.
+2. **May a charity's own members see their record?** Answered: yes, the charity's admins, read-only: the latest check, its mark and the note, with no form. Reps cannot open Admin and see nothing.
+3. **Does the home page change before every active charity has a record?** Answered: no. The wording of the home page and the Terms stays; the first real charity's check is entered as soon as the owner can.
+4. **A public roster of verified charities**, which the home page's "a charity on our roster" hints at? Answered: not now. The record stays inside the app.
 
 ## The design as built
 
-Built on the recommended answers. A different answer to a question changes a screen or a rule, not the table.
+Built on the recommended answers, which the owner confirmed on 2026-12-10.
 
 **The table, `charity_verifications`** (`supabase/migrations/20261210160000_charity_verifications.sql`). One row for each check:
 
@@ -128,8 +128,8 @@ Choices a session made that the owner may want otherwise:
 2. **A try of the form on a sandbox charity**, with made-up figures and a note that says it is a test. Then the same charity opened as a test account that is its admin (card #12): no form, and "by CharityTooling".
 3. **The first real record.** The owner reads the two figures from the charity's filing and enters them on the charity's admin page, with the link. A session does not enter a real charity's check.
 4. **A super admin's account as a digest recipient**, on Admin, Activity digests, if the digest's block is wanted. "Send test now" then shows it at once; it sends a real email, so a session does not press it without the owner's word.
-5. **The four questions**, above. Everything is built on the recommended answers; a different answer changes a screen or a rule, not the table.
-6. **The home page and the Terms were not touched.** Whether their wording changes before every active charity has a record is question 3.
+5. **The four questions are answered**, above, each as recommended and as built. Nothing waits here.
+6. **The home page and the Terms were not touched**, and by the owner's answer to question 3 they stay as they are.
 
 ## How to verify
 
