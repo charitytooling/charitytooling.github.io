@@ -15,15 +15,17 @@ import { authServerMetadata, envProblem, supabaseVerifier, type Env } from './au
 import { callerFor } from './context';
 import { registerCharityVerbs } from './verbs/charities';
 import { registerFindVerbs } from './verbs/find';
+import { registerSponsorVerbs } from './verbs/sponsors';
 import { registerUserVerbs } from './verbs/users';
 
 const ROUTE = '/mcp';
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const INSTRUCTIONS = [
   'CharityTooling keeps each charity\'s list of sponsors and the people who work them.',
   'Every verb here acts as the person who signed in, and can do only what that person can do in the app.',
-  'Call whoami first. Ids come from list_charities, list_members and find_user.',
+  'Call whoami first. Ids come from list_charities, list_members, find_user, find_sponsors and list_sponsors.',
+  'Sponsors, their notes, follow-ups and donations can be read here and not changed: a note, a follow-up and a gift are written by a person, in the app.',
   'A refusal that says "not allowed" is the app\'s own rule, not a fault: tell your person, do not look for a way round it.',
   'invite_user and an approved decide_access_request send a real email. remove_member, revoke_invitation and set_account_suspended take access away. Confirm each of those with your person before calling it.',
   'This server never hands out a password, a sign-in link or a join code. Those are given by a person, in the app.',
@@ -33,6 +35,7 @@ export function buildServer(env: Env, auth: AuthInfo): McpServer {
   const server = new McpServer({ name: 'charitytooling', version: VERSION }, { instructions: INSTRUCTIONS });
   const caller = callerFor(env, auth);
   registerFindVerbs(server, caller);
+  registerSponsorVerbs(server, caller);
   registerCharityVerbs(server, caller);
   registerUserVerbs(server, caller);
   return server;
@@ -48,7 +51,7 @@ export default {
 
     if (url.pathname === '/' && request.method === 'GET') {
       return new Response(
-        'CharityTooling MCP server.\n\nAgents connect to ' +
+        `CharityTooling MCP server, version ${VERSION}.\n\nAgents connect to ` +
           new URL(ROUTE, env.PUBLIC_URL || url.origin).toString() +
           '\nYou sign in to charitytooling.com and approve the agent; it then acts as you, and can do only what your account can.\n',
         { headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
