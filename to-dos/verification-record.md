@@ -1,15 +1,17 @@
 ---
 name: "A verification record behind the 95% promise: each charity's Form 990 check, when it was made, and when the next is due"
 number: 16
-group: building
-status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed and step 1 built the same day on the recommended answers, branch `card-16-verification-record` · the migration is written and not run
+group: gated
+status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and steps 1 and 2 built and merged on the recommended answers (pull requests 128 and 129) · the migration is written and not run, so nothing shows on the live site · step 3 is not built
 summary: >
   The home page says every charity is verified against its Form 990, that a new charity shows
   its books and signs an attestation, and that each is checked again every year. Nothing in the
-  app records or enforces any of it. A charity's row holds only what the charity says of
+  app recorded or enforced any of it. A charity's row holds only what the charity says of
   itself: a program percent, a filing year and a link. This card gives each charity a record of
-  the check that was made, and shows a super admin which checks are due.
-next: A session builds step 2, the marks on Admin, Charities. Then the owner: the answers to the four questions, the OK for the migration, and the first real record.
+  the check that was made, and shows a super admin which checks are due. The record and its
+  screens are built and merged; they stay hidden until the migration is run, and no check has
+  been recorded.
+next: The owner answers the four questions, says yes to the migration, and enters the first real record. Then a session builds step 3, the line in the digest.
 size: M as a train of three (M · S · S)
 blocker: The migration waits on the owner's OK. The first real record is the owner's to enter.
 ---
@@ -96,11 +98,14 @@ A ratio is read out to two places, cut and never rounded: 94.999% reads "94.99%"
 - **A rep** cannot open Admin, so sees nothing, though the database would let them read their charity's rows.
 - **Nothing turns access off.** No code reads the mark to refuse anyone anything.
 
+**The marks on the lists** (`useVerificationMarks` in `src/state/verifications.ts`; `src/routes/admin/CharitiesList.tsx` and `src/routes/admin/AdminIndex.tsx`). For a super admin, each charity on Admin and on Admin, Charities carries its one mark under its name. Admin is the page a super admin lands on and draws the same list, so it carries the marks too. Anyone else sees the lists as they were.
+
 **Hidden until the table exists.** `useVerificationsTable` in `src/state/verifications.ts` asks for the table once; while the API says it is not there, the card and the marks are not drawn.
 
 Choices a session made that the owner may want otherwise:
 
 - **The charity's admin sees nothing until there is a check**, so no real charity reads "Never checked" on the day the migration runs.
+- **The marks on the lists are for a super admin only.** The checks that are due are theirs to make. A charity's own admin reads their charity's standing on its admin page, not on the list.
 - **The charity's admin sees the same mark a super admin does**, "Overdue" and "Below 95%" included, and reads the note. The form says so beside the note.
 - **A check under 95% can be recorded.** It is a record of what was found.
 - **A check writes no `audit_log` row.** The row cannot change, so it is its own record.
@@ -108,8 +113,15 @@ Choices a session made that the owner may want otherwise:
 ## The plan
 
 1. **The record and its card (M). Built: pull request 128.** Migration `charity_verifications` with its rules; a probe so nothing shows until the table exists; the Verification card on `src/routes/admin/CharityDetail.tsx`. Merging is safe before the migration runs. The migration is not run.
-2. **The marks on Admin, Charities (S).** `src/routes/admin/CharitiesList.tsx`.
-3. **A due check reaches the super admin (S).** A line in the activity digest (`supabase/functions/activity-digest`), which already goes to the super admin. That is a function deploy.
+2. **The marks on Admin, Charities (S). Built: pull request 129.** `src/routes/admin/CharitiesList.tsx`, and the same list on `src/routes/admin/AdminIndex.tsx`.
+3. **A due check reaches the super admin (S). Not built.** A line in the activity digest (`supabase/functions/activity-digest`), which already goes to the super admin. That is a function deploy, from an up-to-date `main`, and only after the migration has run. The function reads with the service role, so it must keep to a super admin's digest by its own code, and it must send what it sends today if the table is missing. `verificationStatus` in `src/lib/verification.ts` is the rule to copy for "due" and "overdue"; a sandbox charity is never either.
+
+## What waits on the owner
+
+1. **The four questions**, above. Everything is built on the recommended answers; a different answer changes a screen or a rule, not the table.
+2. **The OK for the migration**, `supabase/migrations/20261210160000_charity_verifications.sql`, pasted whole into the SQL editor. Until then the live site shows nothing of this card.
+3. **The first real record.** The owner reads the two figures from the charity's filing and enters them on the charity's admin page, with the link. A session does not enter a real charity's check. Try the form on a sandbox charity first.
+4. **The home page and the Terms were not touched.** Whether their wording changes before every active charity has a record is question 3.
 
 ## How to verify
 
@@ -119,13 +131,14 @@ What step 1's pull request checked, on 2026-12-10:
 
 - **The migration** was run three times on a throwaway Postgres 15 on this Mac, the third time with rows in the table, with stubs of `auth.users`, `profiles`, `charities`, `charity_members` and the two helpers it leans on. Seventy-four tries of its rules passed: as a super admin, the charity's admin, its rep, a member who was turned off, another charity's admin, a signed-in person in no charity, a signed-out visitor, the service role and the SQL editor. Among them: exactly 95% passes and a dollar under does not; the stamp cannot be forged; a row cannot be edited by anyone; deleting the checker's account keeps the row; deleting the charity takes its checks.
 - **The card** was walked at phone width, light and dark, and wide, in a headless browser against a stand-in API on this Mac with seven made-up charities: each mark, the history, the form's refusals, a check recorded through the form, the charity's admin's read-only view, and the table missing, where nothing is drawn for anyone.
+- **The marks** (step 2's pull request) were read at phone width, light and dark, and wide, against the same stand-in: all six marks on both lists for a super admin; no mark for a charity's own admin; no mark for anyone with the table missing.
 - **Not checked:** anything on the live project. The stubs are shaped like the live tables, not copied from them. No real browser on a real phone has drawn the card.
 
 On the live site, once the owner says yes to the migration:
 
 1. Paste the whole file into the SQL editor. It will warn about what the file drops: two triggers and two rules, all on the new table.
 2. Read it back without signing in: ask the live API for `charity_verifications` with the site's public key. An empty list means it ran.
-3. Reload the site twice. A super admin now has a Verification card on every charity's admin page; nobody else sees anything yet.
+3. Reload the site twice. A super admin now has a Verification card on every charity's admin page, and a mark under each charity on Admin and on Admin, Charities: "Sandbox" on the two sandboxes, "Never checked" on the rest. Nobody else sees anything yet.
 4. The first write is a real one. Use a sandbox charity first, with made-up figures, and say in the note that it is a test. Then open the same charity as a test account that is its admin (card #12) and read the card: no form, "by CharityTooling".
 5. The first real record is the owner's to enter.
 

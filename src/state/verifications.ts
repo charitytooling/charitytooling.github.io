@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/lib/database.types';
-import { newestFirst, type VerificationRow } from '@/lib/verification';
+import { toYmd } from '@/lib/relationships';
+import { latestCheck, newestFirst, verificationStatus, type VerificationRow, type VerificationStatus } from '@/lib/verification';
+import { useIsSuperAdmin } from './profile';
 
 // The verification record (to-do card #16): each check of a charity against
 // the 95% standard. The rules are the database's: a super admin adds a row,
@@ -79,4 +81,55 @@ export function useCheckerNames(ids: string[], enabled: boolean) {
     },
     staleTime: 5 * 60_000,
   });
+}
+
+// Where each charity's verification stands, by charity id, for the lists of
+// charities: verified until a day, due, overdue, below 95%, never checked, or
+// a sandbox. For a super admin only: the checks that are due are theirs to
+// make. Undefined for anyone else, and until the table exists and the rows
+// have loaded, so the lists draw nothing they did not draw before.
+export function useVerificationMarks(): Map<string, VerificationStatus> | undefined {
+  const isSuper = useIsSuperAdmin();
+  const hasTable = useVerificationsTable();
+  const on = isSuper && hasTable;
+
+  // Every check the person may read. A super admin reads them all; there is
+  // one row per charity per year, so the whole table is a short list.
+  const checks = useQuery({
+    queryKey: ['charity_verifications_latest'],
+    enabled: on,
+    queryFn: async (): Promise<VerificationRow[]> => {
+      const { data, error } = await supabase.from('charity_verifications').select('*');
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  // Every charity, and which are sandboxes (card #12). If the column cannot
+  // be read, no charity is taken for a sandbox.
+  const charities = useQuery({
+    queryKey: ['charities_sandbox'],
+    enabled: on,
+    queryFn: async (): Promise<{ id: string; is_sandbox: boolean }[]> => {
+      const marked = await supabase.from('charities').select('id, is_sandbox');
+      if (!marked.error) return (marked.data ?? []).map((c) => ({ id: c.id, is_sandbox: c.is_sandbox === true }));
+      const plain = await supabase.from('charities').select('id');
+      if (plain.error) throw plain.error;
+      return (plain.data ?? []).map((c) => ({ id: c.id, is_sandbox: false }));
+    },
+    staleTime: 5 * 60_000,
+  });
+
+  if (!on || !checks.data || !charities.data) return undefined;
+
+  const byCharity = new Map<string, VerificationRow[]>();
+  for (const r of checks.data) {
+    const list = byCharity.get(r.charity_id);
+    if (list) list.push(r);
+    else byCharity.set(r.charity_id, [r]);
+  }
+  const today = toYmd(new Date());
+  return new Map(
+    charities.data.map((c) => [c.id, verificationStatus(latestCheck(byCharity.get(c.id) ?? []), c.is_sandbox, today)]),
+  );
 }
