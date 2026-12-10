@@ -15,12 +15,16 @@
 //
 // Answers, besides `{ ok, donation_id, receipt_number }`:
 //   400 / 404  { error }   refused before anything was written: `missing-fields`,
-//                          `customer-missing-primary-email`, `customer-not-found`,
-//                          `donation-not-found`, `charity-not-found`
-//   502        { error: 'receipt-not-sent', reason, donation_id, receipt_number }
+//                          `customer-not-found`, `donation-not-found`,
+//                          `charity-not-found`
+//   502        { error: 'receipt-not-sent', cause: 'send-failed', reason, donation_id, receipt_number }
 //                          the gift is saved and its receipt was not stored or
 //                          not sent. Send again with that `donation_id`, or the
 //                          gift is recorded twice.
+//   409        { error: 'receipt-not-sent', cause: 'no-email', reason, donation_id, receipt_number }
+//                          the gift is saved and no receipt was made: the
+//                          sponsor's primary person has no email address. Send
+//                          with that `donation_id` once there is one.
 //   500        { error }   anything else, in the database's or the runtime's words
 
 import webpush from 'npm:web-push@3.6.7';
@@ -92,8 +96,8 @@ Deno.serve(async (req) => {
     if (err instanceof ReceiptRefused) return json({ error: err.message }, { status: err.status }, origin);
     if (err instanceof ReceiptNotSent) {
       return json(
-        { error: 'receipt-not-sent', reason: err.message, donation_id: err.donation_id, receipt_number: err.receipt_number },
-        { status: 502 },
+        { error: 'receipt-not-sent', cause: err.why, reason: err.message, donation_id: err.donation_id, receipt_number: err.receipt_number },
+        { status: err.why === 'no-email' ? 409 : 502 },
         origin,
       );
     }

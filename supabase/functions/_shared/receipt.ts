@@ -13,7 +13,9 @@
 //
 // The function returns `{ donation_id, receipt_number }` on success. It
 // refuses with `ReceiptRefused` before anything is written, and with
-// `ReceiptNotSent` when the gift's row is written and the receipt then fails.
+// `ReceiptNotSent` when the gift's row is written and its receipt did not go:
+// the send failed, or the sponsor's primary person has no email address and
+// the receipt waits for one.
 //
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
@@ -59,19 +61,33 @@ export class ReceiptRefused extends Error {
   }
 }
 
-// The gift's row is written, and its receipt was then not stored or not sent.
-// It carries which gift, so the caller can say so and try the send again on
-// that gift (as an edit) and not record a second one.
+// The gift's row is written, and its receipt did not go. It carries which
+// gift, so the caller can say so and try the send again on that gift (as an
+// edit) and not record a second one.
+//
+// `why` says which of the two it was (the answer calls it `cause`; an Error
+// already has a `cause` of its own, which is another thing): `send-failed`, the receipt was not
+// stored or the mail service refused it; or `no-email`, the sponsor's primary
+// person has no address, so no receipt was made and it waits for one.
+export type ReceiptNotSentCause = 'send-failed' | 'no-email';
 export class ReceiptNotSent extends Error {
   donation_id: string;
   receipt_number: string;
-  constructor(reason: string, donationId: string, receiptNumber: string) {
+  why: ReceiptNotSentCause;
+  constructor(reason: string, donationId: string, receiptNumber: string, why: ReceiptNotSentCause = 'send-failed') {
     super(reason);
     this.name = 'ReceiptNotSent';
     this.donation_id = donationId;
     this.receipt_number = receiptNumber;
+    this.why = why;
   }
 }
+
+// What a gift with nowhere to send its receipt is answered with. In plain
+// words, because a copy of the app from before this answer existed shows the
+// reason as it comes.
+export const NO_EMAIL_REASON =
+  'The primary person on this sponsor has no email address, so the receipt waits. Add one, then send the receipt from the gift under Donations.';
 
 // A column that was saved empty counts as not set.
 const filled = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -126,8 +142,9 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   const charity = charityRes.data;
   const customer = customerRes.data;
   const primaryContact = primaryRes.data;
+  // No address is not a reason to turn the gift away: it is saved below, and
+  // its receipt waits.
   const donorEmail = filled(primaryContact?.email);
-  if (!donorEmail) throw new ReceiptRefused('customer-missing-primary-email', 400);
 
   // An edit: read what the donor holds now, before the row is given its new
   // number. A gift that is gone, or is not this sponsor's in this charity, is
@@ -205,6 +222,11 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     if (attempt < 4 && isNumberClash(writeErr)) continue;
     throw writeErr;
   }
+
+  // Nowhere to send a receipt: the gift is saved, and no receipt is made. The
+  // row keeps no PDF and no "sent" stamp, so the app shows "receipt not sent".
+  // The send, once there is an address, is an edit of this gift.
+  if (!donorEmail) throw new ReceiptNotSent(NO_EMAIL_REASON, donationId!, receiptNumber, 'no-email');
 
   // Pass the primary contact alongside the customer so the PDF can render
   // the donor's name + email without reading dropped columns off customers.
