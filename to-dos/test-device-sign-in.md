@@ -2,7 +2,7 @@
 name: "Test device: a super admin signs a waiting device in as a test account from the Admin page, with nothing typed"
 number: 12
 group: gated
-status: asked 2026-12-07 by the owner · built the same day and merged as pull request 98 on 2026-12-08 · switched on the same day on the owner's word - the migration is run, the function is deployed, two small charities are sandboxes and two accounts are test accounts · the first live sign-ins passed, in the simulator's Safari and in the installed app · live-run step 6 passed the same day, an ask dismissed and an ask that ran out · step 7 is not run
+status: asked 2026-12-07 by the owner · built the same day and merged as pull request 98 on 2026-12-08 · switched on the same day on the owner's word - the migration is run, the function is deployed, two small charities are sandboxes and two accounts are test accounts · the first live sign-ins passed, in the simulator's Safari and in the installed app · live-run step 6 passed the same day, an ask dismissed and an ask that ran out · step 7 passed on 2026-12-10, so the whole live run has passed
 summary: >
   A session never types a password or a sign-in code, so every check that needs a second or third
   person has waited on the owner typing a sign-in into the simulator. With this, a device opens
@@ -10,9 +10,9 @@ summary: >
   owner's signed-in pane, picks that label on the Admin page and a test account, and the device is
   signed in. It works only for accounts marked as test accounts, and those can belong only to
   charities marked as sandboxes. Both marks are set in the SQL editor.
-next: Live-run step 7 presses Invite on a real charity, so it waits on the owner's word. The owner answers the one open question, the Test device link on the public sign-in screen. Then the card is retired.
+next: The owner answers the one open question, the Test device link on the public sign-in screen. Then the card is retired.
 size: M
-blocker: The owner's word for step 7, and the owner's answer about the link on the sign-in screen.
+blocker: The owner's answer about the link on the sign-in screen.
 ---
 
 # Test device (#12)
@@ -97,7 +97,7 @@ Proved by the first live run, on 2026-12-08:
 - **A first sign-in.** Both accounts had been invited and had never signed in. Each came out signed in, and is listed under Members with the day it joined, not under Pending invitations.
 - **The approval is used once.** Read back after the first one: approved, collected, and the sign-in wiped.
 
-The live run. Steps 1 to 6 passed on 2026-12-08; 7 is not run:
+The live run. Steps 1 to 6 passed on 2026-12-08, and step 7 on 2026-12-10:
 
 1. Before any account is marked: `#/test-sign-in`, "Ask to sign in" says "Test sign-in is not switched on", and Admin shows no Test sign-ins card.
 2. After the marks: in the simulator's Safari, sign-in screen, Test device, "Ask to sign in". A label and a countdown show.
@@ -105,7 +105,13 @@ The live run. Steps 1 to 6 passed on 2026-12-08; 7 is not run:
 4. Within about three seconds the simulator is on the Ledger as the test account, in its sandbox charity.
 5. The same in the app on the Home Screen. The card says "iPhone, installed app".
 6. Let one ask run out, and dismiss another: the device says the ask is over and offers "Ask again". Passed, in a signed-out Private Browsing tab of the simulator's Safari. Dismissed from Admin, the device said "This ask is over. It ran out, or an admin dismissed it." within a few seconds. Asked again and left alone, it counted down from five minutes and said "Nobody approved it in time.", and the Admin card went from one waiting device back to "No device is waiting". Both times the button read "Ask again". Nothing was approved.
-7. Admin, a charity that is not a sandbox, Invite a new member, a test account's address: refused. The app will say only that the function failed; the reason is the database's.
+7. Admin, a charity that is not a sandbox, Invite a new member, a test account's address: refused. The app will say only that the function failed; the reason is the database's. Passed on 2026-12-10, on the owner's word, with one press of "Send invite" as a Rep, for a test account that already signs in. The form said "Edge Function returned a non-2xx status code". The function's log shows one call, answered 500, and the Postgres log has the guard's words in the same second: "a test account can only belong to a sandbox charity". After a reload the charity had the same five members and no pending invitation, and the test account was still in its two sandbox charities only. No email goes out on this path: the address already signs in, so the function tries to add the account at once, is refused, and deletes the invitation row it had just written.
+
+What step 7 taught about reading a refusal:
+
+- **The pane's network log recorded nothing,** before or after a reload, so the function's answer could not be read there.
+- **The reason is in the Postgres log.** A `raise exception` from a trigger is written there with its words. The function's own log has only the status. Both can be read in the Supabase dashboard under Logs, a read that changes nothing.
+- **Had the guard not held,** the form would have said "Added", with the account under Members as a Rep. The undo is Remove on that row, which deletes the membership; the invitation row, marked accepted, would be left for the SQL editor.
 
 ## Now that it is on
 
