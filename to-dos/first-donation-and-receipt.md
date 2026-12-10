@@ -81,12 +81,14 @@ Where card #17 stood when its first session ended on 2026-12-10, with the steps 
    **Deployed the same day, on the owner's word,** from an exact copy of `main` at `f8fd949`: `send-receipt` is at version 17 and `stripe-webhook` at 16. Both were downloaded back and every file is `main`'s. Each had gone up by one more version than this card's own deploys account for (they stood at 16 and 15 before this deploy, and this card's last deploy left them at 15 and 14), so someone else deployed both in between; from which commit is not known, and it no longer matters, since what runs now is `main`'s.
 
    Left: one receipt from the sandbox charity, read line by line, with its email's reply-to. It goes to the owner's address, from "Test sponsor, card 17", so ask first. It can wait for the new look (step 8), whose own live look sends one anyway.
-8. **The new look of the PDF.** A mock-up first, for the owner to choose from; then build it. See "The look of the PDF".
-   - **Mock-ups drawn 2026-12-10, waiting on the owner's choice:** [three looks on one page](first-donation-and-receipt/mock-up.html), each a US Letter page with made-up records. **A, Letterhead:** black and white, the charity across the top, the gift as a ruled list. **B, Banner:** one colour, a dark band with the charity and the receipt number, the amount alone in a tinted panel. **C, Classic:** centred, in Times, inside a ruled border.
+8. **The new look of the PDF: built as look C, in pull request PRNUM, not merged and not deployed.** The owner chose C, Classic, on 2026-12-10. See "The look of the PDF".
+   - **What was built:** `_shared/pdf.ts` draws the chosen look by hand: three built-in Times faces, a two-rule border, four rules, everything centred. The replay reads it back in 30 checks. Every PDF it writes was drawn by Ghostscript and read, page by page, and a strict reader took each without complaint; sample receipts were also read as Poppler and macOS's own reader draw them.
+   - **After the merge:** both functions deployed from `main` on the owner's yes. Then one receipt to the owner's own address from "Test sponsor, card 17", asked before it is sent: that is also the first look at step 7's lines and reply-to on a real receipt.
+   - **Not in it: a logo.** The page works without one. Still the owner's to say; see below.
+   - **The mock-ups, drawn 2026-12-10:** [three looks on one page](first-donation-and-receipt/mock-up.html), each a US Letter page with made-up records. **A, Letterhead:** black and white, the charity across the top, the gift as a ruled list. **B, Banner:** one colour, a dark band with the charity and the receipt number, the amount alone in a tinted panel. **C, Classic:** centred, in Times, inside a ruled border.
    - All three carry the same lines, with the charity's phone, website and tax-exempt line from step 7, and use only what `_shared/pdf.ts` can draw by hand: the built-in Helvetica and Times fonts, straight rules, filled boxes and one image. So none of them needs a PDF library.
    - A and B put the donor where a window envelope shows them; C centres the donor and does not.
-   - **A logo is a choice of its own.** Each look works with one or without. With one: an upload box under Settings, a storage bucket with its rules, and a small migration for both.
-   - B's colour is a fixed navy in the mock-up. A colour of the charity's own would be one more box under Settings and one more column.
+   - **A logo is a choice of its own, not yet made.** Each look works with one or without. With one: an upload box under Settings, a storage bucket with its rules, and a small migration for both.
 9. **The two looks not yet taken:** a teammate in the same charity sees the gift, and a member of another charity does not. They need a test account signed in on a second device. The second also needs a test account that is in only one sandbox charity; today both test accounts are in both, and changing that needs the owner's yes.
 
 **On the live site:** "Test sponsor, card 17" and its one gift stay in the sandbox charity, on the owner's word, for step 9. Beside it since the looks for steps 5 and 6: "Test sponsor, card 17, no email", with three gifts ($5, $30 and $1) whose receipts have not been sent, and two lines in its History. It is test data, to be deleted through the app on the owner's word. Find them by searching for the sponsor's name; the charity it is under is a sandbox. The person on it has the owner's address, so any further receipt from it goes to the owner: still ask before each send.
@@ -150,27 +152,28 @@ Read on 2026-12-10, from the form to the PDF. What is said here of the code is t
 6. writes a row in `email_log`, and stamps the gift with where its PDF is and when it was sent. Since step 6 of "Pick up here" it also writes one line in the sponsor's History;
 7. for a new gift, pushes "New donation" to teammates who asked for it. No device is subscribed, so this has never run.
 
-**What each line of the PDF reads from.** One page, Helvetica, top to bottom:
+**What each line of the PDF reads from.** One page, in Times, centred inside a ruled border, top to bottom. (This is the look built in step 8 of "Pick up here". Until that is deployed a live receipt is the older one: the same facts as plain `Label: value` lines in Helvetica.)
 
 | Line | Reads from |
 |---|---|
-| The charity's name, large | `charities.name` |
+| The charity's name, large and bold | `charities.name` |
 | Its address, one line | `charities.address_line1`, `address_line2`, `city`, `state`, `postal_code`. Settings on the charity's admin page has no box for the second line |
-| Its phone and website, one line | `charities.phone` and `charities.website`, as typed, with a dot between them. Since step 7 of "Pick up here"; the line is left out when both are empty |
-| `EIN: ...` | `charities.ein`. The line is left out when it is empty |
-| `Official Donation Receipt` | Fixed wording in `_shared/pdf.ts` |
-| `Receipt #...` | `donations.receipt_number`: `YYMMDDHHMM` on the charity's own clock (`charities.default_tz`) at the minute the gift was saved, not the day it was received |
+| Its phone, website and `EIN ...`, one line | `charities.phone`, `charities.website` and `charities.ein`, as typed, with a dot between them. Each is left out when empty, and the line with them when all three are |
+| `OFFICIAL DONATION RECEIPT` | Fixed wording in `_shared/pdf.ts` |
+| `No. ...` | `donations.receipt_number`: `YYMMDDHHMM` on the charity's own clock (`charities.default_tz`) at the minute the gift was saved, not the day it was received |
 | `This replaces receipt #...` | Only on an edited receipt whose donor was sent one before: the number the gift's row held before the edit. See step 4 of "Pick up here" |
-| `Date received: ...` | `donations.received_date`, the date typed in the form, printed as "December 10, 2026" |
-| `Date issued: ...` | Not stored: the day the receipt is made, on the charity's own clock (`charities.default_tz`) |
-| `Donor`, then a name | `customers.display_name`, the sponsor. The primary person's name is used only when the sponsor has none |
+| `Received with thanks from`, then a name in bold | `customers.display_name`, the sponsor. The primary person's name is used only when the sponsor has none |
 | The donor's address | The sponsor's `address_line1`, `address_line2`, `city`, `state`, `postal_code` |
-| `Email: ...` | The primary person's email, which is also where the receipt is sent |
-| `Amount: $250.00` | `donations.amount_cents`, in US dollars |
-| `Method: Check no. 1042` | `donations.method` in the form's own words (Check, Cash, Card, ACH / wire, Stock, Other), then the reference when one was typed: "no. 1042" for a check, ", reference 88-A" for anything else |
-| The disclaimer | `charities.receipt_disclaimer`, whatever it says. The column starts out as "No goods or services were provided in exchange for this contribution." |
+| The donor's email | The primary person's email, which is also where the receipt is sent |
+| `the sum of`, then `$250.00`, the largest thing on the page | `donations.amount_cents`, in US dollars |
+| `DATE RECEIVED`, the first of three columns | `donations.received_date`, the date typed in the form, printed as "December 10, 2026" |
+| `DATE ISSUED` | Not stored: the day the receipt is made, on the charity's own clock (`charities.default_tz`) |
+| `METHOD` | `donations.method` in the form's own words (Check, Cash, Card, ACH / wire, Stock, Other), then the reference when one was typed: "no. 1042" for a check, ", reference 88-A" for anything else. A long one breaks inside its own column |
+| The disclaimer | `charities.receipt_disclaimer`, whatever it says, each paragraph typed kept apart. The column starts out as "No goods or services were provided in exchange for this contribution." |
 | The tax-exempt line | `charities.receipt_tax_exempt_line`, the charity's own sentence. Since step 7 of "Pick up here"; left out when it is empty |
-| `Acknowledged by ...` | `charities.receipt_signatory_name`. The line is left out when it is empty |
+| A rule, the signatory, then `Acknowledged for` the charity | `charities.receipt_signatory_name`. All three are left out when it is empty |
+
+Wording too long for the page runs on to a second one, with its own border, and the signatory closes it.
 
 Not on the PDF: the form's Notes, and who recorded the gift.
 
@@ -266,22 +269,19 @@ Asked and answered on 2026-12-10. "Build" means a change is owed; none is built 
 
 ### The look of the PDF
 
-**Asked for by the owner on 2026-12-10: make the receipt look dramatically better when it arrives.** Today it is plain lines of Helvetica, top to bottom, drawn by hand in `_shared/pdf.ts`: no logo, no colour, no rules or boxes, the gift's details as loose `Label: value` lines, and nothing at the foot of the page. It reads right; it does not look like something a charity would be proud to send.
+**Asked for by the owner on 2026-12-10: make the receipt look dramatically better when it arrives.** It was plain lines of Helvetica, top to bottom: no rules or boxes, the gift's details as loose `Label: value` lines, and nothing at the foot of the page.
 
-What a better one might have, for the owner to pick from with a mock-up before anything is built:
+**Chosen by the owner on 2026-12-10, from [three mock-ups](first-donation-and-receipt/mock-up.html): look C, Classic.** Centred, in Times, inside a ruled border, like a certificate. It is built in `_shared/pdf.ts`; "What each line of the PDF reads from" above is its lines.
 
-- The charity's logo and name as a header, with its address, phone, website and EIN set beside or under it.
-- The gift's details in a clear block or table: receipt number, date received, day issued, amount large, method.
-- The donor's name and address placed where a window envelope would show them.
-- The signatory's name (and, if wanted, a signature image), then the disclaimer and the tax-exempt line in smaller type.
-- A footer with the charity's contact details, and "This replaces receipt #…" on an edited one.
+How it is made, for whoever changes it next:
 
-Things to settle on the way:
+- **Still drawn by hand, with no PDF library.** Times, Times Bold and Times Italic are built into every PDF reader, so nothing is embedded and the file stays about 3 KB. Rules and the border are plain drawing commands in the page.
+- **Centring needs each letter's width,** so `pdf.ts` carries the three fonts' width tables. They were read out of Ghostscript's copies of the fonts, whose Helvetica widths matched Adobe's number for number. The replay carries the same tables and checks that every line is centred and inside the border.
+- **Readers draw Times differently.** Ghostscript, Poppler and macOS's own reader each use their own stand-in font. The page was read in all three; the letters' shapes differ a little and the layout holds.
+- **The donor is centred, so the page does not fit a window envelope.** Looks A and B did. The owner chose C knowing this.
+- **`node scripts/receipt-replay.mjs` reads the PDF's text line by line** and writes eight receipts to open, one of them two pages long.
 
-- **Draw it or render it.** The hand-rolled PDF has only the two built-in Helvetica fonts and no images. A logo, other fonts or real layout means either growing `pdf.ts` (images and drawing are both possible by hand) or bringing a PDF library into the Edge Function. Which is lighter on Deno is worth trying before choosing.
-- **A logo needs a place to live:** an upload under the charity's Settings and a column for it, which could go in the same migration as phone, website and reply-to.
-- **`node scripts/receipt-replay.mjs` reads the PDF's text line by line.** Its checks will have to follow the new layout, and the rendered files are still to be opened and read at full size.
-- **Best built after the wording answers above,** so the new layout carries the new lines from the start.
+**Still to settle: a logo.** The page works without one, and nothing for one is built. With one: an upload box under the charity's Settings, a storage bucket with its rules, a small migration for both, and an image written into the PDF by hand above the charity's name.
 
 Still each charity's own, under Settings on its admin page, not asked here:
 

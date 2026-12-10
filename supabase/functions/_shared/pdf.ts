@@ -1,12 +1,27 @@
-// Minimal donation-receipt PDF generator.
+// The donation receipt, as a one-page PDF drawn by hand.
 //
 // We avoid pulling in @react-pdf/renderer (which has heavy deps in Deno) and
-// instead emit a hand-rolled PDF in Helvetica. It prints the charity's
-// identifying info (with its phone and website when it has filled them in),
-// the donor's, the amount, the day received, the day the
-// receipt was issued and the method, and the charity's own disclaimer (which starts out as the statement that no goods
-// or services were exchanged), then the charity's own sentence about its
-// tax-exempt status when it has written one.
+// write the file ourselves. It uses only what every PDF reader has built in:
+// Times in three faces, straight rules and filled colour. Nothing is embedded.
+//
+// The look is the one the owner chose from three mock-ups on 2026-12-10
+// (to-dos/first-donation-and-receipt/mock-up.html, "Classic"): everything
+// centred inside a ruled border, like a certificate. Top to bottom:
+//
+//   the charity's name, its address, then its phone, website and EIN
+//   OFFICIAL DONATION RECEIPT, the receipt's number, and on an edited
+//     receipt the sentence naming the one it replaces
+//   "Received with thanks from", the donor, their address and email
+//   "the sum of" and the amount, large
+//   three columns between two rules: the day received, the day this receipt
+//     was issued, and the method
+//   the charity's own disclaimer (which starts out as the statement that no
+//     goods or services were exchanged), then its own sentence about its
+//     tax-exempt status when it has written one
+//   a signature rule, the signatory, and "Acknowledged for" the charity
+//
+// A line is left out whole when the charity or the sponsor has nothing for
+// it. Wording too long for the page runs on to a second one.
 //
 // `node scripts/receipt-replay.mjs` renders receipts from made-up records and
 // reads them back; run it after any change here.
@@ -28,14 +43,8 @@ interface RenderArgs {
   };
 }
 
-interface Line {
-  text: string;
-  size: number;
-  bold?: boolean;
-}
-
 export async function renderReceiptPdf(args: RenderArgs): Promise<Uint8Array> {
-  const pdf = buildPdf(composeLines(args));
+  const pdf = buildPdf(drawReceipt(args));
   // Every character in the file is plain ASCII: a letter outside it is
   // written as an escape (see `pdfString`). So one character is one byte, and
   // the lengths and offsets counted on the string are the file's.
@@ -110,58 +119,215 @@ export function plainMethod(method: string, reference?: string | null): string {
   return method === 'check' ? `${words} no. ${ref}` : `${words}, reference ${ref}`;
 }
 
-function composeLines(args: RenderArgs): Line[] {
+// --- The page ----------------------------------------------------------------------
+
+// Coordinates are in points (72 per inch), from the bottom left. US Letter.
+const PAGE_WIDTH = 612;
+const PAGE_HEIGHT = 792;
+const MIDDLE = PAGE_WIDTH / 2;
+// The widest a centred line may be, and the lowest a line may sit: both keep
+// clear of the border.
+const COLUMN = 477;
+const FLOOR = 62;
+// Where the first line of a page starts from.
+const TOP = 722;
+// The signature rule sits here on a receipt of ordinary length, and lower
+// when the wording above it runs past.
+const SIGNATURE_RULE = 141;
+
+type Face = 'roman' | 'bold' | 'italic';
+type Ink = readonly [number, number, number];
+const INK: Ink = [0.11, 0.1, 0.09];
+const SOFT: Ink = [0.29, 0.27, 0.25];
+const FAINT: Ink = [0.42, 0.4, 0.36];
+
+interface Style {
+  face: Face;
+  size: number;
+  ink?: Ink;
+  // Extra room after each letter, as a share of the size: for the small
+  // capital headings.
+  tracking?: number;
+}
+
+const FONT: Record<Face, string> = { roman: 'F1', bold: 'F2', italic: 'F3' };
+
+// Two decimals: a sum of tenths is otherwise written as 636.8000000000001.
+const pt = (v: number): string => String(Math.round(v * 100) / 100);
+
+// One receipt's pages, each a list of drawing commands, filled from the top
+// down. `y` is the baseline of the last line written.
+class Sheet {
+  pages: string[][] = [];
+  y = TOP;
+
+  constructor() {
+    this.newPage();
+  }
+
+  private get page(): string[] {
+    return this.pages[this.pages.length - 1];
+  }
+
+  // A fresh page with its border: a heavy rule and a fine one inside it.
+  newPage(): void {
+    this.pages.push([
+      `${INK.join(' ')} RG`,
+      '1.5 w',
+      '31.5 31.5 549 729 re',
+      'S',
+      '0.75 w',
+      '37.5 37.5 537 717 re',
+      'S',
+    ]);
+    this.y = TOP;
+  }
+
+  // Moves on to a new page when `height` more would run into the border.
+  room(height: number): void {
+    if (this.y - height < FLOOR) this.newPage();
+  }
+
+  // One line that already fits, centred on `cx` with its baseline at `y`.
+  put(piece: string, style: Style, cx: number, y: number): void {
+    const x = cx - widthOf(piece, style) / 2;
+    this.page.push(
+      'BT',
+      `/${FONT[style.face]} ${style.size} Tf`,
+      `${(style.ink ?? INK).join(' ')} rg`,
+      `${pt((style.tracking ?? 0) * style.size)} Tc`,
+      `1 0 0 1 ${pt(x)} ${pt(y)} Tm`,
+      `(${pdfString(piece)}) Tj`,
+      'ET',
+    );
+  }
+
+  // Text down the middle of the page, broken to fit. The first line sits
+  // `lead` below whatever came before; the lines after it `leading` apart.
+  centred(text: string, style: Style, lead: number, leading = style.size * 1.3): void {
+    wrap(text, style, COLUMN).forEach((piece, i) => {
+      const step = i === 0 ? lead : leading;
+      this.room(step);
+      this.y -= step;
+      this.put(piece, style, MIDDLE, this.y);
+    });
+  }
+
+  // A rule across the middle, `drop` below whatever came before.
+  rule(width: number, drop: number): void {
+    this.room(drop);
+    this.y -= drop;
+    this.page.push('0.75 w', `${pt(MIDDLE - width / 2)} ${pt(this.y)} m`, `${pt(MIDDLE + width / 2)} ${pt(this.y)} l`, 'S');
+  }
+
+  ruleAt(width: number, y: number): void {
+    this.page.push('0.75 w', `${pt(MIDDLE - width / 2)} ${pt(y)} m`, `${pt(MIDDLE + width / 2)} ${pt(y)} l`, 'S');
+  }
+}
+
+const NAME: Style = { face: 'bold', size: 22.5 };
+const FINE: Style = { face: 'roman', size: 9, ink: SOFT };
+const HEADING: Style = { face: 'roman', size: 9.75, tracking: 0.28 };
+const BODY: Style = { face: 'roman', size: 10.5 };
+const ASIDE: Style = { face: 'italic', size: 10.5 };
+const NOTE: Style = { face: 'italic', size: 9, ink: FAINT };
+const DONOR: Style = { face: 'bold', size: 16.5 };
+const AMOUNT: Style = { face: 'bold', size: 33 };
+const LABEL: Style = { face: 'roman', size: 7.5, ink: FAINT, tracking: 0.16 };
+const SMALL: Style = { face: 'roman', size: 8.6, ink: SOFT };
+const SMALL_ASIDE: Style = { face: 'italic', size: 8.25, ink: FAINT };
+
+function drawReceipt(args: RenderArgs): string[][] {
   const c = args.charity;
   const d = args.donation;
   const cu = args.customer;
-  // The charity's own boxes under Settings, each printed only when filled:
-  // "(555) 010-0100 · brightside.example" under the address, and its sentence
-  // about its tax-exempt status under the disclaimer.
-  const reachAt = [str(c.phone), str(c.website)].filter(Boolean).join(' · ');
-  const taxExempt = str(c.receipt_tax_exempt_line);
   const amount = (d.amount_cents / 100).toLocaleString('en-US', {
     style: 'currency',
     currency: 'USD',
   });
   const donorName = str(cu.display_name) || `${str(cu.first_name)} ${str(cu.last_name)}`.trim();
+  // The charity's own boxes under Settings, each printed only when filled.
+  const reachAt = [str(c.phone), str(c.website), str(c.ein) ? `EIN ${str(c.ein)}` : ''].filter(Boolean).join(' · ');
+  const disclaimer =
+    typeof c.receipt_disclaimer === 'string'
+      ? c.receipt_disclaimer
+      : 'No goods or services were provided in exchange for this contribution.';
+  const taxExempt = str(c.receipt_tax_exempt_line);
+  const signatory = str(c.receipt_signatory_name);
 
-  return [
-    { text: str(c.name), size: 20, bold: true },
-    { text: addressLine(c), size: 10 },
-    ...(reachAt ? [{ text: reachAt, size: 10 }] : []),
-    { text: c.ein ? `EIN: ${c.ein}` : '', size: 10 },
-    { text: '', size: 10 },
-    { text: 'Official Donation Receipt', size: 16, bold: true },
-    { text: `Receipt #${d.receipt_number}`, size: 12 },
-    // Only on an edited receipt. Left out whole, not printed empty: an empty
-    // line still takes room on the page.
-    ...(str(d.replaces_note) ? [{ text: str(d.replaces_note), size: 12 }] : []),
-    { text: `Date received: ${plainDate(d.received_date)}`, size: 12 },
+  const sheet = new Sheet();
+
+  // The charity.
+  sheet.centred(str(c.name), NAME, 27, 26);
+  let lead = 20.3;
+  for (const line of [addressLine(c), reachAt].filter(Boolean)) {
+    sheet.centred(line, FINE, lead, 12.75);
+    lead = 12.75;
+  }
+  sheet.rule(210, 21.4);
+
+  // What this is, and its number.
+  sheet.centred('OFFICIAL DONATION RECEIPT', HEADING, 23.9);
+  sheet.centred(`No. ${d.receipt_number}`, BODY, 20.2);
+  // Only on an edited receipt.
+  if (str(d.replaces_note)) sheet.centred(str(d.replaces_note), NOTE, 15.1, 11.5);
+
+  // The donor.
+  sheet.centred('Received with thanks from', ASIDE, str(d.replaces_note) ? 41.9 : 57);
+  sheet.centred(donorName, DONOR, 24.9, 19.8);
+  lead = 18.4;
+  for (const line of [addressLine(cu), str(cu.email)].filter(Boolean)) {
+    sheet.centred(line, FINE, lead, 12.75);
+    lead = 12.75;
+  }
+
+  // The gift.
+  sheet.centred('the sum of', ASIDE, 37);
+  sheet.centred(amount, AMOUNT, 35.5);
+
+  // Three columns between two rules. A long method breaks inside its own
+  // column, and the lower rule waits for the longest of the three.
+  const columns = [
+    { label: 'DATE RECEIVED', value: plainDate(d.received_date) },
     // The day the gift came in, then the day this receipt was made: an edit
     // or a second send makes a new receipt, with its own day.
-    { text: `Date issued: ${plainDate(d.issued_date)}`, size: 12 },
-    { text: '', size: 10 },
-    { text: 'Donor', size: 12, bold: true },
-    { text: donorName, size: 12 },
-    { text: addressLine(cu), size: 10 },
-    { text: cu.email ? `Email: ${cu.email}` : '', size: 10 },
-    { text: '', size: 10 },
-    { text: `Amount: ${amount}`, size: 14, bold: true },
-    { text: `Method: ${plainMethod(d.method, d.reference)}`, size: 12 },
-    { text: '', size: 10 },
-    {
-      text:
-        (c.receipt_disclaimer as string) ??
-        'No goods or services were provided in exchange for this contribution.',
-      size: 10,
-    },
-    ...(taxExempt ? [{ text: '', size: 10 }, { text: taxExempt, size: 10 }] : []),
-    { text: '', size: 10 },
-    { text: c.receipt_signatory_name ? `Acknowledged by ${c.receipt_signatory_name}` : '', size: 10 },
-  ];
+    { label: 'DATE ISSUED', value: plainDate(d.issued_date) },
+    { label: 'METHOD', value: plainMethod(d.method, d.reference) },
+  ].map((col) => ({ label: col.label, lines: wrap(col.value, BODY, 135) }));
+  const deepest = Math.max(1, ...columns.map((col) => col.lines.length));
+  sheet.room(32.9 + 20.5 + 15.2 + (deepest - 1) * 13 + 18.2);
+  sheet.rule(435, 32.9);
+  const labelAt = sheet.y - 20.5;
+  columns.forEach((col, i) => {
+    const cx = MIDDLE + (i - 1) * 146.25;
+    sheet.put(col.label, LABEL, cx, labelAt);
+    col.lines.forEach((piece, n) => sheet.put(piece, BODY, cx, labelAt - 15.2 - n * 13));
+  });
+  sheet.y = labelAt - 15.2 - (deepest - 1) * 13;
+  sheet.rule(435, 18.2);
+
+  // The charity's own words: each paragraph it typed, then its tax-exempt line.
+  lead = 35.9;
+  for (const paragraph of [...disclaimer.split(/\r?\n/), taxExempt].map((t) => t.trim()).filter(Boolean)) {
+    sheet.centred(paragraph, SMALL, lead, 12);
+    lead = 24;
+  }
+
+  // Who acknowledges it: at its own place low on the page, or under the
+  // wording when that has run past.
+  if (signatory) {
+    sheet.room(36 + 15.6 + 12.9);
+    const ruleAt = Math.min(SIGNATURE_RULE, sheet.y - 36);
+    sheet.ruleAt(180, ruleAt);
+    sheet.y = ruleAt;
+    sheet.centred(signatory, BODY, 15.6, 13);
+    sheet.centred(`Acknowledged for ${str(c.name)}`, SMALL_ASIDE, 12.9, 10.5);
+  }
+
+  return sheet.pages;
 }
 
-// --- Text: what Helvetica can print, and how wide it is --------------------------
+// --- Text: what the fonts can print, and how wide it is ---------------------------
 
 // The fonts are declared with WinAnsiEncoding (Windows-1252): plain ASCII,
 // Latin-1 from 0xA0 up, and these characters at 0x80 to 0x9F.
@@ -210,47 +376,72 @@ function pdfString(text: string): string {
   return out;
 }
 
-// Adobe's widths for Helvetica and Helvetica-Bold, " " to "~", in thousandths
-// of the font size. A PDF reader has these built in; they are here only so a
-// long line can be broken where it would leave the page.
-const WIDTHS = {
-  regular: [
-    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556,
-    556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667,
-    556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556,
-    556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722,
-    500, 500, 500, 334, 260, 334, 584,
+// Adobe's widths for Times, Times Bold and Times Italic, from " " to "ÿ" in
+// the encoding above, in thousandths of the font size. A PDF reader has these
+// built in; they are here so a line can be centred, and broken where it would
+// leave the page. Read out of Ghostscript's copies of the fonts, whose
+// Helvetica widths matched the ones this file used to carry.
+const WIDTHS: Record<Face, number[]> = {
+  roman: [
+    250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500,
+    500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722,
+    611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444,
+    500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722,
+    500, 500, 444, 480, 200, 480, 541, 0, 500, 0, 333, 500, 444, 1000, 500, 500, 333, 1000, 556, 333, 889, 0,
+    611, 0, 0, 333, 333, 444, 444, 350, 500, 1000, 333, 980, 389, 333, 722, 0, 444, 722, 250, 333, 500, 500,
+    500, 500, 200, 500, 333, 760, 276, 500, 564, 333, 760, 333, 400, 564, 300, 300, 333, 500, 453, 250, 333, 300,
+    310, 500, 750, 750, 750, 444, 722, 722, 722, 722, 722, 722, 889, 667, 611, 611, 611, 611, 333, 333, 333, 333,
+    722, 722, 722, 722, 722, 722, 722, 564, 722, 722, 722, 722, 722, 722, 556, 500, 444, 444, 444, 444, 444, 444,
+    667, 444, 444, 444, 444, 444, 278, 278, 278, 278, 500, 500, 500, 500, 500, 500, 500, 564, 500, 500, 500, 500,
+    500, 500, 500, 500,
   ],
   bold: [
-    278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556,
-    556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722,
-    611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556,
-    611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778,
-    556, 556, 500, 389, 280, 389, 584,
+    250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500,
+    500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778,
+    667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500,
+    556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722,
+    500, 500, 444, 394, 220, 394, 520, 0, 500, 0, 333, 500, 500, 1000, 500, 500, 333, 1000, 556, 333, 1000, 0,
+    667, 0, 0, 333, 333, 500, 500, 350, 500, 1000, 333, 1000, 389, 333, 722, 0, 444, 722, 250, 333, 500, 500,
+    500, 500, 220, 500, 333, 747, 300, 500, 570, 333, 747, 333, 400, 570, 300, 300, 333, 556, 540, 250, 333, 300,
+    330, 500, 750, 750, 750, 500, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 389, 389, 389, 389,
+    722, 722, 778, 778, 778, 778, 778, 570, 778, 722, 722, 722, 722, 722, 611, 556, 500, 500, 500, 500, 500, 500,
+    722, 444, 444, 444, 444, 444, 278, 278, 278, 278, 500, 556, 500, 500, 500, 500, 500, 570, 500, 556, 556, 556,
+    556, 500, 556, 500,
+  ],
+  italic: [
+    250, 333, 420, 500, 500, 833, 778, 214, 333, 333, 500, 675, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500,
+    500, 500, 500, 500, 333, 333, 675, 675, 675, 500, 920, 611, 611, 667, 722, 611, 611, 722, 722, 333, 444, 667,
+    556, 833, 667, 722, 611, 722, 611, 500, 556, 722, 611, 833, 611, 556, 556, 389, 278, 389, 422, 500, 333, 500,
+    500, 444, 500, 444, 278, 500, 500, 278, 278, 444, 278, 722, 500, 500, 500, 500, 389, 389, 278, 500, 444, 667,
+    444, 444, 389, 400, 275, 400, 541, 0, 500, 0, 333, 500, 556, 889, 500, 500, 333, 1000, 500, 333, 944, 0,
+    556, 0, 0, 333, 333, 556, 556, 350, 500, 889, 333, 980, 389, 333, 667, 0, 389, 556, 250, 389, 500, 500,
+    500, 500, 275, 500, 333, 760, 276, 500, 675, 333, 760, 333, 400, 675, 300, 300, 333, 500, 523, 250, 333, 300,
+    310, 500, 750, 750, 750, 500, 611, 611, 611, 611, 611, 611, 889, 667, 611, 611, 611, 611, 333, 333, 333, 333,
+    722, 667, 722, 722, 722, 722, 722, 675, 722, 722, 722, 722, 722, 556, 611, 500, 500, 500, 500, 500, 500, 500,
+    667, 444, 444, 444, 444, 444, 278, 278, 278, 278, 500, 500, 500, 500, 500, 500, 500, 675, 500, 500, 500, 500,
+    500, 444, 500, 444,
   ],
 };
 
-// How wide a printable line is, in points. An accented letter is as wide as
-// its base letter; any other character past "~" is counted as the widest
-// there is, so a line is broken early and never late.
-function widthOf(text: string, size: number, bold: boolean): number {
-  const table = bold ? WIDTHS.bold : WIDTHS.regular;
+// How wide a printable line is, in points.
+function widthOf(text: string, style: Style): number {
+  const table = WIDTHS[style.face];
   let w = 0;
+  let letters = 0;
   for (const ch of text) {
-    const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const code = base.length === 1 ? base.charCodeAt(0) : 0;
-    w += code >= 0x20 && code <= 0x7e ? table[code - 0x20] : 1000;
+    w += table[(winAnsiCode(ch) ?? 0x3f) - 0x20];
+    letters += 1;
   }
-  return (w * size) / 1000;
+  return (w * style.size) / 1000 + (style.tracking ?? 0) * style.size * Math.max(0, letters - 1);
 }
 
-// Breaks a line into as many as it takes to fit `max` points: at a line break
-// the writer typed, then between words, then inside a word that is longer
-// than a whole line by itself.
-function wrap(line: Line, max: number): string[] {
-  const fits = (t: string) => widthOf(t, line.size, !!line.bold) <= max;
+// Breaks text into as many lines as it takes to fit `max` points: at a line
+// break the writer typed, then between words, then inside a word that is
+// longer than a whole line by itself.
+function wrap(text: string, style: Style, max: number): string[] {
+  const fits = (t: string) => widthOf(t, style) <= max;
   const out: string[] = [];
-  for (const paragraph of line.text.split(/\r?\n/)) {
+  for (const paragraph of text.split(/\r?\n/)) {
     let current = '';
     for (const word of printable(paragraph).split(' ').filter(Boolean)) {
       const joined = current ? `${current} ${word}` : word;
@@ -275,51 +466,22 @@ function wrap(line: Line, max: number): string[] {
 
 // --- The file ----------------------------------------------------------------------
 
-function buildPdf(lines: Line[]): string {
-  // Coordinates are in points (72 per inch). Page is US Letter (612 x 792).
-  const pageWidth = 612;
-  const pageHeight = 792;
-  const margin = 54;
-
-  // One list of drawing commands per page. A receipt is one page unless the
-  // charity's wording is very long.
-  const pages: string[][] = [[]];
-  let y = pageHeight - margin;
-  for (const ln of lines) {
-    const pieces = wrap(ln, pageWidth - 2 * margin);
-    if (pieces.length === 0) {
-      y -= ln.size * 0.6;
-      continue;
-    }
-    for (const piece of pieces) {
-      if (y < margin) {
-        pages.push([]);
-        y = pageHeight - margin;
-      }
-      const page = pages[pages.length - 1];
-      page.push(`${ln.bold ? '/F2' : '/F1'} ${ln.size} Tf`);
-      // Two decimals: a sum of tenths is otherwise written as 636.8000000000001.
-      page.push(`1 0 0 1 ${margin} ${Math.round(y * 100) / 100} Tm`);
-      page.push(`(${pdfString(piece)}) Tj`);
-      y -= ln.size * 1.4;
-    }
-  }
-
-  // Objects 1 to 4 are the catalog, the page list and the two fonts; then each
-  // page takes two, itself and its text.
-  const pageObject = (i: number) => 5 + i * 2;
+function buildPdf(pages: string[][]): string {
+  // Objects 1 to 5 are the catalog, the page list and the three fonts; then
+  // each page takes two, itself and what is drawn on it.
+  const pageObject = (i: number) => 6 + i * 2;
+  const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`;
   const objects: string[] = [];
   objects.push('<< /Type /Catalog /Pages 2 0 R >>');
   objects.push(
     `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageObject(i)} 0 R`).join(' ')}] /Count ${pages.length} >>`,
   );
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  objects.push(font('Times-Roman'), font('Times-Bold'), font('Times-Italic'));
   pages.forEach((commands, i) => {
-    const content = ['BT', ...commands, 'ET'].join('\n');
+    const content = commands.join('\n');
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] ` +
-        `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageObject(i) + 1} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
+        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${pageObject(i) + 1} 0 R >>`,
     );
     objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
   });
