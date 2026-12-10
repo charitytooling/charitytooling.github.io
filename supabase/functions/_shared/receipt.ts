@@ -96,6 +96,14 @@ export const NO_EMAIL_REASON =
 // A column that was saved empty counts as not set.
 const filled = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
+// The charity's reply-to box under Settings, when it holds one address. What
+// is typed there that is not an address is left out: the mail service refuses
+// a send whose reply-to is not one, and a receipt is not held up by that box.
+export function replyToAddress(v: unknown): string | null {
+  const address = filled(v);
+  return address && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(address) ? address : null;
+}
+
 // Two saves at the same moment can be handed the same receipt number: it is
 // handed out in one request and the row is written in the next. The database
 // lets only one of them keep it, and refuses the other with this.
@@ -321,6 +329,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     sentSubject = await sendResendReceipt({
       fromName: filled(charity.resend_from_name) ?? (charity.name as string),
       fromEmail: filled(charity.resend_from_email) ?? Deno.env.get('RESEND_DEFAULT_FROM') ?? 'receipts@charitytooling.com',
+      replyTo: replyToAddress(charity.receipt_reply_to_email),
       toEmail: donorEmail,
       charity,
       pdf,
@@ -371,6 +380,8 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
 async function sendResendReceipt(args: {
   fromName: string;
   fromEmail: string;
+  // Where a donor's reply goes; null leaves it to the sender's address.
+  replyTo: string | null;
   toEmail: string | null;
   charity: Record<string, unknown>;
   pdf: Uint8Array;
@@ -453,6 +464,7 @@ async function sendResendReceipt(args: {
     body: JSON.stringify({
       from: `${args.fromName} <${args.fromEmail}>`,
       to: args.toEmail,
+      ...(args.replyTo ? { reply_to: args.replyTo } : {}),
       subject,
       html,
       attachments: [

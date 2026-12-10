@@ -2,9 +2,11 @@
 //
 // We avoid pulling in @react-pdf/renderer (which has heavy deps in Deno) and
 // instead emit a hand-rolled PDF in Helvetica. It prints the charity's
-// identifying info, the donor's, the amount, the day received, the day the
+// identifying info (with its phone and website when it has filled them in),
+// the donor's, the amount, the day received, the day the
 // receipt was issued and the method, and the charity's own disclaimer (which starts out as the statement that no goods
-// or services were exchanged).
+// or services were exchanged), then the charity's own sentence about its
+// tax-exempt status when it has written one.
 //
 // `node scripts/receipt-replay.mjs` renders receipts from made-up records and
 // reads them back; run it after any change here.
@@ -112,6 +114,11 @@ function composeLines(args: RenderArgs): Line[] {
   const c = args.charity;
   const d = args.donation;
   const cu = args.customer;
+  // The charity's own boxes under Settings, each printed only when filled:
+  // "(555) 010-0100 · brightside.example" under the address, and its sentence
+  // about its tax-exempt status under the disclaimer.
+  const reachAt = [str(c.phone), str(c.website)].filter(Boolean).join(' · ');
+  const taxExempt = str(c.receipt_tax_exempt_line);
   const amount = (d.amount_cents / 100).toLocaleString('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -121,6 +128,7 @@ function composeLines(args: RenderArgs): Line[] {
   return [
     { text: str(c.name), size: 20, bold: true },
     { text: addressLine(c), size: 10 },
+    ...(reachAt ? [{ text: reachAt, size: 10 }] : []),
     { text: c.ein ? `EIN: ${c.ein}` : '', size: 10 },
     { text: '', size: 10 },
     { text: 'Official Donation Receipt', size: 16, bold: true },
@@ -147,6 +155,7 @@ function composeLines(args: RenderArgs): Line[] {
         'No goods or services were provided in exchange for this contribution.',
       size: 10,
     },
+    ...(taxExempt ? [{ text: '', size: 10 }, { text: taxExempt, size: 10 }] : []),
     { text: '', size: 10 },
     { text: c.receipt_signatory_name ? `Acknowledged by ${c.receipt_signatory_name}` : '', size: 10 },
   ];
