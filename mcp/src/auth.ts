@@ -26,6 +26,18 @@ export interface Env {
   SUPABASE_ANON_KEY: string;
   /** The address agents connect to, without a path. */
   PUBLIC_URL: string;
+  /**
+   * "on" offers the three verbs that write a rep's work: add_note,
+   * add_follow_up and complete_follow_up. Anything else, or not set, leaves
+   * them out. Whether an agent may write these at all is the owner's answer
+   * (card #15), so it is off until the owner turns it on in wrangler.jsonc.
+   */
+  REP_WORK_WRITES?: string;
+}
+
+/** Whether the verbs that write a rep's work are offered. */
+export function repWorkWrites(env: Partial<Env>): boolean {
+  return env.REP_WORK_WRITES === 'on';
 }
 
 /** What is missing from the Worker's settings, or null when it can run. */

@@ -48,8 +48,8 @@ const SPONSOR_COLUMNS = [
 const SPONSOR_FIT_COLUMNS = ['fit', 'fit_scope', 'fit_note', 'fit_set_at'] as const;
 
 const PERSON_COLUMNS = ['id', 'first_name', 'last_name', 'email', 'phone', 'note', 'is_primary', 'sort_order'] as const;
-const FOLLOW_UP_COLUMNS = ['id', 'customer_id', 'due_date', 'status', 'reason', 'created_at'] as const;
-const FOLLOW_UP_NEWER = ['contact_id', 'assigned_to', 'due_time'] as const;
+export const FOLLOW_UP_COLUMNS = ['id', 'customer_id', 'due_date', 'status', 'reason', 'created_at'] as const;
+export const FOLLOW_UP_NEWER = ['contact_id', 'assigned_to', 'due_time'] as const;
 
 // What list_donations asks for. stripe_payment_intent_id and
 // receipt_storage_path are left out on purpose.
@@ -66,7 +66,7 @@ export const DONATION_COLUMNS = [
   'created_at',
 ] as const;
 
-interface PgError {
+export interface PgError {
   message: string;
   code?: string;
 }
@@ -88,8 +88,8 @@ async function readEither(run: (columns: string) => PromiseLike<Answer>, base: r
   return run(base.join(', '));
 }
 
-type Row = Record<string, unknown>;
-const rows = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : []);
+export type Row = Record<string, unknown>;
+export const rows = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : []);
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
 
 function personName(p: Row | undefined): string | null {
@@ -99,7 +99,7 @@ function personName(p: Row | undefined): string | null {
 }
 
 /** The sponsor's person a note or follow-up is with, or null. */
-function personView(p: Row | undefined): { id: unknown; name: string | null; title: string | null } | null {
+export function personView(p: Row | undefined): { id: unknown; name: string | null; title: string | null } | null {
   if (!p) return null;
   return { id: p.id, name: personName(p), title: text(p.title) };
 }
@@ -145,22 +145,22 @@ export function withoutStripe(reference: unknown): string | null {
   return ref && STRIPE_ID.test(ref.trim()) ? null : ref;
 }
 
-const NO_SPONSOR = 'No such sponsor, or your account cannot see it.';
+export const NO_SPONSOR = 'No such sponsor, or your account cannot see it.';
 
 /** The sponsor's id, name and charity, or null when the caller cannot see it. */
-async function sponsorHead(caller: Caller, sponsorId: string): Promise<{ row: Row | null; error: PgError | null }> {
+export async function sponsorHead(caller: Caller, sponsorId: string): Promise<{ row: Row | null; error: PgError | null }> {
   const { data, error } = await caller.db.from('customers').select('id, display_name, charity_id, archived_at').eq('id', sponsorId).maybeSingle();
   return { row: (data as Row | null) ?? null, error };
 }
 
-async function teammates(caller: Caller, ids: unknown[]): Promise<Map<unknown, Row>> {
+export async function teammates(caller: Caller, ids: unknown[]): Promise<Map<unknown, Row>> {
   const wanted = [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
   if (wanted.length === 0) return new Map();
   const { data } = await caller.db.from('profiles').select('id, full_name, email').in('id', wanted);
   return new Map(rows(data).map((p) => [p.id, p]));
 }
 
-async function sponsorPeople(caller: Caller, column: 'id' | 'customer_id', ids: unknown[]): Promise<Row[]> {
+export async function sponsorPeople(caller: Caller, column: 'id' | 'customer_id', ids: unknown[]): Promise<Row[]> {
   const wanted = [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
   if (wanted.length === 0) return [];
   const answer = await readEither(
@@ -171,7 +171,7 @@ async function sponsorPeople(caller: Caller, column: 'id' | 'customer_id', ids: 
   return rows(answer.data);
 }
 
-function followUpView(f: Row, today: string, people: Map<unknown, Row>, owners: Map<unknown, Row>, sponsors?: Map<unknown, Row>) {
+export function followUpView(f: Row, today: string, people: Map<unknown, Row>, owners: Map<unknown, Row>, sponsors?: Map<unknown, Row>) {
   const due = String(f.due_date ?? '');
   const late = due ? daysBetween(due, today) : 0;
   return {
