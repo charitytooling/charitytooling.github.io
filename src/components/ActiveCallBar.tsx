@@ -130,9 +130,15 @@ export function ActiveCallBar() {
         <div className="min-w-0">
           <p className="text-sm font-medium">{words || 'Call ended.'}</p>
           {connecting && !browser && <p className="text-xs text-ink-300">To stop, hang up your phone.</p>}
+          {talking && live && talk?.quiet && !talk.muted && (
+            <p className="text-xs font-semibold text-amber-300">
+              Your microphone has gone quiet. The other side may not hear you.
+            </p>
+          )}
           {talking && live && (
             <p className="text-xs text-ink-300">
-              {talk?.muted ? 'You are muted. ' : ''}The call lives in this tab. Closing the tab ends it.
+              {talk?.muted ? 'You are muted. ' : ''}
+              {talk?.mic ? `Microphone: ${talk.mic}. ` : ''}The call lives in this tab. Closing the tab ends it.
             </p>
           )}
           {status === 'rep_missed' && (

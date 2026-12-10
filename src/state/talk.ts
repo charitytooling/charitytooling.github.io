@@ -44,8 +44,10 @@ export function useTalkHere(charityId: string | null | undefined): boolean {
 // --- The call in this tab -------------------------------------------------------
 
 // `connected` once the browser is through to the phone service. Whether the
-// sponsor has answered is on the call's row, not here.
-export type Talk = { callId: string; connected: boolean; muted: boolean };
+// sponsor has answered is on the call's row, not here. `mic` is the name of
+// the microphone the call uses. `quiet` once Twilio's code says the
+// microphone has stopped giving any sound mid-call.
+export type Talk = { callId: string; connected: boolean; muted: boolean; mic: string | null; quiet: boolean };
 
 let talk: Talk | null = null;
 let device: VoiceDevice | null = null;
@@ -89,6 +91,118 @@ function over(callId: string, reason: string) {
   void edgeFunctions.phoneTalkEnd({ call_id: callId, reason: hungUp ? 'hung-up' : reason }).catch(() => undefined);
 }
 
+// --- Which microphone ------------------------------------------------------------
+//
+// A browser can hand a page a microphone that gives no sound at all: a
+// webcam that is asleep, a virtual device another app left behind, an input
+// turned right down. The call then connects, the sponsor answers and hears
+// nothing, and nothing on the rep's screen says so. That happened on the
+// first real Talk here call, 2026-12-10. So before anyone is rung, each
+// microphone is listened to for a moment, and the first that gives any sound
+// is the one the call uses: the browser's own pick, then the computer's
+// default, then the rest.
+
+type Mic = { deviceId: string | null; label: string };
+
+// A microphone's name as the rep knows it, without the browser's additions.
+function micName(label: string): string {
+  return label
+    .replace(/^Default - /i, '')
+    .replace(/\s*\((built-in|[0-9a-f]{4}:[0-9a-f]{4})\)/gi, '')
+    .trim();
+}
+
+const LISTEN_MS = 1500;
+
+// Whether a microphone gives any sound: true, false, or null when this
+// browser will not let the page listen (then nothing is known, and the call
+// goes ahead as it did before this check existed). A working microphone is
+// never exactly silent, even in a quiet room, so any sound at all counts.
+// A wireless one can take a second to wake, hence the wait.
+async function hears(stream: MediaStream): Promise<boolean | null> {
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  const ctx = new Ctx();
+  try {
+    if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
+    if (ctx.state !== 'running') return null;
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const until = Date.now() + LISTEN_MS;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 40));
+      analyser.getFloatTimeDomainData(samples);
+      for (let i = 0; i < samples.length; i++) {
+        if (Math.abs(samples[i]) > 1e-5) return true;
+      }
+    }
+    return false;
+  } catch {
+    return null;
+  } finally {
+    void ctx.close().catch(() => undefined);
+  }
+}
+
+// Opens one microphone, unprocessed so that the browser's own noise removal
+// cannot make a live one look dead, and says whether it gives sound.
+async function tryMic(deviceId: string | null): Promise<{ mic: Mic; heard: boolean | null }> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+    },
+  });
+  try {
+    const track = stream.getAudioTracks()[0];
+    const mic: Mic = { deviceId: track?.getSettings().deviceId ?? deviceId, label: micName(track?.label ?? '') };
+    return { mic, heard: track ? await hears(stream) : false };
+  } finally {
+    for (const t of stream.getTracks()) t.stop();
+  }
+}
+
+const MOST_MICS = 4;
+
+async function pickMicrophone(): Promise<Mic> {
+  // The browser's own pick first. This is also where the rep is asked.
+  let first: { mic: Mic; heard: boolean | null };
+  try {
+    first = await tryMic(null);
+  } catch {
+    throw new TalkRefused('no-microphone');
+  }
+  if (first.heard !== false) return first.mic;
+
+  const tried = new Set([first.mic.deviceId]);
+  let others: MediaDeviceInfo[] = [];
+  try {
+    others = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId);
+  } catch {
+    // Nothing else to try.
+  }
+  // The computer's default, then real devices. A virtual one carries another
+  // app's sound, not the rep's voice.
+  const rank = (d: MediaDeviceInfo) => (d.deviceId === 'default' ? 0 : 1);
+  const rest = others.filter((d) => !/virtual/i.test(d.label)).sort((a, b) => rank(a) - rank(b));
+  for (const d of rest) {
+    if (tried.size >= MOST_MICS) break;
+    if (tried.has(d.deviceId)) continue;
+    tried.add(d.deviceId);
+    try {
+      const next = await tryMic(d.deviceId);
+      if (next.heard !== false) return next.mic;
+    } catch {
+      // Unplugged, or in use: try the next.
+    }
+  }
+  throw new TalkRefused('silent-microphone');
+}
+
 export async function startTalk(vars: {
   charityId: string;
   customerId: string;
@@ -97,13 +211,10 @@ export async function startTalk(vars: {
 }): Promise<void> {
   if (talk) throw new TalkRefused('call-in-progress');
 
-  // Ask for the microphone before anything else, so a no costs nothing.
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    for (const t of stream.getTracks()) t.stop();
-  } catch {
-    throw new TalkRefused('no-microphone');
-  }
+  // Ask for the microphone before anything else, so a no costs nothing, and
+  // find one that gives sound, so the sponsor is never rung to hear nothing.
+  const mic = await pickMicrophone();
+  if (talk) throw new TalkRefused('call-in-progress');
 
   // A refusal here is the function's own and carries its own word.
   const res = await edgeFunctions.phoneTalkStart({
@@ -113,7 +224,7 @@ export async function startTalk(vars: {
   });
   const callId = res.call_id;
   hungUp = false;
-  setTalk({ callId, connected: false, muted: false });
+  setTalk({ callId, connected: false, muted: false, mic: mic.label || null, quiet: false });
   followCall({ callId, customerId: vars.customerId, who: vars.who, charityId: vars.charityId, via: 'browser' });
 
   try {
@@ -137,7 +248,11 @@ export async function startTalk(vars: {
       if (!voice) over(callId, 'no-connection');
     });
 
-    const c = await d.connect({ params: { call: callId } });
+    const c = await d.connect({
+      params: { call: callId },
+      // The microphone that was just heard, not whichever the browser hands over.
+      ...(mic.deviceId ? { rtcConstraints: { audio: { deviceId: { exact: mic.deviceId } } } } : {}),
+    });
     if (current()?.callId !== callId) {
       // It failed, or was given up, while connecting.
       c.disconnect();
@@ -149,6 +264,13 @@ export async function startTalk(vars: {
     });
     c.on('mute', (muted: boolean) => {
       if (talk?.callId === callId) setTalk({ ...talk, muted });
+    });
+    // Twilio's code watches the microphone's level through the call.
+    c.on('warning', (name: string) => {
+      if (name === 'constant-audio-input-level' && talk?.callId === callId) setTalk({ ...talk, quiet: true });
+    });
+    c.on('warning-cleared', (name: string) => {
+      if (name === 'constant-audio-input-level' && talk?.callId === callId) setTalk({ ...talk, quiet: false });
     });
     c.on('disconnect', () => over(callId, 'ended'));
     c.on('cancel', () => over(callId, 'ended'));
