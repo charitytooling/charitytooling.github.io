@@ -25,7 +25,7 @@ const CARDS: TutorialCard[] = [
   { id: 'ledger', tab: 'ledger', title: 'Ledger: your list', body: 'Search it, then tap a row to open it.' },
   { id: 'search', tab: 'search', title: 'Search: find new ones', body: 'Look up any US nonprofit. Swipe right to add it.' },
   { id: 'update', tab: 'update', title: 'Update: fill in the gaps', body: 'Add what a record is missing, then tap Next.' },
-  { id: 'contact', tab: 'contact', title: 'Contact: make the call', body: 'Call or email, log a note, set a follow-up.' },
+  { id: 'contact', tab: 'contact', title: 'Contact: make the call', body: 'Open the call script and the FAQ. Call or email, log a note, set a follow-up.' },
   { id: 'admin', tab: 'admin', title: 'Admin: your team', body: 'Only charity admins have this tab. Invite people here.', adminOnly: true },
   { id: 'finish', tab: 'ledger', title: "You're set", body: 'Three places to know before you start.' },
 ];
