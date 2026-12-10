@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { listWords, type Filled } from '@/lib/fields';
+import { REP_NAME_LABEL, listWords, type Filled } from '@/lib/fields';
 
 // Wording with its fields filled in (to-do card #8). A value reads as plain
 // text. A gap, where a fact is still empty, reads in amber so nobody takes it
@@ -52,13 +52,25 @@ export function GapNote({
   advice?: string;
 }) {
   if (!hasGaps(filled)) return null;
-  const n = filled.missing.length;
+  // The reader's own name is theirs to save, in Settings. Every other gap
+  // here is a fact of the charity's.
+  const ownName = filled.missing.includes(REP_NAME_LABEL);
+  const facts = filled.missing.filter((label) => label !== REP_NAME_LABEL);
+  const n = facts.length;
   return (
     <div className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
       <div className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">{title}</div>
+      {ownName && (
+        <p>
+          Your name is not filled in yet.{n === 0 && advice ? ` ${advice}` : ''}{' '}
+          <Link to="/settings" className="font-semibold text-accent underline">
+            Save it in Settings, under Account.
+          </Link>
+        </p>
+      )}
       {n > 0 && (
         <p>
-          {listWords(filled.missing)} {n === 1 ? 'is' : 'are'} not filled in yet.{advice ? ` ${advice}` : ''}{' '}
+          {listWords(facts)} {n === 1 ? 'is' : 'are'} not filled in yet.{advice ? ` ${advice}` : ''}{' '}
           {isAdmin ? (
             <Link to={`/admin/charities/${charityId}`} className="font-semibold text-accent underline">
               Fill it in on the charity's page.

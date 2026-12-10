@@ -3,10 +3,15 @@
 Phone-first PWA for charity reps to research, contact, and follow up with donors.
 
 - Static SPA hosted on GitHub Pages at `https://charitytooling.com`
-- Auth, data, edge functions, and storage on a single Supabase project, shared with CostTooling (see `docs/multi-app-tenancy.md`)
+- Auth, data, edge functions, and storage on a single Supabase project, shared with CostTooling and other apps (see `docs/multi-app-tenancy.md`)
+- Sign-in with Google, an emailed magic link, or a password. A new Google account waits for a super admin's approval; email sign-up is by invite or join code only
 - Resend for transactional email and donation receipts
 - Web Push (VAPID) for iOS/Android home-screen PWA notifications
-- Stripe Connect (later phase) for card donations
+- Stripe Connect for card donations (built; no charity has connected an account yet)
+- Twilio for calls from the app (built, not switched on: to-do card #7)
+- An MCP server for agents at `https://mcp.charitytooling.com/mcp`, a Cloudflare Worker (see `mcp/README.md`)
+
+**What is open, and how to work on this repo without breaking the live site, is in [`to-dos/README.md`](to-dos/README.md).** Read "Notes for any session" there before a first change: a merge to `main` deploys, and the database is production.
 
 ## Tech stack
 
@@ -21,39 +26,63 @@ Phone-first PWA for charity reps to research, contact, and follow up with donors
 
 ```
 src/                  # React app
-  auth/               # AuthProvider, RequireAuth, magic-link sign-in
-  components/         # Layout, BottomNav, TopBar, CharitySwitcher
-  lib/                # Supabase client + DB types
-  routes/             # Update, Contact, Ledger, Admin
-  state/              # Lightweight client state hooks
+  auth/               # AuthProvider, RequireAuth, the sign-in screen (Google, magic link, password)
+  components/         # Layout, BottomNav, TopBar, CharitySwitcher, Tutorial, ConfirmDialog
+  lib/                # Supabase client, DB types, and the logic that needs no screen
+  routes/             # One file per page: Landing, Ledger, Search, Contact, Update, Calendar,
+                      # Me, Metrics, Settings, Admin, and the sign-in and legal pages
+  state/              # Lightweight client state hooks (react-query)
   sw.ts               # Custom service worker (precache + push handlers)
 supabase/
-  migrations/         # Versioned SQL, applied in order
+  migrations/         # Versioned SQL. On the live project each is pasted into the SQL editor: see below
   functions/          # Edge Functions (one folder per function; _shared/ is bundled into each)
+  config.toml         # Which functions check for a sign-in (verify_jwt)
+mcp/                  # The MCP server: a Cloudflare Worker, deployed apart from the site
+scripts/              # Data loaders (BMF, DAF, research findings) and replay checks for the functions
 docs/
-  multi-app-tenancy.md  # CostTooling shares this project: what is shared, what is per app, how to add an app
+  multi-app-tenancy.md  # The apps that share this project: what is shared, what is per app, how to add one
+to-dos/               # The punch list. Not part of the site build
 public/
   CNAME               # charitytooling.com
   icon.svg            # Source icon (SVG)
-.github/workflows/    # Pages deploy
+.github/workflows/    # Pages deploy, on every push to main
 ```
 
 ## Local development
 
 ```bash
+npm ci
+npm run lint                       # tsc, no output files
+npm run build                      # the check before a merge
+```
+
+`npm run build` rewrites `tsconfig.app.tsbuildinfo` and `tsconfig.node.tsbuildinfo`, which are tracked. Put them back with `git checkout --` before committing.
+
+**There is no test database.** The one Supabase project is production and is shared with other apps. A dev server with a filled-in `.env.local` reads and writes live records:
+
+```bash
 cp .env.example .env.local        # fill in VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
-npm install
 npm run dev
 ```
 
-For a local Supabase stack (Phase 1+):
+So day to day a screen is checked against a stand-in with made-up records, and the functions are checked by the replay scripts, which touch nothing live:
 
 ```bash
-npm i -g supabase                  # or use brew install supabase/tap/supabase
-supabase start                     # spins up local Postgres, Auth, Storage, Functions
-supabase db reset                  # applies supabase/migrations/*.sql
-supabase functions serve           # serves Edge Functions on :54321
+node scripts/phone-replay.mjs          # phone-call and phone-webhook
+node scripts/test-sign-in-replay.mjs   # test-sign-in
+(cd mcp && npm ci && npm test)         # the MCP server, end to end on a stand-in
 ```
+
+`package.json` still carries scripts for a local Supabase stack (`supabase start`, `supabase db reset`). Nobody works that way today, and whether every migration replays cleanly on an empty database is not known.
+
+## Changing the live system
+
+Three things are deployed apart from each other. `to-dos/README.md` has the full rules.
+
+- **The site.** A merge to `main` builds and deploys it. Ask the owner before merging. After a deploy, reload twice.
+- **The database.** A file under `supabase/migrations/` does nothing until it is pasted whole into the SQL editor in the Supabase dashboard, with the owner's OK. Never `supabase db push`: the project is shared. New screens are written to hide until their tables or columns exist, so a merge before a migration is safe.
+- **The functions.** A function runs the code it was last deployed with. Deploy one on the owner's word, from the repo's top folder on an up-to-date `main`: `supabase functions deploy <name> --project-ref <ref>`.
+- **The MCP server** is a fourth: `mcp/README.md`, "Switching it on".
 
 ## One-time setup
 
@@ -71,12 +100,14 @@ Numbered roughly in the order you'll need them.
 
 ### 2. Apply the database schema
 
+This is for a brand-new project only. On the live project a migration goes through the SQL editor, one file at a time: see "Changing the live system".
+
 ```bash
 supabase link --project-ref <your-ref>
-supabase db push                   # applies supabase/migrations/0001_init.sql
+supabase db push                   # applies every file under supabase/migrations/, in order
 ```
 
-After the migration runs, set the bootstrap email used by `handle_new_user`:
+After the migrations run, set the bootstrap email used by `handle_new_user`:
 
 ```sql
 alter database postgres set app.bootstrap_admin_email = 'robert@douglasmining.com';
@@ -84,7 +115,7 @@ alter database postgres set app.bootstrap_admin_email = 'robert@douglasmining.co
 
 (The trigger also has `'robert@douglasmining.com'` hard-coded as a fallback, so this step is optional if you don't change the email.)
 
-The first time `robert@douglasmining.com` signs in via magic link, that account is automatically promoted to `is_super_admin = true`. All other accounts are normal users.
+When the account with the bootstrap email is first created, it is automatically promoted to `is_super_admin = true`. All other accounts are normal users.
 
 ### 3. Custom domain (charitytooling.com)
 
@@ -120,7 +151,8 @@ Repo **Settings -> Secrets and variables -> Actions**:
 
 ```bash
 supabase secrets set RESEND_API_KEY=re_...
-supabase secrets set RESEND_FROM_DOMAIN=charitytooling.com
+supabase secrets set RESEND_DEFAULT_FROM=...          # the sender used when a charity has none of its own
+supabase secrets set SEND_EMAIL_HOOK_SECRET=...        # signs Supabase Auth's Send Email hook (auth-email)
 # Phase 7
 supabase secrets set VAPID_PUBLIC_KEY=...
 supabase secrets set VAPID_PRIVATE_KEY=...
@@ -129,19 +161,33 @@ supabase secrets set VAPID_SUBJECT=mailto:robert@douglasmining.com
 supabase secrets set STRIPE_SECRET_KEY=sk_...
 supabase secrets set STRIPE_CLIENT_ID=ca_...
 supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...
+# Calls from the app (to-do card #7): the main account's id and auth token, not an API key
+supabase secrets set TWILIO_ACCOUNT_SID=...
+supabase secrets set TWILIO_AUTH_TOKEN=...
 ```
+
+A charity's own "Resend from email" only works once its domain is verified at Resend and the API key may send from it. Until then leave the box empty: with a wrong address every email from that charity is refused, receipts included.
 
 ### 7. Deploy the Edge Functions
 
+One command for each, from the repo's top folder on an up-to-date `main`. Whether a function checks for a sign-in comes from `supabase/config.toml`, so no flag is needed.
+
 ```bash
-supabase functions deploy invite-user
-supabase functions deploy send-email
-supabase functions deploy send-receipt
-supabase functions deploy send-push
-supabase functions deploy activity-digest   # super-admin activity digests (hourly cron + test send)
-supabase functions deploy stripe-connect
-supabase functions deploy stripe-webhook --no-verify-jwt   # public webhook
+supabase functions deploy <name> --project-ref <ref>
 ```
+
+| Function | What it is for |
+| --- | --- |
+| `invite-user`, `join-with-code`, `access-requests` | Letting people in: invites, join codes, Google sign-in requests |
+| `admin-reset`, `admin-accounts` | A super admin's account actions, for every app on the project |
+| `auth-email` | Supabase Auth's Send Email hook: every sign-in email, through Resend |
+| `send-email`, `check-link` | The email composer, and the materials library's link check |
+| `send-receipt`, `send-payment-instructions`, `send-card-instructions` | Donation receipts (PDF) and how-to-give emails |
+| `send-push`, `cron-digest`, `activity-digest` | Push messages, the hourly follow-up digest, the super admin's activity digest |
+| `stripe-connect`, `stripe-webhook` | Card donations |
+| `calendar-feed` | A rep's follow-ups as a calendar subscription |
+| `test-sign-in` | Signing a test account in on a waiting device (to-do card #12) |
+| `phone-call`, `phone-webhook` | Calls from the app. **Not deployed**: to-do card #7 has the order |
 
 ### 8. Generate VAPID keys (Phase 7)
 
@@ -166,6 +212,10 @@ Put the public key in `VITE_VAPID_PUBLIC_KEY` (GitHub Actions secret) and the pr
 | 8 | done | Stripe Connect |
 | 9 | done | App session tracking + super-admin activity digest emails (Resend, pg_cron) |
 
+"Done" means built and deployed. Much of it has not yet carried real use: no donation has been recorded, no charity has connected Stripe, and no device is subscribed to push. The first real receipt is still to be sent.
+
+Built since the phases, through the to-do cards: Google sign-in with approval, the research backfill and Suggested panel, fit on a sponsor, relationships and the Calendar, "locked in" approaches, charity facts with fill-in wording for the FAQ, call script and emails, the materials library, the meeting link, the new-user tutorial, Users and their charities, the test device sign-in, and the MCP server. What is still open is in [`to-dos/README.md`](to-dos/README.md).
+
 ## License
 
-Private / unlicensed.
+Unlicensed: no license is granted. The repository itself is public, so no real person's details, live record, key or account id belongs in it.
