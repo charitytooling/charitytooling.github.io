@@ -2,18 +2,18 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · not run - what a teammate and a member of another charity see
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · the migration `20261210170000_donation_edit_stamp.sql` run and read back the same day, on the owner's word · not run - what a teammate and a member of another charity see
 summary: >
   Donations and receipts were built in the first phases and had never carried a gift. On
   2026-12-10 the path was read and written down below, `node scripts/receipt-replay.mjs` rendered
   a receipt from made-up records, the faults that found were fixed, and one made-up gift was
   recorded and then edited in a sandbox charity on the live site: two receipt emails sent to an
   address the owner named, and the stored PDF read on every line. Left: the owner's word that
-  both emails arrived and read right, one migration, the look as a teammate and as a member of
-  another charity, and the owner's answers on receipt wording.
-next: The owner says whether both emails arrived and how they read, and gives the OK for the migration `20261210170000_donation_edit_stamp.sql`. Then a session signs a test account in on a second device for the two looks that are left.
+  both emails arrived and read right, the look as a teammate and as a member of another charity,
+  and the owner's answers on receipt wording.
+next: The owner says whether both emails arrived and how they read. Then a session signs a test account in on a second device for the two looks that are left.
 size: S
-blocker: The owner's word on the two emails, the OK for one migration, and a second device for a test account (the iPhone simulator, when card #18 is not using it).
+blocker: The owner's word on the two emails, and a second device for a test account (the iPhone simulator).
 ---
 
 # The first donation and receipt (#17)
@@ -123,7 +123,12 @@ The test sponsor and its one gift are still in the sandbox charity. They are del
 
 What the walk found, fixed in pull request 134, which is merged and live:
 
-- **A gift read "edited" the moment it was saved.** The database stamps "edited" on every change to a gift, and saving one ends with a change of its own, when the function writes where the PDF is and when it went. The migration `20261210170000_donation_edit_stamp.sql` stamps only when the gift itself changes. It is not run: it waits on the owner's OK. Until then the page does not count a stamp made in the gift's first minute. After the merge the walk's gift, edited a minute after it was saved, still reads "edited", as it should. A newly saved gift not reading "edited" has not been seen on the live site: that takes another gift, and another email.
+- **A gift read "edited" the moment it was saved.** The database stamped "edited" on every change to a gift, and saving one ends with a change of its own, when the function writes where the PDF is and when it went. The migration `20261210170000_donation_edit_stamp.sql` stamps only when the gift itself changes: its amount, currency, method, date, reference, notes or receipt number.
+  - **It was run on 2026-12-10, on the owner's word ("do the migration"),** as the file stands on `main`, whole, as raw SQL through the Supabase connector, which does what the SQL editor does and leaves the project's migration list alone.
+  - **Reading the live function first found a fault in the file.** The function has its `search_path` pinned by `20260523000000_advisor_fixes.sql`, and `create or replace` drops such a setting unless it is said again. The file did not say it. Pull request 150 put it in before anything was run.
+  - **Tried first on a throwaway Postgres 15 on this Mac,** starting from the function as the live database held it: the file ran clean twice; a gift that is only saved is not stamped; a real edit is stamped, with who made it; a gift stamped earlier keeps its stamp.
+  - **Read back from the live database:** the function is the new one, its `search_path` is still pinned, both triggers on `donations` are on, and the one gift there kept its stamp.
+  - **Not seen:** a newly saved gift on the live site not reading "edited". That takes another gift, and another email. The page's stopgap, which ignored a stamp made in a gift's first minute, is taken out again in pull request 151.
 - **The PDF link opened its window after a wait,** which a browser treats as a pop-up. The session's pane blocked it, and Safari on a phone blocks the same thing. The tab is now opened inside the tap and sent to the PDF when its address is back; where even that tab is refused, the page itself goes to the PDF. Seen on the live site after the merge: the session's press, which the pane never lets open a tab, took the page to the PDF, and the browser's own viewer showed it. Not yet seen: a person's own tap opening the new tab, on a desktop or a phone.
 - **Positions in the PDF were written as `636.8000000000001`.** Valid, and untidy. Two decimals now. `send-receipt` was deployed again from `main` after the merge, on the owner's word. No gift has been saved since, so no PDF with the tidy numbers has been read.
 

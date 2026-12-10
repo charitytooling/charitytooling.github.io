@@ -59,7 +59,7 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
               <div className="text-xs text-ink-500 dark:text-ink-400 truncate">
                 {d.received_date} - {d.method}
                 {d.receipt_number && ` - #${d.receipt_number}`}
-                {wasEdited(d) && ' - edited'}
+                {d.edited_at && ' - edited'}
                 {!d.receipt_sent_at && ' - receipt not sent'}
               </div>
             </div>
@@ -99,13 +99,4 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
       )}
     </section>
   );
-}
-
-// Whether a gift was changed after it was first saved. Until the migration
-// 20261210170000_donation_edit_stamp.sql is run, the database stamps
-// `edited_at` on the save's own closing write, a second or two after the row
-// is made, so a stamp inside the first minute is not counted as an edit.
-function wasEdited(d: DonationRow): boolean {
-  if (!d.edited_at) return false;
-  return new Date(d.edited_at).getTime() - new Date(d.created_at).getTime() > 60_000;
 }
