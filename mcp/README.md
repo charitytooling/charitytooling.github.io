@@ -4,7 +4,7 @@ CharityTooling's verbs for an agent: find things, read a rep's daily work, chang
 
 **Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
 
-**Version 0.3.0 is merged and not deployed.** Over the 0.1.0 that is running, it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write are switched off: see "The switch for notes and follow-ups". A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with, which is 0.1.0 and its 18 verbs. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only; an answer with no version in it is 0.1.0.
+**Version 0.3.0 is running, deployed 2026-12-10.** Over 0.1.0 it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write are switched off: see "The switch for notes and follow-ups". So an agent is offered 23 verbs. A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only; an answer with no version in it is 0.1.0.
 
 ## How it works
 
@@ -137,6 +137,8 @@ npx wrangler login
 npx wrangler deploy
 ```
 
+If `node -v` is older than that and a newer Node is installed beside it, put the newer one first for the one command, as the deploy of 2026-12-10 did: `PATH="/usr/local/opt/node@23/bin:$PATH" npx wrangler deploy`. `npx wrangler whoami` says whether the sign-in is still good, in which case `wrangler login` can be skipped.
+
 The two secrets stay set from the first deploy. Then `curl https://mcp.charitytooling.com/` should name the new version, and the three checks in step 5 should still pass. An agent that is already connected sees the new verbs when it next lists them, which for most is its next session.
 
 To switch it off: turn the OAuth server off in the Supabase dashboard (every agent's token stops at once), or `npx wrangler delete` in this folder. To stop one agent of one person, that person presses Take back under Settings, Agents.
@@ -146,7 +148,7 @@ To switch it off: turn the OAuth server off in the Supabase dashboard (every age
 - **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
 - **No verb has been called on live data.** The test below runs on a stand-in.
 - **The three writing verbs have never met the real database either,** and its triggers are played by hand in the test: a note's author, a person belonging to the sponsor, an approach opening, a follow-up going to whoever made it. When the switch is first turned on, try each in a sandbox charity only (card #12 has the two), as a rep, and read the result in the app.
-- **The five reading verbs of 0.2.0 have never met the real database.** Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after the deploy and after card #13's check.
+- **The five reading verbs have never met the real database,** though they are deployed. Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after card #13's check.
 - **Settings, Agents has never met the live OAuth server.** It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends is seen the first time a person with an approved agent opens Settings. Until an agent is approved the section is hidden.
 - **How fast Take back bites has not been seen.** Supabase says it deletes the agent's sessions and refresh tokens. This Worker asks Supabase about the token on every request, so a verb should be refused on the agent's next call. An access token the agent already holds is good for up to an hour if it is used on the database directly and not through this Worker.
 - **A token is not tied to this server.** The protocol lets a token be marked as issued for one server only; Supabase's are marked for the whole project. That is the same point as "What approving an agent means".
