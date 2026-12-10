@@ -2,7 +2,7 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read and a receipt rendered on this Mac the same day, with what that found fixed in pull request PRNUM · the live walk is not run
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read and a receipt rendered on this Mac the same day, with what that found fixed in pull request 124 · the live walk is not run
 summary: >
   Donations and receipts were built in the first phases and have never carried a real gift. The
   live database holds no donation, no charity has connected Stripe, and two emails have ever
@@ -41,7 +41,7 @@ Known before starting, from `to-dos/README.md`:
 One walk, and a pull request only for what it finds.
 
 1. **Read the path** from the modal to the PDF, and write down what each line of the receipt reads from. Done on 2026-12-10: "The path, as read" below.
-2. **Render a receipt on this Mac**, with made-up records and nothing live: bundle `_shared/receipt.ts` and `_shared/pdf.ts` the way `scripts/phone-replay.mjs` runs the phone functions, and open the PDF. Done on 2026-12-10: `scripts/receipt-replay.mjs`, in pull request PRNUM.
+2. **Render a receipt on this Mac**, with made-up records and nothing live: bundle `_shared/receipt.ts` and `_shared/pdf.ts` the way `scripts/phone-replay.mjs` runs the phone functions, and open the PDF. Done on 2026-12-10: `scripts/receipt-replay.mjs`, in pull request 124.
 3. **The live walk, in a sandbox charity** (card #12 has the two), with the owner signed in. Not run:
    - a made-up sponsor with one person whose email is an address the owner holds;
    - one gift by check, a small round amount, dated today, "Save & send receipt";
@@ -58,7 +58,7 @@ Not in this walk, unless the owner says so:
 
 ## The path, as read
 
-Read on 2026-12-10, from the form to the PDF. What is said here of the code is true after pull request PRNUM.
+Read on 2026-12-10, from the form to the PDF. What is said here of the code is true after pull request 124.
 
 **Saving.** "Save & send receipt" in `DonationModal.tsx` sends the amount, method, date, reference and notes to the function `send-receipt`. The function checks the caller is a member of the charity, then `issueReceipt` in `_shared/receipt.ts` does the rest in this order, as the signed-in person and under the database's own rules:
 
@@ -104,7 +104,7 @@ Not on the PDF: the form's Notes, who recorded the gift, the day the receipt was
 
 `node scripts/receipt-replay.mjs` runs `send-receipt` as it is against a stand-in database and a stand-in mail service, records gifts the way the app does, and writes the PDFs to a folder to be opened: 15 checks. It proves the function's own logic and what the PDF says. It cannot prove the live database's rules, the storage bucket or the mail service.
 
-Fixed in pull request PRNUM, each one seen failing first:
+Fixed in pull request 124, each one seen failing first:
 
 - **A letter outside plain ASCII came out garbled, and broke the file's own bookkeeping.** "André’s" printed with stray marks where the accent and the apostrophe belong, and a strict PDF reader could refuse the file. An accent, a curly apostrophe or a long dash in a charity's name, a sponsor's name, a signatory or a disclaimer did it. They now print as themselves.
 - **A long disclaimer ran off the right edge of the page** and was cut mid-word; a line break typed in it was swallowed. Long lines now wrap between the margins, a typed line break starts a new line, and very long wording runs on to a second page.
