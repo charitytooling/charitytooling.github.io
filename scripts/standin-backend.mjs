@@ -15,6 +15,7 @@
 // and swipe to add are answered properly; other pages get empty lists.
 //
 // For checks:
+//   LEDGER=3000          the made-up charity starts with that many sponsors in its ledger, for the Ledger page (/standin?to=/ledger)
 //   BEAT=1               the page calls home once a second, so a page that died shows in /standin/stats
 //   /standin?robot=1     the page then uses Search by itself (types, scrolls, swipes a row) and says how far it got
 //   /standin/stress      a page with none of the app's code: thirty seconds of busy plain JavaScript (?m=dom for rows)
@@ -34,6 +35,7 @@ const ORGS = Number(process.env.ORGS ?? 60000);
 const LATENCY_MS = Number(process.env.LATENCY_MS ?? 120);
 const DIST = path.resolve(process.env.DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 const QUIET = process.env.QUIET === '1';
+const LEDGER = Number(process.env.LEDGER ?? 0);
 // BEAT=1 adds a once-a-second call home to the page, so a page that has died is plain to see in the log.
 const BEAT = process.env.BEAT === '1';
 let beats = 0;
@@ -181,6 +183,34 @@ const tables = {
 };
 let nextId = 1;
 const newId = () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
+
+// LEDGER sponsors already in the ledger, in the order the Ledger asks for: by name.
+// One in three has a person with an email and a phone, so the rows differ in height.
+for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
+  const id = newId();
+  tables.customers.push({
+    id,
+    charity_id: CHARITY_ID,
+    display_name: o.name,
+    ein: o.ein,
+    city: o.city,
+    state: o.state,
+    website: null,
+    tags: i % 5 === 0 ? ['made-up'] : [],
+    fit: null,
+    fit_note: null,
+    filing_revenue: o.revenue,
+    filing_assets: o.assets,
+    last_contacted_at: null,
+    archived_at: null,
+    created_at: '2026-01-01T00:00:00Z',
+    customer_contacts:
+      i % 3 === 0
+        ? [{ id: newId(), customer_id: id, first_name: 'Made', last_name: `Up ${i}`, title: null, email: `person${i}@standin.test`, phone: `555-01${String(i % 100).padStart(2, '0')}`, note: null, is_primary: true, created_at: '2026-01-01T00:00:00Z' }]
+        : [],
+  });
+}
+tables.customers.sort((a, b) => a.display_name.localeCompare(b.display_name));
 
 // A small part of PostgREST's filters: eq, in, is, not.is. The rest are let
 // through, which is enough for the pages a stand-in is opened for.
