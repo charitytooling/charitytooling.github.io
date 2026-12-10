@@ -2,18 +2,18 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · the migration `20261210170000_donation_edit_stamp.sql` run and read back the same day, on the owner's word · not run - what a teammate and a member of another charity see
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · the migration `20261210170000_donation_edit_stamp.sql` run and read back the same day, on the owner's word · the owner confirmed both receipt emails arrived and their PDFs open, and answered the receipt questions, the same day · not run - what a teammate and a member of another charity see · not built - the owner's answers, listed under "The owner's answers" · asked for by the owner the same day: a dramatically better-looking receipt PDF
 summary: >
   Donations and receipts were built in the first phases and had never carried a gift. On
   2026-12-10 the path was read and written down below, `node scripts/receipt-replay.mjs` rendered
   a receipt from made-up records, the faults that found were fixed, and one made-up gift was
   recorded and then edited in a sandbox charity on the live site: two receipt emails sent to an
-  address the owner named, and the stored PDF read on every line. Left: the owner's word that
-  both emails arrived and read right, the look as a teammate and as a member of another charity,
-  and the owner's answers on receipt wording.
-next: The owner says whether both emails arrived and how they read. Then a session signs a test account in on a second device for the two looks that are left.
+  address the owner named, and the stored PDF read on every line. The owner confirmed both
+  emails arrived and their PDFs open, and answered the receipt questions. Left: building those
+  answers, and the look as a teammate and as a member of another charity.
+next: Build the owner's answers, each its own pull request, smallest first, then a mock-up of a much better-looking receipt PDF for the owner to choose from (see "The owner's answers" and "The look of the PDF"). Separately, a session signs a test account in on a second device for the two looks that are left.
 size: S
-blocker: The owner's word on the two emails, and a second device for a test account (the iPhone simulator).
+blocker: None for the building. The two looks need a second device for a test account (the iPhone simulator).
 ---
 
 # The first donation and receipt (#17)
@@ -113,13 +113,14 @@ What the sandbox charity had under Settings before the gift: a name, an EIN and 
 5. **The edit: $25 to $30.** Still one gift. A new number, one minute later than the first. "Giving to date $30". The PDF link opened the new PDF, with the new number and `Amount: $30.00`, at the same place in storage: the first PDF is no longer there.
 6. **With no sign-in,** asked of the live API with the site's public key: the list of gifts is empty, the email log is empty, and the PDF's address answers "not found".
 
+**The two emails arrived.** The owner said so on 2026-12-10: both receipt emails are in the inbox and each PDF opens and reads right.
+
 Not run:
 
-- **Whether the two emails arrived, and how they read in an inbox.** A session cannot read the owner's mail. The owner's word is the check: two emails from the charity's name at the default sender, the first with `receipt-<first number>.pdf` and the second with `receipt-<second number>.pdf`.
 - **A teammate in the same charity sees the gift; a member of another charity does not.** Both need a test account signed in on a second device, and the pane is one browser with one sign-in. The second look also needs a test account that is in one sandbox charity and not the other; today both test accounts are in both. What was seen: the owner, a super admin and not a member, sees the gift and opens its PDF; and nobody without a sign-in sees either.
 - **The PDF link on a phone.** See the pop-up fault below.
 
-The test sponsor and its one gift are still in the sandbox charity. They are deleted through the app only on the owner's word.
+The test sponsor and its one gift are still in the sandbox charity, and the owner said on 2026-12-10 to keep them for the two looks still to come. They are deleted through the app only on the owner's word.
 
 What the walk found, fixed in pull request 134, which is merged and live:
 
@@ -164,19 +165,44 @@ Seen and left alone:
 - **A stored PDF is never deleted.** Deleting a gift under Donations leaves its PDF in storage.
 - **The delete question on a gift says "The audit log keeps a record".** True of the row; the receipt the donor holds is not called back.
 
-## For the owner
+## The owner's answers
 
-Wording and choices, none of them the code's to make:
+Asked and answered on 2026-12-10. "Build" means a change is owed; none is built yet.
 
-- **Each real charity's "Receipt signatory" and "Receipt disclaimer"**, under Settings on its admin page. The first charity's still hold test wording, and its "Resend from name" is a first name. A receipt prints them exactly as typed.
-- **The sender.** Every charity sends from the default sender. A charity's own address goes back in only after its domain is verified at the mail service and the functions' key may send from it. A donor's reply to a receipt goes to the sender's address: whether anyone reads that mailbox, or a reply-to should be set, is open.
-- **Goods or services.** Should every receipt carry the sentence, whatever the disclaimer says? Should an emptied disclaimer fall back to it?
-- **A gift recorded as "Other" or "Stock"** prints a dollar amount like any other. The form's own hint calls it "fair market value". Whether a receipt for a gift that was not money should state a value at all is a question for whoever advises the charities on receipts.
-- **How the date and method read.** `Date received: 2026-12-10` and `Method: check (1042)` are the database's own forms. "December 10, 2026" and "Check no. 1042" are a small change if wanted.
-- **An edited receipt.** Should the second one say it replaces the first, by number?
-- **No email, no gift.** A gift cannot be recorded for a sponsor whose primary person has no email. Is that wanted, or should the gift save and the receipt wait?
-- **Should a gift show in the sponsor's History?** Today it does not, and neither does its receipt email.
-- **What a receipt does not print:** the day it was made, the charity's phone or website, and a line on the charity's tax-exempt status.
+| Question | Answer | What it means |
+|---|---|---|
+| Goods or services | **Keep as now.** | A receipt prints the charity's own disclaimer, whatever it says. An emptied box prints nothing. No change. |
+| No email on the primary person | **Save the gift; the receipt waits.** | Build: the gift saves and shows "receipt not sent". The receipt goes when an address is added and someone presses "Send receipt again". The refusal today is in `issueReceipt` before the row is written; it has to move after it. |
+| An edited receipt | **Name the one it replaces.** | Build: the new PDF and its email carry "This replaces receipt #…". The old number is in hand when the edit is made. |
+| Date and method | **Plain words.** | Build: "Date received: December 10, 2026" and "Method: Check no. 1042". In `_shared/pdf.ts`, and in the email's fallback body. |
+| A gift in the sponsor's History | **Show the gift.** | Build: a line such as "Gift of $30 by check, receipt #… sent" in History. "Never contacted" stays as it is: a gift does not count as contact. |
+| "Other" and "Stock" | **Leave as now.** | The receipt prints the dollar amount entered. No change. |
+| Lines a receipt does not print | **Add all three:** the day it was issued, the charity's phone and website, and its tax-exempt status. | Build: phone, website and the tax-exempt line need new boxes under the charity's Settings, so one migration (the owner's OK, as always). The day issued needs none. |
+| A reply-to for each charity | **Yes, a box under Settings.** | Build: one more column in the same migration; replies to a receipt go there when it is set. |
+
+### The look of the PDF
+
+**Asked for by the owner on 2026-12-10: make the receipt look dramatically better when it arrives.** Today it is plain lines of Helvetica, top to bottom, drawn by hand in `_shared/pdf.ts`: no logo, no colour, no rules or boxes, the gift's details as loose `Label: value` lines, and nothing at the foot of the page. It reads right; it does not look like something a charity would be proud to send.
+
+What a better one might have, for the owner to pick from with a mock-up before anything is built:
+
+- The charity's logo and name as a header, with its address, phone, website and EIN set beside or under it.
+- The gift's details in a clear block or table: receipt number, date received, day issued, amount large, method.
+- The donor's name and address placed where a window envelope would show them.
+- The signatory's name (and, if wanted, a signature image), then the disclaimer and the tax-exempt line in smaller type.
+- A footer with the charity's contact details, and "This replaces receipt #…" on an edited one.
+
+Things to settle on the way:
+
+- **Draw it or render it.** The hand-rolled PDF has only the two built-in Helvetica fonts and no images. A logo, other fonts or real layout means either growing `pdf.ts` (images and drawing are both possible by hand) or bringing a PDF library into the Edge Function. Which is lighter on Deno is worth trying before choosing.
+- **A logo needs a place to live:** an upload under the charity's Settings and a column for it, which could go in the same migration as phone, website and reply-to.
+- **`node scripts/receipt-replay.mjs` reads the PDF's text line by line.** Its checks will have to follow the new layout, and the rendered files are still to be opened and read at full size.
+- **Best built after the wording answers above,** so the new layout carries the new lines from the start.
+
+Still each charity's own, under Settings on its admin page, not asked here:
+
+- **"Receipt signatory" and "Receipt disclaimer" on each real charity.** The first charity's still hold test wording, and its "Resend from name" is a first name. A receipt prints them exactly as typed.
+- **The sender.** Every charity sends from the default sender. A charity's own address goes back in only after its domain is verified at the mail service and the functions' key may send from it.
 
 ## How to verify
 
