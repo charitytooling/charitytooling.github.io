@@ -4,7 +4,7 @@ CharityTooling's verbs for an agent: find things, read a rep's daily work, chang
 
 **Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
 
-**Version 0.2.0 is merged and not deployed.** It adds the five verbs that read sponsors, notes, follow-ups and donations (card #15). A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with, which is 0.1.0 and its 18 verbs. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on; an answer with no version in it is 0.1.0.
+**Version 0.3.0 is merged and not deployed.** Over the 0.1.0 that is running, it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write are switched off: see "The switch for notes and follow-ups". A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with, which is 0.1.0 and its 18 verbs. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only; an answer with no version in it is 0.1.0.
 
 ## How it works
 
@@ -41,6 +41,9 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 | `list_notes` | A sponsor's notes, newest first, with who wrote each and who it was with | a member |
 | `list_follow_ups` | The follow-ups still to do in a charity: the account's own and those that belong to nobody, a teammate's, or everyone's | a member |
 | `list_donations` | The gifts recorded from a sponsor, with receipt numbers and totals | a member |
+| `add_note` | Writes a note on a sponsor. Its first line says an agent wrote it. A call, email or meeting note also marks the sponsor as contacted and can lock the person in on it. **Off until the switch is on.** | a member |
+| `add_follow_up` | Sets a follow-up on a sponsor for a day, with an optional time and person. It belongs to the signed-in person. **Off until the switch is on.** | a member |
+| `complete_follow_up` | Marks a follow-up done: the person's own, or one that belongs to nobody. **Off until the switch is on.** | a member |
 | `update_charity_settings` | Name, EIN, address, time zone, sender name, receipt wording | admin |
 | `update_charity_facts` | The facts reps quote | admin |
 | `create_charity` | Add a charity | super admin |
@@ -58,9 +61,25 @@ Left out on purpose, and done in the app:
 - **The address a charity's email is sent from.** A wrong one stops every email the charity sends, receipts included.
 - **Sign-in links, temporary passwords and join codes.**
 - **A person's own access.** An agent cannot demote, deactivate, remove or suspend the account it is acting as.
-- **Anything that changes a sponsor, a note, a follow-up or a donation.** The five verbs above only read. Writing a note or a follow-up is card #15's next step, and waits on the owner's answer there.
+- **Anything that changes a sponsor or a donation, and editing or deleting a note or a follow-up.** The three verbs that write only add a note, add a follow-up and mark a follow-up done. A teammate's follow-up is not marked done from here, though the app lets any member do it.
 - **Recording a donation,** which sends a receipt to a donor. **Sending an email, placing a call, and deleting or archiving a sponsor.**
 - **Stripe's payment id on a card gift, and the receipt file.** `list_donations` does not ask the database for either. A card gift's `reference` holds Stripe's id, so it comes back empty; a check number or wire id a rep typed is shown.
+
+## The switch for notes and follow-ups
+
+Whether an agent may write a rep's work at all is the owner's to answer: it is card #15's open question, and on 2026-12-10 it had not been answered. So `add_note`, `add_follow_up` and `complete_follow_up` are built and tested, and **left out of what an agent is offered** until `REP_WORK_WRITES` in `wrangler.jsonc` reads `"on"`. It is committed as `"off"`.
+
+- **Off:** every verb about sponsors, notes, follow-ups and donations only reads. This is what a deploy of `main` gives.
+- **On:** the three are offered to every approved agent. This is the card's recommended answer. To take it, change `"off"` to `"on"` in `wrangler.jsonc`, merge that, and deploy; or, for one deploy without changing the file, `npx wrangler deploy --var REP_WORK_WRITES:on`.
+
+The verbs that change a charity or its people are not behind the switch; they were switched on with the server.
+
+What "on" means for teammates, which is why it is asked:
+
+- **A note is read by everyone in the charity.** Every note written from here opens with the line "Written by an agent.", above the words the agent was given. The note is still its person's: their name is on it, and they can edit or delete it in the app for 24 hours.
+- **A call, email or meeting note does more than record words.** As in the app, it marks the sponsor as contacted today, and if nobody holds the sponsor it opens an approach, which locks the person in on that sponsor and tells teammates so (card #6). The verb says this to the agent before and after. A research or other note does neither.
+- **A follow-up shows on the person's Calendar and in the top bar's count.** Its words are not marked as an agent's.
+- **Nothing here reaches a sponsor.** No email, no call, no gift.
 
 ## What approving an agent means
 
@@ -126,6 +145,7 @@ To switch it off: turn the OAuth server off in the Supabase dashboard (every age
 
 - **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
 - **No verb has been called on live data.** The test below runs on a stand-in.
+- **The three writing verbs have never met the real database either,** and its triggers are played by hand in the test: a note's author, a person belonging to the sponsor, an approach opening, a follow-up going to whoever made it. When the switch is first turned on, try each in a sandbox charity only (card #12 has the two), as a rep, and read the result in the app.
 - **The five reading verbs of 0.2.0 have never met the real database.** Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after the deploy and after card #13's check.
 - **Settings, Agents has never met the live OAuth server.** It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends is seen the first time a person with an approved agent opens Settings. Until an agent is approved the section is hidden.
 - **How fast Take back bites has not been seen.** Supabase says it deletes the agent's sessions and refresh tokens. This Worker asks Supabase about the token on every request, so a verb should be refused on the agent's next call. An access token the agent already holds is good for up to an hour if it is used on the database directly and not through this Worker.
@@ -140,7 +160,9 @@ npm run typecheck
 npm test
 ```
 
-`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. For the verbs that read sponsors, notes, follow-ups and donations it checks what a rep gets, that a member of another charity gets nothing, that nothing is written, and that no bank detail, Stripe id, receipt path or join code is in an answer or was even asked for. It touches nothing live, and every person in it is made up.
+`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. For the verbs that read sponsors, notes, follow-ups and donations it checks what a rep gets, that a member of another charity gets nothing, that nothing is written, and that no bank detail, Stripe id, receipt path or join code is in an answer or was even asked for. For the three that write it checks what is written and by whom, that a note opens with the agent's line, each refusal, that a member of another charity can write nothing, and that with the switch off they are not offered at all. It touches nothing live, and every person in it is made up.
+
+The test listens on two fixed ports, 58731 and 58732. Two runs at once on one machine collide, and the second says the address is in use: run it again.
 
 There is no test database, so a verb cannot be tried against real data without being signed in as a real person. Try a new verb as a rep on a made-up charity first.
 
@@ -151,6 +173,7 @@ There is no test database, so a verb cannot be tried against real data without b
 | `src/context.ts` | The database client that acts as the caller, and how a verb answers |
 | `src/verbs/find.ts` | Verbs that only read: accounts, charities, and finding a sponsor by name |
 | `src/verbs/sponsors.ts` | Verbs that only read a rep's daily work: sponsors, notes, follow-ups, donations |
+| `src/verbs/work.ts` | Verbs that write a rep's own work: a note, a follow-up, a follow-up done. Offered only when `REP_WORK_WRITES` is `"on"` |
 | `src/verbs/charities.ts` | Verbs that change a charity |
 | `src/verbs/users.ts` | Verbs that let people in and change what they may do |
 | `test/` | The end-to-end test and the stand-in |

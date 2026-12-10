@@ -101,9 +101,9 @@ function freshState() {
       { id: 'note-9', customer_id: OTHER_SPONSOR, charity_id: OTHER_CHARITY, kind: 'call', body: 'A note of the other charity.', contact_id: null, created_by: OUTSIDER, created_at: '2026-12-02T10:00:00Z' },
     ],
     follow_ups: [
-      { id: 'fu-1', customer_id: SPONSOR, charity_id: CHARITY, due_date: '2026-01-15', due_time: '14:30:00', status: 'open', reason: 'Send the one-pager', contact_id: PERSON, assigned_to: REP, created_by: REP, created_at: '2026-12-01T15:01:00Z' },
-      { id: 'fu-2', customer_id: SPONSOR_WEST, charity_id: CHARITY, due_date: '2099-03-01', due_time: null, status: 'snoozed', reason: 'First call', contact_id: null, assigned_to: null, created_by: ADMIN, created_at: '2026-12-02T09:00:00Z' },
-      { id: 'fu-3', customer_id: SPONSOR_WEST, charity_id: CHARITY, due_date: '2099-04-01', due_time: null, status: 'open', reason: 'Board intro', contact_id: null, assigned_to: ADMIN, created_by: ADMIN, created_at: '2026-12-02T09:05:00Z' },
+      { id: '66666666-6666-4666-8666-666666666661', customer_id: SPONSOR, charity_id: CHARITY, due_date: '2026-01-15', due_time: '14:30:00', status: 'open', reason: 'Send the one-pager', contact_id: PERSON, assigned_to: REP, created_by: REP, created_at: '2026-12-01T15:01:00Z' },
+      { id: '66666666-6666-4666-8666-666666666662', customer_id: SPONSOR_WEST, charity_id: CHARITY, due_date: '2099-03-01', due_time: null, status: 'snoozed', reason: 'First call', contact_id: null, assigned_to: null, created_by: ADMIN, created_at: '2026-12-02T09:00:00Z' },
+      { id: '66666666-6666-4666-8666-666666666663', customer_id: SPONSOR_WEST, charity_id: CHARITY, due_date: '2099-04-01', due_time: null, status: 'open', reason: 'Board intro', contact_id: null, assigned_to: ADMIN, created_by: ADMIN, created_at: '2026-12-02T09:05:00Z' },
       { id: 'fu-4', customer_id: SPONSOR, charity_id: CHARITY, due_date: '2026-11-01', due_time: null, status: 'done', reason: 'Intro email', contact_id: null, assigned_to: REP, created_by: REP, created_at: '2026-10-20T09:00:00Z' },
       { id: 'fu-9', customer_id: OTHER_SPONSOR, charity_id: OTHER_CHARITY, due_date: '2099-01-01', due_time: null, status: 'open', reason: 'Of the other charity', contact_id: null, assigned_to: null, created_by: OUTSIDER, created_at: '2026-12-02T10:00:00Z' },
     ],
@@ -287,6 +287,40 @@ export function startMock(port) {
     }
     if (MEMBER_READS.includes(table) && req.method === 'GET') {
       return sendRows(filterRows(state[table].filter((r) => mine(r.charity_id)), url.searchParams));
+    }
+    // The writes a member may make, with the database's own rules played by
+    // hand: row security, then what each table's triggers do.
+    const refuse = (what) => send(403, { code: '42501', message: `new row violates row-level security policy for table "${what}"` });
+    const raise = (message) => send(400, { code: 'P0001', message });
+    const personOn = (contactId, customerId) => state.customer_contacts.some((p) => p.id === contactId && p.customer_id === customerId);
+    if (table === 'notes' && req.method === 'POST') {
+      // "members insert notes": a member of the charity, writing as themself.
+      if (!mine(body.charity_id) || (body.created_by ?? user.id) !== user.id) return refuse('notes');
+      if (body.contact_id && !personOn(body.contact_id, body.customer_id)) return raise('notes.contact_id must be a person on the same sponsor');
+      const note = { contact_id: null, ...body, id: `note-new-${state.notes.length + 1}`, created_by: user.id, created_at: new Date().toISOString() };
+      state.notes.push(note);
+      // notes_open_approach: a call, email or meeting note opens an approach
+      // for its author when the sponsor has none open.
+      if (['call', 'email', 'meeting'].includes(note.kind) && !state.approaches.some((a) => a.customer_id === note.customer_id && a.closed_at === null)) {
+        state.approaches.push({
+          id: `approach-new-${state.approaches.length + 1}`, charity_id: note.charity_id, customer_id: note.customer_id, ein: null, rep_id: user.id,
+          opened_at: note.created_at, opened_by: user.id, closed_at: null, closed_by: null, outcome: null, outcome_note: null,
+        });
+      }
+      return sendRows([note]);
+    }
+    if (table === 'follow_ups' && req.method === 'POST') {
+      if (!mine(body.charity_id)) return refuse('follow_ups');
+      if (body.contact_id && !personOn(body.contact_id, body.customer_id)) return raise('follow_ups.contact_id must be a person on the same sponsor');
+      // follow_ups_stamp: it belongs to whoever made it.
+      const followUp = { status: 'open', reason: null, contact_id: null, due_time: null, ...body, id: `fu-new-${state.follow_ups.length + 1}`, created_by: user.id, assigned_to: body.assigned_to ?? user.id, created_at: new Date().toISOString() };
+      state.follow_ups.push(followUp);
+      return sendRows([followUp]);
+    }
+    if ((table === 'follow_ups' || table === 'customers') && req.method === 'PATCH') {
+      const changed = filterRows(state[table].filter((r) => mine(r.charity_id)), url.searchParams);
+      changed.forEach((r) => Object.assign(r, body));
+      return sendRows(changed);
     }
     if (table === 'charities') {
       const visible = state.charities.filter((c) => mine(c.id));
