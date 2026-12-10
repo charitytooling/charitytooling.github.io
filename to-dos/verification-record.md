@@ -2,7 +2,7 @@
 name: "A verification record behind the 95% promise: each charity's Form 990 check, when it was made, and when the next is due"
 number: 16
 group: gated
-status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration was run on the owner's word the same day and read back · no check is recorded · step 3's function is merged and not deployed
+status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration was run on the owner's word the same day and read back · `activity-digest` was deployed the same day, on the owner's word · no check is recorded, and nobody has looked at the live screens signed in
 summary: >
   The home page says every charity is verified against its Form 990, that a new charity shows
   its books and signs an attestation, and that each is checked again every year. Nothing in the
@@ -11,10 +11,10 @@ summary: >
   the check that was made, and shows a super admin which checks are due. The record, its
   screens and the digest's line are built and merged, and the table exists on the live project
   since 2026-12-10. A super admin now sees the card and the marks; no check has been recorded,
-  and the digest's line waits on a deploy.
-next: The owner signs in and looks at the card and the marks, tries the form on a sandbox charity, and enters the first real record. The owner also deploys `activity-digest`, or allows a session to, and answers the four questions.
+  and the digest's line is deployed but reaches nobody until a super admin is a digest recipient.
+next: The owner signs in and looks at the card and the marks, tries the form on a sandbox charity, enters the first real record, and answers the four questions. A super admin's account is added as a digest recipient if the digest's block is wanted.
 size: M as a train of three (M · S · S)
-blocker: The first real record is the owner's to enter. The function's deploy was refused to the session that tried it, and is the owner's to run or allow.
+blocker: The first real record is the owner's to enter. The live screens need a super admin's sign-in to be looked at.
 ---
 
 # The verification record (#16)
@@ -115,19 +115,19 @@ Choices a session made that the owner may want otherwise:
 
 1. **The record and its card (M). Built: pull request 128. Live since the migration ran on 2026-12-10.** Migration `charity_verifications` with its rules; a probe so nothing shows until the table exists; the Verification card on `src/routes/admin/CharityDetail.tsx`.
 2. **The marks on Admin, Charities (S). Built: pull request 129. Live since the migration ran.** `src/routes/admin/CharitiesList.tsx`, and the same list on `src/routes/admin/AdminIndex.tsx`.
-3. **A due check reaches the super admin (S). Built: pull request 133. Merged and not deployed.** A "Verification" block under the tables of the activity digest, for a recipient who is a super admin: one line for each charity in the digest's coverage whose latest check is below 95%, overdue, due within 30 days, or never made, worst first. A verified charity and a sandbox have no line, and with no line there is no block. `supabase/functions/_shared/verification_due.ts` holds the rule, the same one as `verificationStatus` in `src/lib/verification.ts`; `supabase/functions/activity-digest/index.ts` reads the rows.
+3. **A due check reaches the super admin (S). Built: pull request 133. Deployed on 2026-12-10 as version 7.** A "Verification" block under the tables of the activity digest, for a recipient who is a super admin: one line for each charity in the digest's coverage whose latest check is below 95%, overdue, due within 30 days, or never made, worst first. A verified charity and a sandbox have no line, and with no line there is no block. `supabase/functions/_shared/verification_due.ts` holds the rule, the same one as `verificationStatus` in `src/lib/verification.ts`; `supabase/functions/activity-digest/index.ts` reads the rows.
    - **Who gets it.** The function reads with the service role, so its own code keeps the block to a recipient whose account is a super admin. Any other recipient's digest is what it was.
    - **If the table is missing**, or reading it fails in any way, there is no block and the digest goes out as it does today. So a deploy before the migration would change nothing; the order is still migration first, so that the first digest with a block is one somebody chose to switch on.
    - **A line repeats** in every digest until a check is recorded. On the day of the deploy, every charity that is not a sandbox and has no check reads "never checked".
-   - **To deploy**, from the repo's top folder on an up-to-date `main`: `supabase functions deploy activity-digest --project-ref <ref>`. A session tried on 2026-12-10, after the migration, and its own permission check refused the deploy, so the function still runs version 6, of 2026-12-08. The deploy is the owner's to run, or to allow a session to run. It also carries two shared changes merged since version 6, the ones from pull requests 101 and 104, which other functions already run.
-   - **Nobody would get the block today.** One digest recipient is switched on, and that account is not a super admin, so its digest stays as it is even after the deploy. For the block to reach anyone, a super admin's account is added as a recipient on Admin, Activity digests.
+   - **Deployed on 2026-12-10**, after the migration, on the owner's word ("Deploy it for me"), from an up-to-date `main`: `supabase functions deploy activity-digest --project-ref <ref>`. Version 6, of 2026-12-08, became version 7. A first try the same day, before the owner said so in as many words, was refused by the session's own permission check. The deploy also carried two shared changes merged since version 6, the ones from pull requests 101 and 104, which other functions already ran. Read back: the function list shows version 7, and a signed-out ask is answered "forbidden" by the function itself, so it starts. Nothing was sent.
+   - **Nobody gets the block yet.** One digest recipient is switched on, and that account is not a super admin, so its digest is what it was. For the block to reach anyone, a super admin's account is added as a recipient on Admin, Activity digests. No digest carrying the block has been sent or seen.
 
 ## What waits on the owner
 
 1. **A look, signed in.** No session has seen the card or the marks on the live site: that needs a super admin's sign-in. Reload twice. Each charity's admin page has a Verification card, and Admin and Admin, Charities carry a mark under each charity: "Sandbox" on the two sandboxes, "Never checked" on the third.
 2. **A try of the form on a sandbox charity**, with made-up figures and a note that says it is a test. Then the same charity opened as a test account that is its admin (card #12): no form, and "by CharityTooling".
 3. **The first real record.** The owner reads the two figures from the charity's filing and enters them on the charity's admin page, with the link. A session does not enter a real charity's check.
-4. **The deploy of `activity-digest`**, the owner's to run or to allow, and a super admin's account added as a digest recipient if the block is wanted. "Send test now" on Admin, Activity digests then shows it at once; it sends a real email, so a session does not press it without the owner's word.
+4. **A super admin's account as a digest recipient**, on Admin, Activity digests, if the digest's block is wanted. "Send test now" then shows it at once; it sends a real email, so a session does not press it without the owner's word.
 5. **The four questions**, above. Everything is built on the recommended answers; a different answer changes a screen or a rule, not the table.
 6. **The home page and the Terms were not touched.** Whether their wording changes before every active charity has a record is question 3.
 
@@ -159,7 +159,7 @@ The steps, for the record and for what is left:
 3. Reload the site twice. A super admin now has a Verification card on every charity's admin page, and a mark under each charity on Admin and on Admin, Charities: "Sandbox" on the two sandboxes, "Never checked" on the rest. Nobody else sees anything yet.
 4. The first write is a real one. Use a sandbox charity first, with made-up figures, and say in the note that it is a test. Then open the same charity as a test account that is its admin (card #12) and read the card: no form, "by CharityTooling".
 5. The first real record is the owner's to enter.
-6. Deploy `activity-digest` from an up-to-date `main`: not done, see step 3 of the plan. The next digest to a recipient who is a super admin, at 8am in its time zone, then carries the Verification block if any check is due.
+6. Done 2026-12-10. Deploy `activity-digest` from an up-to-date `main`. The next digest to a recipient who is a super admin, at 8am in its time zone, carries the Verification block if any check is due. No recipient is one yet.
 
 A test check cannot be taken back through the app. In a sandbox it does no harm, because a sandbox is never due; to remove one, delete the row in the SQL editor.
 
