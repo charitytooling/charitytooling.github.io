@@ -70,6 +70,7 @@ So day to day a screen is checked against a stand-in with made-up records, and t
 ```bash
 node scripts/phone-replay.mjs          # phone-call and phone-webhook
 node scripts/test-sign-in-replay.mjs   # test-sign-in
+node scripts/standin-backend.mjs       # the built site on a stand-in backend; how to build for it is at the top of the script
 (cd mcp && npm ci && npm test)         # the MCP server, end to end on a stand-in
 ```
 
