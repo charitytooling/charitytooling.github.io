@@ -152,7 +152,7 @@ node scripts/standin-backend.mjs
 xcrun simctl openurl <udid> "http://localhost:4318/standin"
 ```
 
-`/standin` signs the browser in as a made-up rep with nothing typed and lands on Search. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page. The app's service worker keeps its own copy of the page, so after a rebuild use another port. Put the two `tsconfig.*.tsbuildinfo` files back after the build, and do not deploy that `dist`.
+`/standin` signs the browser in as a made-up rep with nothing typed and lands on Search. `/standin?to=/ledger` lands on the Ledger, and `LEDGER=3000` before `node` starts it with that many made-up sponsors. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page. The app's service worker keeps its own copy of the page, so after a rebuild use another port. Put the two `tsconfig.*.tsbuildinfo` files back after the build, and do not deploy that `dist`.
 
 Gotchas:
 
@@ -162,7 +162,7 @@ Gotchas:
 
 ## Seen and not built
 
-- **The Ledger draws every row too.** `src/routes/Ledger.tsx` measures its virtual list against a box that never scrolls, the same way. It does not run away, because the ledger loads once, but a ledger of a few thousand sponsors is drawn whole. The same change as Search's would mend it.
+- **The Ledger drew every row too, and is mended in pull request 149.** `src/routes/Ledger.tsx` measured its virtual list against a box that never scrolls, the same way. It did not run away, because the ledger loads once, but a ledger of a few thousand sponsors was drawn whole. It now follows the page's scroll as Search does, and keeps its row heights while a sponsor's page is open, so Back lands on the same row. Checked against the stand-in with 3,000 made-up sponsors (`LEDGER=3000`, opened at `/standin?to=/ledger`), in a desktop browser and in the iOS 26.4 simulator's Safari; not on the live site signed in.
 - **The search box does not stay at the top.** It is written to stick while the list scrolls, and it scrolls away with the page, for the same reason: what it sticks to never scrolls. It was so before the fix and is so after.
 - **`src/lib/scrollToTop.ts`** says in its comment that `<main>` is what scrolls. The page is.
 - **Card #12's "Driving the simulator"** now points here for the crash.
