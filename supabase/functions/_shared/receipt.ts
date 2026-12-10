@@ -7,12 +7,17 @@
 //   3. Renders the PDF, uploads it to Supabase Storage, sends via Resend, and
 //      stamps `receipt_storage_path` / `receipt_sent_at`.
 //
-// The function returns `{ donation_id, receipt_number }` on success.
+// The function returns `{ donation_id, receipt_number }` on success. It
+// refuses with `ReceiptRefused` before anything is written, and with
+// `ReceiptNotSent` when the gift's row is written and the receipt then fails.
+//
+// `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { renderReceiptPdf } from './pdf.ts';
 import {
   assembleEmail,
+  escapeHtml,
   renderDataBlock,
   type DataBlockConfig,
 } from './payment_email.ts';
@@ -39,6 +44,40 @@ export interface IssueReceiptResult {
   receipt_number: string;
 }
 
+// A save that is turned away before anything is written: the word for why,
+// and the status to answer with.
+export class ReceiptRefused extends Error {
+  status: number;
+  constructor(word: string, status: number) {
+    super(word);
+    this.name = 'ReceiptRefused';
+    this.status = status;
+  }
+}
+
+// The gift's row is written, and its receipt was then not stored or not sent.
+// It carries which gift, so the caller can say so and try the send again on
+// that gift (as an edit) and not record a second one.
+export class ReceiptNotSent extends Error {
+  donation_id: string;
+  receipt_number: string;
+  constructor(reason: string, donationId: string, receiptNumber: string) {
+    super(reason);
+    this.name = 'ReceiptNotSent';
+    this.donation_id = donationId;
+    this.receipt_number = receiptNumber;
+  }
+}
+
+// A column that was saved empty counts as not set.
+const filled = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+// Two saves at the same moment can be handed the same receipt number: it is
+// handed out in one request and the row is written in the next. The database
+// lets only one of them keep it, and refuses the other with this.
+const isNumberClash = (e: { code?: string; message?: string } | null): boolean =>
+  e?.code === '23505' && (e.message ?? '').includes('donations_receipt_unique');
+
 export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceiptResult> {
   const supabase = args.client;
 
@@ -55,24 +94,30 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   if (charityRes.error) throw charityRes.error;
   if (customerRes.error) throw customerRes.error;
   if (primaryRes.error) throw primaryRes.error;
-  if (!charityRes.data) throw new Error('charity-not-found');
-  if (!customerRes.data) throw new Error('customer-not-found');
+  if (!charityRes.data) throw new ReceiptRefused('charity-not-found', 404);
+  // A sponsor of another charity is not this charity's to record a gift for,
+  // even for a person who is a member of both.
+  if (!customerRes.data || customerRes.data.charity_id !== args.charity_id) {
+    throw new ReceiptRefused('customer-not-found', 404);
+  }
   const charity = charityRes.data;
   const customer = customerRes.data;
   const primaryContact = primaryRes.data;
-  const donorEmail = primaryContact?.email ?? null;
-  if (!donorEmail) throw new Error('customer-missing-primary-email');
-
-  const { data: receiptNumber, error: rnErr } = await supabase.rpc('allocate_receipt_number', {
-    c_id: args.charity_id,
-  });
-  if (rnErr) throw rnErr;
+  const donorEmail = filled(primaryContact?.email);
+  if (!donorEmail) throw new ReceiptRefused('customer-missing-primary-email', 400);
 
   let donationId = args.donation_id;
-  if (donationId) {
-    const { error } = await supabase
-      .from('donations')
-      .update({
+  let receiptNumber = '';
+  for (let attempt = 1; ; attempt += 1) {
+    const { data: allocated, error: rnErr } = await supabase.rpc('allocate_receipt_number', {
+      c_id: args.charity_id,
+    });
+    if (rnErr) throw rnErr;
+    receiptNumber = allocated as string;
+
+    let writeErr: { code?: string; message?: string } | null = null;
+    if (args.donation_id) {
+      const patch: Record<string, unknown> = {
         amount_cents: args.amount_cents,
         currency: args.currency ?? 'usd',
         method: args.method,
@@ -80,30 +125,45 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
         reference: args.reference ?? null,
         notes: args.notes ?? null,
         receipt_number: receiptNumber,
-        stripe_payment_intent_id: args.stripe_payment_intent_id ?? null,
-      })
-      .eq('id', donationId);
-    if (error) throw error;
-  } else {
-    const { data, error } = await supabase
-      .from('donations')
-      .insert({
-        charity_id: args.charity_id,
-        customer_id: args.customer_id,
-        amount_cents: args.amount_cents,
-        currency: args.currency ?? 'usd',
-        method: args.method,
-        received_date: args.received_date,
-        reference: args.reference ?? null,
-        notes: args.notes ?? null,
-        receipt_number: receiptNumber,
-        stripe_payment_intent_id: args.stripe_payment_intent_id ?? null,
-        created_by: args.created_by ?? null,
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-    donationId = data.id;
+      };
+      // An edit made in the app carries no payment id: the gift keeps the one
+      // it has.
+      if (args.stripe_payment_intent_id) patch.stripe_payment_intent_id = args.stripe_payment_intent_id;
+      const { data, error } = await supabase
+        .from('donations')
+        .update(patch)
+        .eq('id', args.donation_id)
+        .eq('charity_id', args.charity_id)
+        .eq('customer_id', args.customer_id)
+        .select('id');
+      writeErr = error;
+      // No row changed: the gift is gone, or it is not this sponsor's in this
+      // charity. Without this the receipt would still be made and sent.
+      if (!error && (!data || data.length === 0)) throw new ReceiptRefused('donation-not-found', 404);
+    } else {
+      const { data, error } = await supabase
+        .from('donations')
+        .insert({
+          charity_id: args.charity_id,
+          customer_id: args.customer_id,
+          amount_cents: args.amount_cents,
+          currency: args.currency ?? 'usd',
+          method: args.method,
+          received_date: args.received_date,
+          reference: args.reference ?? null,
+          notes: args.notes ?? null,
+          receipt_number: receiptNumber,
+          stripe_payment_intent_id: args.stripe_payment_intent_id ?? null,
+          created_by: args.created_by ?? null,
+        })
+        .select('id')
+        .single();
+      writeErr = error;
+      if (!error) donationId = data.id;
+    }
+    if (!writeErr) break;
+    if (attempt < 4 && isNumberClash(writeErr)) continue;
+    throw writeErr;
   }
 
   // Pass the primary contact alongside the customer so the PDF can render
@@ -116,37 +176,43 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     phone: primaryContact?.phone ?? null,
   };
 
-  const pdf = await renderReceiptPdf({
-    charity: charity as Record<string, unknown>,
-    customer: customerForPdf,
-    donation: {
-      receipt_number: receiptNumber as string,
-      amount_cents: args.amount_cents,
-      method: args.method,
-      received_date: args.received_date,
-      reference: args.reference,
-    },
-  });
-
   const path = `${args.charity_id}/${donationId}.pdf`;
-  const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, pdf, {
-    contentType: 'application/pdf',
-    upsert: true,
-  });
-  if (upErr) throw upErr;
+  let sentSubject: string;
+  try {
+    const pdf = await renderReceiptPdf({
+      charity: charity as Record<string, unknown>,
+      customer: customerForPdf,
+      donation: {
+        receipt_number: receiptNumber,
+        amount_cents: args.amount_cents,
+        method: args.method,
+        received_date: args.received_date,
+        reference: args.reference,
+      },
+    });
 
-  const sentSubject = await sendResendReceipt({
-    fromName: (charity.resend_from_name as string) ?? (charity.name as string),
-    fromEmail: (charity.resend_from_email as string) ?? Deno.env.get('RESEND_DEFAULT_FROM') ?? 'receipts@charitytooling.com',
-    toEmail: donorEmail,
-    charity,
-    pdf,
-    receiptNumber: receiptNumber as string,
-    amountCents: args.amount_cents,
-    contactFirstName: primaryContact?.first_name ?? null,
-    contactLastName: primaryContact?.last_name ?? null,
-    customerDisplayName: (customer as { display_name?: string | null }).display_name ?? null,
-  });
+    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, pdf, {
+      contentType: 'application/pdf',
+      upsert: true,
+    });
+    if (upErr) throw upErr;
+
+    sentSubject = await sendResendReceipt({
+      fromName: filled(charity.resend_from_name) ?? (charity.name as string),
+      fromEmail: filled(charity.resend_from_email) ?? Deno.env.get('RESEND_DEFAULT_FROM') ?? 'receipts@charitytooling.com',
+      toEmail: donorEmail,
+      charity,
+      pdf,
+      receiptNumber,
+      amountCents: args.amount_cents,
+      contactFirstName: primaryContact?.first_name ?? null,
+      contactLastName: primaryContact?.last_name ?? null,
+      customerDisplayName: (customer as { display_name?: string | null }).display_name ?? null,
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : ((err as { message?: string })?.message ?? String(err));
+    throw new ReceiptNotSent(reason, donationId!, receiptNumber);
+  }
 
   await supabase.from('email_log').insert({
     charity_id: args.charity_id,
@@ -165,7 +231,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     })
     .eq('id', donationId);
 
-  return { donation_id: donationId!, receipt_number: receiptNumber as string };
+  return { donation_id: donationId!, receipt_number: receiptNumber };
 }
 
 async function sendResendReceipt(args: {
@@ -205,10 +271,13 @@ async function sendResendReceipt(args: {
   });
 
   const fallbackSubject = `Donation receipt #${args.receiptNumber} from ${charityName}`;
+  // The charity's own words go into HTML here, so they are escaped: a name
+  // with "&" or "<" in it reads as typed.
+  const disclaimer = filled(args.charity.receipt_disclaimer);
   const fallbackBodyHtml = `
-    <p>Thank you for your contribution to <strong>${charityName}</strong>.</p>
+    <p>Thank you for your contribution to <strong>${escapeHtml(charityName)}</strong>.</p>
     <p>Your receipt #${args.receiptNumber} for ${formattedAmount} is attached.</p>
-    <p>${(args.charity.receipt_disclaimer as string) ?? ''}</p>
+    ${disclaimer ? `<p>${escapeHtml(disclaimer).replace(/\r?\n/g, '<br/>')}</p>` : ''}
   `;
 
   const { subject, html } = assembleEmail({
