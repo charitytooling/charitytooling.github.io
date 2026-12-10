@@ -64,7 +64,7 @@ blocker: What it waits on, or "none".
 | 12 | [Test device: a super admin signs a test account in from the Admin page](test-device-sign-in.md) | gated | M |
 | 13 | [MCP server: the first real sign-in, and a live check of the verbs](mcp-live-check.md) | gated | S |
 | 14 | [FAQ and call script: reachable, in the tutorial, ordered, and edited by admins](faq-and-call-script.md) | open | M |
-| 15 | [MCP server: see and take back approved agents, and verbs for a rep's daily work](mcp-agents-and-verbs.md) | open | L |
+| 15 | [MCP server: see and take back approved agents, and verbs for a rep's daily work](mcp-agents-and-verbs.md) | gated | L |
 | 16 | [A verification record behind the 95% promise](verification-record.md) | gated | M |
 | 17 | [The first donation and receipt, end to end](first-donation-and-receipt.md) | gated | S |
 | 18 | [The Search page crashes the iPhone simulator's browser](search-page-crash.md) | open | M |

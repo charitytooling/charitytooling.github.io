@@ -1,7 +1,7 @@
 ---
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
-group: open
+group: gated
 status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 and not deployed · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130, switched off, and waits on the owner's answer · step 4 is not built
 summary: >
   The MCP server at mcp.charitytooling.com gives an agent 18 verbs, all about charities and
@@ -28,6 +28,14 @@ On 2026-12-07 the owner asked for the server itself: "I would like to build MCP 
 - **Taking an approval back** is done today in the Supabase dashboard, under Authentication, OAuth Apps, or by switching the OAuth server off for everyone.
 - **The sign-in library may already have what the screen needs.** The copy of `@supabase/auth-js` installed with the site mentions `listGrants` and `revokeGrant`. Whether the project's OAuth server answers them for a signed-in person has not been tried. Read Supabase's documentation for the OAuth server before building on it.
 - **Card #13 is the live check** of what is already built. Nobody has signed in through the server yet.
+
+## What waits on the owner
+
+1. **Deploy the Worker.** Nothing merged under `mcp/` is live until then: the server still runs version 0.1.0. From an up-to-date `main`, with Node 22.12 or newer: `cd mcp`, `npm ci`, `npx wrangler login`, `npx wrangler deploy`. Then `curl https://mcp.charitytooling.com/` says "version 0.3.0. Notes and follow-ups: read only."
+2. **Card #13's live check:** connect an agent, sign in, approve it, call `whoami`. Nobody has signed in through the server yet. The same sitting is the first sight of Settings, Agents with a real agent on it, and of Take back.
+3. **The open question,** under "The decision": may an agent write notes and follow-ups? The recommended answer is built and switched off.
+
+Left for a session after that: step 4, card #11's two ways of adding a person.
 
 ## Where it stands, 2026-12-10
 
