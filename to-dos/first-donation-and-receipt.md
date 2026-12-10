@@ -2,18 +2,18 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read and a receipt rendered on this Mac the same day, with what that found fixed in pull request 124, merged, and `send-receipt` deployed, all the same day · the live walk is not run
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134 · not run - what a teammate and a member of another charity see
 summary: >
-  Donations and receipts were built in the first phases and have never carried a real gift. The
-  live database holds no donation, no charity has connected Stripe, and two emails have ever
-  been logged. The home page is written for a donor holding a receipt from us. The path is now
-  read and written down below, a receipt is rendered from made-up records by
-  `node scripts/receipt-replay.mjs`, and the faults that were plainly the code's are fixed.
-  Left: one made-up gift recorded in a sandbox charity on the live site, its receipt emailed to
-  an address the owner holds, and the PDF read line by line; and the owner's answers on wording.
-next: The owner signs in to charitytooling.com in the session's browser pane, names an address they hold, and says yes to one receipt email. A session then walks step 3.
+  Donations and receipts were built in the first phases and had never carried a gift. On
+  2026-12-10 the path was read and written down below, `node scripts/receipt-replay.mjs` rendered
+  a receipt from made-up records, the faults that found were fixed, and one made-up gift was
+  recorded and then edited in a sandbox charity on the live site: two receipt emails sent to an
+  address the owner named, and the stored PDF read on every line. Left: the owner's word that
+  both emails arrived and read right, one migration, the look as a teammate and as a member of
+  another charity, and the owner's answers on receipt wording.
+next: The owner says whether both emails arrived and how they read, and gives the OK for the migration `20261210170000_donation_edit_stamp.sql`. Then a session signs a test account in on a second device for the two looks that are left.
 size: S
-blocker: The owner's sign-in, an address the owner holds, and a yes to one real email. A session never types a password or a code.
+blocker: The owner's word on the two emails, the OK for one migration, and a second device for a test account (the iPhone simulator, when card #18 is not using it).
 ---
 
 # The first donation and receipt (#17)
@@ -42,14 +42,14 @@ One walk, and a pull request only for what it finds.
 
 1. **Read the path** from the modal to the PDF, and write down what each line of the receipt reads from. Done on 2026-12-10: "The path, as read" below.
 2. **Render a receipt on this Mac**, with made-up records and nothing live: bundle `_shared/receipt.ts` and `_shared/pdf.ts` the way `scripts/phone-replay.mjs` runs the phone functions, and open the PDF. Done on 2026-12-10: `scripts/receipt-replay.mjs`, in pull request 124.
-3. **The live walk, in a sandbox charity** (card #12 has the two), with the owner signed in. Not run:
+3. **The live walk, in a sandbox charity** (card #12 has the two), with the owner signed in. Run on 2026-12-10, all but the last line: "The live walk" below.
    - a made-up sponsor with one person whose email is an address the owner holds;
    - one gift by check, a small round amount, dated today, "Save & send receipt";
    - the email arrives, the PDF opens, and every line is read: charity name, EIN, address, donor, amount, date, receipt number, signatory, disclaimer. Check too whether it says anything about goods or services given in return: a quick search of `_shared/receipt.ts` found no such sentence apart from the charity's own disclaimer, and whether one is needed is a question for the owner;
    - the gift shows under Donations on the sponsor's page with its number, and its PDF opens from there;
    - edit the amount: a new number and a second email, and note which PDF the sponsor's page then opens;
    - a teammate in the same charity sees the gift; a member of another charity does not.
-4. **Write down what is wrong** in this card, fix what is the code's, and list for the owner what is theirs: the receipt wording on each real charity. Done for steps 1 and 2, below; the live walk adds to it.
+4. **Write down what is wrong** in this card, fix what is the code's, and list for the owner what is theirs: the receipt wording on each real charity. Done, below.
 
 Not in this walk, unless the owner says so:
 
@@ -100,6 +100,37 @@ Not on the PDF: the form's Notes, who recorded the gift, the day the receipt was
 
 **Who can see a gift.** By the database's rules as written in the migrations, every member of the charity, rep or admin, can read, edit and delete every gift of that charity and open its PDF; a member of another charity can do none of it. The live walk checks this on the real thing.
 
+## The live walk
+
+Run on 2026-12-10 in the session's browser pane, with the owner signed in as a super admin, in one of the two sandbox charities. `send-receipt` was the version deployed that day.
+
+What the sandbox charity had under Settings before the gift: a name, an EIN and an address, the disclaimer the column starts with, and no signatory, no sender name and no sender address of its own.
+
+1. **A made-up sponsor,** "Test sponsor, card 17", with one made-up person and no email. A $25 gift by check was refused with "The primary person on this sponsor has no email address, so there is nowhere to send the receipt. Add one, then record the gift." After a reload the sponsor showed $0 and no Donations.
+2. **The address the owner named was put on the person,** and a made-up street address on the sponsor.
+3. **One gift: $25, by check, reference 1042, dated that day.** "Save & send receipt" closed the form with no error. The sponsor's page showed "Giving to date $25" and, under Donations, the amount, the date, "check", and a receipt number made from the minute it was saved, on the charity's own clock.
+4. **The stored PDF, read on every line:** the charity's name; its address as "street, city, TX ZIP"; `EIN:`; `Official Donation Receipt`; `Receipt #` with the number the page showed; `Date received: 2026-12-10`; `Donor`; the sponsor's name; the sponsor's address; `Email:` with the person's address; `Amount: $25.00`; `Method: check (1042)`; the disclaimer. No "Acknowledged by" line, because the charity has no signatory. It was also opened at full size, and a strict PDF reader took it without complaint.
+5. **The edit: $25 to $30.** Still one gift. A new number, one minute later than the first. "Giving to date $30". The PDF link opened the new PDF, with the new number and `Amount: $30.00`, at the same place in storage: the first PDF is no longer there.
+6. **With no sign-in,** asked of the live API with the site's public key: the list of gifts is empty, the email log is empty, and the PDF's address answers "not found".
+
+Not run:
+
+- **Whether the two emails arrived, and how they read in an inbox.** A session cannot read the owner's mail. The owner's word is the check: two emails from the charity's name at the default sender, the first with `receipt-<first number>.pdf` and the second with `receipt-<second number>.pdf`.
+- **A teammate in the same charity sees the gift; a member of another charity does not.** Both need a test account signed in on a second device, and the pane is one browser with one sign-in. The second look also needs a test account that is in one sandbox charity and not the other; today both test accounts are in both. What was seen: the owner, a super admin and not a member, sees the gift and opens its PDF; and nobody without a sign-in sees either.
+- **The PDF link on a phone.** See the pop-up fault below.
+
+The test sponsor and its one gift are still in the sandbox charity. They are deleted through the app only on the owner's word.
+
+What the walk found, fixed in pull request 134:
+
+- **A gift read "edited" the moment it was saved.** The database stamps "edited" on every change to a gift, and saving one ends with a change of its own, when the function writes where the PDF is and when it went. The migration `20261210170000_donation_edit_stamp.sql` stamps only when the gift itself changes. It is not run: it waits on the owner's OK. Until then the page does not count a stamp made in the gift's first minute.
+- **The PDF link opened its window after a wait,** which a browser treats as a pop-up. The session's pane blocked it, and Safari on a phone blocks the same thing. The tab is now opened inside the tap and sent to the PDF when its address is back. Not yet seen on a phone.
+- **Positions in the PDF were written as `636.8000000000001`.** Valid, and untidy. Two decimals now. `send-receipt` has to be deployed once more for this one.
+
+Seen, and the owner's to weigh:
+
+- **A gift leaves no line in the sponsor's History,** and the sponsor still reads "Never contacted". An email sent from the composer is logged there; a receipt is not.
+
 ## Found by reading and by the local render
 
 `node scripts/receipt-replay.mjs` runs `send-receipt` as it is against a stand-in database and a stand-in mail service, records gifts the way the app does, and writes the PDFs to a folder to be opened: 15 checks. It proves the function's own logic and what the PDF says. It cannot prove the live database's rules, the storage bucket or the mail service.
@@ -139,6 +170,7 @@ Wording and choices, none of them the code's to make:
 - **How the date and method read.** `Date received: 2026-12-10` and `Method: check (1042)` are the database's own forms. "December 10, 2026" and "Check no. 1042" are a small change if wanted.
 - **An edited receipt.** Should the second one say it replaces the first, by number?
 - **No email, no gift.** A gift cannot be recorded for a sponsor whose primary person has no email. Is that wanted, or should the gift save and the receipt wait?
+- **Should a gift show in the sponsor's History?** Today it does not, and neither does its receipt email.
 - **What a receipt does not print:** the day it was made, the charity's phone or website, and a line on the charity's tax-exempt status.
 
 ## How to verify

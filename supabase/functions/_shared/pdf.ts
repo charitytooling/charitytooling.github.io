@@ -218,7 +218,8 @@ function buildPdf(lines: Line[]): string {
       }
       const page = pages[pages.length - 1];
       page.push(`${ln.bold ? '/F2' : '/F1'} ${ln.size} Tf`);
-      page.push(`1 0 0 1 ${margin} ${y} Tm`);
+      // Two decimals: a sum of tenths is otherwise written as 636.8000000000001.
+      page.push(`1 0 0 1 ${margin} ${Math.round(y * 100) / 100} Tm`);
       page.push(`(${pdfString(piece)}) Tj`);
       y -= ln.size * 1.4;
     }

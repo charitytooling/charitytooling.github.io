@@ -30,10 +30,17 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
   const total = rows.reduce((sum, r) => sum + r.amount_cents, 0);
 
   async function openReceipt(path: string) {
+    // The tab is opened now, inside the tap, and sent to the PDF once its
+    // address is back. A window opened after the wait is a pop-up to a
+    // browser, and a pop-up blocker would leave the PDF link doing nothing.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
     try {
       const url = await signed.mutateAsync(path);
-      window.open(url, '_blank', 'noopener');
+      if (tab) tab.location.replace(url);
+      else window.location.assign(url);
     } catch (err) {
+      tab?.close();
       alert((err as Error).message);
     }
   }
@@ -52,7 +59,7 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
               <div className="text-xs text-ink-500 dark:text-ink-400 truncate">
                 {d.received_date} - {d.method}
                 {d.receipt_number && ` - #${d.receipt_number}`}
-                {d.edited_at && ' - edited'}
+                {wasEdited(d) && ' - edited'}
                 {!d.receipt_sent_at && ' - receipt not sent'}
               </div>
             </div>
@@ -92,4 +99,13 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
       )}
     </section>
   );
+}
+
+// Whether a gift was changed after it was first saved. Until the migration
+// 20261210170000_donation_edit_stamp.sql is run, the database stamps
+// `edited_at` on the save's own closing write, a second or two after the row
+// is made, so a stamp inside the first minute is not counted as an edit.
+function wasEdited(d: DonationRow): boolean {
+  if (!d.edited_at) return false;
+  return new Date(d.edited_at).getTime() - new Date(d.created_at).getTime() > 60_000;
 }

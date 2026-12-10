@@ -115,9 +115,13 @@ class Query {
         if (this.name === 'donations' && this.patch.receipt_number && receiptTaken(r.charity_id, this.patch.receipt_number, r.id)) {
           return { data: null, error: UNIQUE };
         }
+        // The trigger donations_stamp_edit, as the migration
+        // 20261210170000_donation_edit_stamp.sql leaves it: the stamp is set
+        // only when the gift itself changes.
+        const GIFT = ['amount_cents', 'currency', 'method', 'received_date', 'reference', 'notes', 'receipt_number'];
+        const changed = this.name === 'donations' && GIFT.some((k) => k in this.patch && (this.patch[k] ?? null) !== (r[k] ?? null));
         Object.assign(r, this.patch);
-        // The trigger donations_stamp_edit.
-        if (this.name === 'donations') Object.assign(r, { edited_at: db.clock.toISOString(), edited_by: this.userId });
+        if (changed) Object.assign(r, { edited_at: db.clock.toISOString(), edited_by: this.userId });
       }
     } else {
       out = rows.filter(match);
@@ -403,6 +407,7 @@ await check('a gift by check is saved, numbered from the charity’s clock, stor
   );
   assert.equal(rows[0].receipt_storage_path, `${CHARITY}/${rows[0].id}.pdf`);
   assert.ok(rows[0].receipt_sent_at, 'the row says the receipt went');
+  assert.equal(rows[0].edited_at ?? null, null, 'a gift that was only saved is not marked as edited');
   assert.equal(mail.sent.length, 1);
   const email = mail.sent[0];
   assert.equal(email.to, 'avery@harlow.example');
@@ -437,6 +442,7 @@ await check('the receipt reads right on every line', async () => {
     'Acknowledged by Jordan Sample, Treasurer',
   ]);
   assert.equal(pdf.pages, 1);
+  assert.ok(!/\d\.\d{3,} Tm/.test(pdf.raw), 'positions are written to two decimals, not 636.8000000000001');
 });
 
 await check('letters outside plain ASCII come out as themselves, and the file is still sound', async () => {
