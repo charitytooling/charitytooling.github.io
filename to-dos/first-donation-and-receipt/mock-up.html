@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt looks: three mock-ups (card 17, step 8)</title>
+<style>
+  /* Mock-ups only. Every name, number and address here is made up.
+     Each page is US Letter at 96 px to the inch: 816 by 1056.
+     They use only what the receipt's own PDF code can draw: the built-in
+     Helvetica and Times fonts, straight rules, filled boxes and one image. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 60px; background: #e9e9ee; color: #111; font-family: Helvetica, Arial, sans-serif; }
+  .intro { max-width: 816px; margin: 0 auto 8px; font-size: 14px; line-height: 1.45; color: #333; }
+  .intro h1 { font-size: 18px; margin: 0 0 6px; }
+  .label { max-width: 816px; margin: 34px auto 10px; font-size: 15px; line-height: 1.4; color: #222; }
+  .label b { font-size: 17px; }
+  .fit { width: 816px; margin: 0 auto; transform-origin: top left; }
+  .page { position: relative; width: 816px; height: 1056px; background: #fff; overflow: hidden; box-shadow: 0 1px 8px rgba(0,0,0,.25); }
+  .abs { position: absolute; }
+  .logo-note { font-size: 9px; color: #8a8a8a; letter-spacing: .02em; }
+
+  /* ---------- Look A: letterhead ---------- */
+  .a { font-family: Helvetica, Arial, sans-serif; color: #1b1b1f; }
+  .a .name { font-size: 24px; font-weight: bold; letter-spacing: .01em; }
+  .a .contact { font-size: 11px; line-height: 16px; text-align: right; color: #44464d; }
+  .a .rule { height: 2px; background: #1b1b1f; }
+  .a .thin { height: 1px; background: #c9cad1; }
+  .a .eyebrow { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #6c6e77; }
+  .a .title { font-size: 22px; font-weight: bold; }
+  .a table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .a td { padding: 10px 0; border-bottom: 1px solid #dcdde3; vertical-align: baseline; }
+  .a td.k { color: #5a5c65; width: 190px; }
+  .a tr.amount td { border-bottom: 2px solid #1b1b1f; padding: 14px 0; }
+  .a tr.amount td.v { font-size: 26px; font-weight: bold; }
+  .a .small { font-size: 10.5px; line-height: 15px; color: #44464d; }
+  .a .foot { font-size: 9.5px; color: #6c6e77; }
+
+  /* ---------- Look B: banner ---------- */
+  .b { font-family: Helvetica, Arial, sans-serif; color: #17202b; }
+  .b .band { left: 0; top: 0; width: 816px; height: 132px; background: #17324d; }
+  .b .name { font-size: 26px; font-weight: bold; color: #fff; }
+  .b .contact { font-size: 11px; line-height: 16px; color: #c9d6e4; }
+  .b .tag { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #c9d6e4; text-align: right; }
+  .b .num { font-size: 15px; font-weight: bold; color: #fff; text-align: right; }
+  .b .eyebrow { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #5b6b7c; }
+  .b .panel { background: #eef3f8; border-left: 5px solid #17324d; }
+  .b .big { font-size: 40px; font-weight: bold; color: #17324d; }
+  .b .kv { font-size: 13px; line-height: 24px; }
+  .b .kv span { display: inline-block; width: 120px; color: #5b6b7c; }
+  .b .small { font-size: 10.5px; line-height: 15px; color: #3c4a59; }
+  .b .footband { left: 0; top: 1016px; width: 816px; height: 40px; background: #17324d; color: #c9d6e4; font-size: 10px; line-height: 40px; text-align: center; letter-spacing: .03em; }
+
+  /* ---------- Look C: classic ---------- */
+  .c { font-family: "Times New Roman", Times, serif; color: #1c1a17; }
+  .c .frame-outer { left: 42px; top: 42px; width: 732px; height: 972px; border: 2px solid #1c1a17; }
+  .c .frame-inner { left: 50px; top: 50px; width: 716px; height: 956px; border: 1px solid #1c1a17; }
+  .c .center { left: 90px; width: 636px; text-align: center; }
+  .c .name { font-size: 30px; font-weight: bold; letter-spacing: .02em; }
+  .c .contact { font-size: 12px; line-height: 17px; color: #4a463f; }
+  .c .caps { font-size: 13px; letter-spacing: .28em; text-transform: uppercase; }
+  .c .amount { font-size: 44px; font-weight: bold; }
+  .c .rule { height: 1px; background: #1c1a17; }
+  .c .col { font-size: 14px; line-height: 22px; }
+  .c .col .k { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #6b665d; line-height: 16px; }
+  .c .small { font-size: 11.5px; line-height: 16px; color: #3b3832; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .intro, .label { display: none; }
+    .fit { transform: none !important; height: auto !important; margin: 0; }
+    .page { box-shadow: none; page-break-after: always; }
+    @page { size: 8.5in 11in; margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Three looks for the receipt PDF</h1>
+  Mock-ups for card 17, step 8. Everything on them is made up. All three carry the same lines, including the
+  charity's phone, website and tax-exempt line from Settings. The round mark stands in for a logo; each look also works
+  without one. The line "This replaces receipt #…" appears only on an edited receipt.
+</div>
+
+<!-- =================== A =================== -->
+<div class="label"><b>Look A: Letterhead.</b> Black and white, quiet. The charity across the top, the donor where a window envelope shows them, the gift as a ruled list with the amount largest.</div>
+<div class="fit"><div class="page a">
+  <svg class="abs" style="left:72px;top:58px" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">
+    <circle cx="27" cy="27" r="26" fill="none" stroke="#1b1b1f" stroke-width="2"/>
+    <path d="M9 33 A18 18 0 0 1 45 33 Z" fill="#1b1b1f"/>
+    <rect x="9" y="37" width="36" height="2.5" fill="#1b1b1f"/>
+  </svg>
+  <div class="abs logo-note" style="left:72px;top:116px">logo</div>
+  <div class="abs name" style="left:142px;top:70px">Brightside Fund</div>
+  <div class="abs contact" style="left:444px;top:58px;width:300px">
+    100 Example Street, Springfield, TX 75001<br>(555) 010-0100 · brightside.example<br>EIN 12-3456789
+  </div>
+  <div class="abs rule" style="left:72px;top:134px;width:672px"></div>
+
+  <div class="abs" style="left:84px;top:200px;font-size:13px;line-height:19px">
+    <div class="eyebrow" style="margin-bottom:4px">Received from</div>
+    <b>Harlow Community Foundation</b><br>7 Sample Avenue<br>Riverton, TX 75010<br><span style="color:#5a5c65">avery@harlow.example</span>
+  </div>
+  <div class="abs" style="left:444px;top:200px;width:300px;text-align:right">
+    <div class="eyebrow">Official donation receipt</div>
+    <div class="title" style="margin-top:6px">No. 2612101005</div>
+    <div style="font-size:12px;color:#44464d;margin-top:8px">Issued December 10, 2026</div>
+    <div style="font-size:11px;color:#6c6e77;margin-top:4px">This replaces receipt #2612100930.</div>
+  </div>
+
+  <div class="abs" style="left:72px;top:356px;width:672px">
+    <table>
+      <tr><td class="k">Date received</td><td class="v">December 10, 2026</td></tr>
+      <tr><td class="k">Date issued</td><td class="v">December 10, 2026</td></tr>
+      <tr><td class="k">Method</td><td class="v">Check no. 1042</td></tr>
+      <tr class="amount"><td class="k">Amount</td><td class="v">$250.00</td></tr>
+    </table>
+  </div>
+
+  <div class="abs small" style="left:72px;top:560px;width:672px">
+    No goods or services were provided in exchange for this contribution.<br><br>
+    Brightside Fund is a 501(c)(3) tax-exempt organization. Gifts are deductible as the law allows.
+  </div>
+
+  <div class="abs" style="left:72px;top:690px;width:280px">
+    <div class="thin"></div>
+    <div style="font-size:12px;margin-top:8px">Jordan Sample, Treasurer</div>
+    <div class="foot" style="margin-top:3px">Acknowledged for Brightside Fund</div>
+  </div>
+
+  <div class="abs thin" style="left:72px;top:990px;width:672px"></div>
+  <div class="abs foot" style="left:72px;top:1000px;width:672px;text-align:center">
+    Brightside Fund · 100 Example Street, Springfield, TX 75001 · (555) 010-0100 · brightside.example
+  </div>
+</div></div>
+
+<!-- =================== B =================== -->
+<div class="label"><b>Look B: Banner.</b> One colour. A dark band carries the charity and the receipt number, and the amount sits alone in a tinted panel. The colour shown is a fixed navy; a colour of the charity's own would be one more box under Settings.</div>
+<div class="fit"><div class="page b">
+  <div class="abs band"></div>
+  <svg class="abs" style="left:64px;top:36px" width="60" height="60" viewBox="0 0 54 54" aria-hidden="true">
+    <circle cx="27" cy="27" r="26" fill="#fff"/>
+    <path d="M9 33 A18 18 0 0 1 45 33 Z" fill="#17324d"/>
+    <rect x="9" y="37" width="36" height="2.5" fill="#17324d"/>
+  </svg>
+  <div class="abs logo-note" style="left:64px;top:102px;color:#9fb3c8">logo</div>
+  <div class="abs name" style="left:142px;top:34px">Brightside Fund</div>
+  <div class="abs contact" style="left:142px;top:70px">100 Example Street, Springfield, TX 75001<br>(555) 010-0100 · brightside.example · EIN 12-3456789</div>
+  <div class="abs tag" style="left:544px;top:40px;width:208px">Donation receipt</div>
+  <div class="abs num" style="left:544px;top:60px;width:208px">No. 2612101005</div>
+
+  <div class="abs" style="left:84px;top:200px;font-size:13px;line-height:19px">
+    <div class="eyebrow" style="margin-bottom:4px">Received from</div>
+    <b>Harlow Community Foundation</b><br>7 Sample Avenue<br>Riverton, TX 75010<br><span style="color:#5b6b7c">avery@harlow.example</span>
+  </div>
+
+  <div class="abs panel" style="left:64px;top:350px;width:688px;height:150px"></div>
+  <div class="abs eyebrow" style="left:92px;top:374px">Amount received</div>
+  <div class="abs big" style="left:92px;top:396px">$250.00</div>
+  <div class="abs kv" style="left:420px;top:376px;width:320px">
+    <span>Date received</span>December 10, 2026<br>
+    <span>Date issued</span>December 10, 2026<br>
+    <span>Method</span>Check no. 1042
+  </div>
+  <div class="abs" style="left:92px;top:466px;font-size:11px;color:#5b6b7c">This replaces receipt #2612100930.</div>
+
+  <div class="abs small" style="left:64px;top:548px;width:688px">
+    No goods or services were provided in exchange for this contribution.<br><br>
+    Brightside Fund is a 501(c)(3) tax-exempt organization. Gifts are deductible as the law allows.
+  </div>
+
+  <div class="abs" style="left:64px;top:680px;width:280px">
+    <div style="height:1px;background:#9fb3c8"></div>
+    <div style="font-size:12px;margin-top:8px"><b>Jordan Sample</b>, Treasurer</div>
+    <div style="font-size:9.5px;color:#5b6b7c;margin-top:3px">Acknowledged for Brightside Fund</div>
+  </div>
+
+  <div class="abs footband">Brightside Fund · (555) 010-0100 · brightside.example · Thank you for your gift</div>
+</div></div>
+
+<!-- =================== C =================== -->
+<div class="label"><b>Look C: Classic.</b> Centred, in Times, inside a ruled border, like a certificate. No colour. The donor is centred too, so it does not line up with a window envelope.</div>
+<div class="fit"><div class="page c">
+  <div class="abs frame-outer"></div>
+  <div class="abs frame-inner"></div>
+
+  <svg class="abs" style="left:381px;top:86px" width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">
+    <circle cx="27" cy="27" r="26" fill="none" stroke="#1c1a17" stroke-width="1.5"/>
+    <path d="M9 33 A18 18 0 0 1 45 33 Z" fill="#1c1a17"/>
+    <rect x="9" y="37" width="36" height="2" fill="#1c1a17"/>
+  </svg>
+  <div class="abs center logo-note" style="top:143px">logo</div>
+  <div class="abs center name" style="top:162px">Brightside Fund</div>
+  <div class="abs center contact" style="top:204px">100 Example Street, Springfield, TX 75001<br>(555) 010-0100 · brightside.example · EIN 12-3456789</div>
+
+  <div class="abs rule" style="left:268px;top:262px;width:280px"></div>
+  <div class="abs center caps" style="top:282px">Official Donation Receipt</div>
+  <div class="abs center" style="top:308px;font-size:14px">No. 2612101005</div>
+  <div class="abs center" style="top:330px;font-size:12px;color:#6b665d;font-style:italic">This replaces receipt #2612100930.</div>
+
+  <div class="abs center" style="top:384px;font-size:14px;font-style:italic">Received with thanks from</div>
+  <div class="abs center" style="top:410px;font-size:22px;font-weight:bold">Harlow Community Foundation</div>
+  <div class="abs center contact" style="top:442px">7 Sample Avenue, Riverton, TX 75010<br>avery@harlow.example</div>
+
+  <div class="abs center" style="top:508px;font-size:14px;font-style:italic">the sum of</div>
+  <div class="abs center amount" style="top:528px">$250.00</div>
+
+  <div class="abs rule" style="left:118px;top:612px;width:580px"></div>
+  <div class="abs col" style="left:118px;top:628px;width:190px;text-align:center"><div class="k">Date received</div>December 10, 2026</div>
+  <div class="abs col" style="left:313px;top:628px;width:190px;text-align:center"><div class="k">Date issued</div>December 10, 2026</div>
+  <div class="abs col" style="left:508px;top:628px;width:190px;text-align:center"><div class="k">Method</div>Check no. 1042</div>
+  <div class="abs rule" style="left:118px;top:684px;width:580px"></div>
+
+  <div class="abs center small" style="top:720px">
+    No goods or services were provided in exchange for this contribution.<br><br>
+    Brightside Fund is a 501(c)(3) tax-exempt organization. Gifts are deductible as the law allows.
+  </div>
+
+  <div class="abs rule" style="left:288px;top:868px;width:240px"></div>
+  <div class="abs center" style="top:876px;font-size:14px">Jordan Sample, Treasurer</div>
+  <div class="abs center" style="top:896px;font-size:11px;color:#6b665d;font-style:italic">Acknowledged for Brightside Fund</div>
+</div></div>
+
+<script>
+  // On a narrow screen, shrink each page to fit. Printing ignores this.
+  function fit() {
+    var s = Math.min(1, (document.documentElement.clientWidth - 32) / 816);
+    document.querySelectorAll('.fit').forEach(function (el) {
+      el.style.transform = 'scale(' + s + ')';
+      el.style.height = (1056 * s) + 'px';
+      el.style.width = '816px';
+      el.style.marginLeft = s < 1 ? '0' : 'auto';
+    });
+  }
+  fit(); window.addEventListener('resize', fit);
+</script>
+</body>
+</html>
