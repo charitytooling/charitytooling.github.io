@@ -2,19 +2,39 @@
 name: "The Search page crashes the iPhone simulator's browser: find out whether a real iPhone does the same, and why"
 number: 18
 group: gated
-status: seen 2026-12-08 by card #12's session · reproduced and narrowed 2026-12-10 with nothing live · the page's own fault is fixed in pull request 140 · the crash itself is the iOS 26.2 simulator's on this Mac, not the page's · a real iPhone has not been tried
+status: seen 2026-12-08 by card #12's session · reproduced and narrowed 2026-12-10 with nothing live · the page's own fault is fixed in pull request 140 · the crash itself is the iOS 26.2 simulator's on the owner's Mac, not the page's · the Ledger's row drawing mended in pull request 149 and the search box made to stay at the top in pull request 158 · all three merged and deployed · a real iPhone has not been tried
 summary: >
   Two faults were found. The page's own: Search loaded and drew the whole result list by
   itself, page after page without a scroll, which is fixed. The crash: the iOS 26.2 simulator's
   JavaScript engine on the owner's Mac dies under any busy script, a page with none of the
-  app's code included, and an iOS 26.4 simulator never crashed. One try on a real iPhone
+  app's code included, and an iOS 26.4 simulator never crashed. Two things seen on the way are
+  mended too: the Ledger drew every row (pull request 149), and the search box on Search and the
+  Ledger scrolled away instead of staying at the top (pull request 158). One try on a real iPhone
   settles the card.
-next: The owner opens Search on a real iPhone, in Safari and in the installed app, types, scrolls and swipes a row in a sandbox charity, and says whether it stayed up. If it did, the card is retired.
+next: The owner opens Search and the Ledger on a real iPhone, in Safari and in the installed app, in a sandbox charity, follows "What the owner tries on a real iPhone", and says whether it stayed up and the search box stayed at the top. If both, the card is retired.
 size: M
 blocker: The owner's real iPhone. Nothing else is left for a session to do.
 ---
 
 # The Search page crash (#18)
+
+## Where it stands (read this first if you are picking the card up)
+
+Last worked on 2026-12-10. Everything is merged to `main` and deployed to charitytooling.com. No pull request, branch or migration is waiting, and nothing live was changed.
+
+| Pull request | What it did | Checked | Not checked |
+|---|---|---|---|
+| 140 | Search draws only the rows near the screen, and asks for the next fifty only when the list is scrolled near its end. Adds the stand-in backend (`scripts/standin-backend.mjs`) and the stress page. | Lint, build; a desktop browser against the stand-in; the iOS 26.4 simulator, 20 scripted opens and one by touch | The live site signed in, the installed app, a real iPhone |
+| 149 | The Ledger draws only the rows near the screen, and Back from a sponsor lands on the same row. The stand-in takes `LEDGER=<n>`. | Lint, build; a desktop browser against the stand-in with 3,000 sponsors, at a phone's width and a wide one; the iOS 26.4 simulator by touch | The live site signed in, a super admin's long-press delete, rows with an "account man" line, the installed app, a real iPhone |
+| 158 | The search box on Search and the Ledger stays just under the top bar while the list scrolls, and lets go while Filters is open. Typing, the sort, Filters and Show archived go back to the top of the list. | Lint, build; a desktop browser against the stand-in at both widths; the iOS 26.4 simulator's Safari by touch | The live site signed in, the installed app, a real iPhone, dark mode looked at closely |
+
+**What is left is the owner's, not a session's:** one try on a real iPhone (see "What the owner tries on a real iPhone"). If it stays up and the search box stays at the top, retire the card. If it does not, a session picks it up from "Taking the page apart" and "How to verify".
+
+**What did not travel with the repo.** The work was done on the owner's Mac, and a few things stayed there:
+
+- The simulator made for this card (an iPhone 17 Pro on iOS 26.4, with no sign-ins). On another computer, make one as "The way around" says.
+- The scripts that drove a headless browser through the checks. They were throwaway. The checks are written out under "How to verify", and the stand-in backend they ran against is in the repo.
+- The switches used for "Taking the page apart". They applied to the page as it was before pull request 140, so they no longer fit. The table below is the record of what each one showed.
 
 ## The ask
 
@@ -132,8 +152,10 @@ In a sandbox charity, because a swipe writes to the ledger. Once in Safari at ch
 2. Type a few letters in the box, then clear it.
 3. Scroll down a long way, past the first fifty, and back up.
 4. Swipe a row right, to add it to the ledger.
+5. While scrolled down, check that the search box stays just under the top bar, then type in it: the list goes back to the top.
+6. Open the Ledger, scroll down, open a sponsor and go Back: it lands on the same sponsor, with the search box at the top.
 
-**What settles the card.** "It stayed up, both times" retires it: the crash was the simulator's. A page that goes blank, reloads by itself, or shows Safari's "A problem repeatedly occurred" reopens it: say which step, which iPhone and which iOS, and a session picks it up from "Taking the page apart".
+**What settles the card.** "It stayed up, both times" retires it: the crash was the simulator's. Steps 5 and 6 check pull requests 149 and 158 on a real phone; if one of them is wrong, say which step and what you saw, and that is a fault of its own, not the crash. A page that goes blank, reloads by itself, or shows Safari's "A problem repeatedly occurred" reopens it: say which step, which iPhone and which iOS, and a session picks it up from "Taking the page apart".
 
 ## How to verify
 
