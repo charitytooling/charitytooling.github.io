@@ -1,20 +1,26 @@
 import type { ReactNode } from 'react';
 
 // The ways to reach a sponsor, on their page (card #7): Call, Call here and
-// Email, each a button with a picture, a name, and a line under it that says
-// what the press does. Recording a donation is not one of them and sits apart.
+// Email, each a button that says its name and, under it, what the press
+// does. On a phone the picture sits over the name, three lines in all, since
+// the buttons are narrow there. From a tablet's width up the picture sits
+// beside the name, so the button is two lines. Recording a donation is not
+// one of these and sits apart.
 
 // The look of one of the buttons. The height is held so "Calling..." in place
-// of the three lines does not make the row jump.
-export const REACH_BUTTON = 'btn-primary min-h-[4.5rem] flex-col gap-0 px-1.5 py-2 text-center leading-tight';
+// of its lines does not make the row jump.
+export const REACH_BUTTON =
+  'btn-primary min-h-[4.5rem] flex-col gap-0.5 px-1 py-2 text-center leading-tight sm:min-h-[3.5rem]';
 
 export function ReachLabel({ icon, label, sub }: { icon: ReactNode; label: string; sub: string }) {
   return (
     <>
-      <span className="h-5 w-5" aria-hidden="true">
-        {icon}
+      <span className="flex flex-col items-center justify-center gap-1 whitespace-nowrap text-sm font-semibold sm:flex-row sm:gap-1.5">
+        <span className="shrink-0" aria-hidden="true">
+          {icon}
+        </span>
+        {label}
       </span>
-      <span className="mt-1 text-sm font-semibold">{label}</span>
       <span className="text-[11px] font-normal opacity-90">{sub}</span>
     </>
   );
@@ -32,7 +38,7 @@ const STROKE = {
   strokeWidth: 1.8,
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
-  className: 'h-5 w-5',
+  className: 'h-5 w-5 sm:h-4 sm:w-4',
 } as const;
 
 export function PhoneIcon() {
