@@ -9,8 +9,8 @@
 // database's own rules for a gift (the receipt number made from the charity's
 // clock, one number once per charity, the edit stamp), answers the mail
 // service's address itself, and then records gifts the way the app does: one
-// by check, two in one minute, an edit, a send that fails, and the people who
-// must be refused. Every name, address and number in here is made up.
+// by check, two in one minute, an edit, a send that fails, a sponsor with no
+// email whose receipt waits, and the people who must be refused. Every name, address and number in here is made up.
 // An edited receipt names the one it replaces; the checks follow that too.
 //
 // It writes each receipt a donor would be sent as a PDF and prints where, so
@@ -682,13 +682,81 @@ await check('a charity that wrote its own receipt email: an edited receipt still
   assert.equal((mail.sent[1].html.match(/replaces/gi) ?? []).length, 1, 'said once');
 });
 
-await check('a sponsor whose primary person has no email: refused in words, and nothing is written', async () => {
-  const r = await save(gift({ customer_id: NO_EMAIL_SPONSOR }));
-  assert.equal(r.status, 400, JSON.stringify(r.body));
-  assert.equal(r.body.error, 'customer-missing-primary-email');
-  assert.equal(gifts().length, 0);
-  assert.equal(db.files.size, 0);
+await check('a sponsor whose primary person has no email: the gift is saved, and its receipt waits', async () => {
+  const r = await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000 }));
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  assert.equal(r.body.error, 'receipt-not-sent', 'the answer a copy of the app from before this change already keeps the gift on');
+  assert.equal(r.body.cause, 'no-email');
+  assert.match(r.body.reason, /no email address, so the receipt waits/);
+  const rows = gifts();
+  assert.equal(rows.length, 1, 'the gift is saved');
+  assert.equal(r.body.donation_id, rows[0].id);
+  assert.equal(r.body.receipt_number, '2612101005');
+  assert.deepEqual(
+    { amount: rows[0].amount_cents, method: rows[0].method, date: rows[0].received_date, by: rows[0].created_by, sponsor: rows[0].customer_id },
+    { amount: 3000, method: 'check', date: '2026-12-10', by: REP, sponsor: NO_EMAIL_SPONSOR },
+  );
+  assert.equal(rows[0].receipt_sent_at ?? null, null, 'it is not marked as sent');
+  assert.equal(rows[0].receipt_storage_path ?? null, null, 'and has no PDF');
+  assert.equal(rows[0].edited_at ?? null, null, 'and does not read "edited"');
+  assert.equal(db.files.size, 0, 'no receipt is made');
   assert.equal(mail.sent.length, 0);
+  assert.equal(table('email_log').length, 0);
+});
+
+await check('a receipt that waited goes once the person has an address: one gift, one receipt, replacing nothing', async () => {
+  const a = await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000 }));
+  assert.equal(a.status, 409, JSON.stringify(a.body));
+  // Pressed again with still no address: the same answer, and still one gift.
+  const again = await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000, donation_id: a.body.donation_id }));
+  assert.equal(again.status, 409, JSON.stringify(again.body));
+  assert.equal(again.body.donation_id, a.body.donation_id);
+  assert.equal(gifts().length, 1);
+  assert.equal(mail.sent.length, 0);
+  // Two days on, somebody adds an address and sends the receipt from the gift.
+  table('customer_contacts').find((p) => p.customer_id === NO_EMAIL_SPONSOR).email = 'sam@quietstreet.example';
+  db.clock = new Date('2026-12-12T18:00:00Z');
+  const b = await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000, donation_id: a.body.donation_id }), { user: TEAMMATE });
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal(b.body.donation_id, a.body.donation_id);
+  assert.equal(b.body.receipt_number, '2612121200');
+  const rows = gifts();
+  assert.equal(rows.length, 1, 'still one gift');
+  assert.ok(rows[0].receipt_sent_at, 'now marked as sent');
+  assert.equal(rows[0].created_by, REP, 'recorded by the person who first saved it');
+  assert.equal(mail.sent.length, 1);
+  assert.equal(mail.sent[0].to, 'sam@quietstreet.example');
+  const bytes = stored(CHARITY, a.body.donation_id);
+  keep('receipt-that-waited.pdf', bytes);
+  const pdf = readPdf(bytes);
+  assert.ok(pdf.text.includes('Receipt #2612121200'), pdf.text.join(' | '));
+  assert.ok(pdf.text.includes('Date received: December 10, 2026') && pdf.text.includes('Date issued: December 12, 2026'), 'received the day it came, issued the day the receipt went');
+  assert.ok(pdf.text.includes('Quiet Street Hardware') && pdf.text.includes('Email: sam@quietstreet.example'));
+  assert.ok(pdf.text.includes('Amount: $30.00'));
+  assert.ok(!pdf.text.some((t) => /replaces/i.test(t)), 'no receipt went before, so none is replaced');
+  assert.ok(!/replaces/i.test(mail.sent[0].html));
+});
+
+await check('an edit of a gift whose person has since lost their address: the edit is saved, and its receipt waits', async () => {
+  const a = await save(gift());
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  table('customer_contacts').find((p) => p.customer_id === SPONSOR).email = '  ';
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  const b = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(b.status, 409, JSON.stringify(b.body));
+  assert.equal(b.body.cause, 'no-email');
+  assert.equal(gifts().length, 1);
+  assert.equal(gifts()[0].amount_cents, 30000, 'the edit itself is saved');
+  assert.equal(mail.sent.length, 1, 'only the first receipt has gone');
+  // With an address again, the receipt goes. The donor holds the first one,
+  // and the number the edit was given reached nobody.
+  table('customer_contacts').find((p) => p.customer_id === SPONSOR).email = 'avery@harlow.example';
+  db.clock = new Date('2026-12-10T16:30:00Z');
+  const c = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const pdf = readPdf(stored(CHARITY, a.body.donation_id));
+  assert.ok(pdf.text.includes('This replaces the receipt sent earlier for this gift.'), pdf.text.join(' | '));
+  assert.ok(!pdf.text.join(' ').includes('2612101020'));
 });
 
 await check('a member of another charity is refused, and nothing is written', async () => {
