@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useWindowVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { useActiveCharity } from '@/state/activeCharity';
 import {
   displayName,
@@ -67,6 +67,11 @@ const NO_FILTERS: LedgerFilters = {
 };
 
 const NO_APPROACHES: Approach[] = [];
+
+// Row heights as last measured, kept while the Ledger is off screen. A rep who
+// opens a sponsor and comes back lands on the same row. Without these, every
+// row above is guessed at one height and the list comes back a few rows off.
+let keptRowHeights: VirtualItem[] = [];
 
 export function LedgerPage() {
   const { activeCharityId } = useActiveCharity();
@@ -223,13 +228,40 @@ export function LedgerPage() {
   const { data: archiveNotes } = useArchiveNotes(activeCharityId, archived);
 
   const todayYmd = toYmd(new Date());
-  const parentRef = useRef<HTMLDivElement>(null);
-  const rowVirtualizer = useVirtualizer({
+  // Only the rows near the screen are drawn, and they are placed against the
+  // page's own scroll, because the page is what moves: the shell (Layout.tsx)
+  // grows with its content, so neither <main> nor the box below ever scrolls.
+  // Until card #18 the rows were placed against that box. It is as tall as the
+  // whole list, so every row counted as on screen and the whole ledger was
+  // drawn. Search.tsx does the same.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listTop, setListTop] = useState(0);
+  // Where the list starts on the page. The filters above it open and close,
+  // so it is read again after every draw.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const top = Math.round(el.getBoundingClientRect().top + window.scrollY);
+    setListTop((was) => (was === top ? was : top));
+  });
+  // A row's height is remembered under the sponsor's id, not its place in the
+  // list, so it still holds after a search or a filter moves the row. The list
+  // can ask about a row that a filter has just taken away, hence the fallback.
+  const rowKey = useCallback((i: number) => filtered[i]?.id ?? i, [filtered]);
+  const rowVirtualizer = useWindowVirtualizer({
     count: filtered.length,
-    getScrollElement: () => parentRef.current,
     estimateSize: () => 72,
     overscan: 6,
+    scrollMargin: listTop,
+    getItemKey: rowKey,
+    initialMeasurementsCache: keptRowHeights,
   });
+  useEffect(
+    () => () => {
+      keptRowHeights = rowVirtualizer.takeSnapshot();
+    },
+    [rowVirtualizer],
+  );
 
   return (
     <div className="flex flex-col h-full">
@@ -376,7 +408,7 @@ export function LedgerPage() {
         </div>
       </div>
 
-      <div ref={parentRef} className="flex-1 overflow-y-auto px-4 py-2">
+      <div className="flex-1 overflow-y-auto px-4 py-2">
         {!activeCharityId ? (
           <div className="mx-auto max-w-3xl text-ink-500 dark:text-ink-400 text-sm mt-6">
             Pick or create a charity from the top bar to view its ledger.
@@ -387,6 +419,7 @@ export function LedgerPage() {
           </div>
         ) : (
           <div
+            ref={listRef}
             className="mx-auto max-w-3xl relative"
             style={{ height: rowVirtualizer.getTotalSize() }}
           >
@@ -402,7 +435,8 @@ export function LedgerPage() {
                     top: 0,
                     left: 0,
                     right: 0,
-                    transform: `translateY(${vi.start}px)`,
+                    // A row's start is counted from the top of the page.
+                    transform: `translateY(${vi.start - listTop}px)`,
                   }}
                 >
                   <CustomerRowItem
