@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useActiveCharity } from '@/state/activeCharity';
 import { compactMoney } from '@/lib/format';
 import {
@@ -151,12 +151,28 @@ export function SearchPage() {
     );
   }
 
-  const parentRef = useRef<HTMLDivElement>(null);
-  const rowVirtualizer = useVirtualizer({
+  // Only the rows near the screen are drawn, and they are placed against the
+  // page's own scroll, because the page is what moves: the shell (Layout.tsx)
+  // grows with its content, so neither <main> nor the box below ever scrolls.
+  // Until card #18 the rows were placed against that box. It is as tall as the
+  // whole list, so every row counted as on screen: all of them were drawn, the
+  // last one was always "in view", and the next page was asked for the moment
+  // one arrived, without end and without a scroll.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listTop, setListTop] = useState(0);
+  // Where the list starts on the page. The filters, the stat cards and the tip
+  // above it come and go, so it is read again after every draw.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const top = Math.round(el.getBoundingClientRect().top + window.scrollY);
+    setListTop((was) => (was === top ? was : top));
+  });
+  const rowVirtualizer = useWindowVirtualizer({
     count: rows.length,
-    getScrollElement: () => parentRef.current,
     estimateSize: () => 66,
     overscan: 8,
+    scrollMargin: listTop,
   });
 
   // Infinite scroll: pull the next page when the last virtual row comes into view.
@@ -250,7 +266,7 @@ export function SearchPage() {
       </div>
 
       {/* Scroll area: stats + results */}
-      <div ref={parentRef} className="flex-1 overflow-y-auto px-4 py-2">
+      <div className="flex-1 overflow-y-auto px-4 py-2">
         <div className="mx-auto max-w-3xl">
           {stats && <StatCards stats={stats} />}
 
@@ -275,7 +291,7 @@ export function SearchPage() {
               No organizations match these filters.
             </p>
           ) : (
-            <div className="relative" style={{ height: rowVirtualizer.getTotalSize() }}>
+            <div ref={listRef} className="relative" style={{ height: rowVirtualizer.getTotalSize() }}>
               {virtualItems.map((vi) => {
                 const org = rows[vi.index];
                 return (
@@ -289,7 +305,8 @@ export function SearchPage() {
                       top: 0,
                       left: 0,
                       right: 0,
-                      transform: `translateY(${vi.start}px)`,
+                      // A row's start is counted from the top of the page.
+                      transform: `translateY(${vi.start - listTop}px)`,
                     }}
                   >
                     <OrgRow
