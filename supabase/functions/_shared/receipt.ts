@@ -14,7 +14,7 @@
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
+import { dayOnClock, plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
 import {
   assembleEmail,
   escapeHtml,
@@ -187,6 +187,8 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
         amount_cents: args.amount_cents,
         method: args.method,
         received_date: args.received_date,
+        // Today, where the charity is: the receipt number's own clock.
+        issued_date: dayOnClock(charity.default_tz),
         reference: args.reference,
       },
     });

@@ -20,7 +20,7 @@ blocker: None for the building. The two looks need a second device for a test ac
 
 ## Pick up here
 
-Where card #17 stood when its first session ended on 2026-12-10. Everything below is on `main`; nothing of this card is left on a branch or in an open pull request. A session on another computer needs only this repo and the owner.
+Where card #17 stood when its first session ended on 2026-12-10, with the steps built since marked in the list. Everything under "Done and live" is on `main`; a step still in an open pull request says so. A session on another computer needs only this repo and the owner.
 
 **Done and live:**
 
@@ -32,8 +32,8 @@ Where card #17 stood when its first session ended on 2026-12-10. Everything belo
 **Left, in the order to do it.** Each is its own pull request. After any change under `supabase/functions/`: run `node scripts/receipt-replay.mjs`, open the PDFs it writes and read them at full size, merge, then deploy the changed functions from an up-to-date `main`.
 
 1. **Done 2026-12-10: `stripe-webhook` deployed from `main`,** on the owner's word, so a gift paid by card now gets the same receipt code as `send-receipt`. It shares `_shared/receipt.ts` and `_shared/pdf.ts` with `send-receipt`, so every later step that touches `_shared/` must deploy both functions. From outside it answers a request with `stripe-not-configured`: the Stripe secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) have never been set on the project, so no card gift can arrive until the owner connects Stripe. That is the Stripe walk's, not this card's.
-2. **Built 2026-12-10 as pull request 165, not yet merged or deployed: plain-words date and method,** "December 10, 2026" and "Check no. 1042". In `_shared/pdf.ts`, and in the email's fallback body in `_shared/receipt.ts`, which printed neither line before. Any other method with a reference reads "ACH / wire, reference 88-A"; that wording is the pull request's, not the owner's. The replay passes 16 of 16. After the merge, `send-receipt` and `stripe-webhook` are both deployed from `main`, on the owner's word.
-3. **The day issued** as its own line on the receipt.
+2. **Done 2026-12-10, merged as pull request 165 and deployed: plain-words date and method,** "December 10, 2026" and "Check no. 1042". In `_shared/pdf.ts`, and in the email's fallback body in `_shared/receipt.ts`, which printed neither line before. Any other method with a reference reads "ACH / wire, reference 88-A"; that wording is the pull request's, not the owner's. The replay passes 16 of 16. On the owner's word, `send-receipt` and `stripe-webhook` were both deployed the same day from an exact copy of `main` at that merge: `send-receipt` went from version 11 to 12, `stripe-webhook` from 10 to 11. Asked with no sign-in, the first answers 401 and the second `stripe-not-configured`. No gift has been saved since, so no live receipt with the plain-words lines has been read.
+3. **Built 2026-12-10 as pull request 167, not yet merged or deployed: the day issued,** as its own line under "Date received": "Date issued: December 10, 2026". It is the day the receipt was made, on the charity's own clock (`charities.default_tz`), the clock its receipt number is made from: `dayOnClock` in `_shared/pdf.ts`, called from `issueReceipt`. An edit or a second send makes a new receipt, so it carries its own day. It is on the PDF only; the email is not changed. The replay passes 18 of 18. After the merge, `send-receipt` and `stripe-webhook` are both deployed again from `main`, on the owner's word.
 4. **An edited receipt names the one it replaces:** "This replaces receipt #…", in the PDF and the email. The old number is in hand in `issueReceipt` when the edit is made.
 5. **No email: the gift saves and its receipt waits.** Today `issueReceipt` refuses before the row is written. The check moves after the write, and the function answers with a refusal the form can show while keeping the saved gift (the "Send receipt again" path in `DonationModal.tsx` is already there). The Donations row already shows "receipt not sent".
 6. **A gift line in the sponsor's History,** such as "Gift of $30 by check, receipt #… sent". It does not count as contact: "Never contacted" stays. Read how `EmailComposer.tsx` logs to History first and follow the same way.
@@ -112,6 +112,7 @@ Read on 2026-12-10, from the form to the PDF. What is said here of the code is t
 | `Official Donation Receipt` | Fixed wording in `_shared/pdf.ts` |
 | `Receipt #...` | `donations.receipt_number`: `YYMMDDHHMM` on the charity's own clock (`charities.default_tz`) at the minute the gift was saved, not the day it was received |
 | `Date received: ...` | `donations.received_date`, the date typed in the form, printed as `2026-12-10` |
+| `Date issued: ...` | Not stored: the day the receipt is made, on the charity's own clock (`charities.default_tz`). On the PDF once step 3 of "Pick up here" is merged and deployed |
 | `Donor`, then a name | `customers.display_name`, the sponsor. The primary person's name is used only when the sponsor has none |
 | The donor's address | The sponsor's `address_line1`, `address_line2`, `city`, `state`, `postal_code` |
 | `Email: ...` | The primary person's email, which is also where the receipt is sent |
@@ -120,7 +121,7 @@ Read on 2026-12-10, from the form to the PDF. What is said here of the code is t
 | The disclaimer | `charities.receipt_disclaimer`, whatever it says. The column starts out as "No goods or services were provided in exchange for this contribution." |
 | `Acknowledged by ...` | `charities.receipt_signatory_name`. The line is left out when it is empty |
 
-Not on the PDF: the form's Notes, who recorded the gift, the day the receipt was made, and any word that it replaces an earlier one.
+Not on the PDF: the form's Notes, who recorded the gift, and any word that it replaces an earlier one. The day the receipt was made is not on it either until step 3 of "Pick up here" is deployed.
 
 **What the email reads from.** From: the charity's "Resend from name", or its name when that is empty, at its "Resend from email", or the default sender when that is empty. To: the primary person. No reply-to is set, so a donor's reply goes to the sender's address. The subject and body come from the charity's Cash tab under Donation instructions when one is written there, whatever the gift's method; otherwise the subject is "Donation receipt #N from the charity" and the body is a thank-you, the number, the amount and the disclaimer. The CharityTooling footer with the 95% promise is always added. The PDF is attached as `receipt-N.pdf`.
 
