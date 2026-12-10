@@ -2,15 +2,15 @@
 name: "FAQ and call script: reachable without a sponsor open, named in the tutorial, in an order an admin sets, and edited by admins only"
 number: 14
 group: gated
-status: seen 2026-12-07 by card #5's session and left as a note · asked for as a card 2026-12-10 by the owner · built the same day by one session, a pull request per step: 121 (the FAQ from the Me page), 123 (the tutorial), 126 (Edit and Delete for admins only), 131 (the order), 132 (the rules, as a file) · all merged and live · both migrations were run on 2026-12-10 in the SQL editor, on the owner's word "Yes, run both", and checked there and from outside · nothing has been opened on the live site signed in since · the two open questions are built to their recommended answers and not answered
+status: seen 2026-12-07 by card #5's session and left as a note · asked for as a card 2026-12-10 by the owner · built the same day by one session, a pull request per step: 121 (the FAQ from the Me page), 123 (the tutorial), 126 (Edit and Delete for admins only), 131 (the order), 132 (the rules, as a file) · all merged and live · both migrations were run on 2026-12-10 in the SQL editor, on the owner's word "Yes, run both", and checked there and from outside · looked at on the live site the same day, signed in, as the owner in the session's pane and as a test Rep in the simulator, in a sandbox charity: everything on the list was seen · the two open questions are built to their recommended answers and not answered
 summary: >
   Four things about the FAQ and the call script were seen and never built: they opened only from
   a sponsor's page, the tutorial never named them, the FAQ had no order, and any rep could edit
-  or delete. All four are built, merged and switched on: both migrations have run. What is left
-  is a look on the live site by a signed-in person, and the owner's answer to two questions.
-next: A signed-in look on the live site, in a sandbox charity: an admin sees Reorder and moves an entry, and a Rep sees no Edit, Delete or Reorder. The owner signs in; a session can do the looking beside them.
+  or delete. All four are built, merged, switched on and seen working on the live site, as an
+  admin and as a Rep. What is left is the owner's answer to two questions.
+next: The owner answers the two open questions. If both answers are the recommended ones, nothing more is built and the card is retired.
 size: M as a train of four (S · S · S · S)
-blocker: A sign-in, which is the owner's. Nothing is waiting to be built or run.
+blocker: The owner's two answers. Nothing is waiting to be built, run or looked at.
 ---
 
 # FAQ and call script (#14)
@@ -21,11 +21,10 @@ There is no ask in the owner's own words for this piece. Card #5's session wrote
 
 ## Waiting on the owner
 
-Everything is built and both migrations have run. Three things are left, all the owner's:
+Everything is built, both migrations have run, and the live site has been looked at signed in. Two answers are left, both the owner's:
 
-1. **A look on the live site, signed in.** Nobody has yet seen any of this there. The list is under "How to verify". A session's browser pane was not signed in to the site on 2026-12-10, and a session never types a password.
-2. **Should a rep still be able to add an FAQ entry?** Recommended, built, and now what the database allows: yes. Saying "Yes, run both" to the migrations was not an answer to this.
-3. **Should the call script be readable away from a sponsor?** Recommended, and built: not yet.
+1. **Should a rep still be able to add an FAQ entry?** Recommended, built, and what the database allows: yes. Saying "Yes, run both" to the migrations was not an answer to this. If the answer is no, one more rule is replaced, in a file of its own, and "+ Add FAQ" is hidden from a rep.
+2. **Should the call script be readable away from a sponsor?** Recommended, and built: not yet.
 
 ## Switched on, 2026-12-10
 
@@ -81,13 +80,34 @@ There is no test database. Before a merge: lint, build, and each screen at phone
 
 On the live site, after a deploy and with the owner signed in: the FAQ opens from its new place for the charity in the top bar. As a Rep, in a sandbox charity with a test account (card #12), the edit and delete buttons are gone.
 
-**What has been seen on the live site, and what has not.** On 2026-12-10, after each deploy, the script the site serves was read, signed out, and carries the new wording of all four steps. Both migrations were then run and checked in the SQL editor and from outside: see "Switched on". No screen of the site has been opened signed in. Left to see, in a sandbox charity and never in the first charity:
+**What has been seen on the live site, and what has not.** On 2026-12-10, after each deploy, the script the site serves was read, signed out, and carries the new wording of all four steps. Both migrations were then run and checked in the SQL editor and from outside: see "Switched on". The same day the owner signed in to the site in the session's browser pane and the session looked, in a sandbox charity only.
 
-- **As the owner or another admin:** the Me page starts with the FAQ row and it opens the sheet; the sheet reads "N questions · Reorder"; one entry moved down and back up stays where it is put after a reload; an FAQ entry and a script step can still be edited.
-- **As a Rep**, a test account signed in through card #12: the FAQ shows no Edit, no Delete and no Reorder, and still "+ Add FAQ"; the script shows no Edit and a tick still saves.
-- **The tutorial**, from Settings: the Contact card shows the two ringed buttons and its new line.
+Seen as the owner, a super admin, in the pane:
 
-A move in a sandbox charity writes that charity's `sort_order` numbers and nothing else. A test entry added there is deleted again by an admin.
+- **The Me page** starts with the FAQ row, "Answers for" and the charity's name, and it opens the sheet.
+- **The FAQ sheet** reads "14 questions · Reorder". An opened entry shows Edit and Delete.
+- **A move holds.** The first entry was moved down one place. After a reload it was still second. It was moved back up, and after another reload the list read in its first order. The moves are updates by an admin, so they also show the new update rule letting an admin through. No wording was changed and nothing was deleted.
+- **The call script**, on a test sponsor, shows Edit.
+- **The tutorial**, from Settings: its Contact card shows the ringed Call script and FAQ buttons and the line "Open the call script and the FAQ. Call or email, log a note, set a follow-up."
+
+Seen as a Rep, a test account signed in to the simulator's Safari through card #12's Test device page:
+
+- **The Me page** starts with the same FAQ row.
+- **The FAQ sheet** has no count line and no Reorder. An opened entry shows no Edit and no Delete. "+ Add FAQ" is there, with the line "Anyone on the team can add a question. An admin of the charity changes or deletes one."
+- **The call script** shows no Edit. A tick saved: the owner's pane read "1 of 9 complete" with the time of the tick. It was unticked again and the pane read "0 of 9 complete".
+- **The tutorial** came up by itself on the first sign-in on that device, and its Contact card read the same at phone width.
+
+Not tried, and why:
+
+- **A Rep adding an entry.** It would leave a test entry in the list, and a session deletes a live record only on the owner's plain word. The rule that allows it is the one that was there before, left untouched.
+- **A Rep changing or deleting by going round the screen.** The screen offers no way to try. The rules were read back from the live database, and tried as six kinds of person on a throwaway database in pull request 132.
+- **An admin who is not a super admin.** The only admin signed in was the owner.
+- **The app on the Home Screen.** The Rep's look was in Safari.
+- **The first charity, and the other sandbox.** Neither was opened.
+
+Left as it was found: the sandbox charity's FAQ is in its first order, with its entries now numbered 10 to 140 by the first move; the test sponsor has no ticks. The simulator's Safari is still signed in as the test Rep.
+
+The simulator's browser crashed once, at the moment the test account was signed in, and came back after the restart card #12 describes. It did not happen again on the Me page, the sponsor's page or either sheet. That fault is card #18's.
 
 How each migration is checked, for a second run or another project. Paste the whole file into the SQL editor and run it. Then:
 
