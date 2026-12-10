@@ -159,6 +159,9 @@ export function ContactPage() {
   const primary = primaryContact(c);
   const primaryEmail = primary?.email ?? null;
   const primaryPhone = primary?.phone ?? null;
+  // The number Call rings: the primary person's own line when there is one,
+  // else the sponsor's front door, as the Calendar row and phone-call do.
+  const callPhone = primaryPhone?.trim() || c.website_phone?.trim() || c.filing_phone?.trim() || null;
   // Hide fully-empty placeholder contacts (no name, email, phone, or note) so
   // the People card doesn't surface '(1)' / '(unnamed)' for nothing. The DB
   // rows are untouched -- this is display-only, so primaryContact() and the
@@ -185,8 +188,10 @@ export function ContactPage() {
       ? holderLabel(view.approach.rep_id, myId, team)
       : null;
   const charityName = myCharities?.find((x) => x.id === c.charity_id)?.name ?? 'this charity';
-  // Who the Call button rings: the primary person by name, else the sponsor.
-  const callWho = `${primary?.first_name ?? ''} ${primary?.last_name ?? ''}`.trim() || name;
+  // Who the Call button rings: the primary person by name when the number is
+  // their own, else the sponsor.
+  const callWho =
+    (primaryPhone?.trim() ? `${primary?.first_name ?? ''} ${primary?.last_name ?? ''}`.trim() : '') || name;
   // A call placed through the app hangs on the note it wrote (card #7).
   const callsByNote = new Map<string, Call>();
   for (const call of calls.data ?? []) if (call.note_id) callsByNote.set(call.note_id, call);
@@ -329,7 +334,7 @@ export function ContactPage() {
               charityId={c.charity_id}
               customerId={c.id}
               contactId={primary?.id ?? null}
-              phone={primaryPhone}
+              phone={callPhone}
               who={callWho}
               lockedFor={lockedFor}
               onDialerNote={() => {
@@ -361,7 +366,7 @@ export function ContactPage() {
               Donation
             </button>
           </div>
-          {calling.line && primaryPhone && (
+          {calling.line && callPhone && (
             <p className="text-xs text-ink-500 dark:text-ink-400">
               {!calling.ready ? (
                 <>
@@ -372,7 +377,7 @@ export function ContactPage() {
                   {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
                   own dialer.
                 </>
-              ) : usNumber(primaryPhone) ? (
+              ) : usNumber(callPhone) ? (
                 <>
                   Call rings your phone, then connects {callWho} from{' '}
                   {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
