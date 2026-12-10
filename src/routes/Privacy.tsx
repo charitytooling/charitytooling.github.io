@@ -1,5 +1,7 @@
-// TODO: Confirm jurisdiction (governing-law state) and email vendor before
-// publishing publicly. This is a first-pass draft and is not legal advice.
+// This page is live. It is a first-pass draft, it is not legal advice, and
+// counsel has not reviewed it. A provider that starts to handle people's
+// data (a phone service, say) is added under "Third parties" before it is
+// switched on.
 import PublicLayout from '@/components/PublicLayout';
 
 const CONTACT_MAILTO =
@@ -14,7 +16,7 @@ export function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="mt-3 text-sm text-ink-500 dark:text-ink-400">
-            Last updated: May 2026
+            Last updated: December 2026
           </p>
         </header>
 
@@ -86,9 +88,8 @@ export function PrivacyPage() {
               <strong>Stripe</strong> &mdash; payment processing for donations.
             </li>
             <li>
-              <strong>Email delivery provider</strong> &mdash; transactional email
-              (receipts and donor communication initiated by the charity).{' '}
-              {/* TODO: Replace with the specific email vendor (e.g. Postmark, Resend, SES). */}
+              <strong>Resend</strong> &mdash; transactional email (receipts and
+              donor communication initiated by the charity).
             </li>
           </ul>
           <p className="mt-3">
@@ -164,9 +165,9 @@ export function PrivacyPage() {
 
         <Section title="Governing law and contact">
           <p>
-            {/* TODO: Confirm governing-law state with counsel. */}
-            This policy is governed by the laws of the United States and the state in
-            which CharityTooling is organized. For privacy questions, write to{' '}
+            {/* Texas, on the owner's word, 2026-12-10. Counsel has not reviewed it. */}
+            This policy is governed by the laws of the United States and the State
+            of Texas. For privacy questions, write to{' '}
             <a
               href={CONTACT_MAILTO}
               className="text-accent hover:text-accent-hover underline-offset-2 hover:underline"
