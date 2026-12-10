@@ -2,16 +2,16 @@
 name: "Add a person from Admin, Users, and set which charities their account is in"
 number: 11
 group: building
-status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, merged as pull request 102 the same day, and `invite-user` was deployed on the owner's word (version 11) · all three steps are live · nothing has been written or sent from the new screens on the live site yet · the owner took the recommended answer to all four questions on 2026-12-08 · the one that needs code, a filter for accounts in no charity, merged as pull request 109 the same day and is live · everything this card set out to build is built
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, merged as pull request 102 the same day, and `invite-user` was deployed on the owner's word (version 11) · all three steps are live · nothing was written or sent from the new screens on the live site until 2026-12-10 · the owner took the recommended answer to all four questions on 2026-12-08 · the one that needs code, a filter for accounts in no charity, merged as pull request 109 the same day and is live · everything this card set out to build is built · first use began 2026-12-10, on the owner's word: the first add from the sheet and the first take out passed in a sandbox charity · no invite has been sent yet, from Add a user or through the mended function
 summary: >
   Admin, Users lists every account and says nothing about which charities each one is in, and the
   only place to add a person is one charity's own admin page. The owner wants to add a person from
   Users and put them on the right charity, or on several; or, failing that, let a person who holds
   several accounts switch between them. The app already lets one account be in several charities,
   so the recommended build is small and needs no change to the database.
-next: The owner adds or moves the first real account from Admin, Users, and sends the first real invite; each is the first proof of its screen on the live site. Then the owner says, one person at a time, which account each person keeps and which spare accounts to take out.
+next: The owner gives a new address for the first invite from Add a user, and names an account that already signs in and a charity it is not in for the first invite through the mended function; each is the first proof of its path on the live site. Then the owner says, one person at a time, which account each person keeps and which spare accounts to take out.
 size: M as a train of three (S · S · S)
-blocker: none. The first write and the first invite on the live site are the owner's to press, and every account moved or taken out waits for the owner to name it.
+blocker: none. The two first invites on the live site are the owner's to press or to ask for, and every account moved or taken out waits for the owner to name it.
 ---
 
 # Users and their charities (#11)
@@ -154,7 +154,7 @@ A button beside the Users heading: an email address, one or more charities, and 
 
 For Option A. Each step is one pull request with `npm run lint` and `npm run build` passing.
 
-1. **Charities on each row, and the sheet (S). Merged as pull request 97 and live.** The site only. It covers every account that already exists. The sheet is `src/routes/admin/UserCharitiesSheet.tsx`, and the reads and writes are in `src/state/usersOverview.ts`. Seen on the live site after the deploy, signed in as the owner, reading only: every row carries its marks and a Change button. No sheet was used there, so nothing has been written from it yet.
+1. **Charities on each row, and the sheet (S). Merged as pull request 97 and live.** The site only. It covers every account that already exists. The sheet is `src/routes/admin/UserCharitiesSheet.tsx`, and the reads and writes are in `src/state/usersOverview.ts`. Seen on the live site after the deploy, signed in as the owner, reading only: every row carries its marks and a Change button. No sheet was used there that day; the first write from it came on 2026-12-10, under "First use on the live site".
 2. **Add a user (S). Merged as pull request 100 and live.** The site only. `src/routes/admin/AddUserSheet.tsx`, and `useAddUser` in `src/state/usersOverview.ts`. A new address gets the invite function, as deployed today, for the first charity ticked; the other charities are written for the new account directly, each with a line under that charity's Pending invitations (`create_invite_code`). An address already on the list is handed to step 1's sheet with no invite. A row now reads "not signed in yet" beside a charity whose membership has no joined date. Checked against a stand-in at phone and desktop width. Seen on the live site after the deploy, reading only: the button shows and its sheet opens with the charities to tick. No address was typed there and no invite was sent.
 3. **Mend "Invite a new member" (S). Merged as pull request 102, and the function is deployed.** `supabase/functions/invite-user/index.ts`, and the two screens that read its answer (`MembersPanel.tsx`, and `useAddUser`). The function now answers with `added` and `emailed`:
    - **A new address:** as before. An invite line, the invite email, and the trigger writes the membership. `added: false, emailed: true`.
@@ -171,7 +171,36 @@ The four questions the card left open. On 2026-12-08 the owner said to go with t
 1. **Which account does each person keep?** The owner says in chat, one person at a time, and a session or the owner adds that account to the person's other charities from the sheet. No name or address goes in this repo. Nobody has been named yet.
 2. **What happens to the spare and test accounts?** They are taken out of their charities and left as they are. They are then found under the "In no charity" filter; a row that was taken out reads "{charity} · taken out". Suspending one is already on the Members screen, account by account. Each one is a write on the live site, so it waits for the owner to name the account. The test accounts cards #6 and #12 use are not spare: ask those cards before touching one.
 3. **Should a person be emailed when they are added to another charity?** No. The owner tells them. That is how the sheet already works, so nothing was built.
-4. **Should accounts that are in no charity be hidden from Users?** No. Everyone stays listed, with a filter: Everyone, In a charity, In no charity, each with its count. **Merged as pull request 109 and live.** `src/routes/admin/UsersOverview.tsx` only. Seen on the live site after the deploy, reading only: Everyone 15, In a charity 10, In no charity 5, and each filter lists that many rows. "In no charity" is an account with no membership that is still on, so one taken out of every charity counts; a super admin does not.
+4. **Should accounts that are in no charity be hidden from Users?** No. Everyone stays listed, with a filter: Everyone, In a charity, In no charity, each with its count. **Merged as pull request 109 and live.** `src/routes/admin/UsersOverview.tsx` only. Seen on the live site after the deploy, reading only: Everyone 15, In a charity 10, In no charity 5, and each filter lists that many rows. On 2026-12-10 the counts read 16, 10 and 6. "In no charity" is an account with no membership that is still on, so one taken out of every charity counts; a super admin does not.
+
+## First use on the live site
+
+Each of these is a write or a send on the live site, made on the owner's word for that very record. No name or address is kept here.
+
+| Proof | Where it stands |
+|---|---|
+| The first add from the sheet, and the first take out | **Passed on 2026-12-10**, in a sandbox charity |
+| The first invite from Add a user | Waiting for a new address from the owner. It sends a real email |
+| The first invite through the mended `invite-user`, for an account that already signs in | Waiting for the owner to name the account and the charity |
+
+### The first add and take out, 2026-12-10
+
+Signed in as the owner, a super admin, with a sandbox charity in the top bar. The owner named the account: a test-labelled one that had been invited to one sandbox charity and had not signed in yet. It was added to the other sandbox charity as a Rep and then taken out again.
+
+- **The add went through.** This was the first time a super admin's sign-in inserted a membership straight from the browser, and the database allowed it: no red line. The sheet showed the second charity at once, with its role and Take out.
+- **The row** then listed both charities: the first with "not signed in yet", the second without it, because a membership written from the sheet is stamped as joined now.
+- **That charity's Members screen** listed the account as "Rep · joined" with the day's date.
+- **Closing the sheet put the page back on the row.** The page sat at the top while the sheet was open and returned to the row when it closed, both times.
+- **Take out asks first,** in the sheet itself: the person loses the charity, their notes and donations stay, and they can be put back. After the yes, the sheet read "Taken out" with the date and offered Put back. The row reads "{charity} · taken out", and the Members screen reads "Rep · deactivated" with the date.
+- **The counts did not move:** 16, 10 and 6 before and after. The account stayed in its first charity throughout.
+- **Not checked:** that no email went out. The sheet says none does and the code calls no function, but nobody read an inbox.
+- **Left behind:** that account's turned-off membership in the second sandbox charity. It is the only "taken out" line on Users.
+
+### What was read on Users the same day
+
+- **Both test accounts are a Rep in both sandbox charities** (card #12 put them there on 2026-12-08), and the database refuses a test account in a real charity. So a test account has no charity left to be added to, and the low-stakes add this card used to suggest cannot be run with one.
+- **The sheet offers every charity the account is not in, the real one included.** After an add, the Charity choice moves on to the next one; read it before pressing Add again.
+- **The six accounts in no charity show no activity,** so the screen does not say which of them has ever signed in. The proof of the mended function needs an account that does.
 
 ## How to verify
 
@@ -182,7 +211,7 @@ There is no test database.
 - **The function can be run on this Mac without Supabase.** Bundle `supabase/functions/invite-user/index.ts` with esbuild, with `npm:@supabase/supabase-js@2.45.4` pointed at the copy in `node_modules`; set `globalThis.Deno` to an `env.get` and a `serve` that keeps the handler; and answer its calls from a small server holding made-up rows. Step 3 was checked that way, 21 checks. It copies what the sign-in service is understood to do, refusing an invite to a confirmed address and resending one to an unconfirmed address, so the first real invite after the deploy is the proof.
 - **`invite-user` is deployed, and its first real invite is the proof.** Invite an address that already signs in, on a charity it is not in: the screen says "Added", the person is under Members, and nothing new is under Pending invitations.
 - **The first invite from Add a user sends a real email.** It is the owner's to press, or to ask a session for with the address given in chat. Afterwards the new row shows each charity with "not signed in yet", and each of those charities shows the person under Pending invitations.
-- **The first add on the live site is worth watching.** It is the first time a super admin's sign-in inserts a membership straight from the browser. The rule in the migrations allows it. A refusal shows as a red line in the sheet.
-- **Any sheet throws the page behind it back to the top** (`src/components/Modal.tsx`). Users goes back to the row when its sheet closes; check that it still does.
-- **A write on the live site needs the owner's word for that very account.** The test accounts card #6 made are in one small charity; adding one of them to the other small charity and taking it out again changes nothing a rep sees. Card #6 needs those accounts for its own check, so ask its session first.
+- **The first add on the live site passed on 2026-12-10.** A super admin's sign-in may insert a membership straight from the browser. A refusal would show as a red line in the sheet.
+- **Any sheet throws the page behind it back to the top** (`src/components/Modal.tsx`). Users goes back to the row when its sheet closes; it did on the live site on 2026-12-10.
+- **A write on the live site needs the owner's word for that very account.** The two test accounts are in both sandbox charities and can go in no other, so neither can be used to try an add. They are card #12's since card #6 was retired: ask before touching one. An account that is in one sandbox charity, or in none, can be added to a sandbox charity and taken out again; that leaves a "taken out" line on its row.
 - **The person's side:** signed in as an account that was just added to a second charity, the top bar shows a picker after a reload. That sign-in is the owner's to type.
