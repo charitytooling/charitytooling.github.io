@@ -103,6 +103,10 @@ export interface Database {
           fact_tax_receipt_answer: string | null;
           fact_reporting_promise: string | null;
           facts_updated_at: string | null;
+          // A charity for testing (to-do card #12), set in the SQL editor
+          // only. Arrived with the test_sign_ins migration. Card #16 reads
+          // it: a sandbox charity's verification is never due.
+          is_sandbox?: boolean;
           created_at: string;
         };
         Insert: Partial<Database['public']['Tables']['charities']['Row']> & { name: string };
@@ -125,6 +129,44 @@ export interface Database {
           role: 'admin' | 'rep';
         };
         Update: Partial<Database['public']['Tables']['charity_members']['Row']>;
+        Relationships: [];
+      };
+      // One row per check of a charity against the 95% standard (card #16).
+      // Added by 20261210160000_charity_verifications.sql; until that
+      // migration is applied the table does not exist. A super admin adds a
+      // row, the charity's members read it, and nobody edits one. The ratio
+      // and whether it meets the standard are worked out by the database.
+      charity_verifications: {
+        Row: {
+          id: string;
+          charity_id: string;
+          basis: 'form_990' | 'books';
+          filing_year: number;
+          program_expenses: number;
+          total_expenses: number;
+          program_ratio: number;
+          meets_standard: boolean;
+          source_url: string | null;
+          attested_on: string | null;
+          note: string | null;
+          checked_by: string | null;
+          checked_on: string;
+          next_due_on: string;
+          created_at: string;
+        };
+        Insert: {
+          charity_id: string;
+          basis: 'form_990' | 'books';
+          filing_year: number;
+          program_expenses: number;
+          total_expenses: number;
+          source_url?: string | null;
+          attested_on?: string | null;
+          note?: string | null;
+          checked_on: string;
+          next_due_on: string;
+        };
+        Update: never;
         Relationships: [];
       };
       join_codes: {
