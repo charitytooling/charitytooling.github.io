@@ -199,7 +199,7 @@ export function refusalWords(error: string | null | undefined): string {
     case 'twilio-failed':
       return 'The phone service did not take the call. Try again in a minute.';
     case 'talk-not-ready':
-      return 'Talk here is not switched on for this charity yet.';
+      return 'Call here is not switched on for this charity yet.';
     case 'no-microphone':
       return 'This browser was not allowed to use the microphone. Allow it for this site, then try again.';
     case 'silent-microphone':

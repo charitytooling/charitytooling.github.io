@@ -29,6 +29,7 @@ import { approachView, holderGone, holderLabel, normEin, type ApproachView } fro
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, type Call, thisDevice } from '@/lib/phone';
+import { GroupLabel, MailIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
@@ -325,90 +326,116 @@ export function ContactPage() {
         </section>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="btn-ghost" onClick={() => setScriptOpen(true)}>
-              Call script
-            </button>
-            <button type="button" className="btn-ghost" onClick={() => setFaqOpen(true)}>
-              FAQ
-            </button>
+          {/* Three groups (card #7): the ways to reach the sponsor, what to
+              read from during a call, and what to record. A donation is not
+              a way to reach anyone, so it sits apart and looks different. */}
+          <div className="space-y-1.5">
+            <GroupLabel>Reach out</GroupLabel>
+            <div className={talkOffered ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
+              <CallButton
+                className={REACH_BUTTON}
+                charityId={c.charity_id}
+                customerId={c.id}
+                contactId={primary?.id ?? null}
+                phone={callPhone}
+                who={callWho}
+                lockedFor={lockedFor}
+                onDialerNote={() => {
+                  // Fire-and-forget so the dialer launch is not blocked on the
+                  // round-trip. useCreateNote stamps last_contacted_at and
+                  // invalidates the notes/customer caches on success, so the
+                  // History panel updates when the user returns.
+                  createNote.mutate({
+                    charity_id: c.charity_id,
+                    customer_id: c.id,
+                    kind: 'call',
+                    body: 'Initiated call',
+                    ...(withPeople && primary ? { contact_id: primary.id } : {}),
+                  });
+                }}
+              >
+                <ReachLabel
+                  icon={<PhoneIcon />}
+                  label="Call"
+                  sub={!callPhone ? 'no phone on file' : calling.ready && usNumber(callPhone) ? 'rings my phone' : 'opens my dialer'}
+                />
+              </CallButton>
+              <TalkButton
+                className={REACH_BUTTON}
+                charityId={c.charity_id}
+                customerId={c.id}
+                contactId={primary?.id ?? null}
+                phone={callPhone}
+                who={callWho}
+                lockedFor={lockedFor}
+              >
+                <ReachLabel icon={<MicIcon />} label="Call here" sub="in this app" />
+              </TalkButton>
+              <button
+                type="button"
+                className={REACH_BUTTON}
+                onClick={() => {
+                  setComposeTo(null);
+                  setComposerOpen(true);
+                }}
+                disabled={!primaryEmail}
+              >
+                <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
+              </button>
+            </div>
+            {calling.line && callPhone && (
+              <p className="text-xs text-ink-500 dark:text-ink-400">
+                {!calling.ready ? (
+                  <>
+                    <Link to="/settings" className="text-accent hover:underline">
+                      Save your phone in Settings
+                    </Link>{' '}
+                    and Call will ring it, then connect the call from {charityName}'s number,{' '}
+                    {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
+                    own dialer.
+                  </>
+                ) : usNumber(callPhone) ? (
+                  <>
+                    Call rings your phone, then connects {callWho} from{' '}
+                    {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
+                    recorded.
+                  </>
+                ) : (
+                  <>This number is not one the charity's line can call, so Call opens your own dialer.</>
+                )}
+                {talkOffered && (
+                  <>
+                    {' '}
+                    Call here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
+                    side.
+                  </>
+                )}
+              </p>
+            )}
           </div>
-          <div className={talkOffered ? 'grid grid-cols-2 sm:grid-cols-4 gap-2' : 'grid grid-cols-3 gap-2'}>
-            <CallButton
-              className="btn-primary"
-              charityId={c.charity_id}
-              customerId={c.id}
-              contactId={primary?.id ?? null}
-              phone={callPhone}
-              who={callWho}
-              lockedFor={lockedFor}
-              onDialerNote={() => {
-                // Fire-and-forget so the dialer launch is not blocked on the
-                // round-trip. useCreateNote stamps last_contacted_at and
-                // invalidates the notes/customer caches on success, so the
-                // History panel updates when the user returns.
-                createNote.mutate({
-                  charity_id: c.charity_id,
-                  customer_id: c.id,
-                  kind: 'call',
-                  body: 'Initiated call',
-                  ...(withPeople && primary ? { contact_id: primary.id } : {}),
-                });
-              }}
-            />
-            <TalkButton
-              className="btn-primary"
-              charityId={c.charity_id}
-              customerId={c.id}
-              contactId={primary?.id ?? null}
-              phone={callPhone}
-              who={callWho}
-              lockedFor={lockedFor}
-            />
+
+          <div className="space-y-1.5">
+            <GroupLabel>For the call</GroupLabel>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn-ghost" onClick={() => setScriptOpen(true)}>
+                Call script
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => setFaqOpen(true)}>
+                FAQ
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <GroupLabel>Record</GroupLabel>
             <button
               type="button"
-              className="btn-primary"
-              onClick={() => {
-                setComposeTo(null);
-                setComposerOpen(true);
-              }}
-              disabled={!primaryEmail}
+              className="btn w-full border border-ink-300 text-ink-800 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-100 dark:hover:bg-ink-800"
+              onClick={() => setDonationOpen(true)}
             >
-              Email
-            </button>
-            <button type="button" className="btn-primary" onClick={() => setDonationOpen(true)}>
-              Donation
+              <span aria-hidden="true">+</span> Record a donation
             </button>
           </div>
-          {calling.line && callPhone && (
-            <p className="text-xs text-ink-500 dark:text-ink-400">
-              {!calling.ready ? (
-                <>
-                  <Link to="/settings" className="text-accent hover:underline">
-                    Save your phone in Settings
-                  </Link>{' '}
-                  and Call will ring it, then connect the call from {charityName}'s number,{' '}
-                  {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
-                  own dialer.
-                </>
-              ) : usNumber(callPhone) ? (
-                <>
-                  Call rings your phone, then connects {callWho} from{' '}
-                  {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
-                  recorded.
-                </>
-              ) : (
-                <>This number is not one the charity's line can call, so Call opens your own dialer.</>
-              )}
-              {talkOffered && (
-                <>
-                  {' '}
-                  Talk here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
-                  side.
-                </>
-              )}
-            </p>
-          )}
 
           <PeopleSection
             customer={c}

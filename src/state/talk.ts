@@ -312,8 +312,10 @@ export async function startTalk(vars: {
       ...(vars.contactId ? { contact_id: vars.contactId } : {}),
     });
   } catch (err) {
+    // Cancel came first: whatever went wrong after it is not worth a message.
+    const givenUp = !startingNow();
     setStarting(null);
-    throw err;
+    throw givenUp ? new TalkRefused('given-up') : err;
   }
   const callId = res.call_id;
   // Cancel was pressed while the call was being made: it is not placed.
