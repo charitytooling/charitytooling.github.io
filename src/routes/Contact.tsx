@@ -30,6 +30,7 @@ import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, type Call, thisDevice } from '@/lib/phone';
 import { GroupLabel, MailIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { MicTestModal } from '@/components/MicTest';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
@@ -97,6 +98,7 @@ export function ContactPage() {
   const calls = useCustomerCalls(id, calling.hasTables);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
+  const [micTestOpen, setMicTestOpen] = useState(false);
   const [archiveNoteOpen, setArchiveNoteOpen] = useState(false);
   // Pulled at the top level so it stays in the same hook-call order across
   // renders (customer.data and the early returns below depend on it). The
@@ -407,7 +409,10 @@ export function ContactPage() {
                   <>
                     {' '}
                     Call here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
-                    side.
+                    side.{' '}
+                    <button type="button" className="text-accent hover:underline" onClick={() => setMicTestOpen(true)}>
+                      Test my microphone
+                    </button>
                   </>
                 )}
               </p>
@@ -567,6 +572,8 @@ export function ContactPage() {
           onClose={() => setScriptOpen(false)}
         />
       )}
+
+      {micTestOpen && <MicTestModal onClose={() => setMicTestOpen(false)} />}
 
       {faqOpen && !isArchived && (
         <FaqModal charityId={c.charity_id} onClose={() => setFaqOpen(false)} />

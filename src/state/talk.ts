@@ -183,7 +183,7 @@ function over(callId: string, reason: string) {
 type Mic = { deviceId: string | null; label: string };
 
 // A microphone's name as the rep knows it, without the browser's additions.
-function micName(label: string): string {
+export function micName(label: string): string {
   return label
     .replace(/^Default - /i, '')
     .replace(/\s*\((built-in|[0-9a-f]{4}:[0-9a-f]{4})\)/gi, '')
@@ -248,9 +248,54 @@ async function tryMic(deviceId: string | null): Promise<{ mic: Mic; heard: boole
   }
 }
 
+// --- The rep's own choice ----------------------------------------------------------
+//
+// The microphone test (MicTest) lets a rep pick the microphone calls use,
+// after hearing themselves through it. The choice is kept on this computer
+// or phone only: a microphone's id means nothing anywhere else. A chosen
+// microphone is trusted and is not listened to first, so the test is also
+// the way out if the check below is ever wrong about a microphone.
+
+const MIC_KEY = 'ct.talk.microphone';
+
+export type ChosenMic = { deviceId: string; label: string };
+
+export function chosenMicrophone(): ChosenMic | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(MIC_KEY) ?? 'null') as ChosenMic | null;
+    return kept && typeof kept.deviceId === 'string' && kept.deviceId ? { deviceId: kept.deviceId, label: String(kept.label ?? '') } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function chooseMicrophone(mic: ChosenMic | null) {
+  try {
+    if (mic) localStorage.setItem(MIC_KEY, JSON.stringify(mic));
+    else localStorage.removeItem(MIC_KEY);
+  } catch {
+    // Private browsing, or storage is full: the choice lasts for nothing.
+  }
+}
+
 const MOST_MICS = 4;
 
 async function pickMicrophone(): Promise<Mic> {
+  // The rep's own choice, when they made one and it is still there.
+  const chosen = chosenMicrophone();
+  if (chosen) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: chosen.deviceId } } });
+      const label = micName(stream.getAudioTracks()[0]?.label ?? '') || chosen.label;
+      for (const t of stream.getTracks()) t.stop();
+      return { deviceId: chosen.deviceId, label };
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') throw new TalkRefused('no-microphone');
+      // Unplugged, or in use by something else: choose as if none was chosen.
+    }
+  }
+
   // The browser's own pick first. This is also where the rep is asked.
   let first: { mic: Mic; heard: boolean | null };
   try {
