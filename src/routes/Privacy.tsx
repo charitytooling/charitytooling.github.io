@@ -38,15 +38,28 @@ export function PrivacyPage() {
 
         <Section title="Data we collect">
           <p>
-            We collect two categories of data: account data for charity administrators
-            who use the platform, and donor records that charities import or enter on
-            their own behalf.
+            We collect two categories of data: account data for the people at a
+            charity who use the platform, its administrators and its
+            representatives ("reps"), and donor records that charities import or
+            enter on their own behalf.
           </p>
           <ul className="mt-3 list-disc pl-5 space-y-2">
             <li>
-              <strong>Charity admin accounts.</strong> Email address and authentication
-              metadata, handled by our authentication provider (Supabase). We do not
-              store passwords directly.
+              <strong>Accounts for charity admins and reps.</strong> Your email
+              address, your name and sign-in details, handled by our authentication
+              provider (Supabase). You can sign in with an emailed link, a password
+              or Google. We do not store passwords directly. If you choose Google,
+              it tells us your name, your email address and your profile picture,
+              and nothing else from your Google account. We also keep what you set
+              in the app, such as your email signature, your meeting link and your
+              notification choices.
+            </li>
+            <li>
+              <strong>Your activity in the app.</strong> When the app is open on
+              your device, which records you open, and the notes, calls, emails and
+              follow-ups you log. The other members of your charity can see the
+              work you record there. CharityTooling's administrators see summaries
+              of this activity.
             </li>
             <li>
               <strong>Donor records.</strong> Names, contact details, donation amounts,
@@ -68,9 +81,10 @@ export function PrivacyPage() {
 
         <Section title="How we use it">
           <p>
-            We use this data to provide the tool to charity administrators: rendering
-            ledgers, generating receipts, sending transactional email on the charity's
-            behalf, and supporting their donor relationships.
+            We use this data to provide the tool to charities and the people who
+            work for them: rendering ledgers, generating receipts, sending
+            transactional email on the charity's behalf, and supporting their donor
+            relationships.
           </p>
           <p className="mt-3">
             <strong>We do not sell donor data.</strong> Each charity owns its own
@@ -82,7 +96,17 @@ export function PrivacyPage() {
         <Section title="Third parties we share data with">
           <ul className="mt-3 list-disc pl-5 space-y-2">
             <li>
-              <strong>Supabase</strong> &mdash; database, authentication, and hosting.
+              <strong>Supabase</strong> &mdash; database, authentication, file
+              storage and the server functions behind the app.
+            </li>
+            <li>
+              <strong>GitHub</strong> &mdash; serves the website and the app's own
+              files (GitHub Pages). It receives the technical details of a visit,
+              such as an IP address, and none of a charity's records.
+            </li>
+            <li>
+              <strong>Google</strong> &mdash; sign-in, only if you choose "Continue
+              with Google".
             </li>
             <li>
               <strong>Stripe</strong> &mdash; payment processing for donations.
@@ -90,6 +114,12 @@ export function PrivacyPage() {
             <li>
               <strong>Resend</strong> &mdash; transactional email (receipts and
               donor communication initiated by the charity).
+            </li>
+            <li>
+              <strong>Cloudflare</strong> &mdash; runs the connection point for AI
+              agents. It carries data only when a signed-in person has approved an
+              agent to act for them, and then only what that person could see
+              themselves.
             </li>
           </ul>
           <p className="mt-3">
@@ -100,10 +130,11 @@ export function PrivacyPage() {
 
         <Section title="Cookies and analytics">
           <p>
-            We use a minimal set of cookies required for authentication and
-            session state. We do not use third-party advertising trackers. If we add
-            product analytics in the future, we will update this policy and disclose
-            the provider here.
+            We do not use advertising or tracking cookies. Your sign-in and a few
+            preferences, such as light or dark mode, are kept in your browser's own
+            storage on your device. We do not use third-party advertising trackers.
+            If we add product analytics in the future, we will update this policy
+            and disclose the provider here.
           </p>
         </Section>
 
