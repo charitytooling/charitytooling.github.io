@@ -19,7 +19,7 @@ import { Readable } from 'node:stream';
 import { build } from 'esbuild';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import {
-  ADMIN, CHARITY, INVITATION, OTHER_CHARITY, OTHER_SPONSOR, OUTSIDER, PERSON, REP, SECRETS, SPONSOR, SPONSOR_WEST, startMock, tokenFor,
+  ADMIN, CHARITY, INVITATION, OTHER_CHARITY, OTHER_SPONSOR, OUTSIDER, PERSON, REP, SECRETS, SPONSOR, SPONSOR_ARCHIVED, SPONSOR_WEST, startMock, tokenFor,
 } from './mock-supabase.mjs';
 
 const MOCK_PORT = 58731;
@@ -29,6 +29,8 @@ const WORKER = `http://localhost:${WORKER_PORT}`;
 let mock;
 let server;
 let outdir;
+// The Worker's settings. REP_WORK_WRITES is switched by one test, to see both answers.
+let env;
 
 async function start() {
   mock = await startMock(MOCK_PORT);
@@ -44,7 +46,7 @@ async function start() {
     banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   });
   const worker = (await import(pathToFileURL(outfile).href)).default;
-  const env = { SUPABASE_URL: mock.base, SUPABASE_ANON_KEY: 'test-publishable-key', PUBLIC_URL: WORKER };
+  env = { SUPABASE_URL: mock.base, SUPABASE_ANON_KEY: 'test-publishable-key', PUBLIC_URL: WORKER, REP_WORK_WRITES: 'on' };
 
   server = http.createServer(async (req, res) => {
     try {
@@ -84,7 +86,12 @@ async function connect(userId) {
   return client;
 }
 
-// The verbs for a rep's daily work. All five only read.
+// Follow-ups in the stand-in: the rep's own, one that belongs to nobody, the admin's.
+const FU_REPS = '66666666-6666-4666-8666-666666666661';
+const FU_NOBODYS = '66666666-6666-4666-8666-666666666662';
+const FU_ADMINS = '66666666-6666-4666-8666-666666666663';
+
+// The verbs for a rep's daily work that only read.
 const SPONSOR_VERBS = ['get_sponsor', 'list_donations', 'list_follow_ups', 'list_notes', 'list_sponsors'];
 
 async function call(client, name, args = {}) {
@@ -115,7 +122,7 @@ test('the Worker, end to end', async (t) => {
     assert.deepEqual(meta.authorization_servers, [`${mock.base}/auth/v1`]);
 
     // The root address names the version, so a deploy can be told from outside.
-    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.2\.0/);
+    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.3\.0\. Notes and follow-ups: read and write\./);
   });
 
   await t.test('a token that names nobody is refused', async () => {
@@ -134,10 +141,16 @@ test('the Worker, end to end', async (t) => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
-      'change_member_role', 'create_charity', 'decide_access_request', 'find_sponsors', 'find_user', 'get_charity', 'get_sponsor',
-      'invite_user', 'list_access_requests', 'list_charities', 'list_donations', 'list_follow_ups', 'list_invitations', 'list_members',
-      'list_notes', 'list_sponsors', 'remove_member', 'revoke_invitation', 'set_account_suspended', 'set_member_active',
-      'update_charity_facts', 'update_charity_settings', 'whoami',
+      'add_follow_up', 'add_note', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'find_sponsors',
+      'find_user', 'get_charity', 'get_sponsor', 'invite_user', 'list_access_requests', 'list_charities', 'list_donations', 'list_follow_ups',
+      'list_invitations', 'list_members', 'list_notes', 'list_sponsors', 'remove_member', 'revoke_invitation', 'set_account_suspended',
+      'set_member_active', 'update_charity_facts', 'update_charity_settings', 'whoami',
+    ]);
+    // Exactly these write. So nothing records a gift, sends a sponsor an email,
+    // places a call, or deletes or archives a sponsor, a note or a follow-up.
+    assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name).sort(), [
+      'add_follow_up', 'add_note', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'invite_user',
+      'remove_member', 'revoke_invitation', 'set_account_suspended', 'set_member_active', 'update_charity_facts', 'update_charity_settings',
     ]);
     for (const t of tools) assert.ok(t.description && t.description.length > 40, `${t.name} has a description`);
     // The verbs for a rep's daily work only read, and say so to the agent's client.
@@ -316,7 +329,7 @@ test('the Worker, end to end', async (t) => {
     const mine = await call(client, 'list_follow_ups', { charity_id: CHARITY });
     assert.match(mine.data.today, /^\d{4}-\d{2}-\d{2}$/);
     assert.deepEqual(mine.data.whose, { user_id: REP, and_unassigned: true });
-    assert.deepEqual(mine.data.follow_ups.map((f) => f.id), ['fu-1', 'fu-2']);
+    assert.deepEqual(mine.data.follow_ups.map((f) => f.id), [FU_REPS, FU_NOBODYS]);
     assert.ok(mine.data.follow_ups[0].days_overdue > 300, 'the January follow-up is overdue');
     assert.equal(mine.data.follow_ups[1].days_overdue, 0);
     assert.deepEqual(mine.data.follow_ups[0].sponsor, { id: SPONSOR, display_name: 'Lone Star Giving Fund' });
@@ -325,13 +338,13 @@ test('the Worker, end to end', async (t) => {
     assert.equal(mine.data.follow_ups[1].status, 'snoozed');
 
     const onlyMine = await call(client, 'list_follow_ups', { charity_id: CHARITY, include_unassigned: false });
-    assert.deepEqual(onlyMine.data.follow_ups.map((f) => f.id), ['fu-1']);
+    assert.deepEqual(onlyMine.data.follow_ups.map((f) => f.id), [FU_REPS]);
     const admins = await call(client, 'list_follow_ups', { charity_id: CHARITY, user_id: ADMIN, include_unassigned: false });
-    assert.deepEqual(admins.data.follow_ups.map((f) => f.id), ['fu-3']);
+    assert.deepEqual(admins.data.follow_ups.map((f) => f.id), [FU_ADMINS]);
     // Everyone's: the three still to do, and not the one that is done.
     const everyone = await call(client, 'list_follow_ups', { charity_id: CHARITY, everyone: true });
     assert.equal(everyone.data.whose, 'everyone');
-    assert.deepEqual(everyone.data.follow_ups.map((f) => f.id), ['fu-1', 'fu-2', 'fu-3']);
+    assert.deepEqual(everyone.data.follow_ups.map((f) => f.id), [FU_REPS, FU_NOBODYS, FU_ADMINS]);
 
     const gifts = await call(client, 'list_donations', { sponsor_id: SPONSOR });
     assert.equal(gifts.isError, false);
@@ -408,6 +421,174 @@ test('the Worker, end to end', async (t) => {
     // And nothing was written.
     assert.deepEqual({ ...after, reads: [] }, { ...before, reads: [] });
     await client.close();
+  });
+
+  await t.test('with the switch off, as it is deployed until the owner says yes, the three writing verbs are not offered', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const before = await (await fetch(`${mock.base}/__state`)).json();
+    for (const setting of ['off', undefined, 'yes', 'ON']) {
+      env.REP_WORK_WRITES = setting;
+      try {
+        assert.match(await (await fetch(`${WORKER}/`)).text(), /Notes and follow-ups: read only\./);
+        const client = await connect(REP);
+        const { tools } = await client.listTools();
+        const names = tools.map((t) => t.name);
+        assert.equal(names.length, 23);
+        for (const name of ['add_note', 'add_follow_up', 'complete_follow_up']) assert.ok(!names.includes(name), `${name} is not offered when the switch is ${setting}`);
+        assert.ok(names.includes('list_notes') && names.includes('list_follow_ups'), 'the reading verbs stay');
+        assert.doesNotMatch(client.getInstructions() ?? '', /add_note/);
+        // Asked for by name anyway, it is not there to run.
+        const tried = await client.callTool({ name: 'add_note', arguments: { sponsor_id: SPONSOR, kind: 'other', body: 'x' } }).catch((err) => ({ isError: true, content: [{ text: String(err?.message ?? err) }] }));
+        assert.equal(tried.isError, true);
+        await client.close();
+      } finally {
+        env.REP_WORK_WRITES = 'on';
+      }
+    }
+    const after = await (await fetch(`${mock.base}/__state`)).json();
+    assert.deepEqual({ ...after, reads: [] }, { ...before, reads: [] });
+  });
+
+  await t.test('a rep\'s agent adds a note, and the note says an agent wrote it', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(REP);
+
+    // Research: words only. Nobody is marked as contacted and nobody is locked in.
+    const research = await call(client, 'add_note', { sponsor_id: SPONSOR_WEST, kind: 'research', body: '  Their site lists a spring grant cycle.  ' });
+    assert.equal(research.isError, false);
+    assert.equal(research.data.added.body, 'Written by an agent.\nTheir site lists a spring grant cycle.');
+    assert.equal(research.data.added.kind, 'research');
+    assert.deepEqual(research.data.changed, {});
+    assert.deepEqual(research.data.sponsor, { id: SPONSOR_WEST, display_name: 'Pacific Donor Trust' });
+    assert.doesNotMatch(research.data.note, /locked in/);
+
+    let state = await (await fetch(`${mock.base}/__state`)).json();
+    const saved = state.notes.find((n) => n.id === research.data.added.id);
+    assert.equal(saved.created_by, REP);
+    assert.equal(saved.charity_id, CHARITY);
+    assert.equal(state.customers.find((c) => c.id === SPONSOR_WEST).last_contacted_at, null);
+    assert.equal(state.approaches.length, 1);
+
+    // A call: the sponsor is marked as contacted, and the rep is locked in on it.
+    const spoke = await call(client, 'add_note', { sponsor_id: SPONSOR_WEST, kind: 'call', body: 'Left a voicemail.' });
+    assert.equal(spoke.isError, false);
+    assert.match(spoke.data.added.body, /^Written by an agent\.\nLeft a voicemail\.$/);
+    assert.equal(spoke.data.changed.last_contacted_at.from, null);
+    assert.match(spoke.data.changed.last_contacted_at.to, /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal(spoke.data.changed.locked_in.to.rep_user_id, REP);
+    assert.match(spoke.data.note, /locked in on this sponsor/);
+
+    // On a sponsor the rep already holds, a call with one of its people opens nothing new.
+    const again = await call(client, 'add_note', { sponsor_id: SPONSOR, kind: 'call', body: 'Grace has the one-pager.', person_id: PERSON });
+    assert.deepEqual(again.data.added.with_person, { id: PERSON, name: 'Grace Grant', title: 'Program officer' });
+    assert.equal(again.data.changed.locked_in, undefined);
+    assert.equal(again.data.changed.last_contacted_at.from, '2026-12-01T15:00:00Z');
+
+    state = await (await fetch(`${mock.base}/__state`)).json();
+    assert.equal(state.approaches.length, 2);
+    assert.equal(state.notes.length, 6);
+    // Every note written from here opens with the line.
+    for (const n of state.notes.filter((x) => x.id.startsWith('note-new-'))) assert.ok(n.body.startsWith('Written by an agent.\n'), 'the note says an agent wrote it');
+
+    // The reading verb shows it to a teammate as it is.
+    const read = await call(client, 'list_notes', { sponsor_id: SPONSOR, limit: 1 });
+    assert.match(read.data.notes[0].body, /^Written by an agent\./);
+    await client.close();
+  });
+
+  await t.test('a rep\'s agent adds a follow-up and marks its own done', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(REP);
+
+    const made = await call(client, 'add_follow_up', { sponsor_id: SPONSOR, due_date: '2099-05-01', reason: ' Call Grace back ', due_time: '9:05', person_id: PERSON });
+    assert.equal(made.isError, false);
+    assert.equal(made.data.added.due_date, '2099-05-01');
+    assert.equal(made.data.added.due_time, '09:05:00');
+    assert.equal(made.data.added.reason, 'Call Grace back');
+    assert.equal(made.data.added.status, 'open');
+    assert.equal(made.data.added.days_overdue, 0);
+    assert.equal(made.data.added.assigned_to.user_id, REP);
+    assert.deepEqual(made.data.added.with_person, { id: PERSON, name: 'Grace Grant', title: 'Program officer' });
+    assert.equal(made.data.note, undefined);
+
+    const late = await call(client, 'add_follow_up', { sponsor_id: SPONSOR, due_date: '2020-01-01' });
+    assert.equal(late.isError, false);
+    assert.equal(late.data.added.reason, null);
+    assert.match(late.data.note, /already past/);
+
+    // The rep's own, then one that belongs to nobody.
+    const done = await call(client, 'complete_follow_up', { follow_up_id: FU_REPS });
+    assert.equal(done.isError, false);
+    assert.deepEqual(done.data.changed, { status: { from: 'open', to: 'done' } });
+    assert.equal(done.data.follow_up.sponsor.display_name, 'Lone Star Giving Fund');
+    const twice = await call(client, 'complete_follow_up', { follow_up_id: FU_REPS });
+    assert.equal(twice.isError, false);
+    assert.deepEqual(twice.data.changed, {});
+    assert.match(twice.data.note, /already done/);
+    const nobodys = await call(client, 'complete_follow_up', { follow_up_id: FU_NOBODYS });
+    assert.deepEqual(nobodys.data.changed, { status: { from: 'snoozed', to: 'done' } });
+
+    const state = await (await fetch(`${mock.base}/__state`)).json();
+    assert.equal(state.follow_ups.find((f) => f.id === FU_REPS).status, 'done');
+    assert.equal(state.follow_ups.find((f) => f.id === FU_NOBODYS).status, 'done');
+    assert.equal(state.follow_ups.filter((f) => f.created_by === REP && f.id.startsWith('fu-new-')).length, 2);
+    // A follow-up writes no note and locks nobody in.
+    assert.equal(state.notes.length, 3);
+    assert.equal(state.approaches.length, 1);
+    await client.close();
+  });
+
+  await t.test('each writing verb\'s refusals, and nothing is written by any of them', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const before = await (await fetch(`${mock.base}/__state`)).json();
+    const rep = await connect(REP);
+
+    // An archived sponsor is not added to.
+    for (const [verb, args] of [['add_note', { kind: 'other', body: 'x' }], ['add_follow_up', { due_date: '2099-01-01' }]]) {
+      const refused = await call(rep, verb, { sponsor_id: SPONSOR_ARCHIVED, ...args });
+      assert.equal(refused.isError, true, `${verb} on an archived sponsor`);
+      assert.match(refused.text, /archived/);
+    }
+    // A person of the sponsor's, or the database says no.
+    const stranger = '55555555-5555-4555-8555-55555555ffff';
+    const wrongPerson = await call(rep, 'add_note', { sponsor_id: SPONSOR_WEST, kind: 'call', body: 'x', person_id: PERSON });
+    assert.equal(wrongPerson.isError, true);
+    assert.match(wrongPerson.text, /must be a person on the same sponsor/);
+    const noPerson = await call(rep, 'add_follow_up', { sponsor_id: SPONSOR, due_date: '2099-01-01', person_id: stranger });
+    assert.equal(noPerson.isError, true);
+    assert.match(noPerson.text, /must be a person on the same sponsor/);
+    // A day that is a day, and a time that is a time.
+    for (const due_date of ['2026-02-30', 'tomorrow', '2026-1-5']) {
+      const bad = await call(rep, 'add_follow_up', { sponsor_id: SPONSOR, due_date });
+      assert.equal(bad.isError, true, `${due_date} is refused`);
+      assert.match(bad.text, /is not a day/);
+    }
+    const badTime = await call(rep, 'add_follow_up', { sponsor_id: SPONSOR, due_date: '2099-01-01', due_time: '25:00' });
+    assert.equal(badTime.isError, true);
+    assert.match(badTime.text, /is not a time of day/);
+    // A teammate's follow-up is theirs to mark done.
+    const admins = await call(rep, 'complete_follow_up', { follow_up_id: FU_ADMINS });
+    assert.equal(admins.isError, true);
+    assert.match(admins.text, /belongs to Ada Admin/);
+    await rep.close();
+
+    // A member of another charity: every one of them is as if the record were not there.
+    const outsider = await connect(OUTSIDER);
+    const note = await call(outsider, 'add_note', { sponsor_id: SPONSOR, kind: 'call', body: 'x' });
+    assert.equal(note.isError, true);
+    assert.match(note.text, /No such sponsor, or your account cannot see it/);
+    const followUp = await call(outsider, 'add_follow_up', { sponsor_id: SPONSOR, due_date: '2099-01-01' });
+    assert.equal(followUp.isError, true);
+    assert.match(followUp.text, /No such sponsor, or your account cannot see it/);
+    for (const id of [FU_REPS, FU_NOBODYS]) {
+      const done = await call(outsider, 'complete_follow_up', { follow_up_id: id });
+      assert.equal(done.isError, true);
+      assert.match(done.text, /No such follow-up, or your account cannot see it/);
+    }
+    await outsider.close();
+
+    const after = await (await fetch(`${mock.base}/__state`)).json();
+    assert.deepEqual({ ...after, reads: [] }, { ...before, reads: [] });
   });
 
   await t.test('a database without the newer columns still answers', async () => {

@@ -10,6 +10,8 @@ import {
   useCreateFaqEntry,
   useDeleteFaqEntry,
   useFaqEntries,
+  useFaqOrderColumn,
+  useReorderFaqEntries,
   useUpdateFaqEntry,
   type FaqRow,
 } from '@/state/faq';
@@ -30,7 +32,15 @@ export function FaqModal({
   // for this charity, and the search reads the filled words: looking for the
   // EIN finds the answer that holds it.
   const fields = useFieldValues(charityId);
+  // Who may change the list (to-do card #14, step 4): any member adds an
+  // entry, for a question they were just asked; an admin of the charity edits
+  // and deletes. The screen holds to that before the database does: until the
+  // card's migration has run, the rules there still let any member write.
   const isAdmin = useIsCharityAdmin(charityId);
+  // The order is an admin's to set, once the database can hold one (to-do
+  // card #14, step 3). Until its migration has run nothing here shows.
+  const canReorder = useFaqOrderColumn().has && isAdmin;
+  const [reorderMode, setReorderMode] = useState(false);
 
   const list = useMemo(
     () =>
@@ -50,9 +60,36 @@ export function FaqModal({
     );
   }, [list, q]);
 
+  // Moving needs two entries, and is done on the whole list, not on a search.
+  const offerReorder = canReorder && list.length > 1 && !adding;
+  const reordering = reorderMode && offerReorder;
+
+  if (reordering) {
+    return (
+      <Modal title="FAQ" onClose={onClose}>
+        <ReorderList list={list} charityId={charityId} onDone={() => setReorderMode(false)} />
+      </Modal>
+    );
+  }
+
   return (
     <Modal title="FAQ" onClose={onClose}>
       <div className="space-y-3">
+        {offerReorder && (
+          <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
+            <span>{list.length} questions</span>
+            <button
+              type="button"
+              className="text-accent text-sm font-medium"
+              onClick={() => {
+                setQ('');
+                setReorderMode(true);
+              }}
+            >
+              Reorder
+            </button>
+          </div>
+        )}
         <input
           className="field"
           placeholder="Search FAQs..."
@@ -61,7 +98,9 @@ export function FaqModal({
           autoFocus
         />
 
-        {entries.isLoading || !fields.ready ? (
+        {/* isPending, not isLoading: the list waits for the order probe, and a
+            list that has not been asked for yet is not an empty one. */}
+        {entries.isPending || !fields.ready ? (
           <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
         ) : list.length === 0 && !adding ? (
           <EmptyState onAdd={() => setAdding(true)} charityId={charityId} isAdmin={isAdmin} />
@@ -107,6 +146,12 @@ export function FaqModal({
           </button>
         )}
 
+        {!isAdmin && list.length > 0 && (
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Anyone on the team can add a question. An admin of the charity changes or deletes one.
+          </p>
+        )}
+
         <div className="pt-1">
           <button type="button" className="btn-ghost w-full" onClick={onClose}>
             Close
@@ -114,6 +159,84 @@ export function FaqModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Reorder (an admin, once faq_entries.sort_order exists)
+// -----------------------------------------------------------------------------
+
+// The whole list as plain rows with an up and a down arrow, the way the call
+// script's steps are moved. A question still reads with its facts filled in.
+function ReorderList({
+  list,
+  charityId,
+  onDone,
+}: {
+  list: { entry: FaqRow; question: Filled }[];
+  charityId: string;
+  onDone: () => void;
+}) {
+  const reorder = useReorderFaqEntries();
+
+  function move(index: number, dir: -1 | 1) {
+    const ids = list.map((e) => e.entry.id);
+    const to = index + dir;
+    if (to < 0 || to >= ids.length) return;
+    [ids[index], ids[to]] = [ids[to], ids[index]];
+    reorder.mutate({ charity_id: charityId, ids, rows: list.map((e) => e.entry) });
+  }
+
+  const arrow =
+    'h-8 w-8 rounded-md hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30 disabled:hover:bg-transparent';
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
+        <span>The order everyone reads them in</span>
+        <button type="button" className="text-accent text-sm font-medium" onClick={onDone}>
+          Done
+        </button>
+      </div>
+      <ul className="divide-y divide-ink-100 dark:divide-ink-800 -mx-4">
+        {list.map((e, idx) => (
+          <li key={e.entry.id} className="px-4 py-2 flex items-center gap-2">
+            <div className="flex shrink-0 gap-1 text-ink-500 dark:text-ink-400">
+              <button
+                type="button"
+                aria-label="Move up"
+                className={arrow}
+                onClick={() => move(idx, -1)}
+                disabled={idx === 0 || reorder.isPending}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label="Move down"
+                className={arrow}
+                onClick={() => move(idx, 1)}
+                disabled={idx === list.length - 1 || reorder.isPending}
+              >
+                ↓
+              </button>
+            </div>
+            <span className="min-w-0 flex-1 text-sm font-medium">
+              <FilledText filled={e.question} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {reorder.error && <p className="text-red-600 text-sm">{(reorder.error as Error).message}</p>}
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        A question added later comes first until it is moved.
+      </p>
+      <div className="pt-1">
+        <button type="button" className="btn-ghost w-full" onClick={onDone}>
+          Done
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -138,7 +261,7 @@ function FaqCard({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  if (editing) {
+  if (editing && isAdmin) {
     return (
       <li className="rounded-xl border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 p-3">
         <EditForm
@@ -177,16 +300,18 @@ function FaqCard({
             title="Not ready to read out"
             advice="If you are asked, say you will send it today, and log a follow-up."
           />
-          <div className="flex gap-3 text-xs">
-            <button
-              type="button"
-              className="text-accent hover:underline"
-              onClick={() => setEditing(true)}
-            >
-              Edit
-            </button>
-            <DeleteButton id={entry.id} charityId={charityId} />
-          </div>
+          {isAdmin && (
+            <div className="flex gap-3 text-xs">
+              <button
+                type="button"
+                className="text-accent hover:underline"
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </button>
+              <DeleteButton id={entry.id} charityId={charityId} />
+            </div>
+          )}
         </div>
       )}
     </li>

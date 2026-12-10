@@ -1,17 +1,20 @@
 ---
 name: "A verification record behind the 95% promise: each charity's Form 990 check, when it was made, and when the next is due"
 number: 16
-group: open
-status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · not designed
+group: gated
+status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration is written and not run, so nothing shows on the live site · step 3's function is merged and not deployed
 summary: >
   The home page says every charity is verified against its Form 990, that a new charity shows
   its books and signs an attestation, and that each is checked again every year. Nothing in the
-  app records or enforces any of it. A charity's row holds only what the charity says of
+  app recorded or enforced any of it. A charity's row holds only what the charity says of
   itself: a program percent, a filing year and a link. This card gives each charity a record of
-  the check that was made, and shows a super admin which checks are due.
-next: A session designs the record and builds step 1 behind a probe. Its migration waits on the owner's OK, and so do the answers to the four questions.
+  the check that was made, and shows a super admin which checks are due. The record, its
+  screens and the digest's line are built and merged; the screens stay hidden until the
+  migration is run, the digest's line waits on a deploy after that, and no check has been
+  recorded.
+next: The owner answers the four questions, says yes to the migration, and enters the first real record. After the migration, a session deploys `activity-digest` from an up-to-date `main`.
 size: M as a train of three (M · S · S)
-blocker: The migration waits on the owner's OK. The first three records are the owner's to enter, or to give a session the figures for.
+blocker: The migration waits on the owner's OK. The first real record is the owner's to enter.
 ---
 
 # The verification record (#16)
@@ -38,7 +41,7 @@ There is no ask in the owner's own words for this piece. A session reviewing the
 
 ## The decision
 
-Not made. Recommended:
+Not made by the owner. The four questions below are still open. On 2026-12-10 a session built on the recommended answers, as its task said to, and told the owner so; "The design as built", further down, is what exists. What was recommended:
 
 - **A table of checks, `charity_verifications`.** One row for each check, never edited afterwards: the charity; the basis, a 990 or books with an attestation; the filing year; program services expenses and total functional expenses as whole dollars; the link the figures were read from; who checked and when; a note; and when the next check is due. The ratio is worked out from the two figures, not typed.
 - **Only a super admin writes a row.** The charity's members read their own charity's rows. Nobody else reads any.
@@ -54,17 +57,101 @@ Questions for the owner, each with the recommended answer:
 3. **Does the home page change before every active charity has a record?** Recommended: no change to the wording; enter the first charity's check as soon as the table exists.
 4. **A public roster of verified charities**, which the home page's "a charity on our roster" hints at? Recommended: not in this card.
 
+## The design as built
+
+Built on the recommended answers. A different answer to a question changes a screen or a rule, not the table.
+
+**The table, `charity_verifications`** (`supabase/migrations/20261210160000_charity_verifications.sql`). One row for each check:
+
+| Column | What it holds |
+|---|---|
+| `charity_id` | The charity. Its checks go when the charity is deleted. |
+| `basis` | `form_990`, or `books` for a charity too new to have filed. |
+| `filing_year` | The tax year of the filing, or the year the books cover. |
+| `program_expenses`, `total_expenses` | Whole dollars as the filing prints them. Form 990, Part IX, line 25, columns (B) and (A). |
+| `program_ratio`, `meets_standard` | Worked out by the database, and refused if typed. `meets_standard` is whole-number arithmetic, so exactly 95% passes and a dollar under does not. |
+| `source_url` | The link the figures were read from. A Form 990 check must have one. |
+| `attested_on` | The day the attestation was signed. A books check must have one, on or before the check. |
+| `checked_by`, `checked_on` | Who and which day. A write through the app is stamped with the signed-in account, whatever it asked for. The day may be in the past, never the future. |
+| `next_due_on` | After the check, and within two years of it. The form offers one year on. |
+| `note` | Free words, up to 2,000 characters. |
+
+- **What the table refuses, whoever writes:** a total of zero or less; program expenses above the total; cents; a Form 990 check with no link; a books check with no attestation day; a link that is not https; a year after the check's own; a check dated in the future; a next check that is not after this one.
+- **A row is never edited**, by anyone, the SQL editor included: a trigger refuses it. A check entered wrongly is answered by a new check, which becomes the latest, with a note that says so. Only the SQL editor deletes a row. The one change let through is the database's own: when the account that made a check is deleted, the row forgets who it was.
+- **Who writes:** a super admin, and nobody else. **Who reads:** a super admin, and the charity's own members, admins and reps alike; a member who was turned off reads none, a member of another charity reads none, a signed-out visitor is refused.
+- **The latest check** is the one with the latest `checked_on`; of two made the same day, the one written last.
+
+**The mark** (`verificationStatus` in `src/lib/verification.ts`). One for each charity, the first of these that is true:
+
+1. **Sandbox**: the charity is a sandbox (card #12). Never due, whatever checks it holds.
+2. **Never checked**: no check on record.
+3. **Below 95%**: the latest check came out under the line. Red.
+4. **Overdue since a day**: the next check's day has passed. Red.
+5. **Check due**: the day is today, tomorrow or within 30 days. Amber.
+6. **Verified until a day**: the rest. Green.
+
+A ratio is read out to two places, cut and never rounded: 94.999% reads "94.99%", so a figure never looks like a pass the arithmetic refused.
+
+**The Verification card** (`src/routes/admin/VerificationCard.tsx`, on the charity's admin page under Charity facts):
+
+- **A super admin** sees the mark, the latest check in full, "Record a check" and the earlier checks, each of which opens. The form works the ratio out as the two figures are typed, says in red when it is under 95% and still lets it be recorded, and asks once before it writes, because nothing is edited afterwards.
+- **The charity's own admin** sees the mark and the latest check, read-only, and "by CharityTooling" in place of the checker's name. Before the first check is recorded they see no card at all.
+- **A rep** cannot open Admin, so sees nothing, though the database would let them read their charity's rows.
+- **Nothing turns access off.** No code reads the mark to refuse anyone anything.
+
+**The marks on the lists** (`useVerificationMarks` in `src/state/verifications.ts`; `src/routes/admin/CharitiesList.tsx` and `src/routes/admin/AdminIndex.tsx`). For a super admin, each charity on Admin and on Admin, Charities carries its one mark under its name. Admin is the page a super admin lands on and draws the same list, so it carries the marks too. Anyone else sees the lists as they were.
+
+**Hidden until the table exists.** `useVerificationsTable` in `src/state/verifications.ts` asks for the table once; while the API says it is not there, the card and the marks are not drawn.
+
+Choices a session made that the owner may want otherwise:
+
+- **The charity's admin sees nothing until there is a check**, so no real charity reads "Never checked" on the day the migration runs.
+- **The marks on the lists are for a super admin only.** The checks that are due are theirs to make. A charity's own admin reads their charity's standing on its admin page, not on the list.
+- **The charity's admin sees the same mark a super admin does**, "Overdue" and "Below 95%" included, and reads the note. The form says so beside the note.
+- **A check under 95% can be recorded.** It is a record of what was found.
+- **A check writes no `audit_log` row.** The row cannot change, so it is its own record.
+
 ## The plan
 
-1. **The record and its card (M).** Migration `charity_verifications` with its rules; a probe so nothing shows until the table exists; the Verification card on `src/routes/admin/CharityDetail.tsx`. Merging is safe before the migration runs.
-2. **The marks on Admin, Charities (S).** `src/routes/admin/CharitiesList.tsx`.
-3. **A due check reaches the super admin (S).** A line in the activity digest (`supabase/functions/activity-digest`), which already goes to the super admin. That is a function deploy.
+1. **The record and its card (M). Built: pull request 128.** Migration `charity_verifications` with its rules; a probe so nothing shows until the table exists; the Verification card on `src/routes/admin/CharityDetail.tsx`. Merging is safe before the migration runs. The migration is not run.
+2. **The marks on Admin, Charities (S). Built: pull request 129.** `src/routes/admin/CharitiesList.tsx`, and the same list on `src/routes/admin/AdminIndex.tsx`.
+3. **A due check reaches the super admin (S). Built: pull request 133. Merged and not deployed.** A "Verification" block under the tables of the activity digest, for a recipient who is a super admin: one line for each charity in the digest's coverage whose latest check is below 95%, overdue, due within 30 days, or never made, worst first. A verified charity and a sandbox have no line, and with no line there is no block. `supabase/functions/_shared/verification_due.ts` holds the rule, the same one as `verificationStatus` in `src/lib/verification.ts`; `supabase/functions/activity-digest/index.ts` reads the rows.
+   - **Who gets it.** The function reads with the service role, so its own code keeps the block to a recipient whose account is a super admin. Any other recipient's digest is what it was.
+   - **If the table is missing**, or reading it fails in any way, there is no block and the digest goes out as it does today. So a deploy before the migration would change nothing; the order is still migration first, so that the first digest with a block is one somebody chose to switch on.
+   - **A line repeats** in every digest until a check is recorded. On the day of the deploy, every charity that is not a sandbox and has no check reads "never checked".
+   - **To deploy**, after the migration and on the owner's standing word of 2026-12-10 for function deploys: from the repo's top folder on an up-to-date `main`, `supabase functions deploy activity-digest --project-ref <ref>`.
+
+## What waits on the owner
+
+1. **The four questions**, above. Everything is built on the recommended answers; a different answer changes a screen or a rule, not the table.
+2. **The OK for the migration**, `supabase/migrations/20261210160000_charity_verifications.sql`, pasted whole into the SQL editor. Until then the live site shows nothing of this card.
+3. **The first real record.** The owner reads the two figures from the charity's filing and enters them on the charity's admin page, with the link. A session does not enter a real charity's check. Try the form on a sandbox charity first.
+4. **The home page and the Terms were not touched.** Whether their wording changes before every active charity has a record is question 3.
+5. **A yes for one real email, if the digest's block is to be seen before its 8am run.** After the migration and the deploy, "Send test now" on Admin, Activity digests sends a real email to the recipient it is pressed for. A session does not press it without the owner's word.
 
 ## How to verify
 
 Before a merge: lint, build, the migration run twice on a throwaway database and its rules tried as a super admin, the charity's admin, a rep, a member of another charity and a signed-out visitor. The card and the marks at phone width against a stand-in with made-up figures: a ratio of exactly 95%, one just under, a check due tomorrow, one overdue, a new charity on books.
 
-On the live site: the first write is a real one. Use a sandbox charity first, with made-up figures, and say in the note that it is a test. The first real record is the owner's to enter.
+What step 1's pull request checked, on 2026-12-10:
+
+- **The migration** was run three times on a throwaway Postgres 15 on this Mac, the third time with rows in the table, with stubs of `auth.users`, `profiles`, `charities`, `charity_members` and the two helpers it leans on. Seventy-four tries of its rules passed: as a super admin, the charity's admin, its rep, a member who was turned off, another charity's admin, a signed-in person in no charity, a signed-out visitor, the service role and the SQL editor. Among them: exactly 95% passes and a dollar under does not; the stamp cannot be forged; a row cannot be edited by anyone; deleting the checker's account keeps the row; deleting the charity takes its checks.
+- **The card** was walked at phone width, light and dark, and wide, in a headless browser against a stand-in API on this Mac with seven made-up charities: each mark, the history, the form's refusals, a check recorded through the form, the charity's admin's read-only view, and the table missing, where nothing is drawn for anyone.
+- **The marks** (step 2's pull request) were read at phone width, light and dark, and wide, against the same stand-in: all six marks on both lists for a super admin; no mark for a charity's own admin; no mark for anyone with the table missing.
+- **The digest's block** (step 3's pull request): `node scripts/verification-digest-replay.mjs` bundles the function as it is, with a stand-in database and a stand-in mail service, and asks for a digest the way "Send test now" does. Ten checks pass: the lines and their order; due today, on the thirtieth day and not on the thirty-first; the latest check deciding; a super admin's digest with the block, names made safe; a recipient who is not a super admin without it; a digest for chosen charities naming only those; and the digest still going out, with no block, when the table is missing or reading it throws. Nothing is sent.
+- **After both merges, on 2026-12-10:** the live site's script carries the new screens, and the live API, asked without a sign-in, says the table does not exist. That is the answer the screens stay hidden on.
+- **Not checked:** anything on the live project. The stubs are shaped like the live tables, not copied from them. No real browser on a real phone has drawn the card.
+
+On the live site, once the owner says yes to the migration:
+
+1. Paste the whole file into the SQL editor. It will warn about what the file drops: two triggers and two rules, all on the new table.
+2. Read it back without signing in: ask the live API for `charity_verifications` with the site's public key. An empty list means it ran.
+3. Reload the site twice. A super admin now has a Verification card on every charity's admin page, and a mark under each charity on Admin and on Admin, Charities: "Sandbox" on the two sandboxes, "Never checked" on the rest. Nobody else sees anything yet.
+4. The first write is a real one. Use a sandbox charity first, with made-up figures, and say in the note that it is a test. Then open the same charity as a test account that is its admin (card #12) and read the card: no form, "by CharityTooling".
+5. The first real record is the owner's to enter.
+6. Deploy `activity-digest` from an up-to-date `main`. The next digest to a super admin, at 8am in its time zone, carries the Verification block if any check is due.
+
+A test check cannot be taken back through the app. In a sandbox it does no harm, because a sandbox is never due; to remove one, delete the row in the SQL editor.
 
 Gotchas:
 

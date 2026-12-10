@@ -28,10 +28,15 @@ export function CallScriptModal({
 }) {
   const items = useCallScriptItems(charityId);
   const ticks = useCallScriptTicks(customerId);
-  const [editing, setEditing] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   // A step can name one of the charity's facts (to-do card #8).
   const fields = useFieldValues(charityId);
+  // Every member reads the script and ticks it; an admin of the charity
+  // writes it (to-do card #14, step 4). The screen holds to that before the
+  // database does: until the card's migration has run, the rules there still
+  // let any member write.
   const isAdmin = useIsCharityAdmin(charityId);
+  const editing = editMode && isAdmin;
 
   const tickedIds = useMemo(
     () => new Set((ticks.data ?? []).map((t) => t.item_id)),
@@ -58,13 +63,15 @@ export function CallScriptModal({
               ? `${done} of ${total} complete`
               : 'No items yet'}
           </span>
-          <button
-            type="button"
-            className="text-accent text-sm font-medium"
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? 'Done' : 'Edit'}
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className="text-accent text-sm font-medium"
+              onClick={() => setEditMode((v) => !v)}
+            >
+              {editing ? 'Done' : 'Edit'}
+            </button>
+          )}
         </div>
 
         {items.isLoading || !fields.ready ? (
@@ -72,7 +79,7 @@ export function CallScriptModal({
         ) : editing ? (
           <EditList items={list} charityId={charityId} />
         ) : list.length === 0 ? (
-          <EmptyState onStart={() => setEditing(true)} charityId={charityId} isAdmin={isAdmin} />
+          <EmptyState onStart={() => setEditMode(true)} charityId={charityId} isAdmin={isAdmin} />
         ) : (
           <RunList
             items={list}
@@ -173,9 +180,12 @@ function EmptyState({ onStart, charityId, isAdmin }: { onStart: () => void; char
       <p className="text-sm text-ink-500 dark:text-ink-400">
         No call script items yet.
       </p>
-      <button type="button" className="text-accent text-sm font-medium" onClick={onStart}>
-        Add your first item
-      </button>
+      {/* A rep is told whom to ask by the pointer below. */}
+      {isAdmin && (
+        <button type="button" className="text-accent text-sm font-medium" onClick={onStart}>
+          Add your first item
+        </button>
+      )}
       <StarterSetPointer charityId={charityId} isAdmin={isAdmin} what="call script" />
     </div>
   );

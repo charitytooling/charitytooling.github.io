@@ -12,7 +12,13 @@
   "workers_dev": false,
   "vars": {
     // The address agents connect to. Tokens are checked against it.
-    "PUBLIC_URL": "https://mcp.charitytooling.com"
+    "PUBLIC_URL": "https://mcp.charitytooling.com",
+    // Whether an agent may write a rep's work: add a note, add a follow-up,
+    // mark a follow-up done. "off" leaves those three verbs out and every
+    // sponsor verb only reads. It is the owner's answer to card #15's open
+    // question, so it stays "off" until the owner says yes; then "on".
+    // The verbs that change a charity or its people are not affected.
+    "REP_WORK_WRITES": "off"
   },
   "observability": { "enabled": true }
   // SUPABASE_URL and SUPABASE_ANON_KEY are set with `wrangler secret put`.

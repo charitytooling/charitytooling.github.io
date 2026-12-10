@@ -1,0 +1,597 @@
+// Records gifts and renders their receipts (to-do card #17) without a
+// database, without the mail service and without a real email.
+//
+//   node scripts/receipt-replay.mjs            the PDFs go to a temp folder
+//   node scripts/receipt-replay.mjs --out dir  or to a folder of your choosing
+//
+// It bundles supabase/functions/send-receipt as it is, swaps the Supabase
+// client for a small one that keeps its rows in memory and follows the
+// database's own rules for a gift (the receipt number made from the charity's
+// clock, one number once per charity, the edit stamp), answers the mail
+// service's address itself, and then records gifts the way the app does: one
+// by check, two in one minute, an edit, a send that fails, and the people who
+// must be refused. Every name, address and number in here is made up.
+//
+// It writes each receipt a donor would be sent as a PDF and prints where, so
+// a person can open it and read it line by line.
+//
+// It proves the function's own logic and what the PDF says. It cannot prove
+// the live database's rules, the storage bucket or the mail service: one real
+// gift in a sandbox charity does that.
+
+import { build } from 'esbuild';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outArg = process.argv.indexOf('--out');
+const outDir = outArg > -1 ? resolve(process.argv[outArg + 1]) : join(tmpdir(), 'receipt-replay');
+
+// --- Made-up fixtures ---------------------------------------------------------
+
+const BASE = 'https://project.example.test';
+const CHARITY = randomUUID();
+const HARD_CHARITY = randomUUID();
+const OTHER_CHARITY = randomUUID();
+const REP = randomUUID();
+const TEAMMATE = randomUUID();
+const OUTSIDER = randomUUID();
+const SPONSOR = randomUUID();
+const HARD_SPONSOR = randomUUID();
+const NO_EMAIL_SPONSOR = randomUUID();
+const OTHER_SPONSOR = randomUUID();
+
+const STANDARD_DISCLAIMER = 'No goods or services were provided in exchange for this contribution.';
+// The hard case: a name and wording with letters outside plain ASCII, and a
+// disclaimer longer than one line, in two paragraphs.
+const LONG_DISCLAIMER =
+  'St. André’s Children’s Fund is a tax-exempt organization under section 501(c)(3) of the Internal Revenue Code. ' +
+  'No goods or services were provided in exchange for this contribution – please keep this letter with your tax records, ' +
+  'and write to us if any line of it is wrong.\n' +
+  'Gifts are put to work where the need is greatest unless you tell us otherwise.';
+
+// --- A Supabase client that keeps its rows in memory --------------------------
+
+const db = { tables: {}, files: new Map(), uploads: [], clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null };
+const table = (name) => (db.tables[name] ??= []);
+
+// The database's own rule: a receipt number is used once per charity.
+function receiptTaken(charityId, number, exceptId) {
+  return table('donations').some((d) => d.charity_id === charityId && d.receipt_number === number && d.id !== exceptId);
+}
+const UNIQUE = { code: '23505', message: 'duplicate key value violates unique constraint "donations_receipt_unique"' };
+
+class Query {
+  constructor(name, userId) {
+    this.name = name;
+    this.userId = userId;
+    this.op = 'select';
+    this.filters = [];
+    this.returning = false;
+    this.one = null;
+  }
+  select() {
+    if (this.op !== 'select') this.returning = true;
+    return this;
+  }
+  insert(rows) {
+    this.op = 'insert';
+    this.rows = Array.isArray(rows) ? rows : [rows];
+    return this;
+  }
+  update(patch) {
+    this.op = 'update';
+    this.patch = patch;
+    return this;
+  }
+  // SQL's rules: a comparison with an empty value is never true.
+  eq(c, v) { this.filters.push((r) => r[c] != null && r[c] === v); return this; }
+  in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
+  maybeSingle() { this.one = 'maybe'; return this; }
+  single() { this.one = 'single'; return this; }
+  then(resolve, reject) {
+    return Promise.resolve(this.run()).then(resolve, reject);
+  }
+  run() {
+    const rows = table(this.name);
+    const match = (r) => this.filters.every((f) => f(r));
+    let out = [];
+    if (this.op === 'insert') {
+      for (const r of this.rows) {
+        if (this.name === 'donations' && r.receipt_number && receiptTaken(r.charity_id, r.receipt_number)) {
+          return { data: null, error: UNIQUE };
+        }
+        const row = { id: randomUUID(), created_at: db.clock.toISOString(), ...r };
+        rows.push(row);
+        out.push(row);
+      }
+    } else if (this.op === 'update') {
+      out = rows.filter(match);
+      for (const r of out) {
+        if (this.name === 'donations' && this.patch.receipt_number && receiptTaken(r.charity_id, this.patch.receipt_number, r.id)) {
+          return { data: null, error: UNIQUE };
+        }
+        Object.assign(r, this.patch);
+        // The trigger donations_stamp_edit.
+        if (this.name === 'donations') Object.assign(r, { edited_at: db.clock.toISOString(), edited_by: this.userId });
+      }
+    } else {
+      out = rows.filter(match);
+    }
+    const copy = out.map((r) => ({ ...r }));
+    if (this.one) {
+      if (copy.length > 1) return { data: null, error: { message: 'more than one row' } };
+      if (copy.length === 0) {
+        return this.one === 'single' ? { data: null, error: { message: 'no row' } } : { data: null, error: null };
+      }
+      return { data: copy[0], error: null };
+    }
+    return { data: this.op === 'select' || this.returning ? copy : null, error: null };
+  }
+}
+
+// private.next_receipt_number: YYMMDDHHMM on the charity's own clock, then
+// "-2", "-3" while a gift of that charity already holds the number.
+function allocateReceiptNumber(charityId) {
+  const charity = table('charities').find((c) => c.id === charityId);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: charity?.default_tz ?? 'America/Chicago',
+      year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(db.clock).map((p) => [p.type, p.value]),
+  );
+  const base = `${parts.year}${parts.month}${parts.day}${parts.hour}${parts.minute}`;
+  let candidate = base;
+  for (let n = 2; receiptTaken(charityId, candidate); n += 1) candidate = `${base}-${n}`;
+  return candidate;
+}
+
+function fakeClient(_url, _key, opts) {
+  const bearer = opts?.global?.headers?.Authorization ?? '';
+  const userId = bearer.startsWith('Bearer user:') ? bearer.slice('Bearer user:'.length) : null;
+  return {
+    from: (name) => new Query(name, userId),
+    rpc: async (fn, args) => {
+      if (fn !== 'allocate_receipt_number') return { data: null, error: { message: 'no such function' } };
+      const number = allocateReceiptNumber(args.c_id);
+      // Another save that was handed the same number and wrote its row first.
+      if (db.raceOnce) {
+        const row = db.raceOnce;
+        db.raceOnce = null;
+        table('donations').push({ id: randomUUID(), created_at: db.clock.toISOString(), ...row, receipt_number: number });
+      }
+      return { data: number, error: null };
+    },
+    auth: {
+      getUser: async () =>
+        userId ? { data: { user: { id: userId } }, error: null } : { data: { user: null }, error: { message: 'no user' } },
+    },
+    storage: {
+      from: (bucket) => ({
+        upload: async (path, bytes, o) => {
+          const key = `${bucket}/${path}`;
+          if (db.files.has(key) && !o?.upsert) return { data: null, error: { message: 'The resource already exists' } };
+          db.files.set(key, bytes);
+          db.uploads.push({ key, bytes });
+          return { data: { path }, error: null };
+        },
+      }),
+    },
+  };
+}
+
+// --- The mail service, answered here --------------------------------------------
+
+const mail = { sent: [], fail: false };
+globalThis.fetch = async (input, init = {}) => {
+  const url = String(input);
+  if (url !== 'https://api.resend.com/emails') throw new Error(`unexpected request: ${init.method ?? 'GET'} ${url}`);
+  assert.equal(init.headers?.Authorization, 'Bearer mail-key-made-up');
+  if (mail.fail) {
+    return new Response(JSON.stringify({ statusCode: 403, message: 'The example.test domain is not verified.' }), { status: 403 });
+  }
+  mail.sent.push(JSON.parse(init.body));
+  return new Response(JSON.stringify({ id: randomUUID() }), { status: 200, headers: { 'content-type': 'application/json' } });
+};
+
+// --- Load the function as it is -------------------------------------------------
+
+let handler = null;
+const env = { SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'anon-key', RESEND_API_KEY: 'mail-key-made-up' };
+globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
+globalThis.__fakeSupabase = { createClient: fakeClient };
+
+const work = mkdtempSync(join(tmpdir(), 'receipt-replay-build-'));
+const bundle = join(work, 'send-receipt.mjs');
+await build({
+  entryPoints: [join(root, 'supabase/functions/send-receipt/index.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: bundle,
+  logLevel: 'silent',
+  plugins: [{
+    name: 'stand-ins',
+    setup(b) {
+      b.onResolve({ filter: /^npm:@supabase\/supabase-js/ }, () => ({ path: 'supabase', namespace: 'fake' }));
+      b.onResolve({ filter: /^npm:web-push/ }, () => ({ path: 'web-push', namespace: 'fake' }));
+      b.onLoad({ filter: /^supabase$/, namespace: 'fake' }, () => ({
+        contents: 'export const createClient = (...a) => globalThis.__fakeSupabase.createClient(...a);',
+      }));
+      // No push keys are set here, so the function never reaches this.
+      b.onLoad({ filter: /^web-push$/, namespace: 'fake' }, () => ({
+        contents: 'export default { setVapidDetails() {}, sendNotification() { throw new Error("no push in the replay"); } };',
+      }));
+    },
+  }],
+});
+await import(pathToFileURL(bundle).href);
+rmSync(work, { recursive: true, force: true });
+
+// --- Helpers --------------------------------------------------------------------
+
+async function save(body, { user = REP } = {}) {
+  const res = await handler(new Request('http://inside.local/send-receipt', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: `Bearer user:${user}` },
+    body: JSON.stringify(body),
+  }));
+  const text = await res.text();
+  let parsed = {};
+  try { parsed = JSON.parse(text); } catch { parsed = { error: text }; }
+  return { status: res.status, body: parsed };
+}
+
+const gift = (over = {}) => ({
+  charity_id: CHARITY,
+  customer_id: SPONSOR,
+  amount_cents: 25000,
+  method: 'check',
+  received_date: '2026-12-10',
+  reference: '1042',
+  ...over,
+});
+
+const gifts = (charityId = CHARITY) => table('donations').filter((d) => d.charity_id === charityId);
+const stored = (charityId, donationId) => db.files.get(`receipts/${charityId}/${donationId}.pdf`);
+
+function reset() {
+  db.tables = {};
+  db.files = new Map();
+  db.uploads = [];
+  db.raceOnce = null;
+  db.clock = new Date('2026-12-10T16:05:30Z'); // 10:05 in the morning in Texas
+  mail.sent = [];
+  mail.fail = false;
+  table('profiles').push({ id: REP, is_super_admin: false }, { id: TEAMMATE, is_super_admin: false }, { id: OUTSIDER, is_super_admin: false });
+  table('charities').push(
+    {
+      id: CHARITY, name: 'Brightside Fund', ein: '12-3456789',
+      address_line1: '100 Example Street', city: 'Springfield', state: 'TX', postal_code: '75001',
+      default_tz: 'America/Chicago', resend_from_email: null, resend_from_name: null,
+      receipt_signatory_name: 'Jordan Sample, Treasurer', receipt_disclaimer: STANDARD_DISCLAIMER,
+    },
+    {
+      id: HARD_CHARITY, name: 'St. André’s Children’s Fund – North Texas', ein: '98-7654321',
+      address_line1: '2400 Made-Up Parkway, Suite 310', city: 'Springfield', state: 'TX', postal_code: '75002',
+      default_tz: 'America/Chicago', resend_from_email: null, resend_from_name: '',
+      receipt_signatory_name: 'Renée Sample', receipt_disclaimer: LONG_DISCLAIMER,
+    },
+    { id: OTHER_CHARITY, name: 'Elsewhere Trust', default_tz: 'America/Chicago', receipt_disclaimer: STANDARD_DISCLAIMER },
+  );
+  table('charity_members').push(
+    { charity_id: CHARITY, user_id: REP, role: 'rep' },
+    { charity_id: CHARITY, user_id: TEAMMATE, role: 'admin' },
+    { charity_id: HARD_CHARITY, user_id: REP, role: 'rep' },
+    { charity_id: OTHER_CHARITY, user_id: OUTSIDER, role: 'rep' },
+  );
+  table('customers').push(
+    { id: SPONSOR, charity_id: CHARITY, display_name: 'Harlow Community Foundation', address_line1: '7 Sample Avenue', city: 'Riverton', state: 'TX', postal_code: '75010' },
+    { id: HARD_SPONSOR, charity_id: HARD_CHARITY, display_name: 'Peña & Søren Family Office (“The Office”)', address_line1: '12 Placeholder Road', address_line2: 'Floor 4', city: 'Riverton', state: 'TX', postal_code: '75010' },
+    { id: NO_EMAIL_SPONSOR, charity_id: CHARITY, display_name: 'Quiet Street Hardware' },
+    { id: OTHER_SPONSOR, charity_id: OTHER_CHARITY, display_name: 'Far Field Supply' },
+  );
+  table('customer_contacts').push(
+    { id: randomUUID(), customer_id: SPONSOR, first_name: 'Avery', last_name: 'Example', email: 'avery@harlow.example', phone: '(555) 301-0177', is_primary: true },
+    { id: randomUUID(), customer_id: HARD_SPONSOR, first_name: 'Zoë', last_name: 'Peña', email: 'zoe@office.example', phone: null, is_primary: true },
+    { id: randomUUID(), customer_id: NO_EMAIL_SPONSOR, first_name: 'Sam', last_name: 'Placeholder', email: null, phone: '(555) 301-0188', is_primary: true },
+    { id: randomUUID(), customer_id: OTHER_SPONSOR, first_name: 'Pat', last_name: 'Nobody', email: 'pat@farfield.example', phone: null, is_primary: true },
+  );
+}
+
+// --- Reading a PDF back, with nothing but this file -------------------------------
+
+// Windows-1252, the encoding the receipt's fonts are declared with: the bytes
+// 0x80 to 0x9F are these characters, and the rest are Latin-1.
+const CP1252_HIGH = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+const cp1252 = (byte) => (byte >= 0x80 && byte <= 0x9f ? CP1252_HIGH[byte - 0x80] : String.fromCharCode(byte));
+
+// Helvetica's widths for the plain ASCII letters, in thousandths of the font
+// size, from Adobe's metrics for the font: enough to know whether a line of
+// the receipt fits between the margins.
+const HELVETICA =
+  '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 ' +
+  '1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 ' +
+  '333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584';
+const HELVETICA_BOLD =
+  '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 ' +
+  '975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 ' +
+  '333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584';
+const WIDTHS = { F1: HELVETICA.split(' ').map(Number), F2: HELVETICA_BOLD.split(' ').map(Number) };
+function widthOf(text, font, size) {
+  let w = 0;
+  for (const ch of text.normalize('NFD').replace(/[̀-ͯ]/g, '')) {
+    const code = ch.charCodeAt(0);
+    w += code >= 32 && code <= 126 ? WIDTHS[font][code - 32] : 1000; // anything else: as wide as a letter gets
+  }
+  return (w * size) / 1000;
+}
+
+// Checks the file's own bookkeeping byte by byte, then reads the text out of
+// it: every line as { text, font, size, x, y, page }.
+function readPdf(bytes) {
+  const raw = Buffer.from(bytes).toString('latin1');
+  assert.ok(raw.startsWith('%PDF-1.'), 'it starts as a PDF');
+  assert.ok(raw.trimEnd().endsWith('%%EOF'), 'it ends as a PDF');
+  const startxref = Number(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(raw)?.[1]);
+  assert.equal(raw.slice(startxref, startxref + 4), 'xref', 'startxref points at the table of contents');
+  const offsets = [...raw.slice(startxref).matchAll(/^(\d{10}) 00000 n /gm)].map((m) => Number(m[1]));
+  assert.ok(offsets.length >= 6, 'the table lists the objects');
+  offsets.forEach((off, i) => {
+    assert.ok(raw.slice(off).startsWith(`${i + 1} 0 obj`), `object ${i + 1} is where the table says`);
+  });
+  const lines = [];
+  let page = 0;
+  for (const m of raw.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) {
+    page += 1;
+    const start = m.index + m[0].length;
+    const length = Number(m[1]);
+    assert.ok(raw.slice(start + length).startsWith('\nendstream'), `page ${page}'s text is as long as the file says`);
+    let font = null;
+    let size = null;
+    let at = null;
+    for (const op of raw.slice(start, start + length).split('\n')) {
+      let f;
+      if ((f = /^\/(F\d) ([\d.]+) Tf$/.exec(op))) [font, size] = [f[1], Number(f[2])];
+      else if ((f = /^1 0 0 1 ([\d.-]+) ([\d.-]+) Tm$/.exec(op))) at = [Number(f[1]), Number(f[2])];
+      else if ((f = /^\((.*)\) Tj$/.exec(op))) {
+        const text = f[1].replace(/\\(\d{3}|.)/g, (_, e) => (e.length === 3 ? String.fromCharCode(parseInt(e, 8)) : e));
+        lines.push({ text: [...text].map((c) => cp1252(c.charCodeAt(0))).join(''), font, size, x: at[0], y: at[1], page });
+      }
+    }
+  }
+  return { raw, lines, pages: page, text: lines.map((l) => l.text) };
+}
+
+const written = [];
+function keep(name, bytes) {
+  mkdirSync(outDir, { recursive: true });
+  const file = join(outDir, name);
+  writeFileSync(file, bytes);
+  written.push(file);
+}
+
+let passed = 0;
+const failed = [];
+async function check(name, run) {
+  reset();
+  try {
+    await run();
+    passed += 1;
+    console.log(`ok    ${name}`);
+  } catch (err) {
+    failed.push(name);
+    console.log(`FAIL  ${name}\n      ${String(err?.message ?? err).split('\n').join('\n      ')}`);
+  }
+}
+
+// --- The checks -------------------------------------------------------------------
+
+await check('a gift by check is saved, numbered from the charity’s clock, stored and emailed to the primary person', async () => {
+  const r = await save(gift());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.receipt_number, '2612101005', '16:05 UTC is 10:05 in Texas');
+  const rows = gifts();
+  assert.equal(rows.length, 1);
+  assert.deepEqual(
+    { amount: rows[0].amount_cents, method: rows[0].method, date: rows[0].received_date, ref: rows[0].reference, by: rows[0].created_by, number: rows[0].receipt_number },
+    { amount: 25000, method: 'check', date: '2026-12-10', ref: '1042', by: REP, number: '2612101005' },
+  );
+  assert.equal(rows[0].receipt_storage_path, `${CHARITY}/${rows[0].id}.pdf`);
+  assert.ok(rows[0].receipt_sent_at, 'the row says the receipt went');
+  assert.equal(mail.sent.length, 1);
+  const email = mail.sent[0];
+  assert.equal(email.to, 'avery@harlow.example');
+  assert.equal(email.from, 'Brightside Fund <receipts@charitytooling.com>', 'no sender of its own: the default one, under the charity’s name');
+  assert.equal(email.subject, 'Donation receipt #2612101005 from Brightside Fund');
+  assert.match(email.html, /receipt #2612101005 for \$250\.00 is attached/);
+  assert.equal(email.attachments[0].filename, 'receipt-2612101005.pdf');
+  const attached = Buffer.from(email.attachments[0].content, 'base64');
+  assert.deepEqual(attached, Buffer.from(stored(CHARITY, rows[0].id)), 'the PDF in the email is the PDF in storage');
+  assert.equal(table('email_log').length, 1);
+  assert.equal(table('email_log')[0].to_email, 'avery@harlow.example');
+  keep('receipt-plain.pdf', attached);
+});
+
+await check('the receipt reads right on every line', async () => {
+  const r = await save(gift());
+  const pdf = readPdf(stored(CHARITY, r.body.donation_id));
+  assert.deepEqual(pdf.text, [
+    'Brightside Fund',
+    '100 Example Street, Springfield, TX 75001',
+    'EIN: 12-3456789',
+    'Official Donation Receipt',
+    'Receipt #2612101005',
+    'Date received: 2026-12-10',
+    'Donor',
+    'Harlow Community Foundation',
+    '7 Sample Avenue, Riverton, TX 75010',
+    'Email: avery@harlow.example',
+    'Amount: $250.00',
+    'Method: check (1042)',
+    STANDARD_DISCLAIMER,
+    'Acknowledged by Jordan Sample, Treasurer',
+  ]);
+  assert.equal(pdf.pages, 1);
+});
+
+await check('letters outside plain ASCII come out as themselves, and the file is still sound', async () => {
+  const r = await save(gift({ charity_id: HARD_CHARITY, customer_id: HARD_SPONSOR, amount_cents: 123456, reference: undefined, method: 'cash' }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const bytes = stored(HARD_CHARITY, r.body.donation_id);
+  keep('receipt-long-wording.pdf', bytes);
+  const pdf = readPdf(bytes);
+  assert.equal(pdf.text[0], 'St. André’s Children’s Fund – North Texas');
+  assert.ok(pdf.text.includes('Peña & Søren Family Office (“The Office”)'), pdf.text.join(' | '));
+  assert.ok(pdf.text.includes('Acknowledged by Renée Sample'));
+  assert.ok(pdf.text.includes('Amount: $1,234.56'));
+  assert.ok(pdf.text.includes('Method: cash'));
+});
+
+await check('a long disclaimer wraps inside the margins, paragraph by paragraph, and loses no word', async () => {
+  const r = await save(gift({ charity_id: HARD_CHARITY, customer_id: HARD_SPONSOR }));
+  const pdf = readPdf(stored(HARD_CHARITY, r.body.donation_id));
+  for (const l of pdf.lines) {
+    const right = l.x + widthOf(l.text, l.font, l.size);
+    assert.ok(right <= 612 - 54 + 0.5, `"${l.text.slice(0, 40)}..." ends at ${right.toFixed(0)} of 612 points, past the right margin at 558`);
+    assert.ok(l.y >= 54, 'no line is below the bottom margin');
+  }
+  const [first, second] = LONG_DISCLAIMER.split('\n');
+  const all = pdf.text.join(' ');
+  assert.ok(all.includes(first), 'the first paragraph is whole');
+  assert.ok(all.includes(second), 'the second paragraph is whole');
+  assert.ok(pdf.text.some((t) => t.startsWith('Gifts are put to work')), 'the second paragraph starts its own line');
+});
+
+await check('a charity whose sender name was saved empty still sends under its own name', async () => {
+  await save(gift({ charity_id: HARD_CHARITY, customer_id: HARD_SPONSOR }));
+  assert.equal(mail.sent[0].from, 'St. André’s Children’s Fund – North Texas <receipts@charitytooling.com>');
+});
+
+await check('two gifts saved in the same minute get two numbers', async () => {
+  const a = await save(gift());
+  db.clock = new Date(db.clock.getTime() + 20_000);
+  const b = await save(gift({ amount_cents: 5000, reference: '1043' }));
+  assert.equal(a.body.receipt_number, '2612101005');
+  assert.equal(b.body.receipt_number, '2612101005-2');
+  assert.equal(gifts().length, 2);
+  assert.equal(mail.sent.length, 2);
+});
+
+await check('two saves handed the same number at the same moment: the later one takes the next number', async () => {
+  // The number is handed out in one request and the row is written in the
+  // next, so two people saving at once can both be handed "2612101005".
+  db.raceOnce = { charity_id: CHARITY, customer_id: SPONSOR, amount_cents: 100, method: 'cash', received_date: '2026-12-10' };
+  const r = await save(gift());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.receipt_number, '2612101005-2');
+  assert.equal(new Set(gifts().map((d) => d.receipt_number)).size, 2);
+});
+
+await check('an edit keeps the gift, gives it a new number, replaces the stored PDF and emails again', async () => {
+  const a = await save(gift());
+  const before = Buffer.from(stored(CHARITY, a.body.donation_id));
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  const b = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }), { user: TEAMMATE });
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal(b.body.donation_id, a.body.donation_id);
+  assert.equal(b.body.receipt_number, '2612101020');
+  const rows = gifts();
+  assert.equal(rows.length, 1, 'still one gift');
+  assert.equal(rows[0].amount_cents, 30000);
+  assert.equal(rows[0].created_by, REP, 'who recorded it does not change');
+  assert.equal(rows[0].edited_by, TEAMMATE);
+  const after = readPdf(stored(CHARITY, a.body.donation_id));
+  assert.ok(after.text.includes('Receipt #2612101020') && after.text.includes('Amount: $300.00'));
+  // What an edit leaves behind: the first PDF is gone from storage, and no
+  // gift holds the first number any more. Only the donor's first email has them.
+  assert.equal(db.uploads.filter((u) => u.key.endsWith(`${a.body.donation_id}.pdf`)).length, 2, 'the same path, written twice');
+  assert.notDeepEqual(Buffer.from(stored(CHARITY, a.body.donation_id)), before);
+  assert.ok(!gifts().some((d) => d.receipt_number === '2612101005'));
+  assert.equal(mail.sent.length, 2);
+  assert.equal(mail.sent[1].attachments[0].filename, 'receipt-2612101020.pdf');
+  keep('receipt-after-edit.pdf', stored(CHARITY, a.body.donation_id));
+});
+
+await check('an edit of a card gift keeps its link to the payment', async () => {
+  const a = await save(gift({ method: 'card' }));
+  table('donations')[0].stripe_payment_intent_id = 'pi_made_up_0001';
+  await save(gift({ method: 'card', donation_id: a.body.donation_id, amount_cents: 26000 }));
+  assert.equal(gifts()[0].stripe_payment_intent_id, 'pi_made_up_0001');
+});
+
+await check('an edit of a gift that is gone, or is another charity’s, is refused and nothing is sent', async () => {
+  const gone = await save(gift({ donation_id: randomUUID() }));
+  assert.equal(gone.status, 404, JSON.stringify(gone.body));
+  assert.equal(gone.body.error, 'donation-not-found');
+  table('donations').push({ id: randomUUID(), charity_id: HARD_CHARITY, customer_id: HARD_SPONSOR, amount_cents: 700, method: 'cash', received_date: '2026-12-01', receipt_number: '2612010900' });
+  const theirs = table('donations')[0];
+  const crossed = await save(gift({ donation_id: theirs.id }));
+  assert.equal(crossed.status, 404, JSON.stringify(crossed.body));
+  assert.equal(theirs.amount_cents, 700, 'the other charity’s gift is as it was');
+  assert.equal(theirs.receipt_number, '2612010900');
+  assert.equal(mail.sent.length, 0);
+  assert.equal(db.files.size, 0);
+});
+
+await check('when the email is refused, the answer says why and which gift was saved, and a second try makes no second gift', async () => {
+  mail.fail = true;
+  const a = await save(gift());
+  assert.equal(a.status, 502, JSON.stringify(a.body));
+  assert.equal(a.body.error, 'receipt-not-sent');
+  assert.match(a.body.reason, /domain is not verified/);
+  assert.equal(gifts().length, 1, 'the gift itself is saved');
+  assert.equal(a.body.donation_id, gifts()[0].id);
+  assert.equal(a.body.receipt_number, '2612101005');
+  assert.equal(gifts()[0].receipt_sent_at ?? null, null, 'and is not marked as sent');
+  assert.equal(table('email_log').length, 0);
+  // The app tries again with the gift it was told about.
+  mail.fail = false;
+  const b = await save(gift({ donation_id: a.body.donation_id }));
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal(gifts().length, 1, 'still one gift');
+  assert.ok(gifts()[0].receipt_sent_at);
+  assert.equal(mail.sent.length, 1);
+});
+
+await check('a sponsor whose primary person has no email: refused in words, and nothing is written', async () => {
+  const r = await save(gift({ customer_id: NO_EMAIL_SPONSOR }));
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.equal(r.body.error, 'customer-missing-primary-email');
+  assert.equal(gifts().length, 0);
+  assert.equal(db.files.size, 0);
+  assert.equal(mail.sent.length, 0);
+});
+
+await check('a member of another charity is refused, and nothing is written', async () => {
+  const r = await save(gift(), { user: OUTSIDER });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error, 'forbidden');
+  assert.equal(gifts().length, 0);
+  assert.equal(mail.sent.length, 0);
+});
+
+await check('a sponsor of another charity cannot be given a gift in this one', async () => {
+  const r = await save(gift({ customer_id: OTHER_SPONSOR }));
+  assert.equal(r.status, 404, JSON.stringify(r.body));
+  assert.equal(r.body.error, 'customer-not-found');
+  assert.equal(gifts().length, 0);
+  assert.equal(mail.sent.length, 0);
+});
+
+await check('a body with a field missing is refused before anything is read', async () => {
+  const r = await save({ charity_id: CHARITY, customer_id: SPONSOR, method: 'check', received_date: '2026-12-10' });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, 'missing-fields');
+});
+
+console.log(`\n${passed} passed, ${failed.length} failed`);
+if (written.length) {
+  console.log('\nReceipts written, to open and read:');
+  for (const f of written) console.log(`  ${f}`);
+}
+if (failed.length) process.exit(1);

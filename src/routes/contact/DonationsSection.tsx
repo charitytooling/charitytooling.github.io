@@ -53,6 +53,7 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
                 {d.received_date} - {d.method}
                 {d.receipt_number && ` - #${d.receipt_number}`}
                 {d.edited_at && ' - edited'}
+                {!d.receipt_sent_at && ' - receipt not sent'}
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
