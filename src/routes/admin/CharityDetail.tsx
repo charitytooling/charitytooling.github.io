@@ -16,6 +16,7 @@ import { InsertFact } from '@/components/InsertFact';
 import { fillFields, listWords } from '@/lib/fields';
 import { useCharityFactsColumns } from '@/state/fields';
 import { CharityFactsCard } from './CharityFactsCard';
+import { VerificationCard } from './VerificationCard';
 import { StarterSetCard } from './StarterSetCard';
 import { BulkAcceptCard } from './BulkAcceptCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
@@ -80,6 +81,9 @@ export function CharityDetail() {
       )}
 
       <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
+      {/* Card #16. Hidden until its table exists; a member who is not a super
+          admin sees it only once a check is on record. */}
+      <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
       {canAdmin && <StarterSetCard charityId={charityId} />}
 
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
