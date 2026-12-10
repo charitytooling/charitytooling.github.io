@@ -11,12 +11,44 @@ summary: >
   address the owner named, and the stored PDF read on every line. The owner confirmed both
   emails arrived and their PDFs open, and answered the receipt questions. Left: building those
   answers, and the look as a teammate and as a member of another charity.
-next: Build the owner's answers, each its own pull request, smallest first, then a mock-up of a much better-looking receipt PDF for the owner to choose from (see "The owner's answers" and "The look of the PDF"). Separately, a session signs a test account in on a second device for the two looks that are left.
+next: Start at "Pick up here": deploy `stripe-webhook` from `main`, then build the owner's answers smallest first, then the new look of the PDF.
 size: S
 blocker: None for the building. The two looks need a second device for a test account (the iPhone simulator).
 ---
 
 # The first donation and receipt (#17)
+
+## Pick up here
+
+Where card #17 stood when its first session ended on 2026-12-10. Everything below is on `main`; nothing of this card is left on a branch or in an open pull request. A session on another computer needs only this repo and the owner.
+
+**Done and live:**
+
+- The donation and receipt path is read and written down ("The path, as read"). Its faults are fixed: pull requests 124 and 134. `send-receipt` was deployed from `main` after each and runs the current code.
+- One made-up gift was recorded and edited on the live site, in a sandbox charity, as the owner. Both receipt emails arrived and their PDFs open ("The live walk").
+- The migration `20261210170000_donation_edit_stamp.sql` is run and read back: a gift is stamped "edited" only when the gift itself changes (pull requests 150 and 151).
+- The owner answered the receipt questions and asked for a much better-looking PDF ("The owner's answers").
+
+**Left, in the order to do it.** Each is its own pull request. After any change under `supabase/functions/`: run `node scripts/receipt-replay.mjs`, open the PDFs it writes and read them at full size, merge, then deploy the changed functions from an up-to-date `main`.
+
+1. **Deploy `stripe-webhook` from `main`.** It shares `_shared/receipt.ts` and `_shared/pdf.ts` with `send-receipt`, but was last deployed on 2026-10-13. It still runs the old receipt code, without any of pull request 124's fixes, for a gift paid by card. Every later step that touches `_shared/` must deploy both functions.
+2. **Plain-words date and method:** "December 10, 2026" and "Check no. 1042". In `_shared/pdf.ts`, and in the email's fallback body in `_shared/receipt.ts`.
+3. **The day issued** as its own line on the receipt.
+4. **An edited receipt names the one it replaces:** "This replaces receipt #…", in the PDF and the email. The old number is in hand in `issueReceipt` when the edit is made.
+5. **No email: the gift saves and its receipt waits.** Today `issueReceipt` refuses before the row is written. The check moves after the write, and the function answers with a refusal the form can show while keeping the saved gift (the "Send receipt again" path in `DonationModal.tsx` is already there). The Donations row already shows "receipt not sent".
+6. **A gift line in the sponsor's History,** such as "Gift of $30 by check, receipt #… sent". It does not count as contact: "Never contacted" stays. Read how `EmailComposer.tsx` logs to History first and follow the same way.
+7. **One migration and the Settings boxes behind it:** the charity's phone, website, tax-exempt line (a box, or a fixed sentence with the EIN: ask the owner), and a reply-to address that receipt emails are sent with. If the new PDF look (step 8) needs a logo, its column belongs in the same migration. The migration runs only on the owner's OK.
+8. **The new look of the PDF.** A mock-up first, for the owner to choose from; then build it. See "The look of the PDF".
+9. **The two looks not yet taken:** a teammate in the same charity sees the gift, and a member of another charity does not. They need a test account signed in on a second device. The second also needs a test account that is in only one sandbox charity; today both test accounts are in both, and changing that needs the owner's yes.
+
+**On the live site:** "Test sponsor, card 17" and its one gift stay in the sandbox charity, on the owner's word, for step 9. Find them by searching for the sponsor's name; the charity it is under is a sandbox. The person on it has the owner's address, so any further receipt from it goes to the owner: still ask before each send.
+
+**Ways of working that held up:**
+
+- **Before running a migration, read the live definition of what it replaces.** The edit-stamp file as first written would have dropped a pinned `search_path`, because `create or replace function` drops settings it does not repeat.
+- **Try a migration first on a throwaway Postgres:** `initdb` into a temporary folder and start it on a socket. Load just the tables and functions it touches, cut from `supabase/migrations/20260522000000_init.sql` and any later file that changed them, with `auth.uid()` stubbed from a setting. Then run the file twice and check rows before and after.
+- **Deploy a function from `main` exactly:** `git archive origin/main` into an empty temporary folder, then `supabase functions deploy <name> --project-ref <ref>` from there. The project ref is in the script the live site serves; it is not written in this repo.
+- **The browser pane blocks a window the page opens from a session's click.** On the PDF link, the page now falls back to opening the PDF in the same tab, so the PDF still shows.
 
 ## The ask
 
