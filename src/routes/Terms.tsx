@@ -1,5 +1,6 @@
-// TODO: Confirm governing-law state and finalize paid-tier wording before
-// publishing publicly. This is a first-pass draft and is not legal advice.
+// TODO: Finalize the paid-tier wording under "Fees" once the size threshold
+// and the price are decided. This page is live. It is a first-pass draft, it
+// is not legal advice, and counsel has not reviewed it.
 import PublicLayout from '@/components/PublicLayout';
 
 const CONTACT_MAILTO =
@@ -14,7 +15,7 @@ export function TermsPage() {
             Terms of Service
           </h1>
           <p className="mt-3 text-sm text-ink-500 dark:text-ink-400">
-            Last updated: May 2026
+            Last updated: December 2026
           </p>
         </header>
 
@@ -151,11 +152,12 @@ export function TermsPage() {
 
         <Section title="Governing law">
           <p>
-            {/* TODO: Confirm governing-law state and venue with counsel. */}
-            These terms are governed by the laws of the United States and the state
-            in which CharityTooling is organized, without regard to conflict-of-laws
-            principles. Any dispute will be brought exclusively in the state or
-            federal courts located in that state.
+            {/* Texas, on the owner's word, 2026-12-10. The venue is the state as
+                a whole, with no county named. Counsel has not reviewed it. */}
+            These terms are governed by the laws of the United States and the State
+            of Texas, without regard to conflict-of-laws principles. Any dispute
+            will be brought exclusively in the state or federal courts located in
+            Texas.
           </p>
         </Section>
 
