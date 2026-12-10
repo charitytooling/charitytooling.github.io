@@ -2,14 +2,14 @@
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
 group: open
-status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 and not deployed · steps 1, 3 and 4 are not built
+status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 and not deployed · step 1, Agents in Settings, is merged as pull request PRNUM and not yet seen with a real agent · steps 3 and 4 are not built
 summary: >
   The MCP server at mcp.charitytooling.com gives an agent 18 verbs, all about charities and
   accounts. Two things were left out. A person has no screen that shows the agents they
   approved or lets them take one back. And an agent can do nothing with sponsors, notes,
   follow-ups or donations beyond finding a sponsor by name, nor use card #11's ways of adding
   a person. This card is those.
-next: The owner deploys the Worker, so the five reading verbs are live. A session finds out whether step 1, the screen, can be built.
+next: The owner deploys the Worker, so the five reading verbs are live. Then card #13's live check, which is also the first sight of Settings, Agents with a real agent on it.
 size: L as a train of four (M · M · M · S)
 blocker: none to build. A deploy of the Worker waits on the owner. Card #13's live check has not passed, so nothing here has a proven base yet.
 ---
@@ -34,7 +34,10 @@ On 2026-12-07 the owner asked for the server itself: "I would like to build MCP 
 - **Step 2, the reading verbs, is merged as pull request 122 and is not live.** Five verbs in `mcp/src/verbs/sponsors.ts`: `list_sponsors` (by state, tag, fit and part of the name), `get_sponsor`, `list_notes`, `list_follow_ups` and `list_donations`. All read-only, each run as the signed-in person. `npm test` in `mcp/` passes with cases for what a rep gets, what another charity's member cannot see, and what is left out.
 - **The Worker still runs version 0.1.0.** The new verbs answer only after the owner deploys: `mcp/README.md`, "Deploying a change". `curl https://mcp.charitytooling.com/` says "version 0.2.0" once it is done.
 - **Nothing here has met the real database.** The test's stand-in plays the row rules by hand. The first live call of each verb is its proof, as a rep in a sandbox charity, after card #13's check.
-- **Steps 1, 3 and 4 are not built.**
+- **Step 1, Agents in Settings, is merged as pull request PRNUM and live with the site.** `src/routes/settings/AgentsSection.tsx` and `src/state/agents.ts`. Each agent the signed-in person approved, by the name it gave, with the day it was approved, the site it named and **Take back**, which asks first. Hidden when the person has approved none and when the server does not answer, so today nobody sees it: no agent has been approved yet.
+- **It can be built, and this is what was found.** The installed `@supabase/auth-js` (2.106.1) has `supabase.auth.oauth.listGrants()` and `revokeGrant({ clientId })`. They call Supabase Auth at `GET` and `DELETE /auth/v1/user/oauth/grants` with the person's own sign-in, and Supabase's guide for the OAuth server has a section, "Managing user grants", that says a user lists and revokes their own. No master key and no function of ours is involved. Revoking "marks consent as revoked, deletes active sessions for that OAuth client, and invalidates associated refresh tokens".
+- **What has not been seen:** the project's real answer. Supabase's guide shows a grant as `client_id`, `client_name`, `created_at`; the library's types say `client: { id, name, uri }`, `granted_at`. The screen reads both. It was checked at phone width against a local stand-in with no agent, one and several, a refusal, and both themes.
+- **Steps 3 and 4 are not built.**
 
 ## The decision
 
@@ -60,7 +63,7 @@ Open, for the owner:
 
 Each step is one pull request. The site's check is `npm run lint` and `npm run build`; the server's is `npm test` in `mcp/`, which runs on a stand-in and touches nothing live.
 
-1. **Agents in Settings (M).** The site only, if the library's calls work as a signed-in person.
+1. **Agents in Settings (M).** Done: pull request PRNUM. The site only. Not yet seen with a real agent.
 2. **Reading verbs (M).** Done: pull request 122. `mcp/src/verbs/sponsors.ts`, with cases added to `mcp/test/e2e.test.mjs` and `mock-supabase.mjs`. Not deployed.
 3. **Writing verbs for notes and follow-ups (M).** The same, with a case for each refusal.
 4. **Card #11's verbs (S).**
@@ -71,7 +74,8 @@ A merge deploys the site and not the Worker. The Worker is deployed by hand: `mc
 
 - `npm test` in `mcp/` for every verb: what a member gets, what a rep is refused, what another charity's member cannot see.
 - The Agents screen against a stand-in, with no agent, one and several.
-- On the live site, only after card #13's check has passed: approve an agent, see it under Agents, take it back, and see the agent refused on its next call.
+- On the live site, as part of card #13's check or after it: approve an agent, reload Settings and see it under Agents with its name and today's date, press Take back and answer the question, see the row go, and see the agent refused on its next call. Write down the shape of the row if the name or the date is missing: that is the server answering in a shape the screen does not read.
+- If Settings shows no Agents section for a person who has just approved an agent, the server did not answer the list. In the browser's network panel, look at the request to `/auth/v1/user/oauth/grants`.
 
 - After the Worker is deployed, as a rep in a sandbox charity: `list_sponsors` with a state, `get_sponsor` on one of them, then `list_notes`, `list_follow_ups` and `list_donations`, each read against the app. A gift paid by card shows no reference; a check shows its number.
 
@@ -79,6 +83,8 @@ Gotchas:
 
 - **A card gift's `reference` is Stripe's payment id.** The Stripe webhook writes it there. `list_donations` blanks a reference that looks like one, and never asks for `stripe_payment_intent_id` or `receipt_storage_path`.
 - **A read that names a column the database lacks is refused whole.** The reading verbs ask for the newer columns (fit, a person's title, a follow-up's person, owner and time) and ask again without them if the database says one is missing.
+- **Every agent that registers itself gets its own entry.** With dynamic registration on, two installs of the same agent are two rows with the same name; the day approved tells them apart.
+- **Take back does not reach a token already handed out for up to an hour,** if the agent uses it on the database directly. Through the Worker it should stop on the next call, because the Worker asks Supabase about the token every time. Neither has been seen.
 - **A session was not let ask the live API which migrations have run,** even signed out with the site's public key. The owner can, in the Supabase dashboard.
 
 - **Wrangler needs Node 22.12 or newer.** The Mac this card was written on has Node 20.0.0, so the Worker cannot be deployed from it as it stands.

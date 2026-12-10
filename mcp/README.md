@@ -69,6 +69,7 @@ Read this before switching it on. The token an agent is given is a sign-in of it
 So the lock is the approval screen, and two things behind it:
 
 - **A person approves each agent by name**, on charitytooling.com, signed in. The screen says what is being handed over.
+- **A person sees the agents they approved, and takes one back,** in the app under Settings, Agents. Taking one back ends that agent's sign-in as them and its way of renewing it. Built on 2026-12-10 and not yet seen on the live site: see "Not yet proven".
 - **Two functions refuse an agent's token** (`isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`): `admin-reset`, for a sign-in link or a temporary password, and `test-sign-in`, for approving a test device. Those are the three calls that get into *someone else's* account, and they are now answered only to a person in the app. Both changes are in the same pull request and take effect when each function is deployed. A new function that hands out a sign-in needs the same line.
 
 Supabase lets a database rule read which agent a token belongs to (its `client_id`), so a table can be closed to every agent, or opened to one. Nothing uses that yet.
@@ -119,13 +120,15 @@ npx wrangler deploy
 
 The two secrets stay set from the first deploy. Then `curl https://mcp.charitytooling.com/` should name the new version, and the three checks in step 5 should still pass. An agent that is already connected sees the new verbs when it next lists them, which for most is its next session.
 
-To switch it off: turn the OAuth server off in the Supabase dashboard (every agent's token stops at once), or `npx wrangler delete` in this folder.
+To switch it off: turn the OAuth server off in the Supabase dashboard (every agent's token stops at once), or `npx wrangler delete` in this folder. To stop one agent of one person, that person presses Take back under Settings, Agents.
 
 ## Not yet proven
 
 - **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
 - **No verb has been called on live data.** The test below runs on a stand-in.
 - **The five reading verbs of 0.2.0 have never met the real database.** Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after the deploy and after card #13's check.
+- **Settings, Agents has never met the live OAuth server.** It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends is seen the first time a person with an approved agent opens Settings. Until an agent is approved the section is hidden.
+- **How fast Take back bites has not been seen.** Supabase says it deletes the agent's sessions and refresh tokens. This Worker asks Supabase about the token on every request, so a verb should be refused on the agent's next call. An access token the agent already holds is good for up to an hour if it is used on the database directly and not through this Worker.
 - **A token is not tied to this server.** The protocol lets a token be marked as issued for one server only; Supabase's are marked for the whole project. That is the same point as "What approving an agent means".
 
 ## Working on it

@@ -19,6 +19,7 @@ import { useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
+import { AgentsSection } from './settings/AgentsSection';
 import { CalendarFeedSection } from './settings/CalendarFeedSection';
 import { LeaveCharitySection } from './settings/LeaveCharitySection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
@@ -126,6 +127,8 @@ export function SettingsPage() {
       </section>
 
       <LeaveCharitySection />
+
+      <AgentsSection />
 
       <section className="card space-y-3">
         <div>
