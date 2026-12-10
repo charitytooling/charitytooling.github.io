@@ -223,3 +223,15 @@ main[data-shell='main']:has([data-sticky-header]) {
   overflow: visible;
   overflow-x: clip;
 }
+
+/* ---- Install prompt (src/components/InstallPrompt.tsx) ----------------------
+   It rises into place once. With motion turned off it is simply there. */
+.install-prompt {
+  animation: install-in 0.35s ease-out both;
+}
+@keyframes install-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-prompt { animation: none; }
+}
