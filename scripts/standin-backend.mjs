@@ -284,6 +284,9 @@ const ROBOT = `<script>(async () => {
   } catch (e) { say('error ' + e.message); }
 })();</script>`;
 
+// The charity in view is left unremembered, as it is for anyone who has not
+// picked one in the top bar. Until 2026-12-10 this page stored it, and that hid
+// a fault the live site had: Back from a sponsor landed at the top of the Ledger.
 const SIGN_IN_PAGE = (to, robot) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stand-in sign-in</title><body style="font: 16px system-ui; padding: 2rem">
 <p id="s">Signing the made-up rep in…</p>
@@ -292,7 +295,7 @@ const SIGN_IN_PAGE = (to, robot) => `<!doctype html><meta charset="utf-8"><meta 
   localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session));
   localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
   localStorage.setItem('ct.access.${USER_ID}', 'member');
-  localStorage.setItem('ct.activeCharityId', '${CHARITY_ID}');
+  localStorage.removeItem('ct.activeCharityId');
   ${robot ? "localStorage.setItem('standin.robot', '1');" : "localStorage.removeItem('standin.robot');"}
   location.replace('/#${to}');
 </script>`;

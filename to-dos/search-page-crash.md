@@ -2,25 +2,27 @@
 name: "The Search page crashes the iPhone simulator's browser: find out whether a real iPhone does the same, and why"
 number: 18
 group: gated
-status: seen 2026-12-08 by card #12's session · reproduced and narrowed 2026-12-10 with nothing live · the page's own fault is fixed in pull request 140 · the crash itself is the iOS 26.2 simulator's on the owner's Mac, not the page's · the Ledger's row drawing mended in pull request 149 and the search box made to stay at the top in pull request 158 · all three merged and deployed · a real iPhone has not been tried
+status: seen 2026-12-08 by card #12's session · reproduced and narrowed 2026-12-10 with nothing live · the page's own fault is fixed in pull request 140 · the crash itself is the iOS 26.2 simulator's on the owner's Mac, not the page's · the Ledger's row drawing mended in pull request 149 and the search box made to stay at the top in pull request 158 · all three merged and deployed · the six steps were run on 2026-12-10 on the live site in an iOS 26.4 simulator, which the owner chose over a real iPhone · nothing crashed, in Safari or in the installed app · one step was wrong, Back from a sponsor in Safari landed at the top of the Ledger, and pull request 176 mends it and waits for the owner's yes
 summary: >
   Two faults were found. The page's own: Search loaded and drew the whole result list by
   itself, page after page without a scroll, which is fixed. The crash: the iOS 26.2 simulator's
   JavaScript engine on the owner's Mac dies under any busy script, a page with none of the
   app's code included, and an iOS 26.4 simulator never crashed. Two things seen on the way are
   mended too: the Ledger drew every row (pull request 149), and the search box on Search and the
-  Ledger scrolled away instead of staying at the top (pull request 158). One try on a real iPhone
-  settles the card.
-next: The owner opens Search and the Ledger on a real iPhone, in Safari and in the installed app, in a sandbox charity, follows "What the owner tries on a real iPhone", and says whether it stayed up and the search box stayed at the top. If both, the card is retired.
+  Ledger scrolled away instead of staying at the top (pull request 158). The owner had the six
+  steps run on a simulator, not a real iPhone. On the live site, iOS 26.4, nothing crashed.
+  In Safari, Back from a sponsor did not land on the same sponsor, because the charity in view
+  arrived one draw late; pull request 176 mends that and is not merged.
+next: The owner says yes to merging pull request 176. A session then does step 6 again on the live site in the iOS 26.4 simulator's Safari, and if Back lands on the same sponsor, retires the card.
 size: M
-blocker: The owner's real iPhone. Nothing else is left for a session to do.
+blocker: The owner's yes to merging pull request 176, which deploys the live site.
 ---
 
 # The Search page crash (#18)
 
 ## Where it stands (read this first if you are picking the card up)
 
-Last worked on 2026-12-10. Everything is merged to `main` and deployed to charitytooling.com. No pull request, branch or migration is waiting, and nothing live was changed.
+Last worked on 2026-12-10. Pull requests 140, 149 and 158 are merged to `main` and deployed to charitytooling.com. Pull request 176 is open and waits for the owner's yes: a merge deploys the live site. No migration is waiting. On the live site the only things written were ledger rows in a sandbox charity (see "The try on a simulator").
 
 | Pull request | What it did | Checked | Not checked |
 |---|---|---|---|
@@ -28,13 +30,42 @@ Last worked on 2026-12-10. Everything is merged to `main` and deployed to charit
 | 149 | The Ledger draws only the rows near the screen, and Back from a sponsor lands on the same row. The stand-in takes `LEDGER=<n>`. | Lint, build; a desktop browser against the stand-in with 3,000 sponsors, at a phone's width and a wide one; the iOS 26.4 simulator by touch | The live site signed in, a super admin's long-press delete, rows with an "account man" line, the installed app, a real iPhone |
 | 158 | The search box on Search and the Ledger stays just under the top bar while the list scrolls, and lets go while Filters is open. Typing, the sort, Filters and Show archived go back to the top of the list. | Lint, build; a desktop browser against the stand-in at both widths; the iOS 26.4 simulator's Safari by touch | The live site signed in, the installed app, a real iPhone, dark mode looked at closely |
 
-**What is left is the owner's, not a session's:** one try on a real iPhone (see "What the owner tries on a real iPhone"). If it stays up and the search box stays at the top, retire the card. If it does not, a session picks it up from "Taking the page apart" and "How to verify".
+| 176 | The charity in view is known on a page's first draw, so the Ledger is drawn whole when Safari comes Back from a sponsor, and Back lands on the same sponsor. The stand-in no longer remembers a charity. | Lint, build; the iOS 26.4 simulator's Safari against the stand-in: the page as it was landed at the top, the fix landed on the sponsor, 2 of 2 | The live site, which needs the merge; the installed app with the fix; a desktop pass of the other pages; 3,000 sponsors; a real iPhone |
+
+**What is left:** the owner's yes to merging pull request 176, then step 6 once more on the live site in the iOS 26.4 simulator's Safari. If Back lands on the same sponsor, retire the card. The owner chose the simulator over a real iPhone on 2026-12-10 ("do it on a simulator"), so a real iPhone is no longer waited for. It has still never been tried.
 
 **What did not travel with the repo.** The work was done on the owner's Mac, and a few things stayed there:
 
 - The simulator made for this card (an iPhone 17 Pro on iOS 26.4, with no sign-ins). On another computer, make one as "The way around" says.
 - The scripts that drove a headless browser through the checks. They were throwaway. The checks are written out under "How to verify", and the stand-in backend they ran against is in the repo.
 - The switches used for "Taking the page apart". They applied to the page as it was before pull request 140, so they no longer fit. The table below is the record of what each one showed.
+
+## The try on a simulator (2026-12-10)
+
+The owner was given the six steps for a real iPhone and answered: "do it on a simulator". They were run the same day on the live site, on a simulator made for this card (iPhone 17 Pro, iOS 26.4.1), as a test account that is a Rep, in a sandbox charity, once in Safari and once in the app added to the Home Screen from Safari. The test account was signed in through the Test device page, once for each.
+
+| Step | Safari | The installed app |
+|---|---|---|
+| 1. Open Search, the list loads | Right. The first open showed a raw "canceling statement due to statement timeout" with no way to retry; the second open loaded. | Right, twice |
+| 2. Type a few letters, clear | Right | Right, once the box had the keyboard: the count went from 569,594 to 331,807 to 72,858. A tap from the simulator's tool does not reliably give a box the keyboard there. |
+| 3. Scroll past the first fifty and back | Right | Right: "100 of 331,807 shown" |
+| 4. Swipe a row right | Right: the row reads "In ledger" | Right: the row reads "In ledger" and the Ledger went from 15 to 16 |
+| 5. The search box stays under the top bar; typing goes back to the top | Right, both | The box stays, on Search and on the Ledger. Typing going back to the top is not settled: it did once, and twice it did not, both times when the keyboard came up on the same keypress, which a finger cannot do. |
+| 6. Ledger, scroll, open a sponsor, Back | **Wrong, 2 of 2.** Back landed about 40 points down the Ledger, not on the sponsor. | Right, 2 of 2. Back there is a swipe from the left edge. |
+
+**Nothing crashed**, in Safari or in the installed app, the app closed and reopened included.
+
+**What was written on the live site:** 13 organizations swiped into one sandbox charity's ledger, which now has 16 rows. They are left there for the re-check after the merge, and are the owner's to archive or keep. Two approvals of a Test sign-in, one audit row each.
+
+### Why Back landed at the top, and the fix
+
+`useActiveCharity` (`src/state/activeCharity.ts`) kept the charity in view in each page's own state, read from the browser's storage. Storage holds one only after someone picks a charity in the top bar. For anyone who never has, every page was drawn once with no charity, and an effect then supplied the first of theirs. On the Ledger that first draw is an empty list on a short page. Coming Back, iOS Safari fixes where it will scroll to against the page as first drawn, about 40 points was as far as that page went, and applies it some 400 to 500 milliseconds later, by which time the list is drawn. A desktop browser restores correctly, which is why pull request 149's checks did not show it, and the stand-in's sign-in page stored the charity, which hid it on the simulator.
+
+The fix works the charity out while the page is drawn: the remembered one if it is still one of the user's, otherwise the first. The effect stays, to hold that first choice while the page is up. The stand-in's sign-in page no longer stores a charity, so it now behaves as a person who never picked one.
+
+Checked on the iOS 26.4 simulator's Safari against the stand-in, 14 sponsors, with a probe in the page: the page as it was, charity remembered, landed on the sponsor (the fault hidden); as it was, charity not remembered, landed at 40 points, as the live site does; the fix, charity not remembered, landed on the sponsor, 2 of 2. `npm run lint` and `npm run build` pass.
+
+Not checked: the fix on the live site, which needs the merge; the installed app with the fix; the other pages that use the hook, in a desktop browser; 3,000 sponsors; why the installed app's Back was right without the fix; a real iPhone.
 
 ## The ask
 
@@ -155,6 +186,8 @@ In a sandbox charity, because a swipe writes to the ledger. Once in Safari at ch
 5. While scrolled down, check that the search box stays just under the top bar, then type in it: the list goes back to the top.
 6. Open the Ledger, scroll down, open a sponsor and go Back: it lands on the same sponsor, with the search box at the top.
 
+**These were run on a simulator on 2026-12-10, on the owner's word, not on a real iPhone:** see "The try on a simulator". The steps stay here for anyone who does try a real one.
+
 **What settles the card.** "It stayed up, both times" retires it: the crash was the simulator's. Steps 5 and 6 check pull requests 149 and 158 on a real phone; if one of them is wrong, say which step and what you saw, and that is a fault of its own, not the crash. A page that goes blank, reloads by itself, or shows Safari's "A problem repeatedly occurred" reopens it: say which step, which iPhone and which iOS, and a session picks it up from "Taking the page apart".
 
 ## How to verify
@@ -174,7 +207,7 @@ node scripts/standin-backend.mjs
 xcrun simctl openurl <udid> "http://localhost:4318/standin"
 ```
 
-`/standin` signs the browser in as a made-up rep with nothing typed and lands on Search. `/standin?to=/ledger` lands on the Ledger, and `LEDGER=3000` before `node` starts it with that many made-up sponsors. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page. The app's service worker keeps its own copy of the page, so after a rebuild use another port. Put the two `tsconfig.*.tsbuildinfo` files back after the build, and do not deploy that `dist`.
+`/standin` signs the browser in as a made-up rep with nothing typed and lands on Search. It remembers no charity, as a person who has never picked one in the top bar (pull request 176; before it, the stand-in stored one and hid a fault). `/standin?to=/ledger` lands on the Ledger, and `LEDGER=3000` before `node` starts it with that many made-up sponsors. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page. The app's service worker keeps its own copy of the page, so after a rebuild use another port. Put the two `tsconfig.*.tsbuildinfo` files back after the build, and do not deploy that `dist`.
 
 Gotchas:
 
@@ -188,3 +221,10 @@ Gotchas:
 - **The search box did not stay at the top, and does since pull request 158.** It was written to stick while the list scrolls and scrolled away with the page: the shell's `<main>` is a scroll box that never scrolls, and anything that sticks inside it sticks to that box. On Search and on the Ledger the box now stays just under the top bar (`.sticky-under-top-bar` and the `main:has([data-sticky-header])` rule in `src/index.css`; the top bar keeps its height in `--top-bar-height`). It lets go while the filters are open, because that panel is taller than a phone's screen. Typing, the sort, opening the filters and the archived view go back to the top of the list. Other pages keep the old `<main>`. Checked against the stand-in in a desktop browser at phone and wide widths and in the iOS 26.4 simulator's Safari; not on the live site signed in, not in the installed app.
 - **`src/lib/scrollToTop.ts`** said in its comment that `<main>` is what scrolls. The page is, and the comment now says so (pull request 158).
 - **Card #12's "Driving the simulator"** now points here for the crash.
+- **Seen on the simulator try of 2026-12-10, in the installed app, and not built:**
+  - On the public page, the top bar sits under the iPhone's status bar, so the clock overlaps "CharityTooling". The public top bar (`src/components/PublicLayout.tsx`) has no `safe-top`. Sign in is only in the footer there.
+  - Signed in, there is a blank band of about 62 points between the top bar and the page on the Ledger and on Search. `safe-top` is applied twice: on the top bar (`src/components/TopBar.tsx`) and on `<main>` (`src/components/Layout.tsx`). The band scrolls away, and the search box then sits right under the top bar.
+  - With the keyboard up, scrolling the list slides the top bar and the search box off the screen and leaves the tab bar in the middle of it, until the next keypress. That is how iOS moves a page under its keyboard, in Safari too.
+- **Seen in Safari on the same try, and not built:**
+  - The first open of Search showed the database's own words, "canceling statement due to statement timeout", with no button to try again.
+  - After Back, the Ledger shows its top for about half a second before Safari jumps to the kept place. If the sponsors were dropped from memory while a sponsor's page was open, Back would meet a short page again and land at the top.
