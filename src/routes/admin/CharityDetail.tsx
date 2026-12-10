@@ -17,6 +17,7 @@ import { fillFields, listWords } from '@/lib/fields';
 import { useCharityFactsColumns } from '@/state/fields';
 import { CharityFactsCard } from './CharityFactsCard';
 import { VerificationCard } from './VerificationCard';
+import { PhoneLineCard } from './PhoneLineCard';
 import { StarterSetCard } from './StarterSetCard';
 import { BulkAcceptCard } from './BulkAcceptCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
@@ -84,6 +85,9 @@ export function CharityDetail() {
       {/* Card #16. Hidden until its table exists; a member who is not a super
           admin sees it only once a check is on record. */}
       <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
+      {/* Card #7. For a super admin: the charity's number, or what is left to
+          do at Twilio before it has one. Hidden until the phone tables exist. */}
+      {isSuper && <PhoneLineCard charityId={charityId} isSandbox={charity.data.is_sandbox === true} />}
       {canAdmin && <StarterSetCard charityId={charityId} />}
 
       <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />

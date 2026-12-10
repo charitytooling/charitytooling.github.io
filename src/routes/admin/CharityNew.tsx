@@ -3,6 +3,8 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
+import { usePhoneTables } from '@/state/phone';
+import { PhoneSetupSteps, TWILIO_PROFILES_URL } from './PhoneLineCard';
 
 const TIMEZONES = [
   'America/Chicago',
@@ -33,6 +35,7 @@ type FormValues = z.infer<typeof schema>;
 export function CharityNew() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const hasPhone = usePhoneTables();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
     defaultValues: {
       country: 'US',
@@ -108,6 +111,23 @@ export function CharityNew() {
           {isSubmitting ? 'Creating...' : 'Create charity'}
         </button>
       </form>
+      {/* Card #7: a new charity needs its own number and profile at Twilio. */}
+      {hasPhone && (
+        <section className="card space-y-3 border-amber-600/40">
+          <div>
+            <h2 className="font-semibold">Remember the charity's phone line</h2>
+            <p className="text-xs text-ink-500 dark:text-ink-400">
+              Creating a charity here does not give it a number. For its reps to call from the app, each new
+              charity also needs these steps done at Twilio. The charity's page keeps this list until its line
+              is on.
+            </p>
+          </div>
+          <PhoneSetupSteps />
+          <a href={TWILIO_PROFILES_URL} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">
+            Open Twilio's compliance profiles
+          </a>
+        </section>
+      )}
     </div>
   );
 }
