@@ -19,6 +19,33 @@ blocker: The first real record is the owner's to enter. The live screens need a 
 
 # The verification record (#16)
 
+## Pick up here
+
+Saved 2026-12-10, when the session that built this card was archived. Everything is on `main`; no branch or pull request for this card is open.
+
+**Where it stands.**
+
+- **Built, merged and live:** the table `charity_verifications` on the live project (the migration was run and read back), the Verification card on each charity's admin page, and a mark under each charity on Admin and on Admin, Charities. All of these are for a super admin; a charity's own admin sees the card only once a check exists.
+- **Deployed:** `activity-digest`, version 7, with a Verification block for a recipient who is a super admin.
+- **Answered:** the four questions, each as recommended and as built.
+- **Not yet true:** no check is recorded; nobody has looked at the card or the marks on the live site, signed in; no digest recipient is a super admin, so the block reaches nobody.
+
+**What is left, in order.** None of it is a session's to do alone: each needs the owner's sign-in or word.
+
+1. The owner signs in as a super admin, reloads twice, and looks: a Verification card on each charity's admin page; "Sandbox" on the two sandboxes and "Never checked" on the third, on both lists.
+2. A try of the form on a sandbox charity, with made-up figures and a note that says it is a test. A sandbox is never due, so the test row does no harm; it can only be removed in the SQL editor.
+3. The owner enters the first real record from the charity's filing (Form 990, Part IX, line 25, columns B and A), with the link.
+4. If the digest's block is wanted, a super admin's account is added as a recipient on Admin, Activity digests. "Send test now" sends a real email: a session asks first.
+
+When all four are done, the card can be retired.
+
+**For a session that picks this up.**
+
+- Read "The design as built" and "What waits on the owner" below before changing anything.
+- `bash scripts/verification-rules-check.sh` re-tries the table's 74 rules on a throwaway Postgres it starts and removes itself. It touches nothing live. It needs Postgres 15 or later installed; set `PG_BIN` if its tools are not on the path.
+- `node scripts/verification-digest-replay.mjs` re-tries the digest's block with stand-ins. It sends nothing.
+- A change to the table is a new migration, run in the SQL editor with the owner's OK, never `supabase db push`. A row is never edited: a wrong check is answered by a new one.
+
 ## The ask
 
 There is no ask in the owner's own words for this piece. A session reviewing the live site on 2026-12-09 found the gap. On 2026-12-10 it put the choice to the owner, build the record or soften the wording, and recommended building. The owner then asked for cards for what was still to build and said: "Write the cards and then open sessions to do them".
@@ -137,11 +164,12 @@ Before a merge: lint, build, the migration run twice on a throwaway database and
 
 What step 1's pull request checked, on 2026-12-10:
 
-- **The migration** was run three times on a throwaway Postgres 15 on this Mac, the third time with rows in the table, with stubs of `auth.users`, `profiles`, `charities`, `charity_members` and the two helpers it leans on. Seventy-four tries of its rules passed: as a super admin, the charity's admin, its rep, a member who was turned off, another charity's admin, a signed-in person in no charity, a signed-out visitor, the service role and the SQL editor. Among them: exactly 95% passes and a dollar under does not; the stamp cannot be forged; a row cannot be edited by anyone; deleting the checker's account keeps the row; deleting the charity takes its checks.
-- **The card** was walked at phone width, light and dark, and wide, in a headless browser against a stand-in API on this Mac with seven made-up charities: each mark, the history, the form's refusals, a check recorded through the form, the charity's admin's read-only view, and the table missing, where nothing is drawn for anyone.
+- **The migration** was run three times on a throwaway Postgres 15, the third time with rows in the table, with stubs of `auth.users`, `profiles`, `charities`, `charity_members` and the two helpers it leans on. Seventy-four tries of its rules passed: as a super admin, the charity's admin, its rep, a member who was turned off, another charity's admin, a signed-in person in no charity, a signed-out visitor, the service role and the SQL editor. Among them: exactly 95% passes and a dollar under does not; the stamp cannot be forged; a row cannot be edited by anyone; deleting the checker's account keeps the row; deleting the charity takes its checks.
+- **The card** was walked at phone width, light and dark, and wide, in a headless browser against a stand-in API with seven made-up charities: each mark, the history, the form's refusals, a check recorded through the form, the charity's admin's read-only view, and the table missing, where nothing is drawn for anyone.
 - **The marks** (step 2's pull request) were read at phone width, light and dark, and wide, against the same stand-in: all six marks on both lists for a super admin; no mark for a charity's own admin; no mark for anyone with the table missing.
 - **The digest's block** (step 3's pull request): `node scripts/verification-digest-replay.mjs` bundles the function as it is, with a stand-in database and a stand-in mail service, and asks for a digest the way "Send test now" does. Ten checks pass: the lines and their order; due today, on the thirtieth day and not on the thirty-first; the latest check deciding; a super admin's digest with the block, names made safe; a recipient who is not a super admin without it; a digest for chosen charities naming only those; and the digest still going out, with no block, when the table is missing or reading it throws. Nothing is sent.
 - **After both merges, on 2026-12-10:** the live site's script carries the new screens, and the live API, asked without a sign-in, says the table does not exist. That is the answer the screens stay hidden on.
+- **Kept in the repo, and not:** the rule tries are `scripts/verification-rules-check.sh`, which brings its own throwaway database (added when the session was archived; 74 of 74 pass). The stand-in API and the browser walk were temporary files and were not kept; a new look at the screens is the owner's, signed in, on the live site.
 - **Not checked:** anything on the live project. The stubs are shaped like the live tables, not copied from them. No real browser on a real phone has drawn the card.
 
 **The migration was run on 2026-12-10**, on the owner's word ("run it"), as the file stands on `main`, whole, as raw SQL through the Supabase connector. That does what the SQL editor does and leaves the project's migration list alone. Read back the same hour:
