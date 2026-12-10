@@ -2,7 +2,7 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134 · not run - what a teammate and a member of another charity see
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · not run - what a teammate and a member of another charity see
 summary: >
   Donations and receipts were built in the first phases and had never carried a gift. On
   2026-12-10 the path was read and written down below, `node scripts/receipt-replay.mjs` rendered
@@ -121,11 +121,11 @@ Not run:
 
 The test sponsor and its one gift are still in the sandbox charity. They are deleted through the app only on the owner's word.
 
-What the walk found, fixed in pull request 134:
+What the walk found, fixed in pull request 134, which is merged and live:
 
-- **A gift read "edited" the moment it was saved.** The database stamps "edited" on every change to a gift, and saving one ends with a change of its own, when the function writes where the PDF is and when it went. The migration `20261210170000_donation_edit_stamp.sql` stamps only when the gift itself changes. It is not run: it waits on the owner's OK. Until then the page does not count a stamp made in the gift's first minute.
-- **The PDF link opened its window after a wait,** which a browser treats as a pop-up. The session's pane blocked it, and Safari on a phone blocks the same thing. The tab is now opened inside the tap and sent to the PDF when its address is back. Not yet seen on a phone.
-- **Positions in the PDF were written as `636.8000000000001`.** Valid, and untidy. Two decimals now. `send-receipt` has to be deployed once more for this one.
+- **A gift read "edited" the moment it was saved.** The database stamps "edited" on every change to a gift, and saving one ends with a change of its own, when the function writes where the PDF is and when it went. The migration `20261210170000_donation_edit_stamp.sql` stamps only when the gift itself changes. It is not run: it waits on the owner's OK. Until then the page does not count a stamp made in the gift's first minute. After the merge the walk's gift, edited a minute after it was saved, still reads "edited", as it should. A newly saved gift not reading "edited" has not been seen on the live site: that takes another gift, and another email.
+- **The PDF link opened its window after a wait,** which a browser treats as a pop-up. The session's pane blocked it, and Safari on a phone blocks the same thing. The tab is now opened inside the tap and sent to the PDF when its address is back; where even that tab is refused, the page itself goes to the PDF. Seen on the live site after the merge: the session's press, which the pane never lets open a tab, took the page to the PDF, and the browser's own viewer showed it. Not yet seen: a person's own tap opening the new tab, on a desktop or a phone.
+- **Positions in the PDF were written as `636.8000000000001`.** Valid, and untidy. Two decimals now. `send-receipt` was deployed again from `main` after the merge, on the owner's word. No gift has been saved since, so no PDF with the tidy numbers has been read.
 
 Seen, and the owner's to weigh:
 
