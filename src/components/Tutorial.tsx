@@ -253,7 +253,7 @@ const SCENE_REM: Record<TutorialCard['id'], number> = {
   ledger: 17,
   search: 15.5,
   update: 17.5,
-  contact: 17.5,
+  contact: 20.5,
   admin: 18.5,
   finish: 12,
 };
@@ -436,29 +436,38 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
         </>
       );
 
-    // Call, type a note, and the note lands in History with a follow-up.
+    // The call script and the FAQ are ringed, where they sit on the page. Then
+    // call, type a note, and the note lands in History with a follow-up.
     case 'contact':
       return (
         <>
           <div className="text-base font-semibold">Harlow Family Foundation</div>
           <div className={SUB}>Dana Whitfield · (555) 010-0142</div>
-          <div className="my-2.5 flex gap-2">
-            <div className={`tut-pulse ${BTN_PLAIN}`} style={at(1)}>
+          <div className="mt-2.5 flex gap-2">
+            <div className={`tut-ring ${BTN_PLAIN}`} style={at(0.4)}>
+              Call script
+            </div>
+            <div className={`tut-ring ${BTN_PLAIN}`} style={at(0.8)}>
+              FAQ
+            </div>
+          </div>
+          <div className="mb-2.5 mt-2 flex gap-2">
+            <div className={`tut-pulse ${BTN_PLAIN}`} style={at(2)}>
               Call
-              <Finger d={0.6} className="!right-1.5" />
+              <Finger d={1.6} className="!right-1.5" />
             </div>
             <div className={BTN_PLAIN}>Email</div>
             <div className={BTN_MAIN}>Donation</div>
           </div>
           <div className={LABEL}>Log a note</div>
           <div className={FIELD}>
-            <Typed text="Left a voicemail" d={1.9} t={1.4} />
+            <Typed text="Left a voicemail" d={2.8} t={1.3} />
           </div>
           <div className={LABEL}>History</div>
-          <div className={`tut-in ${ITEM}`} style={at(3.7)}>
+          <div className={`tut-in ${ITEM}`} style={at(4.4)}>
             <div className={SUB}>Today</div>
             <div>Left a voicemail</div>
-            <span className="tut-in mt-1 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" style={at(4.5)}>
+            <span className="tut-in mt-1 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" style={at(5.1)}>
               Follow-up Friday
             </span>
           </div>
