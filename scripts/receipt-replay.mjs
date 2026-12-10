@@ -414,6 +414,7 @@ await check('a gift by check is saved, numbered from the charity’s clock, stor
   assert.equal(email.from, 'Brightside Fund <receipts@charitytooling.com>', 'no sender of its own: the default one, under the charity’s name');
   assert.equal(email.subject, 'Donation receipt #2612101005 from Brightside Fund');
   assert.match(email.html, /receipt #2612101005 for \$250\.00 is attached/);
+  assert.match(email.html, /Date received: December 10, 2026<br\/>Method: Check no\. 1042/, 'the email says the day and the method in plain words');
   assert.equal(email.attachments[0].filename, 'receipt-2612101005.pdf');
   const attached = Buffer.from(email.attachments[0].content, 'base64');
   assert.deepEqual(attached, Buffer.from(stored(CHARITY, rows[0].id)), 'the PDF in the email is the PDF in storage');
@@ -431,18 +432,30 @@ await check('the receipt reads right on every line', async () => {
     'EIN: 12-3456789',
     'Official Donation Receipt',
     'Receipt #2612101005',
-    'Date received: 2026-12-10',
+    'Date received: December 10, 2026',
     'Donor',
     'Harlow Community Foundation',
     '7 Sample Avenue, Riverton, TX 75010',
     'Email: avery@harlow.example',
     'Amount: $250.00',
-    'Method: check (1042)',
+    'Method: Check no. 1042',
     STANDARD_DISCLAIMER,
     'Acknowledged by Jordan Sample, Treasurer',
   ]);
   assert.equal(pdf.pages, 1);
   assert.ok(!/\d\.\d{3,} Tm/.test(pdf.raw), 'positions are written to two decimals, not 636.8000000000001');
+});
+
+await check('the day and the method are in plain words, whatever the method', async () => {
+  const wire = await save(gift({ method: 'ach', reference: '88-A', received_date: '2026-01-05' }));
+  const pdf = readPdf(stored(CHARITY, wire.body.donation_id));
+  assert.ok(pdf.text.includes('Date received: January 5, 2026'), pdf.text.join(' | '));
+  assert.ok(pdf.text.includes('Method: ACH / wire, reference 88-A'), pdf.text.join(' | '));
+  assert.match(mail.sent[0].html, /Date received: January 5, 2026<br\/>Method: ACH \/ wire, reference 88-A/);
+  reset();
+  const stock = await save(gift({ method: 'stock', reference: undefined, received_date: '2026-02-28' }));
+  const second = readPdf(stored(CHARITY, stock.body.donation_id));
+  assert.ok(second.text.includes('Date received: February 28, 2026') && second.text.includes('Method: Stock'), second.text.join(' | '));
 });
 
 await check('letters outside plain ASCII come out as themselves, and the file is still sound', async () => {
@@ -455,7 +468,7 @@ await check('letters outside plain ASCII come out as themselves, and the file is
   assert.ok(pdf.text.includes('Peña & Søren Family Office (“The Office”)'), pdf.text.join(' | '));
   assert.ok(pdf.text.includes('Acknowledged by Renée Sample'));
   assert.ok(pdf.text.includes('Amount: $1,234.56'));
-  assert.ok(pdf.text.includes('Method: cash'));
+  assert.ok(pdf.text.includes('Method: Cash'), 'a method with no reference is its plain name');
 });
 
 await check('a long disclaimer wraps inside the margins, paragraph by paragraph, and loses no word', async () => {

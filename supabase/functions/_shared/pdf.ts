@@ -17,7 +17,7 @@ interface RenderArgs {
     amount_cents: number;
     method: string;
     received_date: string;
-    reference?: string;
+    reference?: string | null;
   };
 }
 
@@ -43,6 +43,42 @@ function addressLine(r: Record<string, unknown>): string {
   return [str(r.address_line1), str(r.address_line2), str(r.city), stateZip].filter(Boolean).join(', ');
 }
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+// "2026-12-10" as a donor reads a date: "December 10, 2026". The day is taken
+// from the text itself, never through a clock, so no time zone can move it.
+// Anything that is not such a date is printed as it came.
+export function plainDate(isoDay: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(isoDay));
+  if (!m) return str(isoDay);
+  const month = MONTHS[Number(m[2]) - 1];
+  const day = Number(m[3]);
+  if (!month || day < 1 || day > 31) return str(isoDay);
+  return `${month} ${day}, ${m[1]}`;
+}
+
+// The form's own names for the ways to give (`METHODS` in DonationModal.tsx).
+const METHOD_WORDS: Record<string, string> = {
+  check: 'Check',
+  cash: 'Cash',
+  card: 'Card',
+  ach: 'ACH / wire',
+  stock: 'Stock',
+  other: 'Other',
+};
+
+// How a gift was made, in plain words: "Check no. 1042", "Cash",
+// "ACH / wire, reference 88-A". A method the list lacks is printed as it came.
+export function plainMethod(method: string, reference?: string | null): string {
+  const words = METHOD_WORDS[str(method)] ?? str(method);
+  const ref = str(reference);
+  if (!ref) return words;
+  return method === 'check' ? `${words} no. ${ref}` : `${words}, reference ${ref}`;
+}
+
 function composeLines(args: RenderArgs): Line[] {
   const c = args.charity;
   const d = args.donation;
@@ -60,7 +96,7 @@ function composeLines(args: RenderArgs): Line[] {
     { text: '', size: 10 },
     { text: 'Official Donation Receipt', size: 16, bold: true },
     { text: `Receipt #${d.receipt_number}`, size: 12 },
-    { text: `Date received: ${d.received_date}`, size: 12 },
+    { text: `Date received: ${plainDate(d.received_date)}`, size: 12 },
     { text: '', size: 10 },
     { text: 'Donor', size: 12, bold: true },
     { text: donorName, size: 12 },
@@ -68,7 +104,7 @@ function composeLines(args: RenderArgs): Line[] {
     { text: cu.email ? `Email: ${cu.email}` : '', size: 10 },
     { text: '', size: 10 },
     { text: `Amount: ${amount}`, size: 14, bold: true },
-    { text: `Method: ${d.method}${d.reference ? ` (${d.reference})` : ''}`, size: 12 },
+    { text: `Method: ${plainMethod(d.method, d.reference)}`, size: 12 },
     { text: '', size: 10 },
     {
       text:

@@ -14,7 +14,7 @@
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { renderReceiptPdf } from './pdf.ts';
+import { plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
 import {
   assembleEmail,
   escapeHtml,
@@ -205,6 +205,9 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
       pdf,
       receiptNumber,
       amountCents: args.amount_cents,
+      receivedDate: args.received_date,
+      method: args.method,
+      reference: args.reference ?? null,
       contactFirstName: primaryContact?.first_name ?? null,
       contactLastName: primaryContact?.last_name ?? null,
       customerDisplayName: (customer as { display_name?: string | null }).display_name ?? null,
@@ -242,6 +245,9 @@ async function sendResendReceipt(args: {
   pdf: Uint8Array;
   receiptNumber: string;
   amountCents: number;
+  receivedDate: string;
+  method: string;
+  reference: string | null;
   contactFirstName: string | null;
   contactLastName: string | null;
   customerDisplayName: string | null;
@@ -277,6 +283,7 @@ async function sendResendReceipt(args: {
   const fallbackBodyHtml = `
     <p>Thank you for your contribution to <strong>${escapeHtml(charityName)}</strong>.</p>
     <p>Your receipt #${args.receiptNumber} for ${formattedAmount} is attached.</p>
+    <p>Date received: ${escapeHtml(plainDate(args.receivedDate))}<br/>Method: ${escapeHtml(plainMethod(args.method, args.reference))}</p>
     ${disclaimer ? `<p>${escapeHtml(disclaimer).replace(/\r?\n/g, '<br/>')}</p>` : ''}
   `;
 
