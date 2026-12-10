@@ -19,6 +19,19 @@ export async function functionRefusal(err: unknown): Promise<{ error: string; [k
   }
 }
 
+// The receipt a save would send, as `send-receipt` shows it without saving.
+export type ReceiptPreview = {
+  ok: true;
+  preview: true;
+  // False when saving would record the gift and make no receipt: there is
+  // nowhere to send one. `reason` says so, and the PDF and the email are null.
+  would_send: boolean;
+  reason: string | null;
+  pdf_base64: string | null;
+  email: { from: string; to: string; reply_to: string | null; subject: string; html: string } | null;
+  replaces_note: string | null;
+};
+
 export type JoinCheck =
   | { ok: true; charity_name: string; role: 'admin' | 'rep'; kind: 'invite' | 'join'; email_bound: boolean }
   | { ok: false; reason: string };
@@ -146,6 +159,20 @@ export const edgeFunctions = {
     notes?: string;
   }) {
     return invoke<{ ok: true; donation_id: string; receipt_number: string }>('send-receipt', args);
+  },
+  // The fields go inside `preview`, never beside it: a copy of the function
+  // from before previews then finds none of the fields it needs and refuses
+  // with `missing-fields`, and cannot take this for a save.
+  previewReceipt(args: {
+    donation_id?: string;
+    charity_id: string;
+    customer_id: string;
+    amount_cents: number;
+    method: 'check' | 'cash' | 'card' | 'ach' | 'stock' | 'other';
+    received_date: string;
+    reference?: string;
+  }) {
+    return invoke<ReceiptPreview>('send-receipt', { preview: args });
   },
   activityDigestTest(args: { recipient_id: string }) {
     return invoke<{ ok: true; skipped: boolean; resend_id?: string | null }>('activity-digest', {
