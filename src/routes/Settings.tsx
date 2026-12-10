@@ -23,6 +23,7 @@ import { CalendarFeedSection } from './settings/CalendarFeedSection';
 import { LeaveCharitySection } from './settings/LeaveCharitySection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
+import { YourNameForm } from './settings/YourNameForm';
 import { askConfirm } from '@/components/ConfirmDialog';
 
 type Prefs = {
@@ -118,6 +119,7 @@ export function SettingsPage() {
           <h2 className="font-semibold">Account</h2>
           <p className="text-sm text-ink-500 dark:text-ink-400">{user?.email}</p>
         </div>
+        <YourNameForm />
         <button type="button" className="btn-ghost w-full" onClick={() => signOut()}>
           Sign out
         </button>

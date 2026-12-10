@@ -339,6 +339,14 @@ export function EmailComposer({
                   </Link>
                 </>
               )}
+              {gapHomes.has('name') && (
+                <>
+                  {' '}
+                  <Link to="/settings" className="font-semibold text-accent underline">
+                    Your name is saved in Settings, under Account.
+                  </Link>
+                </>
+              )}
             </p>
           </div>
         )}

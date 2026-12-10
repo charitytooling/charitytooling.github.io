@@ -58,6 +58,31 @@ export function useUpdateContactSort() {
   });
 }
 
+// The longest name Settings will save. Long enough for any real name, short
+// enough that a member list or an email signature never carries an essay.
+export const FULL_NAME_MAX = 120;
+
+// A person's own name, as they want it read: `{{rep.name}}` in an email, a
+// script or a signature, and their row on the member lists. An account that
+// did not sign in with Google starts with none. The signed-in role may write
+// this column of its own row (the profiles_own_columns migration).
+export function useUpdateFullName() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const full_name = name.trim().replace(/\s+/g, ' ').slice(0, FULL_NAME_MAX) || null;
+      const { error } = await supabase.from('profiles').update({ full_name }).eq('id', user!.id);
+      if (error) throw error;
+      return full_name;
+    },
+    // The name shows on other screens too (member lists, the activity page),
+    // each with a cache of its own. Those are read again when next opened;
+    // the profile is what every `{{rep.name}}` reads, so it is refreshed now.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['profile', user?.id] }),
+  });
+}
+
 export function useIsSuperAdmin(): boolean {
   const { data } = useProfile();
   return data?.is_super_admin === true;
