@@ -1,0 +1,376 @@
+// A stand-in for the backend, for opening the built site on this Mac with
+// nothing live. It serves the files in dist/ and answers the Supabase paths
+// the app calls (auth, REST, functions) from made-up rows held in memory.
+// Written for card #18, to open Search in the iPhone simulator's Safari: an
+// app in the simulator reaches a server on this Mac at localhost.
+//
+//   VITE_SUPABASE_URL=http://localhost:4318 VITE_SUPABASE_ANON_KEY=standin npm run build
+//   node scripts/standin-backend.mjs
+//   xcrun simctl openurl <udid> "http://localhost:4318/standin"
+//
+// /standin signs the browser in as a made-up rep of a made-up charity, with
+// nothing typed, and lands on Search (?to=/ledger for another page). Every
+// organization, the charity and the account are invented here. Nothing is
+// read from or written to a real database. Search, its filters, the sheet
+// and swipe to add are answered properly; other pages get empty lists.
+//
+// For checks:
+//   BEAT=1               the page calls home once a second, so a page that died shows in /standin/stats
+//   /standin?robot=1     the page then uses Search by itself (types, scrolls, swipes a row) and says how far it got
+//   /standin/stress      a page with none of the app's code: thirty seconds of busy plain JavaScript (?m=dom for rows)
+//   /standin/stats       counts: calls to search_bmf, rows added to the ledger, heartbeats, finished robot passes
+//
+// The app's service worker keeps its own copy of the page. After a rebuild,
+// use another PORT (and the same number in VITE_SUPABASE_URL), or the
+// simulator shows the old build.
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PORT = Number(process.env.PORT ?? 4318);
+const ORGS = Number(process.env.ORGS ?? 60000);
+const LATENCY_MS = Number(process.env.LATENCY_MS ?? 120);
+const DIST = path.resolve(process.env.DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
+const QUIET = process.env.QUIET === '1';
+// BEAT=1 adds a once-a-second call home to the page, so a page that has died is plain to see in the log.
+const BEAT = process.env.BEAT === '1';
+let beats = 0;
+let lastBeat = 0;
+const stages = [];
+process.on('uncaughtException', (e) => console.log('kept running after', e?.code ?? e?.message));
+process.on('unhandledRejection', (e) => console.log('kept running after', e?.code ?? e?.message));
+
+const USER_ID = '00000000-0000-4000-8000-000000000001';
+const CHARITY_ID = '00000000-0000-4000-8000-0000000000c1';
+const EMAIL = 'rep@standin.test';
+const now = () => new Date().toISOString();
+
+// ---- Made-up organizations --------------------------------------------------
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const A = ['Maple', 'Cedar', 'Harbor', 'Prairie', 'Granite', 'Willow', 'Juniper', 'Copper', 'Meadow', 'Summit', 'Lantern', 'Orchard', 'Riverbend', 'Foxglove', 'Tidewater', 'Birch'];
+const B = ['Hollow', 'Ridge', 'Crossing', 'Valley', 'Point', 'Grove', 'Landing', 'Springs', 'Heights', 'Commons', 'Bluff', 'Fields'];
+const C = ['Community Fund', 'Foundation', 'Food Pantry', 'Youth League', 'Arts Council', 'Housing Trust', 'Animal Rescue', 'Scholarship Fund', 'Health Clinic', 'Historical Society', 'Charitable Trust', 'Relief Society'];
+const STATES = ['TX', 'CA', 'NY', 'FL', 'IL', 'OH', 'WA', 'GA', 'CO', 'MN', 'PA', 'AZ'];
+const CITIES = ['Fairview', 'Riverton', 'Oakdale', 'Lakeside', 'Milltown', 'Ashford', 'Brookfield', 'Kingsport'];
+const MAJORS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+const rand = rng(18);
+const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+const orgs = [];
+for (let i = 0; i < ORGS; i++) {
+  const major = pick(MAJORS);
+  const foundation = rand() < 0.2;
+  const revenue = rand() < 0.08 ? null : Math.floor(Math.pow(rand(), 6) * 4e9);
+  const assets = rand() < 0.08 ? null : Math.floor(Math.pow(rand(), 5) * 9e9);
+  const name = `${pick(A)} ${pick(B)} ${pick(C)} ${String(i).padStart(5, '0')}`.toUpperCase();
+  const city = pick(CITIES).toUpperCase();
+  const state = pick(STATES);
+  const ein = String(100000000 + i * 7 + 3).slice(0, 9);
+  orgs.push({
+    ein,
+    name,
+    city,
+    state,
+    zip: String(10000 + Math.floor(rand() * 89999)),
+    subsection: rand() < 0.9 ? '03' : '04',
+    foundation_code: foundation ? '04' : '15',
+    status: rand() < 0.95 ? '01' : '02',
+    ntee: `${major}${Math.floor(rand() * 9)}0`,
+    ntee_major: major,
+    ruling: `${1950 + Math.floor(rand() * 75)}${String(1 + Math.floor(rand() * 12)).padStart(2, '0')}`,
+    revenue,
+    assets,
+    income: revenue,
+    street: `${1 + Math.floor(rand() * 9999)} MADE UP ST`,
+    in_care_of: null,
+    deductibility: '1',
+    tax_period: '202512',
+    is_daf_sponsor: rand() < 0.01,
+    org_type: foundation ? 'private_foundation' : 'public_charity',
+    search_text: `${name} ${city} ${ein}`.toLowerCase(),
+  });
+}
+
+const sortVal = (o, key) =>
+  key === 'assets' ? o.assets ?? 0 : key === 'name' ? o.name ?? '' : key === 'ein' ? o.ein : key === 'ruling' ? o.ruling ?? '' : o.revenue ?? 0;
+
+const searchCache = new Map();
+let searchCalls = 0;
+function searchBmf(p) {
+  searchCalls++;
+  const key = JSON.stringify({ ...p, _limit: 0, _after_sortval: 0, _after_ein: 0 });
+  let hit = searchCache.get(key);
+  if (!hit) {
+    const has = (list, v) => !list || list.length === 0 || list.includes(v);
+    const q = (p._q ?? '').trim().toLowerCase();
+    const list = orgs.filter(
+      (o) =>
+        has(p._states, o.state) &&
+        has(p._ntee_majors, o.ntee_major) &&
+        (!p._ntee_prefixes?.length || p._ntee_prefixes.some((x) => (o.ntee ?? '').startsWith(x))) &&
+        has(p._subsections, o.subsection) &&
+        has(p._statuses, o.status) &&
+        has(p._foundations, o.foundation_code) &&
+        (o.revenue ?? 0) >= (p._min_revenue ?? 0) &&
+        (!p._org_type || o.org_type === p._org_type) &&
+        (!p._daf_only || o.is_daf_sponsor) &&
+        (!q || o.search_text.includes(q)),
+    );
+    const k = p._sort_key ?? 'revenue';
+    const dir = p._sort_dir === 'asc' ? 1 : -1;
+    list.sort((a, b) => {
+      const x = sortVal(a, k);
+      const y = sortVal(b, k);
+      if (x !== y) return (x < y ? -1 : 1) * dir;
+      return (a.ein < b.ein ? -1 : 1) * dir;
+    });
+    const stats = {
+      count: list.length,
+      total_revenue: list.reduce((n, o) => n + (o.revenue ?? 0), 0),
+      total_assets: list.reduce((n, o) => n + (o.assets ?? 0), 0),
+      public_charities: list.filter((o) => o.org_type === 'public_charity').length,
+      private_foundations: list.filter((o) => o.org_type === 'private_foundation').length,
+      daf_sponsor_count: list.filter((o) => o.is_daf_sponsor).length,
+    };
+    hit = { list, stats, at: new Map(list.map((o, i) => [o.ein, i])) };
+    if (searchCache.size > 40) searchCache.clear();
+    searchCache.set(key, hit);
+  }
+  const from = p._after_ein ? (hit.at.get(p._after_ein) ?? -1) + 1 : 0;
+  const rows = hit.list.slice(from, from + (p._limit ?? 50));
+  return [{ total: hit.list.length, stats: hit.stats, rows }];
+}
+
+// ---- Made-up account, charity and ledger ------------------------------------
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+function makeSession() {
+  const exp = Math.floor(Date.now() / 1000) + 10 * 365 * 24 * 3600;
+  const user = {
+    id: USER_ID,
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: EMAIL,
+    email_confirmed_at: '2026-01-01T00:00:00Z',
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: {},
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+  const access_token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USER_ID, role: 'authenticated', aud: 'authenticated', email: EMAIL, exp })}.standin`;
+  return { access_token, token_type: 'bearer', expires_in: exp - Math.floor(Date.now() / 1000), expires_at: exp, refresh_token: 'standin-refresh', user };
+}
+
+const tables = {
+  charities: [{ id: CHARITY_ID, name: 'Stand-in Charity', default_tz: 'America/Chicago', is_sandbox: true, created_at: '2026-01-01T00:00:00Z' }],
+  charity_members: [{ charity_id: CHARITY_ID, user_id: USER_ID, role: 'rep', accepted_at: '2026-01-01T00:00:00Z', deactivated_at: null }],
+  profiles: [{ id: USER_ID, email: EMAIL, full_name: 'Stand-in Rep', avatar_url: null, is_super_admin: false, is_test: true, contact_queue_sort: 'stalest_first', must_change_password: false, email_signature: null }],
+  customers: [],
+};
+let nextId = 1;
+const newId = () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
+
+// A small part of PostgREST's filters: eq, in, is, not.is. The rest are let
+// through, which is enough for the pages a stand-in is opened for.
+function applyFilters(rows, params) {
+  let out = rows;
+  for (const [col, raw] of params) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(col)) continue;
+    const m = /^(not\.)?(eq|in|is)\.(.*)$/s.exec(raw);
+    if (!m) continue;
+    const [, not, op, val] = m;
+    const test = (r) => {
+      const v = r[col];
+      if (op === 'eq') return String(v) === val;
+      if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/^"|"$/g, '')).includes(String(v));
+      return val === 'null' ? v === null || v === undefined : String(v) === val;
+    };
+    out = out.filter((r) => (not ? !test(r) : test(r)));
+  }
+  return out;
+}
+
+const rpc = {
+  search_bmf: (p) => searchBmf(p),
+  charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
+  approach_signals: () => [],
+  list_charity_members: () => [],
+  can_leave_charity: () => false,
+};
+
+// ---- The server -------------------------------------------------------------
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.map': 'application/json', '.txt': 'text/plain', '.xml': 'text/xml' };
+
+// With /standin?robot=1 the page then uses Search by itself, the way a rep would: it types, scrolls and
+// swipes a row, and says how far it got. Test help only; it lives in the stand-in, not in the site.
+const ROBOT = `<script>(async () => {
+  if (localStorage.getItem('standin.robot') !== '1') return;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const say = (s) => fetch('/standin/beat?stage=' + encodeURIComponent(s)).catch(() => {});
+  const rows = () => [...document.querySelectorAll('[data-index]')];
+  const count = () => [...document.querySelectorAll('span')].map((s) => s.textContent).find((t) => /shown$/.test(t)) || '?';
+  const until = async (f, ms = 20000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await sleep(100); } };
+  try {
+    await until(() => location.hash.startsWith('#/search') && rows().length > 0);
+    say('open ' + count() + ' drawn=' + rows().length);
+    await sleep(1500);
+    const input = document.querySelector('input[type=search]');
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    const put = (v) => { set.call(input, v); input.dispatchEvent(new Event('input', { bubbles: true })); };
+    let v = '';
+    for (const ch of 'maple') { v += ch; put(v); await sleep(120); }
+    await sleep(1500);
+    say('typed ' + count());
+    put('');
+    await sleep(1500);
+    for (let i = 0; i < 14; i++) { window.scrollBy(0, 700); await sleep(250); }
+    say('scrolled ' + count() + ' y=' + Math.round(scrollY) + ' drawn=' + rows().length);
+    window.scrollTo(0, 0);
+    await sleep(1000);
+    const row = rows().find((r) => !r.textContent.includes('In ledger'));
+    const el = row.querySelector('[style*="pan-y"]');
+    const b = el.getBoundingClientRect();
+    const x = b.left + 60, y = b.top + b.height / 2;
+    const pe = (type, dx) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x + dx, clientY: y }));
+    pe('pointerdown', 0);
+    for (let i = 1; i <= 12; i++) { pe('pointermove', i * 12); await sleep(16); }
+    pe('pointerup', 144);
+    await sleep(1500);
+    say('swiped inLedger=' + row.textContent.includes('In ledger'));
+    say('done');
+  } catch (e) { say('error ' + e.message); }
+})();</script>`;
+
+const SIGN_IN_PAGE = (to, robot) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stand-in sign-in</title><body style="font: 16px system-ui; padding: 2rem">
+<p id="s">Signing the made-up rep in…</p>
+<script>
+  const session = ${JSON.stringify(makeSession())};
+  localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session));
+  localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
+  localStorage.setItem('ct.access.${USER_ID}', 'member');
+  localStorage.setItem('ct.activeCharityId', '${CHARITY_ID}');
+  ${robot ? "localStorage.setItem('standin.robot', '1');" : "localStorage.removeItem('standin.robot');"}
+  location.replace('/#${to}');
+</script>`;
+
+function send(res, status, body, headers = {}) {
+  const data = body === undefined ? '' : typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  res.writeHead(status, {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,HEAD,OPTIONS',
+    'access-control-expose-headers': 'content-range',
+    'cache-control': 'no-store',
+    ...(typeof body === 'object' && !Buffer.isBuffer(body) ? { 'content-type': 'application/json' } : {}),
+    ...headers,
+  });
+  res.end(data);
+}
+
+async function readBody(req) {
+  try {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const text = Buffer.concat(chunks).toString('utf8');
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null; // the page went away mid-request, or sent something that is not JSON
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const p = url.pathname;
+  if (!QUIET && p !== '/standin/beat' && !/\.(js|css|png|svg|ico|map|webmanifest)$/.test(p)) console.log(new Date().toISOString().slice(11, 23), req.method, p + (p.endsWith('search_bmf') ? ` #${searchCalls + 1}` : ''));
+  if (req.method === 'OPTIONS') return send(res, 204);
+
+  if (p === '/standin' || p === '/standin/') return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1'), { 'content-type': TYPES['.html'] });
+  if (p === '/standin/stress') {
+    const page = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'standin-stress.html'));
+    return send(res, 200, page, { 'content-type': TYPES['.html'] });
+  }
+  if (p === '/standin/beat') {
+    beats++;
+    lastBeat = Date.now();
+    const stage = url.searchParams.get('stage');
+    if (stage) {
+      stages.push(stage);
+      console.log(new Date().toISOString().slice(11, 23), 'ROBOT', stage);
+    }
+    return send(res, 204);
+  }
+  if (p === '/standin/stats') return send(res, 200, { searchCalls, customers: tables.customers.length, beats, sinceLastBeatMs: lastBeat ? Date.now() - lastBeat : null, done: stages.filter((x) => x === 'done').length, lastStage: stages[stages.length - 1] ?? null });
+
+  if (p.startsWith('/auth/v1/')) {
+    const s = makeSession();
+    if (p === '/auth/v1/user') return send(res, 200, s.user);
+    if (p === '/auth/v1/token') return send(res, 200, s);
+    if (p === '/auth/v1/logout') return send(res, 204);
+    return send(res, 200, {});
+  }
+
+  if (p.startsWith('/functions/v1/')) return send(res, 200, {});
+
+  if (p.startsWith('/rest/v1/')) {
+    const body = req.method === 'GET' || req.method === 'HEAD' ? null : await readBody(req);
+    await new Promise((r) => setTimeout(r, LATENCY_MS));
+    const wantsObject = (req.headers.accept ?? '').includes('vnd.pgrst.object');
+    const answer = (rows) => {
+      if (wantsObject) {
+        if (rows.length === 1) return send(res, 200, rows[0]);
+        return send(res, 406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${rows.length} rows`, hint: null });
+      }
+      return send(res, 200, rows, { 'content-range': rows.length ? `0-${rows.length - 1}/${rows.length}` : '*/0' });
+    };
+    if (p.startsWith('/rest/v1/rpc/')) {
+      const fn = rpc[p.slice('/rest/v1/rpc/'.length)];
+      return send(res, 200, fn ? fn(body ?? {}) : null);
+    }
+    const name = p.slice('/rest/v1/'.length);
+    const rows = (tables[name] ??= []);
+    const matched = applyFilters(rows, url.searchParams);
+    if (req.method === 'GET' || req.method === 'HEAD') return answer(matched);
+    if (req.method === 'POST') {
+      const made = (Array.isArray(body) ? body : [body ?? {}]).map((r) => ({ id: newId(), created_at: now(), ...r }));
+      rows.push(...made);
+      return (req.headers.prefer ?? '').includes('return=representation') ? (wantsObject ? send(res, 201, made[0]) : send(res, 201, made)) : send(res, 201);
+    }
+    if (req.method === 'PATCH') {
+      for (const r of matched) Object.assign(r, body ?? {});
+      return (req.headers.prefer ?? '').includes('return=representation') ? answer(matched) : send(res, 204);
+    }
+    if (req.method === 'DELETE') {
+      tables[name] = rows.filter((r) => !matched.includes(r));
+      return send(res, 204);
+    }
+    return send(res, 405, { message: 'not in the stand-in' });
+  }
+
+  // The built site.
+  const file = path.join(DIST, p === '/' ? 'index.html' : decodeURIComponent(p));
+  if (!file.startsWith(DIST)) return send(res, 403, 'no');
+  fs.readFile(file, (err, data) => {
+    if (err) return send(res, 404, 'not found');
+    if (BEAT && file.endsWith('.html')) data = Buffer.from(data.toString('utf8').replace('</head>', `<script>setInterval(() => fetch('/standin/beat').catch(() => {}), 1000)</script>${ROBOT}</head>`));
+    send(res, 200, data, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`Stand-in backend with ${orgs.length.toLocaleString()} made-up organizations, serving ${DIST}`);
+  console.log(`Open http://localhost:${PORT}/standin to be signed in as the made-up rep and land on Search.`);
+});

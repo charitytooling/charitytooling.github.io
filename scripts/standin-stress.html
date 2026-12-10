@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stress</title></head><body style="font:16px system-ui;padding:1rem">
+<p id="s">starting</p><div id="list"></div>
+<script>
+// Served by scripts/standin-backend.mjs at /standin/stress (card #18). None of the app's code.
+// ?m=js (the default): thirty seconds of busy plain JavaScript. ?m=dom: 50 rows appended every 150 ms, each watched for size.
+const mode = new URLSearchParams(location.search).get('m') || 'js';
+const s = document.getElementById('s'); const t0 = Date.now(); let n = 0;
+function beat(extra) { s.textContent = mode + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's ' + extra; fetch('/standin/beat').catch(() => {}); }
+if (mode === 'js') {
+  const names = ['MAPLE', 'CEDAR', 'HARBOR', 'PRAIRIE', 'GRANITE'];
+  let keep = [];
+  function work() {
+    const rows = [];
+    for (let i = 0; i < 4000; i++) {
+      const name = names[i % 5] + ' ' + i + ' FUND';
+      rows.push({ ein: String(100000000 + i * 7), name, style: `translateY(${i * 66}px)`, key: 'k' + i + ':' + n });
+    }
+    let same = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const again = `translateY(${i * 66}px)`;
+      if (again === rows[i].style) same++;
+      if (rows[i].name.toLowerCase().includes('fund ' + (i % 7))) same++;
+    }
+    const eins = [...new Set(rows.map((r) => r.ein.replace(/\D/g, '')))].sort();
+    const hash = JSON.stringify(['approach_signals', 'x', 'eins', eins.join(',')]);
+    keep = [rows.slice(0, 200), hash.length, same];
+    n++;
+    if (n % 20 === 0) beat('passes ' + n);
+    if (Date.now() - t0 < 30000) setTimeout(work, 0); else { beat('DONE passes ' + n); fetch('/standin/beat?stage=' + encodeURIComponent('stress passes=' + n)); fetch('/standin/beat?stage=done'); }
+  }
+  work();
+} else {
+  const list = document.getElementById('list');
+  const ro = new ResizeObserver((entries) => { for (const e of entries) e.target.dataset.h = String(Math.round(e.contentRect.height)); });
+  function add() {
+    for (let i = 0; i < 50; i++) {
+      const d = document.createElement('div');
+      d.style.cssText = 'border-bottom:1px solid #ccc;padding:12px 0;transform:translateY(0px)';
+      d.innerHTML = '<b>MADE UP FUND ' + (n * 50 + i) + '</b><br><small>FAIRVIEW, TX · EIN ' + (100000000 + n * 50 + i) + '</small>';
+      list.appendChild(d); ro.observe(d);
+    }
+    n++;
+    if (n % 5 === 0) beat('rows ' + n * 50);
+    if (Date.now() - t0 < 30000) setTimeout(add, 150); else { beat('DONE rows ' + n * 50); fetch('/standin/beat?stage=done'); }
+  }
+  add();
+}
+</script>
