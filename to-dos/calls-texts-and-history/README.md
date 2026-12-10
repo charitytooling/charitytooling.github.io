@@ -35,7 +35,7 @@ Written by the session that worked this card all day on 2026-12-10, as it stoppe
 | Functions | `phone-call` (version 3) and `phone-webhook` (version 4) deployed from `main` at pull request 166, with Talk here's actions and steps; `phone-webhook` keeps Twilio's own words in `calls.last_error` since pull request 146. The two Twilio secrets are set. |
 | Calls | Work end to end: the rep's phone rings from the line, the rep presses 1, the sponsor's phone rings, a spoken notice, a recording in the `call-recordings` bucket, a note in the sponsor's History. Last proved by the owner at about 13:48 Central on 2026-12-10, with the new ringing panel on screen. |
 | Transcripts | **Refused.** Twilio's words: "Account must accept 'Predictive and generative AI/ML features addendum' to use transcription". |
-| Talk here | Merged in pull request 166 and **switched on in the sandbox charity, 2026-12-10. One call placed: it connected and the sponsor heard nothing, for a silent microphone. Pull request 179, the fix, is merged and not yet tried with a call.** A second button beside Call: the rep talks through the computer and no phone rings on their side. Its migration is run, both functions are deployed with it, the charity's API key is made and saved as a function secret, and the line's switch is on. It shows on a computer with a microphone, not on a phone. "Talk here as built" has what is in it; its step 7, one real call, is what is left. |
+| Talk here | Merged in pull request 166 and **switched on in the sandbox charity, 2026-12-10. One call placed: it connected and the sponsor heard nothing, for a silent microphone. Pull request 179, the fix, is merged and not yet tried with a call.** A second button beside Call: the rep talks through the computer and no phone rings on their side. Its migration is run, both functions are deployed with it, the charity's API key is made and saved as a function secret, and the line's switch is on. It shows on a computer with a microphone, not on a phone; **pull request 180, open and not merged, lets phones in and gives every call one screen with the call script and the FAQ on it.** "Talk here as built" has what is in it; its step 7, one real call, is what is left. |
 | Screens | Pull request 153: a ringing panel from the press of Call until the sponsor answers. Pull request 147: on the New charity page and each charity's admin page, a super admin is reminded to set up the charity's phone line at Twilio. |
 | Owner's phone not ringing | Seen twice on 2026-12-10, then it rang. Twilio's Insights showed the carrier took the call and never passed it on. Likely the carrier's spam screening on a new number; Voice Integrity should help within 24 to 48 business hours. Keep test calls few. |
 | Twilio support | A ticket asks Twilio to change the main profile to "ISV Reseller or Partner" and to confirm nothing approved is lost. Find it in the Help Center (`help.twilio.com`) under "Ticket history", signed in to the main account. Its number is not written here. Twilio's form showed the charity's secondary profile as "ISV" though the primary says "Direct"; worth raising with the agent. |
@@ -164,6 +164,8 @@ A session later on 2026-12-10, one of nine the owner started that day with a car
 - **Twilio's console has moved.** It opens at `1console.twilio.com`, and the keys page is reached from the account's home by "API keys & auth tokens". Making a key is two screens, "API key details" then "Copy secret", and Next on the first one creates it.
 - **The owner said, on 2026-12-10, that this session may run this card's migrations without asking each time.** A later session asks again: a yes in one session is not a yes in the next.
 - **A slip, put right.** While building, the session ran a plain `git stash` in its working copy by mistake. The stash list is shared by every working copy of this clone. It held nothing else at the time; the session's own entry was put back by its id and dropped, and the list was empty again. Nothing of another session's was touched.
+- **The owner asked whether the spoken recording notice can be turned off**, saying it is no longer needed for calls placed from Texas. Answered, and nothing built: there is no switch today, since a line with no wording of its own falls back to the built-in sentence. A switch on the line would need a migration, a change to `onWhisper` in `phone-webhook`, and a deploy. The session said, and is no lawyer, that the rule usually follows where the other person is: most states need one side's consent, and a smaller group, California among them, needs everyone's. Three choices were put: off for every call, off by the sponsor's area code, or keep it. **The owner has not chosen.** Build nothing here without their yes.
+- **The owner asked for Talk here to work like Call, with the script and the FAQ in the call.** In their words: a modal at the press that shows the call's status, then the call script and the FAQ on the same modal once it connects, perhaps full screen; mostly used on phones, and usable on a computer. Built as **pull request 180**, site code only, **open and not merged**. "The call screen, pull request 180", under "Talk here as built", has what is in it.
 
 ### What is done at Twilio
 
@@ -306,7 +308,7 @@ What it is: a second button, **Talk here**, beside Call. The rep talks through t
 What is in it:
 
 - **Talk here**, on a sponsor's page and on a Calendar row. It shows only where it can work: the line has Talk here switched on, the browser is on a computer (a mouse, not a touch screen) with a microphone, and the number is one the line can dial. A rep needs no proved phone for it. A rep locked in with the sponsor for another charity is asked "Call anyway?" first, as Call asks.
-- **The panel and the bar.** The panel from pull request 153 follows the call in two steps, "Connect this computer" and "We ring" the sponsor, and carries **Hang up**. Once the sponsor answers, the bar carries **Mute**, **Keypad** (twelve keys, for the other side's menu) and **Hang up**. Both say the call lives in the tab. The browser asks before the tab is closed mid-call.
+- **The panel and the bar.** The panel from pull request 153 follows the call in two steps, "Connect this computer" and "We ring" the sponsor, and carries **Hang up**. Once the sponsor answers, the bar carries **Mute**, **Keypad** (twelve keys, for the other side's menu) and **Hang up**. Both say the call lives in the tab. The browser asks before the tab is closed mid-call. Pull request 180 replaces both: see "The call screen, pull request 180" below.
 - **`phone-call`** has three new actions. `talk-start` makes the call's row and answers with a token for Twilio's Voice SDK. `talk-token` gives a fresh token for a call still going. `talk-end` closes a call the browser never got through to Twilio with, so the next can start.
 - **`phone-webhook`** has two new steps. `talk` is asked by Twilio when the browser connects, and dials the sponsor with the very instructions `go` gives. `talk-status` is the browser's side ending. From there `whisper`, `after`, `recording` and `transcript` are the ones Call uses.
 - **Who may be joined to a call.** Twilio's message names the call, which the page sends along, and the browser, which Twilio writes itself as `client:` and the name the token was made for. The sponsor is dialled only when the call is that rep's own, was started with Talk here, and has not begun. A teammate's browser, a second connection, a call placed with Call, another account's message and an unsigned message are all turned away.
@@ -361,6 +363,30 @@ Not built here:
 
 - **The "Phone line" card for a super admin** (pull request 147) does not yet list the API key and the switch among a new charity's steps.
 - **Calls coming in to the browser.** That is step 2's to decide.
+
+#### The call screen, pull request 180
+
+Open and not merged as of 2026-12-10. No migration and no function change.
+
+What it is: one screen for the whole of a call placed through the app, for Call and for Talk here. It fills a phone's screen. On a computer it is a large panel in the middle. It is `src/components/CallScreen.tsx`, put up by `ActiveCallBar`; `CallRingingPanel` is retired.
+
+- **It comes up at the press.** For Talk here that is before the call exists, while the microphone is checked: "Checking your microphone", with Cancel, and "Nobody has been rung yet". Cancel there places no call.
+- **Until the sponsor answers** it shows three steps. Call: answer your phone, press 1, we ring them, with the bar that counts the ring down. Talk here: check the microphone, connect this phone or computer, we ring them.
+- **Once they answer** it shows the call script and the FAQ: two tabs on a phone, side by side from 768 pixels wide. They are the same lists as the two modals on a sponsor's page, so ticks, search, adding and editing work the same. The FAQ's search box does not take the focus, so a phone's keyboard stays down.
+- **Mute, Keypad and Hang up** sit at the bottom for a call talked on through the page. A Call has "To stop, hang up your phone" there.
+- **Hide** leaves the bar, which keeps the words, Mute, Hang up and a button back ("Show", then "Script and FAQ"). The keypad is on the screen only.
+- **When the call ends** the screen stays, saying how it ended, with the script still there to tick, until Close. On the bar it still closes by itself after twenty seconds.
+- **Talk here on phones.** The rule "a computer only" is dropped, on the owner's word that reps mostly work from a phone. During a call talked on through the page, the page asks the browser to keep the screen awake, and asks again each time the page comes back. The screen says to keep it open, since leaving the app or locking the phone can cut the rep's voice. The words say "this phone", "this tablet" or "this computer" by what the page is open on.
+- **The microphone check** no longer waits without limit when a phone has paused the page's audio; it then goes on without the check.
+- **The two modals** are each a plain list (`CallScript`, `Faq`) with the modal wrapped around it.
+
+How it was checked: lint, build and the replay's eighteen checks pass. On a local stand-in with made-up rows and a stand-in for Twilio's SDK, at a phone's size and at 1280 by 800: Talk here from the press to the ended screen, with a script tick, the FAQ tab, Mute, the keypad, Hide and back; Cancel during the microphone check; Call through its three steps to answered and ended.
+
+Not checked, and the least certain:
+
+- **No real call has been made with it**, on a computer or a phone.
+- **Talk here has never been tried on a real phone.** Whether the call holds when the phone locks, another app comes to the front, or a normal phone call arrives is unknown. The wake lock and the wording are there for that and neither is proven.
+- **A phone has one microphone.** If the check reads it as silent, the call is refused with the "no sound" message and there is no other to try. If that happens on a phone that works elsewhere, the check is wrong for that phone, not the microphone.
 
 ### Step 4 as built
 
