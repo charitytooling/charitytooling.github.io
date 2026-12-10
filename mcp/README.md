@@ -4,7 +4,11 @@ CharityTooling's verbs for an agent: find things, read a rep's daily work, chang
 
 **Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
 
-**Version 0.3.0 is running, deployed 2026-12-10.** Over 0.1.0 it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". So an agent is offered 26 verbs. A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only or read and write; an answer with no version in it is 0.1.0.
+**Version 0.3.0 is running, deployed 2026-12-10.** Over 0.1.0 it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". So an agent is offered 26 verbs.
+
+**Version 0.4.0 is merged and not deployed.** It adds two verbs that let a person in, from card #11: `add_member`, which puts an account that exists straight into a charity, and `add_user`, which adds one person to several charities. They answer only after the next deploy, which makes 28.
+
+A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only or read and write; an answer with no version in it is 0.1.0.
 
 ## How it works
 
@@ -48,6 +52,8 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 | `update_charity_facts` | The facts reps quote | admin |
 | `create_charity` | Add a charity | super admin |
 | `invite_user` | Invite a person by email. **Sends an email** to a new address; an account that already signs in is added at once, with none. | admin |
+| `add_member` | Puts an account that exists straight into a charity, as Admin, Users does. The person is in at once and **nobody is emailed**. Works on an account the signed-in person can see: every account for a super admin, the members of their own charities for a charity's admin. A membership that is already there is left as it is. | admin |
+| `add_user` | Adds one person, by email address, to up to ten charities in one role. A new address gets **one invitation email**, for the first charity, and a place in the others to show at their first sign-in. An account that already signs in is put in each at once, with no email. Says what happened in each charity. | admin of each charity |
 | `revoke_invitation` | Take back an invitation not yet accepted | admin |
 | `change_member_role` | Admin or rep | admin |
 | `set_member_active` | Turn a member's access to one charity off or on | admin |
@@ -60,7 +66,7 @@ Left out on purpose, and done in the app:
 - **Bank details, Stripe and the donation email templates.** `get_charity` does not return them and no verb writes them.
 - **The address a charity's email is sent from.** A wrong one stops every email the charity sends, receipts included.
 - **Sign-in links, temporary passwords and join codes.**
-- **A person's own access.** An agent cannot demote, deactivate, remove or suspend the account it is acting as.
+- **A person's own access.** An agent cannot demote, deactivate, remove or suspend the account it is acting as, nor add it to a charity.
 - **Anything that changes a sponsor or a donation, and editing or deleting a note or a follow-up.** The three verbs that write only add a note, add a follow-up and mark a follow-up done. A teammate's follow-up is not marked done from here, though the app lets any member do it.
 - **Recording a donation,** which sends a receipt to a donor. **Sending an email, placing a call, and deleting or archiving a sponsor.**
 - **Stripe's payment id on a card gift, and the receipt file.** `list_donations` does not ask the database for either. A card gift's `reference` holds Stripe's id, so it comes back empty; a check number or wire id a rep typed is shown.
@@ -147,6 +153,7 @@ To switch it off: turn the OAuth server off in the Supabase dashboard (every age
 
 - **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
 - **No verb has been called on live data.** The test below runs on a stand-in.
+- **`add_member` and `add_user` have never met the real database or the invite function.** They write what Admin, Users writes (card #11), and that screen has not written on the live site yet either. The first try belongs in a sandbox charity, with a test account for `add_member`. `add_user` with a new address sends a real email, so its first try is the owner's to ask for, with the address given in chat.
 - **The three writing verbs have never met the real database either,** and its triggers are played by hand in the test: a note's author, a person belonging to the sponsor, an approach opening, a follow-up going to whoever made it. They are switched on and no agent has called one. Try each in a sandbox charity only (card #12 has the two), as a rep, and read the result in the app, before an agent is pointed at a real charity.
 - **The five reading verbs have never met the real database,** though they are deployed. Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after card #13's check.
 - **Settings, Agents has never met the live OAuth server.** It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends is seen the first time a person with an approved agent opens Settings. Until an agent is approved the section is hidden.
@@ -162,9 +169,11 @@ npm run typecheck
 npm test
 ```
 
-`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. For the verbs that read sponsors, notes, follow-ups and donations it checks what a rep gets, that a member of another charity gets nothing, that nothing is written, and that no bank detail, Stripe id, receipt path or join code is in an answer or was even asked for. For the three that write it checks what is written and by whom, that a note opens with the agent's line, each refusal, that a member of another charity can write nothing, and that with the switch off they are not offered at all. It touches nothing live, and every person in it is made up.
+`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. For the verbs that read sponsors, notes, follow-ups and donations it checks what a rep gets, that a member of another charity gets nothing, that nothing is written, and that no bank detail, Stripe id, receipt path or join code is in an answer or was even asked for. For the three that write it checks what is written and by whom, that a note opens with the agent's line, each refusal, that a member of another charity can write nothing, and that with the switch off they are not offered at all. For the two that add a person it checks, as a super admin and as a charity's admin, what is written and that it is what Admin, Users writes; that one email goes for several charities and none for an account that already signs in; that a membership already there is left alone; that a person is held to the accounts they can see and the charities they run; and that neither join code reaches the agent. It touches nothing live, and every person in it is made up.
 
 The test listens on two fixed ports, 58731 and 58732. Two runs at once on one machine collide, and the second says the address is in use: run it again.
+
+Run `npm ci` and `npm test` with the same Node. The test bundles the Worker with esbuild, which installs a program for one kind of processor. On a Mac with two Nodes of different kinds (one for Apple silicon, one for Intel under Rosetta), packages installed by one do not run under the other, and the test stops at once with esbuild's own message saying so.
 
 There is no test database, so a verb cannot be tried against real data without being signed in as a real person. Try a new verb as a rep on a made-up charity first.
 
@@ -177,7 +186,7 @@ There is no test database, so a verb cannot be tried against real data without b
 | `src/verbs/sponsors.ts` | Verbs that only read a rep's daily work: sponsors, notes, follow-ups, donations |
 | `src/verbs/work.ts` | Verbs that write a rep's own work: a note, a follow-up, a follow-up done. Offered only when `REP_WORK_WRITES` is `"on"` |
 | `src/verbs/charities.ts` | Verbs that change a charity |
-| `src/verbs/users.ts` | Verbs that let people in and change what they may do |
+| `src/verbs/users.ts` | Verbs that let people in and change what they may do, card #11's two ways of adding a person among them |
 | `test/` | The end-to-end test and the stand-in |
 
 To add a verb: register it in the right file under `src/verbs/`, make it do exactly what the app's own screen does (the same table, the same function), ask for the changed rows back so "nothing changed" is said out loud, and add it to the table above and to the list in the test.

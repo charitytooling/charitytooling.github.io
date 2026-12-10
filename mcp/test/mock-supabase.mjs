@@ -14,6 +14,10 @@ export const INVITATION = '22222222-2222-4222-8222-222222222222';
 // A second charity and its one member, who is in no charity of the others'.
 export const OTHER_CHARITY = '33333333-3333-4333-8333-333333333333';
 export const OUTSIDER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+// A super admin, in no charity and able to open every one; and an account
+// that signs in and is in no charity, as a spare account is.
+export const SUPER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+export const LONER = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 // Sponsors: two on the first charity's list, one archived there, one on the
 // other charity's list.
 export const SPONSOR = '44444444-4444-4444-8444-444444444441';
@@ -24,6 +28,8 @@ export const PERSON = '55555555-5555-4555-8555-555555555551';
 // What must never reach an agent. The test looks for each of these.
 export const SECRETS = {
   joinCode: 'EXAM-1234',
+  // The code on a waiting line that add_user leaves on a second charity.
+  inviteCode: 'EXAM-7777',
   routing: '110000000',
   account: '000123456789',
   stripeAccount: 'acct_test_charity',
@@ -44,6 +50,8 @@ function freshState() {
       { id: ADMIN, email: 'admin@example.test', full_name: 'Ada Admin', is_super_admin: false, suspended_at: null },
       { id: REP, email: 'rep@example.test', full_name: 'Rex Rep', is_super_admin: false, suspended_at: null },
       { id: OUTSIDER, email: 'outsider@example.test', full_name: 'Olive Outsider', is_super_admin: false, suspended_at: null },
+      { id: SUPER, email: 'super@example.test', full_name: 'Sam Super', is_super_admin: true, suspended_at: null },
+      { id: LONER, email: 'loner@example.test', full_name: 'Lou Loner', is_super_admin: false, suspended_at: null },
     ],
     charities: [
       {
@@ -152,7 +160,8 @@ export function startMock(port) {
       return null;
     }
   };
-  const isAdmin = (user, charityId) => state.members.some((m) => m.user_id === user.id && m.charity_id === charityId && m.role === 'admin' && !m.deactivated_at);
+  // private.is_admin_of: a super admin, or an admin of the charity who is not turned off.
+  const isAdmin = (user, charityId) => user.is_super_admin === true || state.members.some((m) => m.user_id === user.id && m.charity_id === charityId && m.role === 'admin' && !m.deactivated_at);
 
   // PostgREST filters as supabase-js writes them: col=eq.value, col=is.null,
   // col=ilike.pattern, col=in.(a,b), col=cs.{a,b} and or=(col.op.value,...).
@@ -253,11 +262,28 @@ export function startMock(port) {
       state.functionCalls.push({ name, body, by: user.id });
       if (name === 'invite-user') {
         if (!isAdmin(user, body.charity_id)) return send(403, 'Forbidden');
+        const now = new Date().toISOString();
+        // The function's own "attach": a membership that is there takes the
+        // role asked for and is put back; one that is not is written.
+        const attach = (userId, acceptNow) => {
+          const there = state.members.find((m) => m.charity_id === body.charity_id && m.user_id === userId);
+          if (there) Object.assign(there, { role: body.role, deactivated_at: null, ...(acceptNow && !there.accepted_at ? { accepted_at: now } : {}) });
+          else state.members.push({ charity_id: body.charity_id, user_id: userId, role: body.role, invited_by: user.id, invited_at: now, accepted_at: acceptNow ? now : null, deactivated_at: null });
+        };
+        const known = state.profiles.find((p) => p.email === body.email);
         // An address that already signs in is put in at once, with no email.
-        if (state.profiles.some((p) => p.email === body.email)) {
+        if (known && known.signed_in !== false) {
+          attach(known.id, true);
           return send(200, { ok: true, code: null, user: null, added: true, emailed: false });
         }
-        return send(200, { ok: true, code: 'EXAM-9999', user: { id: 'new-user' }, added: false, emailed: true });
+        // A new address, or one invited before that never signed in: the email
+        // goes, with a waiting line and its code, and the membership is
+        // written to show at the first sign-in.
+        const account = known ?? { id: `99999999-9999-4999-8999-${String(state.profiles.length).padStart(12, '0')}`, email: body.email, full_name: null, is_super_admin: false, suspended_at: null, signed_in: false };
+        if (!known) state.profiles.push(account);
+        state.invitations.push({ id: `invitation-new-${state.invitations.length + 1}`, charity_id: body.charity_id, email: body.email, role: body.role, code: 'EXAM-9999', created_at: now, expires_at: null, accepted_at: null });
+        attach(account.id, false);
+        return send(200, { ok: true, code: 'EXAM-9999', user: { id: account.id, email: account.email }, added: false, emailed: true });
       }
       if (name === 'admin-reset') return send(403, 'Forbidden'); // nobody here is a super admin
       return send(404, { error: 'no such function' });
@@ -270,10 +296,21 @@ export function startMock(port) {
         return { ...m, email: p.email, full_name: p.full_name, must_change_password: false, suspended_at: p.suspended_at };
       }));
     }
-    if (url.pathname === '/rest/v1/rpc/super_admin_user_overview') return send(200, []);
+    // Answers a super admin with every account, and anyone else with nothing.
+    if (url.pathname === '/rest/v1/rpc/super_admin_user_overview') {
+      return send(200, user.is_super_admin ? state.profiles.map((p) => ({ user_id: p.id, email: p.email, full_name: p.full_name })) : []);
+    }
+    // An admin's waiting line for one address, with a code that is a way in.
+    if (url.pathname === '/rest/v1/rpc/create_invite_code') {
+      if (!isAdmin(user, body.c_id)) return send(403, { code: '42501', message: 'forbidden' });
+      const line = { id: `invitation-new-${state.invitations.length + 1}`, charity_id: body.c_id, email: body.p_email, role: body.p_role, code: SECRETS.inviteCode, created_at: new Date().toISOString(), expires_at: null, accepted_at: null };
+      state.invitations.push(line);
+      return send(200, line);
+    }
 
     const table = url.pathname.replace('/rest/v1/', '');
-    const mine = (charityId) => state.members.some((m) => m.user_id === user.id && m.charity_id === charityId);
+    // private.is_member_of, as far as these tests go: a super admin opens every charity.
+    const mine = (charityId) => user.is_super_admin === true || state.members.some((m) => m.user_id === user.id && m.charity_id === charityId);
     if (req.method === 'GET') {
       const named = (url.searchParams.get('select') ?? '*').split(',').map((c) => c.trim());
       state.reads.push({ table, columns: named });
@@ -281,9 +318,10 @@ export function startMock(port) {
       if (gone) return send(400, { code: '42703', message: `column ${table}.${gone} does not exist` });
     }
     if (table === 'profiles' && req.method === 'GET') {
-      // A person reads their own row and the rows of people in a charity of theirs.
-      const peers = new Set(state.members.filter((m) => mine(m.charity_id)).map((m) => m.user_id));
-      return sendRows(filterRows(state.profiles.filter((p) => p.id === user.id || peers.has(p.id)), url.searchParams));
+      // A person reads their own row and the rows of people in a charity of
+      // theirs. A super admin reads every row.
+      const peers = new Set(state.members.filter((m) => state.members.some((me) => me.user_id === user.id && me.charity_id === m.charity_id)).map((m) => m.user_id));
+      return sendRows(filterRows(state.profiles.filter((p) => user.is_super_admin === true || p.id === user.id || peers.has(p.id)), url.searchParams));
     }
     if (MEMBER_READS.includes(table) && req.method === 'GET') {
       return sendRows(filterRows(state[table].filter((r) => mine(r.charity_id)), url.searchParams));
@@ -335,6 +373,15 @@ export function startMock(port) {
     if (table === 'charity_members') {
       const visible = state.members.filter((m) => m.user_id === user.id || isAdmin(user, m.charity_id));
       if (req.method === 'GET') return sendRows(filterRows(visible, url.searchParams));
+      if (req.method === 'POST') {
+        // "admins manage charity_members", then the table's own keys.
+        if (!isAdmin(user, body.charity_id)) return send(403, { code: '42501', message: 'new row violates row-level security policy for table "charity_members"' });
+        if (!state.profiles.some((p) => p.id === body.user_id)) return send(409, { code: '23503', message: 'insert or update on table "charity_members" violates foreign key constraint "charity_members_user_id_fkey"' });
+        if (state.members.some((m) => m.charity_id === body.charity_id && m.user_id === body.user_id)) return send(409, { code: '23505', message: 'duplicate key value violates unique constraint "charity_members_pkey"' });
+        const member = { invited_by: null, invited_at: new Date().toISOString(), accepted_at: null, deactivated_at: null, ...body };
+        state.members.push(member);
+        return (req.headers.prefer ?? '').includes('return=representation') ? sendRows([member]) : send(201);
+      }
       const rows = filterRows(state.members, url.searchParams).filter((m) => isAdmin(user, m.charity_id));
       if (req.method === 'PATCH') { rows.forEach((m) => Object.assign(m, body)); return sendRows(rows); }
       if (req.method === 'DELETE') { state.members = state.members.filter((m) => !rows.includes(m)); return sendRows(rows); }
