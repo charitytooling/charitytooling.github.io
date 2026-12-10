@@ -117,7 +117,7 @@ export function useForgetPhone() {
 
 // `over` is set once the call has ended: the bar still says how it ended, and
 // Call is free again.
-export type ActiveCall = { callId: string; customerId: string; who: string; over?: boolean };
+export type ActiveCall = { callId: string; customerId: string; who: string; charityId?: string; over?: boolean };
 
 let active: ActiveCall | null = null;
 const listeners = new Set<() => void>();
@@ -159,7 +159,7 @@ export function useStartCall() {
         customer_id: vars.customerId,
         ...(vars.contactId ? { contact_id: vars.contactId } : {}),
       });
-      setActive({ callId: res.call_id, customerId: vars.customerId, who: vars.who });
+      setActive({ callId: res.call_id, customerId: vars.customerId, who: vars.who, charityId: vars.charityId });
       return res;
     },
   });
