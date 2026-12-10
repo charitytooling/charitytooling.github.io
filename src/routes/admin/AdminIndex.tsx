@@ -4,6 +4,8 @@ import { useMyCharities } from '@/state/charities';
 import { usePendingAccessCount } from '@/state/accessRequests';
 import { useFactsEmptyCounts } from '@/state/fields';
 import { FactsCountBadge } from './FactsCountBadge';
+import { useVerificationMarks } from '@/state/verifications';
+import { VerificationMark } from './VerificationMark';
 import { UsersOverview } from './UsersOverview';
 import { TestSignInsCard } from './TestSignInsCard';
 
@@ -14,6 +16,9 @@ export function AdminIndex() {
   // Each charity's count of facts still empty (to-do card #8). This is the
   // list an admin lands on, so it is where an unfinished charity has to show.
   const factsEmpty = useFactsEmptyCounts();
+  // Where each charity's verification stands (to-do card #16), for a super
+  // admin. Nothing until the table of checks exists.
+  const marks = useVerificationMarks();
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
@@ -86,6 +91,11 @@ export function AdminIndex() {
                   <div className="min-w-0">
                     <div className="font-semibold">{c.name}</div>
                     <div className="text-xs text-ink-500 dark:text-ink-400 capitalize">{c.role.replace('_', ' ')}</div>
+                    {marks?.get(c.id) && (
+                      <div className="mt-2">
+                        <VerificationMark status={marks.get(c.id)} />
+                      </div>
+                    )}
                   </div>
                   <span className="flex items-center gap-2">
                     <FactsCountBadge empty={factsEmpty?.get(c.id)} />

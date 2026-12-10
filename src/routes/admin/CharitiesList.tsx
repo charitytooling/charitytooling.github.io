@@ -3,6 +3,8 @@ import { useMyCharities } from '@/state/charities';
 import { useFactsEmptyCounts } from '@/state/fields';
 import { useIsSuperAdmin } from '@/state/profile';
 import { FactsCountBadge } from './FactsCountBadge';
+import { useVerificationMarks } from '@/state/verifications';
+import { VerificationMark } from './VerificationMark';
 
 export function CharitiesList() {
   const { data: charities, isLoading } = useMyCharities();
@@ -12,6 +14,11 @@ export function CharitiesList() {
   // admin of several sees which one is unfinished. Shown once the fact
   // columns exist.
   const factsEmpty = useFactsEmptyCounts();
+
+  // Where each charity's verification stands (to-do card #16), for a super
+  // admin: verified until a day, due, overdue, below 95%, never checked, or a
+  // sandbox. Nothing until the table of checks exists.
+  const marks = useVerificationMarks();
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-4">
@@ -37,6 +44,11 @@ export function CharitiesList() {
                 <div className="text-xs text-ink-500 dark:text-ink-400 capitalize">
                   {c.role.replace('_', ' ')} - {c.default_tz}
                 </div>
+                {marks?.get(c.id) && (
+                  <div className="mt-2">
+                    <VerificationMark status={marks.get(c.id)} />
+                  </div>
+                )}
               </Link>
             </li>
           ))}
