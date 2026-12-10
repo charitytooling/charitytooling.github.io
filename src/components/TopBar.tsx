@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useNextFollowUpDays } from '@/state/notes';
@@ -11,6 +12,24 @@ import { goToTutorialCard, nudgeTutorial, useTutorialCard } from '@/state/tutori
 import { OVER_FOG_ON_FOCUS, TutorialFog } from './TutorialFog';
 
 export function TopBar() {
+  // The bar's height, kept where CSS can read it, so a page's own header can
+  // stick just under the bar (.sticky-under-top-bar in index.css). Rounded
+  // down: the header then tucks a hair under the bar and no row shows between.
+  const barRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const keep = () =>
+      root.style.setProperty('--top-bar-height', `${Math.floor(el.getBoundingClientRect().height)}px`);
+    keep();
+    const watch = new ResizeObserver(keep);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty('--top-bar-height');
+    };
+  }, []);
   const { activeCharityId } = useActiveCharity();
   const { user } = useAuth();
   // Once follow-ups have owners the badge is about the rep's own. Someone
@@ -73,7 +92,7 @@ export function TopBar() {
   );
 
   return (
-    <header data-shell="top" className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
+    <header ref={barRef} data-shell="top" className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
       <div className="mx-auto max-w-3xl flex items-center justify-between px-4 py-3 safe-top">
         <div className="flex items-center gap-2 min-w-0" onClick={touring ? nudgeTutorial : undefined}>
           <div data-walk-hold className="contents">

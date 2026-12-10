@@ -36,6 +36,7 @@ import {
 import { toYmd } from '@/lib/relationships';
 import { AddCustomerModal } from './ledger/AddCustomerModal';
 import { CsvImportModal } from './ledger/CsvImportModal';
+import { useScrollToTopAfterDraw } from '@/lib/scrollToTop';
 
 // A record's fit as the filter sees it: one of the three verdicts, or 'none'
 // for a record nobody has judged yet.
@@ -80,6 +81,7 @@ export function LedgerPage() {
   const [showImport, setShowImport] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const toTopAfterDraw = useScrollToTopAfterDraw();
   const [filters, setFilters] = useState<LedgerFilters>(NO_FILTERS);
   const isSuper = useIsSuperAdmin();
   const [pendingDelete, setPendingDelete] = useState<CustomerRow | null>(null);
@@ -265,7 +267,18 @@ export function LedgerPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="sticky top-0 z-10 bg-ink-50/90 dark:bg-ink-950/90 backdrop-blur px-4 pt-4 pb-2 border-b border-ink-100 dark:border-ink-800">
+      {/* The search box and its controls stay under the top bar while the list
+          scrolls, but not while the filters are open, so that panel can always
+          be scrolled to its end. Whatever changes the list from here (typing,
+          opening the filters, the archived view) goes back to the top first,
+          where the new list starts. Search.tsx does the same. */}
+      <div
+        data-sticky-header
+        className={[
+          showFilters ? '' : 'sticky-under-top-bar',
+          'z-10 bg-ink-50/90 dark:bg-ink-950/90 backdrop-blur px-4 pt-4 pb-2 border-b border-ink-100 dark:border-ink-800',
+        ].join(' ')}
+      >
         <div className="mx-auto max-w-3xl flex items-center gap-2">
           <input
             type="search"
@@ -273,11 +286,17 @@ export function LedgerPage() {
             placeholder="Search by name, email, phone..."
             className="field flex-1"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              toTopAfterDraw();
+            }}
           />
           <button
             type="button"
-            onClick={() => setShowFilters((v) => !v)}
+            onClick={() => {
+              if (!showFilters) toTopAfterDraw();
+              setShowFilters(!showFilters);
+            }}
             disabled={!activeCharityId}
             className={[
               'btn shrink-0 px-3 py-3 text-sm',
@@ -374,7 +393,10 @@ export function LedgerPage() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setShowArchived((v) => !v)}
+              onClick={() => {
+                setShowArchived((v) => !v);
+                toTopAfterDraw();
+              }}
               disabled={!activeCharityId}
               aria-pressed={showArchived}
               className={[
