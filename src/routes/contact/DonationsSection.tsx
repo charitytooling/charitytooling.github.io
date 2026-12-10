@@ -74,8 +74,9 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
                   PDF
                 </button>
               )}
+              {/* A gift whose receipt never went: the same form, which sends it. */}
               <button type="button" className="text-xs text-ink-600 dark:text-ink-300" onClick={() => setEditing(d)}>
-                Edit
+                {d.receipt_sent_at ? 'Edit' : 'Send receipt'}
               </button>
               <button
                 type="button"

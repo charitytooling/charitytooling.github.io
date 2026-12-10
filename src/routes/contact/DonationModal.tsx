@@ -267,9 +267,13 @@ function RecordForm({
   const [receivedDate, setReceivedDate] = useState(existing?.received_date ?? toLocalYmd(new Date()));
   const [reference, setReference] = useState(existing?.reference ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
-  // A gift this form has saved whose receipt then failed to go. The next
+  // A gift this form has saved whose receipt did not go: the send failed, or
+  // the primary person has no email address and the receipt waits. The next
   // press sends for that gift again; without this it would record a second one.
   const [saved, setSaved] = useState<{ id: string; number: string } | null>(null);
+  // A gift under Donations whose receipt never went. Opening it is how the
+  // waiting receipt is sent, so the form says "send" and not "resend".
+  const unsent = !!existing && !existing.receipt_sent_at;
 
   const send = useMutation({
     mutationFn: async () => {
@@ -290,7 +294,10 @@ function RecordForm({
         const refusal = await functionRefusal(e);
         if (refusal?.error === 'receipt-not-sent' && typeof refusal.donation_id === 'string') {
           setSaved({ id: refusal.donation_id, number: typeof refusal.receipt_number === 'string' ? refusal.receipt_number : '' });
+          // The gift is saved, so the list and the sponsor's giving to date
+          // both changed behind this form.
           qc.invalidateQueries({ queryKey: ['donations', customer.id] });
+          qc.invalidateQueries({ queryKey: ['customer', customer.id] });
         }
         const words = receiptRefusalWords(refusal);
         if (words) throw new Error(words);
@@ -360,7 +367,9 @@ function RecordForm({
         </div>
         {send.error && <p className="text-red-600 text-sm">{(send.error as Error).message}</p>}
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {existing
+          {unsent
+            ? 'The receipt for this gift has not been sent. Saving gives it a new receipt # and emails the donor the PDF.'
+            : existing
             ? 'Saving updates the donation, allocates a new receipt #, and re-sends the PDF.'
             : saved
             ? 'The gift is saved and shows under Donations. Sending again gives it a new receipt # and emails the PDF; it is not recorded twice.'
@@ -368,7 +377,7 @@ function RecordForm({
         </p>
         <div className="flex gap-2 pt-2">
           <button type="button" className="btn-ghost flex-1" onClick={onClose} disabled={send.isPending}>
-            Cancel
+            {saved ? 'Close' : 'Cancel'}
           </button>
           <button
             type="button"
@@ -376,7 +385,7 @@ function RecordForm({
             disabled={!amount || send.isPending}
             onClick={() => send.mutate()}
           >
-            {send.isPending ? 'Sending...' : existing ? 'Save & resend' : saved ? 'Send receipt again' : 'Save & send receipt'}
+            {send.isPending ? 'Sending...' : unsent ? 'Save & send receipt' : existing ? 'Save & resend' : saved ? 'Send receipt again' : 'Save & send receipt'}
           </button>
         </div>
       </div>
@@ -391,9 +400,14 @@ function receiptRefusalWords(refusal: { error: string; [k: string]: unknown } | 
   switch (refusal.error) {
     case 'receipt-not-sent': {
       const number = typeof refusal.receipt_number === 'string' && refusal.receipt_number ? ` as #${refusal.receipt_number}` : '';
+      // Nowhere to send it: the gift is saved and its receipt waits.
+      if (refusal.cause === 'no-email') {
+        return `The gift is saved${number}. Its receipt has not been sent, because the primary person on this sponsor has no email address. Add one, then open the gift under Donations and send the receipt.`;
+      }
       const reason = typeof refusal.reason === 'string' && refusal.reason ? ` What came back: ${refusal.reason}` : '';
       return `The gift is saved${number}, but its receipt was not emailed.${reason}`;
     }
+    // From a copy of the function older than the one that saves such a gift.
     case 'customer-missing-primary-email':
       return 'The primary person on this sponsor has no email address, so there is nowhere to send the receipt. Add one, then record the gift.';
     case 'customer-not-found':

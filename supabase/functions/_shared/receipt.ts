@@ -7,14 +7,20 @@
 //   3. Renders the PDF, uploads it to Supabase Storage, sends via Resend, and
 //      stamps `receipt_storage_path` / `receipt_sent_at`.
 //
+// An edit gives the gift a new receipt number and sends a new receipt. When
+// the donor was sent one before, the new PDF and its email say which one
+// they replace (`replacesNote`).
+//
 // The function returns `{ donation_id, receipt_number }` on success. It
 // refuses with `ReceiptRefused` before anything is written, and with
-// `ReceiptNotSent` when the gift's row is written and the receipt then fails.
+// `ReceiptNotSent` when the gift's row is written and its receipt did not go:
+// the send failed, or the sponsor's primary person has no email address and
+// the receipt waits for one.
 //
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
+import { dayOnClock, plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
 import {
   assembleEmail,
   escapeHtml,
@@ -55,19 +61,33 @@ export class ReceiptRefused extends Error {
   }
 }
 
-// The gift's row is written, and its receipt was then not stored or not sent.
-// It carries which gift, so the caller can say so and try the send again on
-// that gift (as an edit) and not record a second one.
+// The gift's row is written, and its receipt did not go. It carries which
+// gift, so the caller can say so and try the send again on that gift (as an
+// edit) and not record a second one.
+//
+// `why` says which of the two it was (the answer calls it `cause`; an Error
+// already has a `cause` of its own, which is another thing): `send-failed`, the receipt was not
+// stored or the mail service refused it; or `no-email`, the sponsor's primary
+// person has no address, so no receipt was made and it waits for one.
+export type ReceiptNotSentCause = 'send-failed' | 'no-email';
 export class ReceiptNotSent extends Error {
   donation_id: string;
   receipt_number: string;
-  constructor(reason: string, donationId: string, receiptNumber: string) {
+  why: ReceiptNotSentCause;
+  constructor(reason: string, donationId: string, receiptNumber: string, why: ReceiptNotSentCause = 'send-failed') {
     super(reason);
     this.name = 'ReceiptNotSent';
     this.donation_id = donationId;
     this.receipt_number = receiptNumber;
+    this.why = why;
   }
 }
+
+// What a gift with nowhere to send its receipt is answered with. In plain
+// words, because a copy of the app from before this answer existed shows the
+// reason as it comes.
+export const NO_EMAIL_REASON =
+  'The primary person on this sponsor has no email address, so the receipt waits. Add one, then send the receipt from the gift under Donations.';
 
 // A column that was saved empty counts as not set.
 const filled = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -77,6 +97,25 @@ const filled = (v: unknown): string | null => (typeof v === 'string' && v.trim()
 // lets only one of them keep it, and refuses the other with this.
 const isNumberClash = (e: { code?: string; message?: string } | null): boolean =>
   e?.code === '23505' && (e.message ?? '').includes('donations_receipt_unique');
+
+// What an edited receipt says of the one before it, from the gift's row as it
+// was before the edit. Null when the donor was never sent a receipt for this
+// gift: a first send that failed and is tried again replaces nothing.
+//
+// The number on the row is the one the donor holds unless the gift was edited
+// after its last send, which is an edit whose own email failed. That number
+// reached nobody, and the one that did is no longer on the row, so the
+// sentence then names no number.
+export function replacesNote(
+  prior: { receipt_number?: string | null; receipt_sent_at?: string | null; edited_at?: string | null } | null,
+): string | null {
+  if (!prior?.receipt_sent_at) return null;
+  const number = filled(prior.receipt_number);
+  const editedSinceSent = !!prior.edited_at && Date.parse(prior.edited_at) > Date.parse(prior.receipt_sent_at);
+  return number && !editedSinceSent
+    ? `This replaces receipt #${number}.`
+    : 'This replaces the receipt sent earlier for this gift.';
+}
 
 export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceiptResult> {
   const supabase = args.client;
@@ -103,8 +142,26 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   const charity = charityRes.data;
   const customer = customerRes.data;
   const primaryContact = primaryRes.data;
+  // No address is not a reason to turn the gift away: it is saved below, and
+  // its receipt waits.
   const donorEmail = filled(primaryContact?.email);
-  if (!donorEmail) throw new ReceiptRefused('customer-missing-primary-email', 400);
+
+  // An edit: read what the donor holds now, before the row is given its new
+  // number. A gift that is gone, or is not this sponsor's in this charity, is
+  // refused here, before a number is asked for.
+  let replaces: string | null = null;
+  if (args.donation_id) {
+    const { data: prior, error: priorErr } = await supabase
+      .from('donations')
+      .select('receipt_number, receipt_sent_at, edited_at')
+      .eq('id', args.donation_id)
+      .eq('charity_id', args.charity_id)
+      .eq('customer_id', args.customer_id)
+      .maybeSingle();
+    if (priorErr) throw priorErr;
+    if (!prior) throw new ReceiptRefused('donation-not-found', 404);
+    replaces = replacesNote(prior);
+  }
 
   let donationId = args.donation_id;
   let receiptNumber = '';
@@ -166,6 +223,11 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     throw writeErr;
   }
 
+  // Nowhere to send a receipt: the gift is saved, and no receipt is made. The
+  // row keeps no PDF and no "sent" stamp, so the app shows "receipt not sent".
+  // The send, once there is an address, is an edit of this gift.
+  if (!donorEmail) throw new ReceiptNotSent(NO_EMAIL_REASON, donationId!, receiptNumber, 'no-email');
+
   // Pass the primary contact alongside the customer so the PDF can render
   // the donor's name + email without reading dropped columns off customers.
   const customerForPdf = {
@@ -187,7 +249,10 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
         amount_cents: args.amount_cents,
         method: args.method,
         received_date: args.received_date,
+        // Today, where the charity is: the receipt number's own clock.
+        issued_date: dayOnClock(charity.default_tz),
         reference: args.reference,
+        replaces_note: replaces,
       },
     });
 
@@ -208,6 +273,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
       receivedDate: args.received_date,
       method: args.method,
       reference: args.reference ?? null,
+      replacesNote: replaces,
       contactFirstName: primaryContact?.first_name ?? null,
       contactLastName: primaryContact?.last_name ?? null,
       customerDisplayName: (customer as { display_name?: string | null }).display_name ?? null,
@@ -248,6 +314,7 @@ async function sendResendReceipt(args: {
   receivedDate: string;
   method: string;
   reference: string | null;
+  replacesNote: string | null;
   contactFirstName: string | null;
   contactLastName: string | null;
   customerDisplayName: string | null;
@@ -282,12 +349,12 @@ async function sendResendReceipt(args: {
   const disclaimer = filled(args.charity.receipt_disclaimer);
   const fallbackBodyHtml = `
     <p>Thank you for your contribution to <strong>${escapeHtml(charityName)}</strong>.</p>
-    <p>Your receipt #${args.receiptNumber} for ${formattedAmount} is attached.</p>
+    <p>Your receipt #${args.receiptNumber} for ${formattedAmount} is attached.${args.replacesNote ? ` ${escapeHtml(args.replacesNote)}` : ''}</p>
     <p>Date received: ${escapeHtml(plainDate(args.receivedDate))}<br/>Method: ${escapeHtml(plainMethod(args.method, args.reference))}</p>
     ${disclaimer ? `<p>${escapeHtml(disclaimer).replace(/\r?\n/g, '<br/>')}</p>` : ''}
   `;
 
-  const { subject, html } = assembleEmail({
+  const { subject, html: assembled } = assembleEmail({
     subjectTemplate,
     bodyTemplateMd: bodyTemplate,
     fallbackSubject,
@@ -304,6 +371,13 @@ async function sendResendReceipt(args: {
       amount: formattedAmount,
     },
   });
+  // A charity that wrote its own receipt email has no place in it for this
+  // sentence, so it goes first, as a paragraph of its own. The fallback body
+  // above already carries it.
+  const html =
+    args.replacesNote && bodyTemplate?.trim()
+      ? `<p style="margin:0 0 8px">${escapeHtml(args.replacesNote)}</p>\n${assembled}`
+      : assembled;
 
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
