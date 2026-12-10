@@ -9,6 +9,7 @@ import { formatStopwatch } from '@/state/visitTimer';
 import { ActivityHeatmap } from './me/ActivityHeatmap';
 import { TopCustomers } from './me/TopCustomers';
 import { RecentFeed } from './me/RecentFeed';
+import { FaqModal } from './contact/FaqModal';
 
 // Whose activity the page is showing. 'all' aggregates every member of the
 // active charity; any other value is a specific user id (defaults to self).
@@ -28,6 +29,8 @@ export function MePage() {
   const isSuper = useIsSuperAdmin();
   const [range, setRange] = useState<ActivityRange>('30d');
   const [target, setTarget] = useState<ActivityTarget>('self');
+  // The charity's FAQ, opened here with no sponsor open (to-do card #14).
+  const [faqOpen, setFaqOpen] = useState(false);
 
   // Members for the admin scope picker; empty for non-admins (the RPC returns
   // nothing unless you're an admin of the charity or a super admin).
@@ -44,8 +47,8 @@ export function MePage() {
     return stillValid ? target : (user?.id ?? null);
   }, [isSuper, target, members, user?.id]);
 
-  const tzName =
-    charities?.find((c) => c.id === activeCharityId)?.default_tz ?? 'UTC';
+  const activeCharity = charities?.find((c) => c.id === activeCharityId);
+  const tzName = activeCharity?.default_tz ?? 'UTC';
 
   const activity = useMyActivity({
     charityId: activeCharityId,
@@ -95,6 +98,26 @@ export function MePage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4">
+      {/* The FAQ is the same sheet a sponsor's Contact page opens. It is here
+          too so the answers can be read before a call, with no sponsor open.
+          The call script stays on the sponsor's page: its ticks are the
+          sponsor's. */}
+      <button
+        type="button"
+        className="card flex w-full items-center justify-between gap-3 text-left hover:bg-ink-50 dark:hover:bg-ink-800"
+        onClick={() => setFaqOpen(true)}
+      >
+        <span className="min-w-0">
+          <span className="block font-semibold">FAQ</span>
+          <span className="block truncate text-sm text-ink-500 dark:text-ink-400">
+            {activeCharity ? `Answers for ${activeCharity.name}` : 'Answers to read before a call'}
+          </span>
+        </span>
+        <span aria-hidden="true" className="shrink-0 text-xl leading-none text-ink-400 dark:text-ink-500">
+          ›
+        </span>
+      </button>
+
       <header className="card space-y-3">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold">{headingLabel}</h1>
@@ -182,6 +205,8 @@ export function MePage() {
           Couldn't load activity: {activity.error.message}
         </div>
       )}
+
+      {faqOpen && <FaqModal charityId={activeCharityId} onClose={() => setFaqOpen(false)} />}
     </div>
   );
 }
