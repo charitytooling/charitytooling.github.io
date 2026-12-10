@@ -11,10 +11,15 @@
 --
 -- Safe to run twice. It changes one function and touches no row: a gift
 -- stamped before this keeps its stamp.
+--
+-- The function keeps the search_path that 20260523000000_advisor_fixes.sql
+-- pinned on it. `create or replace` drops such a setting unless it is said
+-- again, so it is said again here.
 
 create or replace function private.stamp_donation_edit()
 returns trigger
 language plpgsql
+set search_path = public, pg_temp
 as $$
 begin
   if (new.amount_cents, new.currency, new.method, new.received_date, new.reference, new.notes, new.receipt_number)
