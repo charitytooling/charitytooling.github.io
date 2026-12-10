@@ -2,7 +2,7 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read and a receipt rendered on this Mac the same day, with what that found fixed in pull request 124 · the live walk is not run
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read and a receipt rendered on this Mac the same day, with what that found fixed in pull request 124, merged, and `send-receipt` deployed, all the same day · the live walk is not run
 summary: >
   Donations and receipts were built in the first phases and have never carried a real gift. The
   live database holds no donation, no charity has connected Stripe, and two emails have ever
@@ -58,7 +58,7 @@ Not in this walk, unless the owner says so:
 
 ## The path, as read
 
-Read on 2026-12-10, from the form to the PDF. What is said here of the code is true after pull request 124.
+Read on 2026-12-10, from the form to the PDF. What is said here of the code is true since pull request 124, which is merged and live.
 
 **Saving.** "Save & send receipt" in `DonationModal.tsx` sends the amount, method, date, reference and notes to the function `send-receipt`. The function checks the caller is a member of the charity, then `issueReceipt` in `_shared/receipt.ts` does the rest in this order, as the signed-in person and under the database's own rules:
 
@@ -118,7 +118,7 @@ Fixed in pull request 124, each one seen failing first:
 - **The plain email body put the charity's name and disclaimer in as HTML, unescaped.**
 - **The address read "Springfield, TX, 75001"** and dropped a second address line. It reads "Springfield, TX 75001" and keeps the line.
 
-`send-receipt` has to be deployed for the function's half of these to be live. `stripe-webhook` shares the same code and takes it up the next time it is deployed; it has never run.
+`send-receipt` was deployed from `main` on 2026-12-10, on the owner's word, and answers from outside: a body with nothing in it gets `missing-fields`, and a request with no sign-in gets `unauthorized`. No gift has been through it yet. `stripe-webhook` shares the same code and takes it up the next time it is deployed; it has never run.
 
 Seen and left alone:
 
