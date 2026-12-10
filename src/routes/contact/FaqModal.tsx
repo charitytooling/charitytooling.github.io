@@ -30,6 +30,10 @@ export function FaqModal({
   // for this charity, and the search reads the filled words: looking for the
   // EIN finds the answer that holds it.
   const fields = useFieldValues(charityId);
+  // Who may change the list (to-do card #14, step 4): any member adds an
+  // entry, for a question they were just asked; an admin of the charity edits
+  // and deletes. The screen holds to that before the database does: until the
+  // card's migration has run, the rules there still let any member write.
   const isAdmin = useIsCharityAdmin(charityId);
 
   const list = useMemo(
@@ -107,6 +111,12 @@ export function FaqModal({
           </button>
         )}
 
+        {!isAdmin && list.length > 0 && (
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Anyone on the team can add a question. An admin of the charity changes or deletes one.
+          </p>
+        )}
+
         <div className="pt-1">
           <button type="button" className="btn-ghost w-full" onClick={onClose}>
             Close
@@ -138,7 +148,7 @@ function FaqCard({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  if (editing) {
+  if (editing && isAdmin) {
     return (
       <li className="rounded-xl border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 p-3">
         <EditForm
@@ -177,16 +187,18 @@ function FaqCard({
             title="Not ready to read out"
             advice="If you are asked, say you will send it today, and log a follow-up."
           />
-          <div className="flex gap-3 text-xs">
-            <button
-              type="button"
-              className="text-accent hover:underline"
-              onClick={() => setEditing(true)}
-            >
-              Edit
-            </button>
-            <DeleteButton id={entry.id} charityId={charityId} />
-          </div>
+          {isAdmin && (
+            <div className="flex gap-3 text-xs">
+              <button
+                type="button"
+                className="text-accent hover:underline"
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </button>
+              <DeleteButton id={entry.id} charityId={charityId} />
+            </div>
+          )}
         </div>
       )}
     </li>
