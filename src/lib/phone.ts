@@ -194,6 +194,8 @@ export function refusalWords(error: string | null | undefined): string {
       return 'Talk here is not switched on for this charity yet.';
     case 'no-microphone':
       return 'This browser was not allowed to use the microphone. Allow it for this site, then try again.';
+    case 'silent-microphone':
+      return 'Your microphone is giving no sound, so the other side would not hear you. No call was placed. Check which microphone this browser uses and that it is switched on, then try again.';
     case 'no-connection':
       return 'This computer could not reach the phone service. Check the connection, then try again.';
     case 'too-soon':
