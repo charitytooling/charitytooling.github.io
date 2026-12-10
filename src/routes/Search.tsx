@@ -32,6 +32,7 @@ import { useTeammates } from '@/state/relationships';
 import { useApproachSignalsFor, useApproachesTable, useCharityApproaches } from '@/state/approaches';
 import { approachView, normEin, searchLockLine, type Approach } from '@/lib/approaches';
 import { OrgDetailModal } from './search/OrgDetailModal';
+import { useScrollToTopAfterDraw } from '@/lib/scrollToTop';
 
 const SORT_OPTIONS: { label: string; key: SortKey; dir: 'asc' | 'desc' }[] = [
   { label: 'Revenue (high → low)', key: 'revenue', dir: 'desc' },
@@ -59,6 +60,7 @@ export function SearchPage() {
   const [qInput, setQInput] = useState('');
   const [sortIdx, setSortIdx] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
+  const toTopAfterDraw = useScrollToTopAfterDraw();
   const [selected, setSelected] = useState<BmfOrg | null>(null);
 
   // Debounce the free-text box into the filter state (which drives the query).
@@ -210,8 +212,18 @@ export function SearchPage() {
         </Link>
       </div>
 
-      {/* Sticky search + controls */}
-      <div className="sticky top-0 z-10 border-b border-ink-100 bg-ink-50/90 px-4 pb-2 pt-2 backdrop-blur dark:border-ink-800 dark:bg-ink-950/90">
+      {/* The search box and its controls stay under the top bar while the list
+          scrolls. Not while the filters are open: that panel is taller than a
+          phone's screen, and a stuck panel could not be scrolled to its end.
+          Whatever changes the list from here (typing, the sort, opening the
+          filters) goes back to the top first, where the new list starts. */}
+      <div
+        data-sticky-header
+        className={[
+          showFilters ? '' : 'sticky-under-top-bar',
+          'z-10 border-b border-ink-100 bg-ink-50/90 px-4 pb-2 pt-2 backdrop-blur dark:border-ink-800 dark:bg-ink-950/90',
+        ].join(' ')}
+      >
         <div className="mx-auto flex max-w-3xl items-center gap-2">
           <input
             type="search"
@@ -219,11 +231,17 @@ export function SearchPage() {
             placeholder="Search name, city, or EIN…"
             className="field flex-1"
             value={qInput}
-            onChange={(e) => setQInput(e.target.value)}
+            onChange={(e) => {
+              setQInput(e.target.value);
+              toTopAfterDraw();
+            }}
           />
           <button
             type="button"
-            onClick={() => setShowFilters((v) => !v)}
+            onClick={() => {
+              if (!showFilters) toTopAfterDraw();
+              setShowFilters(!showFilters);
+            }}
             className={[
               'btn shrink-0 px-3 py-3 text-sm',
               activeCount > 0 || showFilters
@@ -244,7 +262,10 @@ export function SearchPage() {
           <select
             className="bg-transparent text-xs text-ink-600 dark:text-ink-300"
             value={sortIdx}
-            onChange={(e) => setSortIdx(Number(e.target.value))}
+            onChange={(e) => {
+              setSortIdx(Number(e.target.value));
+              toTopAfterDraw();
+            }}
           >
             {SORT_OPTIONS.map((o, i) => (
               <option key={o.label} value={i}>

@@ -29,6 +29,14 @@
   .safe-top {
     padding-top: max(env(safe-area-inset-top), 0.5rem);
   }
+  /* A page's own header (the search box on Search and on the Ledger) that
+     stays just under the top bar while its list scrolls. TopBar.tsx keeps
+     --top-bar-height. The header also carries data-sticky-header: see the
+     rule for <main> at the end of this file. */
+  .sticky-under-top-bar {
+    position: sticky;
+    top: var(--top-bar-height, 0px);
+  }
   /* For a layer inside one tab of the tab bar that must reach the bar's bottom
      edge, through the padding .safe-bottom adds under the tabs (TutorialFog). */
   .safe-bottom-reach {
@@ -203,4 +211,15 @@
   .tut-stage * {
     animation: none !important;
   }
+}
+
+/* The shell's <main> (Layout.tsx) is a scroll box that never scrolls: the
+   shell grows with its content, so the page itself is what scrolls. A scroll
+   box still stops anything inside it from sticking to the screen, so a page
+   whose header has to stick (data-sticky-header) has a plain <main>. Sideways
+   it stays clipped, as a scroll box would clip it. Where :has() is not known
+   the header simply scrolls away with the page, as it did before card #18. */
+main[data-shell='main']:has([data-sticky-header]) {
+  overflow: visible;
+  overflow-x: clip;
 }
