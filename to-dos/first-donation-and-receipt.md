@@ -11,7 +11,7 @@ summary: >
   address the owner named, and the stored PDF read on every line. The owner confirmed both
   emails arrived and their PDFs open, and answered the receipt questions. Left: building those
   answers, and the look as a teammate and as a member of another charity.
-next: Start at "Pick up here": deploy `stripe-webhook` from `main`, then build the owner's answers smallest first, then the new look of the PDF.
+next: Start at "Pick up here": build the owner's answers smallest first, then the new look of the PDF.
 size: S
 blocker: None for the building. The two looks need a second device for a test account (the iPhone simulator).
 ---
@@ -31,7 +31,7 @@ Where card #17 stood when its first session ended on 2026-12-10. Everything belo
 
 **Left, in the order to do it.** Each is its own pull request. After any change under `supabase/functions/`: run `node scripts/receipt-replay.mjs`, open the PDFs it writes and read them at full size, merge, then deploy the changed functions from an up-to-date `main`.
 
-1. **Deploy `stripe-webhook` from `main`.** It shares `_shared/receipt.ts` and `_shared/pdf.ts` with `send-receipt`, but was last deployed on 2026-10-13. It still runs the old receipt code, without any of pull request 124's fixes, for a gift paid by card. Every later step that touches `_shared/` must deploy both functions.
+1. **Done 2026-12-10: `stripe-webhook` deployed from `main`,** on the owner's word, so a gift paid by card now gets the same receipt code as `send-receipt`. It shares `_shared/receipt.ts` and `_shared/pdf.ts` with `send-receipt`, so every later step that touches `_shared/` must deploy both functions. From outside it answers a request with `stripe-not-configured`: the Stripe secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) have never been set on the project, so no card gift can arrive until the owner connects Stripe. That is the Stripe walk's, not this card's.
 2. **Plain-words date and method:** "December 10, 2026" and "Check no. 1042". In `_shared/pdf.ts`, and in the email's fallback body in `_shared/receipt.ts`.
 3. **The day issued** as its own line on the receipt.
 4. **An edited receipt names the one it replaces:** "This replaces receipt #…", in the PDF and the email. The old number is in hand in `issueReceipt` when the edit is made.
@@ -187,7 +187,7 @@ Fixed in pull request 124, each one seen failing first:
 - **The plain email body put the charity's name and disclaimer in as HTML, unescaped.**
 - **The address read "Springfield, TX, 75001"** and dropped a second address line. It reads "Springfield, TX 75001" and keeps the line.
 
-`send-receipt` was deployed from `main` on 2026-12-10, on the owner's word, and answers from outside: a body with nothing in it gets `missing-fields`, and a request with no sign-in gets `unauthorized`. No gift has been through it yet. `stripe-webhook` shares the same code and takes it up the next time it is deployed; it has never run.
+`send-receipt` was deployed from `main` on 2026-12-10, on the owner's word, and answers from outside: a body with nothing in it gets `missing-fields`, and a request with no sign-in gets `unauthorized`. No gift has been through it yet. `stripe-webhook` shares the same code and was deployed from `main` the same evening; it has never run, and answers `stripe-not-configured` until the Stripe secrets are set.
 
 Seen and left alone:
 
