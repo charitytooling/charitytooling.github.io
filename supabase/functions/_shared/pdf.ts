@@ -20,6 +20,9 @@ interface RenderArgs {
     // The day this receipt was made, as "2026-12-10": see `dayOnClock`.
     issued_date: string;
     reference?: string | null;
+    // On an edited receipt: the sentence naming the receipt it replaces, as
+    // `replacesNote` in receipt.ts words it. Printed as given.
+    replaces_note?: string | null;
   };
 }
 
@@ -122,6 +125,9 @@ function composeLines(args: RenderArgs): Line[] {
     { text: '', size: 10 },
     { text: 'Official Donation Receipt', size: 16, bold: true },
     { text: `Receipt #${d.receipt_number}`, size: 12 },
+    // Only on an edited receipt. Left out whole, not printed empty: an empty
+    // line still takes room on the page.
+    ...(str(d.replaces_note) ? [{ text: str(d.replaces_note), size: 12 }] : []),
     { text: `Date received: ${plainDate(d.received_date)}`, size: 12 },
     // The day the gift came in, then the day this receipt was made: an edit
     // or a second send makes a new receipt, with its own day.

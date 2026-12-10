@@ -11,6 +11,7 @@
 // service's address itself, and then records gifts the way the app does: one
 // by check, two in one minute, an edit, a send that fails, and the people who
 // must be refused. Every name, address and number in here is made up.
+// An edited receipt names the one it replaces; the checks follow that too.
 //
 // It writes each receipt a donor would be sent as a PDF and prints where, so
 // a person can open it and read it line by line.
@@ -578,6 +579,12 @@ await check('an edit keeps the gift, gives it a new number, replaces the stored 
   assert.equal(rows[0].edited_by, TEAMMATE);
   const after = readPdf(stored(CHARITY, a.body.donation_id));
   assert.ok(after.text.includes('Receipt #2612101020') && after.text.includes('Amount: $300.00'));
+  // The new receipt names the one it replaces, in the PDF and in the email.
+  // The first receipt, which replaced nothing, said no such thing.
+  assert.equal(after.text[after.text.indexOf('Receipt #2612101020') + 1], 'This replaces receipt #2612101005.', after.text.join(' | '));
+  assert.match(mail.sent[1].html, /receipt #2612101020 for \$300\.00 is attached\. This replaces receipt #2612101005\.<\/p>/);
+  assert.ok(!readPdf(before).text.some((t) => /replaces/i.test(t)), 'a first receipt replaces nothing');
+  assert.ok(!/replaces/i.test(mail.sent[0].html));
   // What an edit leaves behind: the first PDF is gone from storage, and no
   // gift holds the first number any more. Only the donor's first email has them.
   assert.equal(db.uploads.filter((u) => u.key.endsWith(`${a.body.donation_id}.pdf`)).length, 2, 'the same path, written twice');
@@ -627,6 +634,52 @@ await check('when the email is refused, the answer says why and which gift was s
   assert.equal(gifts().length, 1, 'still one gift');
   assert.ok(gifts()[0].receipt_sent_at);
   assert.equal(mail.sent.length, 1);
+  // The first number reached nobody, so the receipt that does go replaces nothing.
+  assert.equal(b.body.receipt_number, '2612101005-2', 'the second try is numbered afresh');
+  assert.ok(!readPdf(stored(CHARITY, a.body.donation_id)).text.some((t) => /replaces/i.test(t)), 'the PDF names no earlier receipt');
+  assert.ok(!/replaces/i.test(mail.sent[0].html), 'and neither does the email');
+});
+
+await check('an edit whose email is refused, then goes: the donor is told it replaces a receipt, and not by a number they never got', async () => {
+  const a = await save(gift());
+  assert.equal(a.body.receipt_number, '2612101005');
+  // The edit is saved under a new number, and its email is refused.
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  mail.fail = true;
+  const b = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(b.status, 502, JSON.stringify(b.body));
+  assert.equal(b.body.receipt_number, '2612101020');
+  // The form sends again for the same gift.
+  db.clock = new Date('2026-12-10T16:25:00Z');
+  mail.fail = false;
+  const c = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  assert.equal(c.body.receipt_number, '2612101025');
+  const pdf = readPdf(stored(CHARITY, a.body.donation_id));
+  assert.equal(pdf.text[pdf.text.indexOf('Receipt #2612101025') + 1], 'This replaces the receipt sent earlier for this gift.', pdf.text.join(' | '));
+  assert.ok(!pdf.text.join(' ').includes('2612101020'), 'the number nobody was sent is not named');
+  assert.equal(mail.sent.length, 2);
+  assert.match(mail.sent[1].html, /is attached\. This replaces the receipt sent earlier for this gift\.<\/p>/);
+  assert.ok(!mail.sent[1].html.includes('2612101020'));
+  keep('receipt-after-failed-edit.pdf', stored(CHARITY, a.body.donation_id));
+  // The next edit is of a receipt that did go, so it is named again.
+  db.clock = new Date('2026-12-10T16:40:00Z');
+  const d = await save(gift({ donation_id: a.body.donation_id, amount_cents: 31000 }));
+  assert.ok(readPdf(stored(CHARITY, d.body.donation_id)).text.includes('This replaces receipt #2612101025.'));
+});
+
+await check('a charity that wrote its own receipt email: an edited receipt still says what it replaces, first', async () => {
+  const own = table('charities').find((c) => c.id === CHARITY);
+  own.cash_subject_template = 'Thank you from {{charity_name}}';
+  own.cash_body_template_md = 'Dear {{contact_first_name}},\n\nThank you for your gift of {{amount}}.\n\n{{data_block}}';
+  const a = await save(gift());
+  assert.equal(mail.sent[0].subject, 'Thank you from Brightside Fund');
+  assert.match(mail.sent[0].html, /^<p style="margin:0 0 8px">Dear Avery,<\/p>/, 'a first receipt is the charity’s words alone');
+  assert.ok(!/replaces/i.test(mail.sent[0].html));
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.match(mail.sent[1].html, /^<p style="margin:0 0 8px">This replaces receipt #2612101005\.<\/p>\n<p style="margin:0 0 8px">Dear Avery,<\/p>/);
+  assert.equal((mail.sent[1].html.match(/replaces/gi) ?? []).length, 1, 'said once');
 });
 
 await check('a sponsor whose primary person has no email: refused in words, and nothing is written', async () => {
