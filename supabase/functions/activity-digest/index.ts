@@ -23,6 +23,12 @@ import {
   type RawData,
   type SessionRow,
 } from '../_shared/activity_report.ts';
+import {
+  renderVerificationDueHtml,
+  verificationDueLines,
+  type CharityForCheck,
+  type CheckRow,
+} from '../_shared/verification_due.ts';
 
 const DAY_MS = 86_400_000;
 const DEFAULT_TZ = 'America/Chicago';
@@ -121,7 +127,7 @@ async function sendDigest(
 ): Promise<{ skipped: boolean; resend_id?: string | null }> {
   const { data: profile } = await svc
     .from('profiles')
-    .select('email')
+    .select('email, is_super_admin')
     .eq('id', rec.user_id)
     .maybeSingle();
   const toEmail = profile?.email;
@@ -163,6 +169,13 @@ async function sendDigest(
       dateStyle: 'medium',
     }).format(new Date());
 
+    // Card #16: the checks that are due, for a recipient who is a super
+    // admin. Anyone else's digest is what it was.
+    const verificationHtml =
+      profile?.is_super_admin === true
+        ? await verificationDueHtml(svc, scopeIds, localClock(new Date(), tz).ymd)
+        : '';
+
     const html =
       renderDigestHtml({
         tables,
@@ -170,7 +183,9 @@ async function sendDigest(
         frequency,
         generatedAtLabel,
         appWideTimeNote: rec.scope === 'specific',
-      }) + CHARITYTOOLING_FOOTER_HTML;
+      }) +
+      verificationHtml +
+      CHARITYTOOLING_FOOTER_HTML;
 
     const from = `CharityTooling <${Deno.env.get('RESEND_DEFAULT_FROM') ?? 'no-reply@charitytooling.com'}>`;
     const subject = `${frequency === 'daily' ? 'Daily' : 'Weekly'} activity digest`;
@@ -203,6 +218,33 @@ async function sendDigest(
       .update({ status: 'failed', detail: { error: String(err) } })
       .eq('id', logId);
     throw err;
+  }
+}
+
+// The verification block of a super admin's digest (to-do card #16): the
+// charities in scope whose check is due, overdue, below 95% or never made.
+// This function reads with the service role, so it is the caller that keeps
+// the block to a super admin. Whatever goes wrong here, the table not existing
+// yet included, the answer is no block: the digest goes out as it always has.
+async function verificationDueHtml(svc: Svc, scopeIds: string[], todayYmd: string): Promise<string> {
+  if (scopeIds.length === 0) return '';
+  try {
+    const checks = await svc
+      .from('charity_verifications')
+      .select('charity_id, checked_on, created_at, next_due_on, meets_standard')
+      .in('charity_id', scopeIds);
+    if (checks.error) return '';
+    const charities = await svc.from('charities').select('id, name, is_sandbox').in('id', scopeIds);
+    if (charities.error) return '';
+    return renderVerificationDueHtml(
+      verificationDueLines(
+        (charities.data ?? []) as CharityForCheck[],
+        (checks.data ?? []) as CheckRow[],
+        todayYmd,
+      ),
+    );
+  } catch {
+    return '';
   }
 }
 
