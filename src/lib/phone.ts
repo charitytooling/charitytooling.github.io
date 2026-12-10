@@ -103,15 +103,23 @@ export function isLive(status: CallStatus): boolean {
 // browser's microphone (Talk here).
 export type CallVia = 'phone' | 'browser';
 
+// What the page is open on, as a rep would say it: "this phone", "this
+// computer". Talk here uses that thing's own microphone, so the words name it.
+export function thisDevice(): 'phone' | 'tablet' | 'computer' {
+  if (typeof window === 'undefined' || !window.matchMedia) return 'computer';
+  if (!window.matchMedia('(pointer: coarse)').matches) return 'computer';
+  return window.matchMedia('(max-width: 640px), (max-height: 500px)').matches ? 'phone' : 'tablet';
+}
+
 // What the bar says while a call is going on. `who` is the person or sponsor
 // being called.
 export function liveLine(status: CallStatus, who: string, via: CallVia = 'phone'): string {
   switch (status) {
     case 'starting':
     case 'ringing_rep':
-      return via === 'browser' ? 'Connecting through this computer.' : 'Your phone is ringing. Pick it up.';
+      return via === 'browser' ? `Connecting through this ${thisDevice()}.` : 'Your phone is ringing. Pick it up.';
     case 'rep_answered':
-      if (via === 'browser') return 'Connecting through this computer.';
+      if (via === 'browser') return `Connecting through this ${thisDevice()}.`;
       return who ? `Press 1 on your phone to call ${who}.` : 'Press 1 on your phone to place the call.';
     case 'dialing':
       return who ? `Ringing ${who}.` : 'Ringing.';
@@ -197,7 +205,7 @@ export function refusalWords(error: string | null | undefined): string {
     case 'silent-microphone':
       return 'Your microphone is giving no sound, so the other side would not hear you. No call was placed. Check which microphone this browser uses and that it is switched on, then try again.';
     case 'no-connection':
-      return 'This computer could not reach the phone service. Check the connection, then try again.';
+      return `This ${thisDevice()} could not reach the phone service. Check the connection, then try again.`;
     case 'too-soon':
       return 'A code was just sent. Wait a minute before asking again.';
     case 'too-many':

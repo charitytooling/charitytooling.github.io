@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { functionRefusal } from '@/lib/edgeFunctions';
 import { askConfirm } from '@/components/ConfirmDialog';
-import { refusalWords, usNumber } from '@/lib/phone';
+import { refusalWords, thisDevice, usNumber } from '@/lib/phone';
 import { followCall, useActiveCall } from '@/state/phone';
 import { TalkRefused, startTalk, useTalkHere } from '@/state/talk';
 
-// Talk here, beside Call (card #7). The rep talks through this computer's
-// microphone and speakers, and no phone rings on their side. The sponsor's
+// Talk here, beside Call (card #7). The rep talks through the microphone and
+// speakers of the computer or phone the page is open on, and no phone rings
+// on their side. The sponsor's
 // side is the same as for Call: the charity's number, the spoken notice, the
 // recording, and the call filed in History.
 //
 // It shows only where it can work: the charity's line has Talk here switched
-// on, the browser is on a computer with a microphone, and the number is one
-// the line can dial. Everywhere else there is no second button, and Call is
+// on, the browser can use a microphone, and the number is one the line can
+// dial. The press is answered at once by the call screen (CallScreen), which
+// the bar puts up while the microphone is checked and the call is made. Everywhere else there is no second button, and Call is
 // what it always was.
 export function TalkButton({
   className,
@@ -53,7 +55,7 @@ export function TalkButton({
       title={
         going
           ? 'A call is already going'
-          : 'Talk through this computer’s microphone. No phone rings on your side.'
+          : `Talk through this ${thisDevice()}’s microphone. No phone rings on your side.`
       }
       onClick={async () => {
         if (busy) return;
@@ -70,7 +72,8 @@ export function TalkButton({
           await startTalk({ charityId, customerId, contactId, who });
         } catch (err) {
           if (err instanceof TalkRefused) {
-            alert(refusalWords(err.word));
+            // Cancel was pressed on the call screen: nothing to say.
+            if (err.word !== 'given-up') alert(refusalWords(err.word));
             return;
           }
           const refusal = await functionRefusal(err);

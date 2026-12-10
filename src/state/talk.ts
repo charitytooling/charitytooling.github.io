@@ -4,7 +4,8 @@ import { edgeFunctions } from '@/lib/edgeFunctions';
 import { followCall, useLineTalks, usePhoneLine, usePhoneTables } from './phone';
 
 // Talk here (card #7): a call the rep talks on through this tab, with the
-// computer's microphone and speakers, and no phone on their side.
+// microphone and speakers of the computer or phone the page is open on, and
+// no phone call on their side.
 //
 // Twilio's Voice SDK carries the rep's voice from the page. The phone-call
 // function makes the call's row and a short-lived token; the SDK connects
@@ -23,13 +24,89 @@ export class TalkRefused extends Error {
   }
 }
 
-// Whether this browser can carry a call at all: a microphone to ask for, and
-// a computer. A phone's browser drops a call when the app goes to the
-// background, so phones keep Call.
+// Whether this browser can carry a call at all: a microphone to ask for and
+// a way to send it. Phones are let in too, since 2026-12-10 on the owner's
+// word: most reps work from one. A phone's browser can cut the microphone
+// when the app goes to the background or the screen locks, so the call
+// screen keeps the screen awake and says to stay on it.
 export function canTalkHere(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') return false;
-  return window.matchMedia?.('(hover: hover) and (pointer: fine)').matches === true;
+  return !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== 'undefined';
+}
+
+// --- Before the call exists -------------------------------------------------------
+//
+// From the press of Talk here until the phone-call function has made the
+// call's row there is no call to follow, and finding a microphone that gives
+// sound can take a few seconds. The call screen shows this meanwhile, so the
+// press is answered at once.
+
+export type TalkStarting = { who: string; customerId: string; charityId: string; step: 'microphone' | 'placing' };
+
+let starting: TalkStarting | null = null;
+const startingListeners = new Set<() => void>();
+
+function setStarting(next: TalkStarting | null) {
+  starting = next;
+  for (const l of startingListeners) l();
+}
+
+// Read through a function, because Cancel can clear it while a step waits.
+const startingNow = (): TalkStarting | null => starting;
+
+export function useTalkStarting(): TalkStarting | null {
+  return useSyncExternalStore(
+    (l) => {
+      startingListeners.add(l);
+      return () => startingListeners.delete(l);
+    },
+    () => starting,
+  );
+}
+
+// --- Keeping the screen awake -----------------------------------------------------
+//
+// A phone that dims and locks mid-call takes the microphone with it. The
+// browser lets go of the lock whenever the page is hidden, so it is asked
+// for again each time the page comes back.
+
+type Sentinel = { release: () => Promise<void> };
+let awake: Sentinel | null = null;
+let wantAwake = false;
+
+async function askAwake() {
+  if (!wantAwake || awake || document.visibilityState !== 'visible') return;
+  const lock = (navigator as unknown as { wakeLock?: { request: (kind: 'screen') => Promise<Sentinel> } }).wakeLock;
+  if (!lock) return;
+  try {
+    const got = await lock.request('screen');
+    if (wantAwake && !awake) awake = got;
+    else void got.release().catch(() => undefined);
+  } catch {
+    // Refused, for example on a low battery. The call goes on.
+  }
+}
+
+function onVisible() {
+  // The browser has already let the old lock go.
+  if (document.visibilityState === 'visible') {
+    awake = null;
+    void askAwake();
+  }
+}
+
+function keepAwake(on: boolean) {
+  if (on === wantAwake) return;
+  wantAwake = on;
+  if (on) {
+    document.addEventListener('visibilitychange', onVisible);
+    void askAwake();
+  } else {
+    document.removeEventListener('visibilitychange', onVisible);
+    const had = awake;
+    awake = null;
+    void had?.release().catch(() => undefined);
+  }
 }
 
 // Whether to offer Talk here for a charity: its line has it switched on, and
@@ -82,6 +159,7 @@ function over(callId: string, reason: string) {
   const d = device;
   device = null;
   voice = null;
+  keepAwake(false);
   setTalk(null);
   try {
     d?.destroy();
@@ -124,7 +202,11 @@ async function hears(stream: MediaStream): Promise<boolean | null> {
   if (!Ctx) return null;
   const ctx = new Ctx();
   try {
-    if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
+    // A phone's browser can leave this waiting for a touch that already
+    // happened. Not waiting on it for long keeps the call from hanging here.
+    if (ctx.state !== 'running') {
+      await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
+    }
     if (ctx.state !== 'running') return null;
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
@@ -209,29 +291,48 @@ export async function startTalk(vars: {
   contactId?: string | null;
   who: string;
 }): Promise<void> {
-  if (talk) throw new TalkRefused('call-in-progress');
+  if (talk || starting) throw new TalkRefused('call-in-progress');
 
-  // Ask for the microphone before anything else, so a no costs nothing, and
-  // find one that gives sound, so the sponsor is never rung to hear nothing.
-  const mic = await pickMicrophone();
-  if (talk) throw new TalkRefused('call-in-progress');
+  // The call screen comes up now, before there is a call to show.
+  setStarting({ who: vars.who, customerId: vars.customerId, charityId: vars.charityId, step: 'microphone' });
+  let mic: Mic;
+  let res: Awaited<ReturnType<typeof edgeFunctions.phoneTalkStart>>;
+  try {
+    // Ask for the microphone before anything else, so a no costs nothing, and
+    // find one that gives sound, so the sponsor is never rung to hear nothing.
+    mic = await pickMicrophone();
+    const still = startingNow();
+    if (!still) throw new TalkRefused('given-up');
+    setStarting({ ...still, step: 'placing' });
 
-  // A refusal here is the function's own and carries its own word.
-  const res = await edgeFunctions.phoneTalkStart({
-    charity_id: vars.charityId,
-    customer_id: vars.customerId,
-    ...(vars.contactId ? { contact_id: vars.contactId } : {}),
-  });
+    // A refusal here is the function's own and carries its own word.
+    res = await edgeFunctions.phoneTalkStart({
+      charity_id: vars.charityId,
+      customer_id: vars.customerId,
+      ...(vars.contactId ? { contact_id: vars.contactId } : {}),
+    });
+  } catch (err) {
+    setStarting(null);
+    throw err;
+  }
   const callId = res.call_id;
-  hungUp = false;
+  // Cancel was pressed while the call was being made: it is not placed.
+  const givenUp = !startingNow();
+  hungUp = givenUp;
   setTalk({ callId, connected: false, muted: false, mic: mic.label || null, quiet: false });
+  if (givenUp) {
+    over(callId, 'hung-up');
+    return;
+  }
+  keepAwake(true);
   followCall({ callId, customerId: vars.customerId, who: vars.who, charityId: vars.charityId, via: 'browser' });
+  setStarting(null);
 
   try {
     // Twilio's code is large and only a rep who talks here needs it.
     const { Device } = await import('@twilio/voice-sdk');
     const d = new Device(res.token, {
-      closeProtection: 'A call is going on in this tab. Leaving the page ends it.',
+      closeProtection: 'A call is going on in this page. Leaving it ends the call.',
       logLevel: 'error',
     });
     device = d;
@@ -281,6 +382,11 @@ export async function startTalk(vars: {
     over(callId, 'no-connection');
     throw new TalkRefused('no-connection');
   }
+}
+
+// Cancel, pressed before the call exists. Nobody has been rung yet.
+export function giveUpStarting() {
+  setStarting(null);
 }
 
 export function hangUpTalk() {

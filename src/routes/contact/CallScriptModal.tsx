@@ -26,6 +26,23 @@ export function CallScriptModal({
   charityId: string;
   onClose: () => void;
 }) {
+  return (
+    <Modal title="Call script" onClose={onClose}>
+      <div className="space-y-3">
+        <CallScript customerId={customerId} charityId={charityId} />
+        <div className="pt-2">
+          <button type="button" className="btn-ghost w-full" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// The script itself, with no frame: the modal above shows it, and so does the
+// call screen while a call is going on (card #7).
+export function CallScript({ customerId, charityId }: { customerId: string; charityId: string }) {
   const items = useCallScriptItems(charityId);
   const ticks = useCallScriptTicks(customerId);
   const [editMode, setEditMode] = useState(false);
@@ -53,7 +70,6 @@ export function CallScriptModal({
   const done = list.reduce((n, it) => n + (tickedIds.has(it.id) ? 1 : 0), 0);
 
   return (
-    <Modal title="Call script" onClose={onClose}>
       <div className="space-y-3">
         <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
           <span>
@@ -91,14 +107,7 @@ export function CallScriptModal({
             isAdmin={isAdmin}
           />
         )}
-
-        <div className="pt-2">
-          <button type="button" className="btn-ghost w-full" onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
-    </Modal>
   );
 }
 

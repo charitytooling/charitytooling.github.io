@@ -28,7 +28,7 @@ import { useMyCharities } from '@/state/charities';
 import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useAppCalling, useCustomerCalls } from '@/state/phone';
-import { prettyNumber, usNumber, type Call } from '@/lib/phone';
+import { prettyNumber, usNumber, type Call, thisDevice } from '@/lib/phone';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
@@ -403,7 +403,7 @@ export function ContactPage() {
               {talkOffered && (
                 <>
                   {' '}
-                  Talk here places the same call through this computer's microphone, and no phone rings on your
+                  Talk here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
                   side.
                 </>
               )}

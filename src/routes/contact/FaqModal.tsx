@@ -24,6 +24,24 @@ export function FaqModal({
   charityId: string;
   onClose: () => void;
 }) {
+  return (
+    <Modal title="FAQ" onClose={onClose}>
+      <div className="space-y-3">
+        <Faq charityId={charityId} autoFocus />
+        <div className="pt-1">
+          <button type="button" className="btn-ghost w-full" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// The questions themselves, with no frame: the modal above shows them, and so
+// does the call screen while a call is going on (card #7). There the search
+// box does not take the focus, so a phone's keyboard stays down.
+export function Faq({ charityId, autoFocus = false }: { charityId: string; autoFocus?: boolean }) {
   const entries = useFaqEntries(charityId);
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
@@ -65,15 +83,10 @@ export function FaqModal({
   const reordering = reorderMode && offerReorder;
 
   if (reordering) {
-    return (
-      <Modal title="FAQ" onClose={onClose}>
-        <ReorderList list={list} charityId={charityId} onDone={() => setReorderMode(false)} />
-      </Modal>
-    );
+    return <ReorderList list={list} charityId={charityId} onDone={() => setReorderMode(false)} />;
   }
 
   return (
-    <Modal title="FAQ" onClose={onClose}>
       <div className="space-y-3">
         {offerReorder && (
           <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
@@ -95,7 +108,7 @@ export function FaqModal({
           placeholder="Search FAQs..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          autoFocus
+          autoFocus={autoFocus}
         />
 
         {/* isPending, not isLoading: the list waits for the order probe, and a
@@ -151,14 +164,7 @@ export function FaqModal({
             Anyone on the team can add a question. An admin of the charity changes or deletes one.
           </p>
         )}
-
-        <div className="pt-1">
-          <button type="button" className="btn-ghost w-full" onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
-    </Modal>
   );
 }
 
