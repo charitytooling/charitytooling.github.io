@@ -4,30 +4,59 @@ number: 15
 group: gated
 status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built
 summary: >
-  The MCP server at mcp.charitytooling.com gives an agent 18 verbs, all about charities and
-  accounts. Two things were left out. A person has no screen that shows the agents they
-  approved or lets them take one back. And an agent can do nothing with sponsors, notes,
-  follow-ups or donations beyond finding a sponsor by name, nor use card #11's ways of adding
-  a person. This card is those.
-next: Card #13's live check, which is also the first sight of Settings, Agents with a real agent on it and the first call of a reading verb on the real database. Then the three writing verbs, tried as a rep in a sandbox charity only. Then step 4's two verbs, `add_member` with a test account in a sandbox charity.
+  The MCP server at mcp.charitytooling.com started with 18 verbs, all about charities and
+  accounts. This card added what was left out: a screen where a person sees and takes back
+  the agents they approved, and verbs for a rep's daily work (sponsors, notes, follow-ups,
+  donations) and for card #11's ways of adding a person. All of it is built, merged and
+  deployed. None of it has been used on real data yet.
+next: Card #13's live check, which is also the first sight of Settings, Agents with a real agent on it and the first call of a verb on the real database. Then, in a sandbox charity only, the reading verbs, the three writing verbs and `add_member`; `add_user` with an address the owner gives. "Pick up from here" has the order and what another computer needs.
 size: L as a train of four (M · M · M · S); all four are merged
 blocker: Card #13's live check, which is the owner's and has not passed, so nothing here has a proven base yet.
 ---
 
 # MCP server: agents and verbs (#15)
 
+## Pick up from here
+
+Written 2026-12-10, for whoever picks this card up next, on any computer. Everything is in the repo: nothing about this card lives only on the computer it was built on.
+
+**Where it is.** All four steps are built, merged to `main` and live. The site has Settings, Agents. The Worker at mcp.charitytooling.com runs version 0.4.0 with 28 verbs, deployed from `main` at `1a3374c`, with notes and follow-ups switched on. Nothing is waiting to be merged or deployed. **No agent has signed in yet, so not one verb has been called on real data.**
+
+**Check it in one line:** `curl https://mcp.charitytooling.com/` should answer "version 0.4.0. Notes and follow-ups: read and write." If the version is older, `main` has something not yet deployed.
+
+**What comes next, in order.** Each is the owner's to do or to ask for. "How to verify" below has the steps for each.
+
+1. **Card #13's live check** (`to-dos/mcp-live-check.md`). Connect an agent to `https://mcp.charitytooling.com/mcp`, sign in to charitytooling.com, approve it, call `whoami`. This is also the first sight of Settings, Agents with a real agent and of Take back. Until it passes, nothing here has a proven base.
+2. **The reading verbs on real data,** as a rep in a sandbox charity (card #12 has the two).
+3. **The three writing verbs,** in a sandbox charity only. They are live now, offered to every approved agent.
+4. **`add_member`,** with a test account in a sandbox charity. Ask card #6 and card #12 before touching one of their test accounts.
+5. **`add_user`.** With a new address it sends a real invitation email, so it waits for an address the owner gives in chat.
+
+If a verb fails on real data, the cause is most likely a column name the stand-in has and the database does not, or a database rule the stand-in plays differently. The fix goes under `mcp/`, with a case in `mcp/test/`, then a deploy.
+
+**To work on the Worker from another computer:**
+
+- Node 22.12 or newer. Wrangler needs it, and `npm ci` and `npm test` in `mcp/` should run with the same Node that will deploy.
+- `cd mcp`, `npm ci`, `npm test`. The test runs on a stand-in and touches nothing live.
+- A deploy needs a Cloudflare sign-in that can reach the account the Worker is in: `npx wrangler login`, then `npx wrangler whoami`. The two secrets, `SUPABASE_URL` and `SUPABASE_ANON_KEY`, are already set on the Worker and stay set; check with `npx wrangler secret list`. `mcp/README.md`, "Deploying a change", has the rest.
+- A merge to `main` deploys the site, never the Worker. The owner's standing go-ahead to commit, push and merge does not cover the Worker's deploy: ask for each one.
+
+**Every pull request of this card,** all merged: 122 (reading verbs), 127 (Settings, Agents), 130 (writing verbs, built switched off), 141 (first deploy recorded), 144 (switch on), 152 (`add_member` and `add_user`), 155 (0.4.0 deploy recorded). Their branches, all named `card-15-…`, are left on GitHub and can be deleted.
+
 ## The ask
 
 On 2026-12-07 the owner asked for the server itself: "I would like to build MCP verbs to assist an agent like us. Updating charities, adding users, changing users and finding information." Card #13's session listed what that build left out. On 2026-12-10 the owner asked whether there were punch list items for things still to build, was shown that list, and said: "Write the cards and then open sessions to do them".
 
-## What exists today
+## What existed when the card was written
 
-- **The server** is `mcp/`: a Cloudflare Worker. `mcp/README.md` has how it works, the table of 18 verbs, what is left out on purpose and "What approving an agent means". Read all of it first.
-- **The verbs** are in `mcp/src/verbs/`: `find.ts`, `charities.ts`, `users.ts`. Every verb runs as the person who approved the agent, so the database's own rules decide.
+Kept so the reasons are not worked out again. Each point is now out of date; "Where it stands" has what is true.
+
+- **The server** is `mcp/`: a Cloudflare Worker. `mcp/README.md` has how it works, the table of verbs (18 then, 28 now), what is left out on purpose and "What approving an agent means". Read all of it first.
+- **The verbs** were in `mcp/src/verbs/`: `find.ts`, `charities.ts`, `users.ts`. `sponsors.ts` and `work.ts` were added by this card. Every verb runs as the person who approved the agent, so the database's own rules decide.
 - **The approval screen** is `src/routes/OAuthConsent.tsx`, at `#/oauth/consent`. It uses `supabase.auth.oauth.getAuthorizationDetails`, `approveAuthorization` and `denyAuthorization`.
-- **Taking an approval back** is done today in the Supabase dashboard, under Authentication, OAuth Apps, or by switching the OAuth server off for everyone.
-- **The sign-in library may already have what the screen needs.** The copy of `@supabase/auth-js` installed with the site mentions `listGrants` and `revokeGrant`. Whether the project's OAuth server answers them for a signed-in person has not been tried. Read Supabase's documentation for the OAuth server before building on it.
-- **Card #13 is the live check** of what is already built. Nobody has signed in through the server yet.
+- **Taking an approval back** was done only in the Supabase dashboard, under Authentication, OAuth Apps, or by switching the OAuth server off for everyone. Settings, Agents now does it for one person's own agents; the dashboard still works.
+- **The sign-in library** mentioned `listGrants` and `revokeGrant`. They are what Settings, Agents is built on: see "Where it stands".
+- **Card #13 is the live check** of what is built. Nobody has signed in through the server yet.
 
 ## What waits on the owner
 
@@ -56,7 +85,7 @@ Nothing is left for a session to build: all four steps are merged.
 
 ## The decision
 
-Not made. Recommended:
+Made: the owner took all four steps and the recommended answer to the open question below. What was recommended:
 
 1. **"Agents" in Settings.** Each agent the person approved, by the name it gave, with when it was approved and **Take back**. Hidden when the person has approved none, and when the server does not answer.
 2. **Reading verbs first.** One sponsor's record; a charity's sponsors by filter (state, tag, fit); a sponsor's notes; a person's open follow-ups; a sponsor's donations. All read-only.
@@ -110,7 +139,7 @@ Gotchas:
 - **A session was not let ask the live API which migrations have run,** even signed out with the site's public key. The owner can, in the Supabase dashboard.
 
 - **`add_user` changes more in the first charity than in the others.** The first goes through `invite-user`, which for an account that already signs in sets the role to the one asked for and puts a taken-out member back. The others are plain inserts, so a membership already there is left as it is. The verb says so to the agent.
-- **This Mac's two Nodes are of different kinds.** `node` is 20.0.0 for Apple silicon; Homebrew's Node 23 is for Intel. Packages installed by one do not run esbuild under the other, so `npm ci` and `npm test` in `mcp/` go with the same Node. The test used to hang on that; it now stops with esbuild's message.
-- **Wrangler needs Node 22.12 or newer.** The Mac this card was written on answers `node` with 20.0.0, and also has Node 23 from Homebrew. The deploy of 2026-12-10 ran with that one first on the path, for the one command: `PATH="/usr/local/opt/node@23/bin:$PATH" npx wrangler deploy`.
+- **Wrangler needs Node 22.12 or newer.** On a computer with an older `node`, put a newer one first on the path for the deploy.
+- **Two Nodes of different kinds on one Mac do not share packages.** One for Apple silicon and one for Intel under Rosetta install different builds of esbuild, so `npm ci` and `npm test` in `mcp/` go with the same Node. The test used to hang on that; it now stops with esbuild's own message. The Mac this card was built on was such a Mac: `node` 20.0.0 for Apple silicon and Homebrew's Node 23 for Intel at `/usr/local/opt/node@23/bin`, which ran the deploys.
 - **An approved agent holds its person's own sign-in.** The verbs are a short list, the token is not. Nothing built here should hand out a way into another account: see `isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`.
 - **Writes on the live site go in a sandbox charity only** (card #12 has the two).
