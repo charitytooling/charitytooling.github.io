@@ -21,6 +21,10 @@
 // the send failed, or the sponsor's primary person has no email address and
 // the receipt waits for one.
 //
+// `previewReceipt` makes the same PDF and the same email from the same
+// records, and writes nothing: no gift, no number, no file, no email. It is
+// what the app shows before a receipt is sent.
+//
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
@@ -173,9 +177,19 @@ async function logGift(
   }
 }
 
-export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceiptResult> {
-  const supabase = args.client;
+// Who a receipt is from and for: the charity, the sponsor, and the sponsor's
+// primary person, whose address the receipt goes to.
+interface Parties {
+  charity: Record<string, unknown>;
+  customer: Record<string, unknown>;
+  primaryContact: { first_name: string | null; last_name: string | null; email: string | null; phone: string | null } | null;
+  donorEmail: string | null;
+}
 
+async function readParties(
+  supabase: SupabaseClient,
+  args: { charity_id: string; customer_id: string },
+): Promise<Parties> {
   const [charityRes, customerRes, primaryRes] = await Promise.all([
     supabase.from('charities').select('*').eq('id', args.charity_id).maybeSingle(),
     supabase.from('customers').select('*').eq('id', args.customer_id).maybeSingle(),
@@ -195,29 +209,180 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   if (!customerRes.data || customerRes.data.charity_id !== args.charity_id) {
     throw new ReceiptRefused('customer-not-found', 404);
   }
-  const charity = charityRes.data;
-  const customer = customerRes.data;
   const primaryContact = primaryRes.data;
-  // No address is not a reason to turn the gift away: it is saved below, and
-  // its receipt waits.
-  const donorEmail = filled(primaryContact?.email);
+  return {
+    charity: charityRes.data as Record<string, unknown>,
+    customer: customerRes.data as Record<string, unknown>,
+    primaryContact,
+    // No address is not a reason to turn the gift away: it is saved, and its
+    // receipt waits.
+    donorEmail: filled(primaryContact?.email),
+  };
+}
 
-  // An edit: read what the donor holds now, before the row is given its new
-  // number. A gift that is gone, or is not this sponsor's in this charity, is
-  // refused here, before a number is asked for.
-  let replaces: string | null = null;
-  if (args.donation_id) {
-    const { data: prior, error: priorErr } = await supabase
-      .from('donations')
-      .select('receipt_number, receipt_sent_at, edited_at')
-      .eq('id', args.donation_id)
-      .eq('charity_id', args.charity_id)
-      .eq('customer_id', args.customer_id)
-      .maybeSingle();
-    if (priorErr) throw priorErr;
-    if (!prior) throw new ReceiptRefused('donation-not-found', 404);
-    replaces = replacesNote(prior);
+// An edit: what the new receipt says of the one the donor holds now, read
+// before the row is given its new number. A gift that is gone, or is not this
+// sponsor's in this charity, is refused here, before a number is asked for.
+async function readReplaces(
+  supabase: SupabaseClient,
+  args: { donation_id?: string; charity_id: string; customer_id: string },
+): Promise<string | null> {
+  if (!args.donation_id) return null;
+  const { data: prior, error: priorErr } = await supabase
+    .from('donations')
+    .select('receipt_number, receipt_sent_at, edited_at')
+    .eq('id', args.donation_id)
+    .eq('charity_id', args.charity_id)
+    .eq('customer_id', args.customer_id)
+    .maybeSingle();
+  if (priorErr) throw priorErr;
+  if (!prior) throw new ReceiptRefused('donation-not-found', 404);
+  return replacesNote(prior);
+}
+
+// The gift as the receipt's page and its email are made from it.
+interface GiftOnPaper {
+  receiptNumber: string;
+  amount_cents: number;
+  method: string;
+  received_date: string;
+  reference?: string;
+  replaces: string | null;
+}
+
+// The receipt's PDF, from the records as they stand.
+function renderFor(parties: Parties, gift: GiftOnPaper): Promise<Uint8Array> {
+  const { charity, customer, primaryContact, donorEmail } = parties;
+  return renderReceiptPdf({
+    charity,
+    // The primary person goes alongside the sponsor, so the page can print
+    // the donor's name and email without reading dropped columns off
+    // customers.
+    customer: {
+      ...customer,
+      first_name: primaryContact?.first_name ?? null,
+      last_name: primaryContact?.last_name ?? null,
+      email: donorEmail,
+      phone: primaryContact?.phone ?? null,
+    },
+    donation: {
+      receipt_number: gift.receiptNumber,
+      amount_cents: gift.amount_cents,
+      method: gift.method,
+      received_date: gift.received_date,
+      // Today, where the charity is: the receipt number's own clock.
+      issued_date: dayOnClock(charity.default_tz as string | null),
+      reference: gift.reference,
+      replaces_note: gift.replaces,
+    },
+  });
+}
+
+// Who the receipt's email is from, and where a donor's reply goes.
+function senderOf(charity: Record<string, unknown>): { fromName: string; fromEmail: string; replyTo: string | null } {
+  return {
+    fromName: filled(charity.resend_from_name) ?? (charity.name as string),
+    fromEmail: filled(charity.resend_from_email) ?? Deno.env.get('RESEND_DEFAULT_FROM') ?? 'receipts@charitytooling.com',
+    replyTo: replyToAddress(charity.receipt_reply_to_email),
+  };
+}
+
+// The email's subject and body, from the same records.
+function emailFor(parties: Parties, gift: GiftOnPaper): { subject: string; html: string } {
+  return composeReceiptEmail({
+    charity: parties.charity,
+    receiptNumber: gift.receiptNumber,
+    amountCents: gift.amount_cents,
+    receivedDate: gift.received_date,
+    method: gift.method,
+    reference: gift.reference ?? null,
+    replacesNote: gift.replaces,
+    contactFirstName: parties.primaryContact?.first_name ?? null,
+    contactLastName: parties.primaryContact?.last_name ?? null,
+    customerDisplayName: (parties.customer as { display_name?: string | null }).display_name ?? null,
+  });
+}
+
+// A file's bytes as base64, a stretch at a time: spreading a long file into
+// one call runs out of room for its arguments.
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x2000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x2000));
   }
+  return btoa(binary);
+}
+
+// What stands where the receipt's number will be, on a preview. The number is
+// made from the minute the gift is saved, so there is none to show before.
+export const NUMBER_WHEN_SENT = '(given when sent)';
+
+// What a preview says when no receipt would be made.
+export const NO_EMAIL_PREVIEW_REASON =
+  'The primary person on this sponsor has no email address. The gift will be saved, and its receipt will wait until there is one.';
+
+export interface PreviewReceiptArgs {
+  client: SupabaseClient;
+  charity_id: string;
+  customer_id: string;
+  amount_cents: number;
+  method: IssueReceiptArgs['method'];
+  received_date: string;
+  reference?: string;
+  donation_id?: string;
+}
+
+export interface PreviewReceiptResult {
+  // False when saving would record the gift and make no receipt: there is
+  // nowhere to send one. `reason` then says so, and the rest is null.
+  would_send: boolean;
+  reason: string | null;
+  // The PDF as it would be attached, but for its number.
+  pdf_base64: string | null;
+  email: { from: string; to: string; reply_to: string | null; subject: string; html: string } | null;
+  // On an edit whose donor holds a receipt: the sentence naming it.
+  replaces_note: string | null;
+}
+
+// The receipt a save would send, made and handed back, with nothing written:
+// no gift, no receipt number, no file in storage, no email, no line in
+// History. It reads the same records `issueReceipt` does and refuses for the
+// same reasons, so what it shows is what would go.
+export async function previewReceipt(args: PreviewReceiptArgs): Promise<PreviewReceiptResult> {
+  const parties = await readParties(args.client, args);
+  const replaces = await readReplaces(args.client, args);
+  if (!parties.donorEmail) {
+    return { would_send: false, reason: NO_EMAIL_PREVIEW_REASON, pdf_base64: null, email: null, replaces_note: replaces };
+  }
+  const gift: GiftOnPaper = {
+    receiptNumber: NUMBER_WHEN_SENT,
+    amount_cents: args.amount_cents,
+    method: args.method,
+    received_date: args.received_date,
+    reference: args.reference,
+    replaces,
+  };
+  const pdf = await renderFor(parties, gift);
+  const sender = senderOf(parties.charity);
+  return {
+    would_send: true,
+    reason: null,
+    pdf_base64: toBase64(pdf),
+    email: {
+      from: `${sender.fromName} <${sender.fromEmail}>`,
+      to: parties.donorEmail,
+      reply_to: sender.replyTo,
+      ...emailFor(parties, gift),
+    },
+    replaces_note: replaces,
+  };
+}
+
+export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceiptResult> {
+  const supabase = args.client;
+  const parties = await readParties(supabase, args);
+  const { donorEmail } = parties;
+  const replaces = await readReplaces(supabase, args);
 
   let donationId = args.donation_id;
   let receiptNumber = '';
@@ -292,33 +457,19 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     throw new ReceiptNotSent(NO_EMAIL_REASON, donationId!, receiptNumber, 'no-email');
   }
 
-  // Pass the primary contact alongside the customer so the PDF can render
-  // the donor's name + email without reading dropped columns off customers.
-  const customerForPdf = {
-    ...(customer as Record<string, unknown>),
-    first_name: primaryContact?.first_name ?? null,
-    last_name: primaryContact?.last_name ?? null,
-    email: donorEmail,
-    phone: primaryContact?.phone ?? null,
+  const onPaper: GiftOnPaper = {
+    receiptNumber,
+    amount_cents: args.amount_cents,
+    method: args.method,
+    received_date: args.received_date,
+    reference: args.reference,
+    replaces,
   };
 
   const path = `${args.charity_id}/${donationId}.pdf`;
   let sentSubject: string;
   try {
-    const pdf = await renderReceiptPdf({
-      charity: charity as Record<string, unknown>,
-      customer: customerForPdf,
-      donation: {
-        receipt_number: receiptNumber,
-        amount_cents: args.amount_cents,
-        method: args.method,
-        received_date: args.received_date,
-        // Today, where the charity is: the receipt number's own clock.
-        issued_date: dayOnClock(charity.default_tz),
-        reference: args.reference,
-        replaces_note: replaces,
-      },
-    });
+    const pdf = await renderFor(parties, onPaper);
 
     const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, pdf, {
       contentType: 'application/pdf',
@@ -327,21 +478,11 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     if (upErr) throw upErr;
 
     sentSubject = await sendResendReceipt({
-      fromName: filled(charity.resend_from_name) ?? (charity.name as string),
-      fromEmail: filled(charity.resend_from_email) ?? Deno.env.get('RESEND_DEFAULT_FROM') ?? 'receipts@charitytooling.com',
-      replyTo: replyToAddress(charity.receipt_reply_to_email),
+      ...senderOf(parties.charity),
       toEmail: donorEmail,
-      charity,
       pdf,
       receiptNumber,
-      amountCents: args.amount_cents,
-      receivedDate: args.received_date,
-      method: args.method,
-      reference: args.reference ?? null,
-      replacesNote: replaces,
-      contactFirstName: primaryContact?.first_name ?? null,
-      contactLastName: primaryContact?.last_name ?? null,
-      customerDisplayName: (customer as { display_name?: string | null }).display_name ?? null,
+      ...emailFor(parties, onPaper),
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : ((err as { message?: string })?.message ?? String(err));
@@ -377,14 +518,9 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   return { donation_id: donationId!, receipt_number: receiptNumber };
 }
 
-async function sendResendReceipt(args: {
-  fromName: string;
-  fromEmail: string;
-  // Where a donor's reply goes; null leaves it to the sender's address.
-  replyTo: string | null;
-  toEmail: string | null;
+// The receipt email's subject and body. A preview and a send both come here.
+function composeReceiptEmail(args: {
   charity: Record<string, unknown>;
-  pdf: Uint8Array;
   receiptNumber: string;
   amountCents: number;
   receivedDate: string;
@@ -394,11 +530,7 @@ async function sendResendReceipt(args: {
   contactFirstName: string | null;
   contactLastName: string | null;
   customerDisplayName: string | null;
-}): Promise<string> {
-  if (!args.toEmail) throw new Error('customer-missing-email');
-  const resendKey = Deno.env.get('RESEND_API_KEY');
-  if (!resendKey) throw new Error('resend-not-configured');
-
+}): { subject: string; html: string } {
   const charityName = args.charity.name as string;
   const formattedAmount = (args.amountCents / 100).toLocaleString('en-US', {
     style: 'currency',
@@ -454,6 +586,24 @@ async function sendResendReceipt(args: {
     args.replacesNote && bodyTemplate?.trim()
       ? `<p style="margin:0 0 8px">${escapeHtml(args.replacesNote)}</p>\n${assembled}`
       : assembled;
+  return { subject, html };
+}
+
+async function sendResendReceipt(args: {
+  fromName: string;
+  fromEmail: string;
+  // Where a donor's reply goes; null leaves it to the sender's address.
+  replyTo: string | null;
+  toEmail: string | null;
+  pdf: Uint8Array;
+  receiptNumber: string;
+  subject: string;
+  html: string;
+}): Promise<string> {
+  if (!args.toEmail) throw new Error('customer-missing-email');
+  const resendKey = Deno.env.get('RESEND_API_KEY');
+  if (!resendKey) throw new Error('resend-not-configured');
+  const { subject, html } = args;
 
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -470,7 +620,7 @@ async function sendResendReceipt(args: {
       attachments: [
         {
           filename: `receipt-${args.receiptNumber}.pdf`,
-          content: btoa(String.fromCharCode(...args.pdf)),
+          content: toBase64(args.pdf),
         },
       ],
     }),

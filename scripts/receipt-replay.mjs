@@ -57,7 +57,7 @@ const LONG_DISCLAIMER =
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, files: new Map(), uploads: [], clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false };
+const db = { tables: {}, files: new Map(), uploads: [], numbersAsked: 0, clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false };
 const table = (name) => (db.tables[name] ??= []);
 
 // The function reads the time for the day a receipt is issued. Here "now" is
@@ -178,6 +178,7 @@ function fakeClient(_url, _key, opts) {
     from: (name) => new Query(name, userId),
     rpc: async (fn, args) => {
       if (fn !== 'allocate_receipt_number') return { data: null, error: { message: 'no such function' } };
+      db.numbersAsked += 1;
       const number = allocateReceiptNumber(args.c_id);
       // Another save that was handed the same number and wrote its row first.
       if (db.raceOnce) {
@@ -282,10 +283,25 @@ const gifts = (charityId = CHARITY) => table('donations').filter((d) => d.charit
 const history = (customerId = SPONSOR) => table('notes').filter((n) => n.customer_id === customerId).map((n) => n.body);
 const stored = (charityId, donationId) => db.files.get(`receipts/${charityId}/${donationId}.pdf`);
 
+// Asks for the receipt a save would send, without saving.
+const preview = (body, opts) => save({ preview: body }, opts);
+// Everything a save or a send leaves behind, to see that a preview left nothing.
+// (A table that was only read stands here as an empty list; it is left out.)
+const everything = () =>
+  JSON.stringify([
+    Object.entries(db.tables).filter(([, rows]) => rows.length).sort(([a], [b]) => a.localeCompare(b)),
+    [...db.files.keys()],
+    db.uploads.length,
+    db.numbersAsked,
+    mail.sent.length,
+  ]);
+const pdfOf = (answer) => new Uint8Array(Buffer.from(answer.pdf_base64, 'base64'));
+
 function reset() {
   db.tables = {};
   db.files = new Map();
   db.uploads = [];
+  db.numbersAsked = 0;
   db.raceOnce = null;
   db.refuseNotes = false;
   db.clock = new Date('2026-12-10T16:05:30Z'); // 10:05 in the morning in Texas
@@ -990,6 +1006,74 @@ await check('a body with a field missing is refused before anything is read', as
   const r = await save({ charity_id: CHARITY, customer_id: SPONSOR, method: 'check', received_date: '2026-12-10' });
   assert.equal(r.status, 400);
   assert.equal(r.body.error, 'missing-fields');
+});
+
+await check('a preview hands back the receipt a save would send, and writes nothing', async () => {
+  table('charities').find((c) => c.id === CHARITY).receipt_reply_to_email = 'giving@brightside.example';
+  const before = everything();
+  const p = await preview(gift({ notes: 'Not for the receipt.' }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual([p.body.ok, p.body.preview, p.body.would_send, p.body.reason, p.body.replaces_note], [true, true, true, null, null]);
+  assert.equal(everything(), before, 'no gift, no number asked for, no file, no email, no line in History');
+  const shown = pdfOf(p.body);
+  keep('receipt-preview.pdf', shown);
+  // The same gift, saved: its receipt and its email are the preview's, but
+  // for the number, which is made when the gift is saved.
+  const r = await save(gift());
+  assert.equal(r.body.receipt_number, '2612101005', JSON.stringify(r.body));
+  const numbered = (t) => t.replaceAll('(given when sent)', '2612101005');
+  const sent = readPdf(stored(CHARITY, r.body.donation_id));
+  const seen = readPdf(shown);
+  assert.ok(seen.text.includes('No. (given when sent)'), seen.text.join(' | '));
+  assert.deepEqual(seen.text.map(numbered), sent.text);
+  assert.deepEqual(
+    seen.lines.filter((l) => !l.text.startsWith('No. ')).map((l) => [l.font, l.size, l.x, l.y]),
+    sent.lines.filter((l) => !l.text.startsWith('No. ')).map((l) => [l.font, l.size, l.x, l.y]),
+    'every other line sits where it will',
+  );
+  const email = mail.sent[0];
+  assert.deepEqual(
+    [p.body.email.from, p.body.email.to, p.body.email.reply_to, numbered(p.body.email.subject), numbered(p.body.email.html)],
+    [email.from, email.to, email.reply_to, email.subject, email.html],
+  );
+});
+
+await check('a preview of an edit says what it would replace, and leaves the gift as it was', async () => {
+  const a = await save(gift());
+  const before = everything();
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  const p = await preview(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.replaces_note, 'This replaces receipt #2612101005.');
+  const seen = readPdf(pdfOf(p.body));
+  assert.equal(seen.text[seen.text.indexOf('No. (given when sent)') + 1], 'This replaces receipt #2612101005.', seen.text.join(' | '));
+  assert.ok(seen.text.includes('$300.00'));
+  assert.match(p.body.email.html, /This replaces receipt #2612101005\./);
+  assert.equal(everything(), before, 'the gift keeps its amount and its number, and nothing more is sent');
+  assert.equal(gifts()[0].amount_cents, 25000);
+});
+
+await check('a preview for a sponsor whose person has no email says the receipt would wait, and saves nothing', async () => {
+  const before = everything();
+  const p = await preview(gift({ customer_id: NO_EMAIL_SPONSOR }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual([p.body.would_send, p.body.pdf_base64, p.body.email], [false, null, null]);
+  assert.match(p.body.reason, /no email address\. The gift will be saved, and its receipt will wait/);
+  assert.equal(everything(), before);
+});
+
+await check('a preview is refused for the reasons a save is', async () => {
+  const before = everything();
+  const outsider = await preview(gift(), { user: OUTSIDER });
+  assert.equal(outsider.status, 403, JSON.stringify(outsider.body));
+  assert.ok(!outsider.body.pdf_base64, 'a member of another charity is shown nothing');
+  const elsewhere = await preview(gift({ customer_id: OTHER_SPONSOR }));
+  assert.deepEqual([elsewhere.status, elsewhere.body.error], [404, 'customer-not-found']);
+  const gone = await preview(gift({ donation_id: randomUUID() }));
+  assert.deepEqual([gone.status, gone.body.error], [404, 'donation-not-found']);
+  const short = await preview({ charity_id: CHARITY, customer_id: SPONSOR, method: 'check', received_date: '2026-12-10' });
+  assert.deepEqual([short.status, short.body.error], [400, 'missing-fields']);
+  assert.equal(everything(), before);
 });
 
 console.log(`\n${passed} passed, ${failed.length} failed`);
