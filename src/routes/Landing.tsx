@@ -67,7 +67,7 @@ function ReceiptIllustration() {
     >
       <path
         d="M20 20 L220 20 L220 280 L210 290 L200 280 L190 290 L180 280 L170 290 L160 280 L150 290 L140 280 L130 290 L120 280 L110 290 L100 280 L90 290 L80 280 L70 290 L60 280 L50 290 L40 280 L30 290 L20 280 Z"
-        className="fill-white stroke-ink-200 dark:fill-ink-900 dark:stroke-ink-700"
+        className="fill-white stroke-ink-200 dark:fill-ink-800 dark:stroke-ink-600"
         strokeWidth="2"
       />
       <text
@@ -77,7 +77,7 @@ function ReceiptIllustration() {
         fontSize="14"
         fontWeight="700"
         letterSpacing="2"
-        className="fill-ink-700 dark:fill-ink-200"
+        className="fill-ink-700 dark:fill-ink-50"
       >
         DONATION RECEIPT
       </text>
@@ -88,14 +88,14 @@ function ReceiptIllustration() {
         y2="75"
         strokeWidth="1.5"
         strokeDasharray="3 3"
-        className="stroke-ink-300 dark:stroke-ink-600"
+        className="stroke-ink-300 dark:stroke-ink-500"
       />
-      <rect x="35" y="92" width="90" height="6" rx="2" className="fill-ink-200 dark:fill-ink-700" />
-      <rect x="155" y="92" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-700" />
-      <rect x="35" y="108" width="70" height="6" rx="2" className="fill-ink-200 dark:fill-ink-700" />
-      <rect x="155" y="108" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-700" />
-      <rect x="35" y="124" width="100" height="6" rx="2" className="fill-ink-200 dark:fill-ink-700" />
-      <rect x="155" y="124" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-700" />
+      <rect x="35" y="92" width="90" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="155" y="92" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="35" y="108" width="70" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="155" y="108" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="35" y="124" width="100" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="155" y="124" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
       <line
         x1="35"
         y1="145"
@@ -103,7 +103,7 @@ function ReceiptIllustration() {
         y2="145"
         strokeWidth="1.5"
         strokeDasharray="3 3"
-        className="stroke-ink-300 dark:stroke-ink-600"
+        className="stroke-ink-300 dark:stroke-ink-500"
       />
       <path
         d="M120 230 s-36 -15 -36 -50 a23 23 0 0 1 36 -19 a23 23 0 0 1 36 19 c0 28 -36 50 -36 50 z"
@@ -119,7 +119,7 @@ function ReceiptIllustration() {
         fill="none"
         strokeWidth="2.5"
         strokeLinecap="round"
-        className="stroke-ink-700 dark:stroke-ink-300"
+        className="stroke-ink-700 dark:stroke-ink-200"
       />
       <text
         x="120"
@@ -128,7 +128,7 @@ function ReceiptIllustration() {
         fontSize="9"
         fontWeight="600"
         letterSpacing="1.5"
-        className="fill-ink-500 dark:fill-ink-400"
+        className="fill-ink-500 dark:fill-ink-300"
       >
         CharityTooling.com
       </text>

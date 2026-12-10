@@ -27,6 +27,13 @@
       })();
     </script>
 
+    <!-- This site has a dark theme of its own. Without this, a browser's
+         "night mode" built on Dark Reader (Brave on a phone, the Dark Reader
+         extension) recolors the dark theme a second time: it lightens every
+         dark fill in a drawing, so the home page's receipt turned pale with
+         its lettering too faint to read. -->
+    <meta name="darkreader-lock" />
+
     <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f8fafc" />
