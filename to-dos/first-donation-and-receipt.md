@@ -49,7 +49,15 @@ Where card #17 stood when its first session ended on 2026-12-10, with the steps 
    The replay passes 22 of 22. On the owner's word, `send-receipt` and `stripe-webhook` were both deployed the same day from an exact copy of `main`: `send-receipt` went from version 13 to 14, `stripe-webhook` from 12 to 13. Both were downloaded back and every file is `main`'s.
 
    **Seen on the live site the same day,** in the sandbox charity, as the owner: a made-up sponsor, "Test sponsor, card 17, no email", with one made-up person and no email, and a $5 gift by cash. The form stayed open and read "The gift is saved as #…. Its receipt has not been sent, because the primary person on this sponsor has no email address. Add one, then open the gift under Donations and send the receipt.", with Close and "Send receipt again". Behind it and after a reload: "Giving to date $5", "Never contacted", and under Donations the amount, the date, "cash", the number and "receipt not sent", with a "Send receipt" button, no PDF link and no "edited". That button opens the gift with "The receipt for this gift has not been sent. Saving gives it a new receipt # and emails the donor the PDF." and "Save & send receipt"; it was not pressed. No email was sent. Not seen: the receipt going once an address is added, which takes an address the owner names.
-6. **A gift line in the sponsor's History,** such as "Gift of $30 by check, receipt #… sent". It does not count as contact: "Never contacted" stays. Read how `EmailComposer.tsx` logs to History first and follow the same way.
+6. **Built 2026-12-10 as pull request PRNUM, not yet merged or deployed: a gift line in the sponsor's History.** The function writes it, where `send-email` writes an email's line: `logGift` in `_shared/receipt.ts`.
+   - **When a gift is first saved:** "Gift of $30 by check, receipt #… sent.", or "Gift of $30 by check, receipt not sent." when the receipt waits or the send failed.
+   - **Each time a receipt goes later:** "Receipt #… sent for the gift of $30 by check.", with "This replaces receipt #…." after it on an edited one. A later try that fails leaves no line.
+   - **It does not count as contact.** The line is a note of kind `other` with no person on it. Read on 2026-12-10 in the migrations and in the live database's own definitions: of the four triggers on `notes`, only `notes_open_approach` looks at the kind, and it opens an approach only for a call, an email or a meeting. The app stamps "last contacted" and "last spoke" for the same three, and the activity digest counts the same three. The function does not touch the sponsor's row, so "Never contacted" stays.
+   - **In History it reads "OTHER"** above the line, as any note of that kind does. A kind of its own, "gift", would need the `notes_kind_check` constraint changed, which is a migration; it could ride in step 7's if the owner wants the label.
+   - **A note the database refuses does not hold up the gift or its receipt.**
+   - Like any note, the person who saved it can change or delete it for a day, and an admin can delete it at any time.
+
+   The replay passes 26 of 26. After the merge, `send-receipt` and `stripe-webhook` are both deployed from `main`, on the owner's word. Then one look in the sandbox charity, with no email sent: a second gift for "Test sponsor, card 17, no email" leaves "Gift of … receipt not sent." in History, and the sponsor still reads "Never contacted".
 7. **One migration and the Settings boxes behind it:** the charity's phone, website, tax-exempt line (a box, or a fixed sentence with the EIN: ask the owner), and a reply-to address that receipt emails are sent with. If the new PDF look (step 8) needs a logo, its column belongs in the same migration. The migration runs only on the owner's OK.
 8. **The new look of the PDF.** A mock-up first, for the owner to choose from; then build it. See "The look of the PDF".
 9. **The two looks not yet taken:** a teammate in the same charity sees the gift, and a member of another charity does not. They need a test account signed in on a second device. The second also needs a test account that is in only one sandbox charity; today both test accounts are in both, and changing that needs the owner's yes.
@@ -112,7 +120,7 @@ Read on 2026-12-10, from the form to the PDF. What is said here of the code is t
 3. writes the row in `donations`, or changes it when it is an edit;
 4. makes the PDF and stores it in the private bucket `receipts` at `<charity id>/<donation id>.pdf`;
 5. emails the PDF through the mail service;
-6. writes a row in `email_log`, and stamps the gift with where its PDF is and when it was sent;
+6. writes a row in `email_log`, and stamps the gift with where its PDF is and when it was sent. Since step 6 of "Pick up here" it also writes one line in the sponsor's History;
 7. for a new gift, pushes "New donation" to teammates who asked for it. No device is subscribed, so this has never run.
 
 **What each line of the PDF reads from.** One page, Helvetica, top to bottom:
@@ -182,7 +190,7 @@ What the walk found, fixed in pull request 134, which is merged and live:
 
 Seen, and the owner's to weigh:
 
-- **A gift leaves no line in the sponsor's History,** and the sponsor still reads "Never contacted". An email sent from the composer is logged there; a receipt is not.
+- **A gift leaves no line in the sponsor's History,** and the sponsor still reads "Never contacted". An email sent from the composer is logged there; a receipt is not. The owner chose to show the gift; that is step 6 of "Pick up here".
 
 ## Found by reading and by the local render
 

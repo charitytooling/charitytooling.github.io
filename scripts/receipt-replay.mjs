@@ -57,7 +57,7 @@ const LONG_DISCLAIMER =
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, files: new Map(), uploads: [], clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null };
+const db = { tables: {}, files: new Map(), uploads: [], clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false };
 const table = (name) => (db.tables[name] ??= []);
 
 // The function reads the time for the day a receipt is issued. Here "now" is
@@ -116,6 +116,8 @@ class Query {
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
     if (this.op === 'insert') {
+      // A History note the database turns away, when a check asks for that.
+      if (this.name === 'notes' && db.refuseNotes) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "notes"' } };
       for (const r of this.rows) {
         if (this.name === 'donations' && r.receipt_number && receiptTaken(r.charity_id, r.receipt_number)) {
           return { data: null, error: UNIQUE };
@@ -276,6 +278,8 @@ const gift = (over = {}) => ({
 });
 
 const gifts = (charityId = CHARITY) => table('donations').filter((d) => d.charity_id === charityId);
+// The sponsor's History, oldest first, as the lines a person reads.
+const history = (customerId = SPONSOR) => table('notes').filter((n) => n.customer_id === customerId).map((n) => n.body);
 const stored = (charityId, donationId) => db.files.get(`receipts/${charityId}/${donationId}.pdf`);
 
 function reset() {
@@ -283,6 +287,7 @@ function reset() {
   db.files = new Map();
   db.uploads = [];
   db.raceOnce = null;
+  db.refuseNotes = false;
   db.clock = new Date('2026-12-10T16:05:30Z'); // 10:05 in the morning in Texas
   mail.sent = [];
   mail.fail = false;
@@ -757,6 +762,72 @@ await check('an edit of a gift whose person has since lost their address: the ed
   const pdf = readPdf(stored(CHARITY, a.body.donation_id));
   assert.ok(pdf.text.includes('This replaces the receipt sent earlier for this gift.'), pdf.text.join(' | '));
   assert.ok(!pdf.text.join(' ').includes('2612101020'));
+});
+
+await check('a gift leaves one line in the sponsor’s History, as a note nothing counts as contact', async () => {
+  const before = JSON.stringify(table('customers'));
+  const r = await save(gift({ amount_cents: 3000 }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(history(), ['Gift of $30 by check, receipt #2612101005 sent.']);
+  const note = table('notes')[0];
+  assert.deepEqual(
+    { charity: note.charity_id, sponsor: note.customer_id, kind: note.kind, by: note.created_by, person: note.contact_id ?? null },
+    { charity: CHARITY, sponsor: SPONSOR, kind: 'other', by: REP, person: null },
+    'kind "other", by the person who saved it, with no person of the sponsor on it',
+  );
+  // The database opens an approach, and the app stamps "last contacted" and
+  // "last spoke", only for a call, an email or a meeting.
+  assert.ok(!['call', 'email', 'meeting'].includes(note.kind));
+  assert.equal(JSON.stringify(table('customers')), before, 'the sponsor’s own row is not touched: "Never contacted" stays');
+  assert.equal((table('approaches') ?? []).length, 0);
+});
+
+await check('History says each time a receipt goes, and what it replaces', async () => {
+  const a = await save(gift({ amount_cents: 123456, method: 'cash', reference: undefined }));
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  await save(gift({ amount_cents: 30050, method: 'ach', reference: '88-A', donation_id: a.body.donation_id }), { user: TEAMMATE });
+  assert.deepEqual(history(), [
+    'Gift of $1,234.56 in cash, receipt #2612101005 sent.',
+    'Receipt #2612101020 sent for the gift of $300.50 by ACH / wire. This replaces receipt #2612101005.',
+  ]);
+  assert.deepEqual(table('notes').map((n) => n.created_by), [REP, TEAMMATE], 'each line is by the person who pressed the button');
+  reset();
+  await save(gift({ amount_cents: 5000, method: 'other', reference: undefined }));
+  assert.deepEqual(history(), ['Gift of $50, receipt #2612101005 sent.'], 'a gift made some other way names no way');
+});
+
+await check('History for a gift whose receipt waits: one line when it is saved, one when the receipt goes, none for a try that fails', async () => {
+  const a = await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000 }));
+  assert.equal(a.status, 409, JSON.stringify(a.body));
+  assert.deepEqual(history(NO_EMAIL_SPONSOR), ['Gift of $30 by check, receipt not sent.']);
+  await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000, donation_id: a.body.donation_id }));
+  assert.equal(history(NO_EMAIL_SPONSOR).length, 1, 'pressed again with still no address: no second line');
+  table('customer_contacts').find((p) => p.customer_id === NO_EMAIL_SPONSOR).email = 'sam@quietstreet.example';
+  db.clock = new Date('2026-12-12T18:00:00Z');
+  await save(gift({ customer_id: NO_EMAIL_SPONSOR, amount_cents: 3000, donation_id: a.body.donation_id }));
+  assert.deepEqual(history(NO_EMAIL_SPONSOR), [
+    'Gift of $30 by check, receipt not sent.',
+    'Receipt #2612121200 sent for the gift of $30 by check.',
+  ]);
+  // The same when the mail service refuses the first send.
+  reset();
+  mail.fail = true;
+  const b = await save(gift());
+  assert.equal(b.status, 502, JSON.stringify(b.body));
+  assert.deepEqual(history(), ['Gift of $250 by check, receipt not sent.']);
+  mail.fail = false;
+  await save(gift({ donation_id: b.body.donation_id }));
+  assert.deepEqual(history(), ['Gift of $250 by check, receipt not sent.', 'Receipt #2612101005-2 sent for the gift of $250 by check.']);
+});
+
+await check('a History line the database refuses does not hold up the gift or its receipt', async () => {
+  db.refuseNotes = true;
+  const r = await save(gift());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(gifts().length, 1);
+  assert.ok(gifts()[0].receipt_sent_at);
+  assert.equal(mail.sent.length, 1);
+  assert.equal(history().length, 0);
 });
 
 await check('a member of another charity is refused, and nothing is written', async () => {
