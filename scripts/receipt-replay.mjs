@@ -59,6 +59,20 @@ const LONG_DISCLAIMER =
 const db = { tables: {}, files: new Map(), uploads: [], clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null };
 const table = (name) => (db.tables[name] ??= []);
 
+// The function reads the time for the day a receipt is issued. Here "now" is
+// the stand-in database's clock, so a check can save a gift late in the
+// evening, or on another day, and read what the receipt then says.
+const RealDate = Date;
+globalThis.Date = class extends RealDate {
+  constructor(...args) {
+    if (args.length === 0) super(db.clock.getTime());
+    else super(...args);
+  }
+  static now() {
+    return db.clock.getTime();
+  }
+};
+
 // The database's own rule: a receipt number is used once per charity.
 function receiptTaken(charityId, number, exceptId) {
   return table('donations').some((d) => d.charity_id === charityId && d.receipt_number === number && d.id !== exceptId);
@@ -433,6 +447,7 @@ await check('the receipt reads right on every line', async () => {
     'Official Donation Receipt',
     'Receipt #2612101005',
     'Date received: December 10, 2026',
+    'Date issued: December 10, 2026',
     'Donor',
     'Harlow Community Foundation',
     '7 Sample Avenue, Riverton, TX 75010',
@@ -456,6 +471,43 @@ await check('the day and the method are in plain words, whatever the method', as
   const stock = await save(gift({ method: 'stock', reference: undefined, received_date: '2026-02-28' }));
   const second = readPdf(stored(CHARITY, stock.body.donation_id));
   assert.ok(second.text.includes('Date received: February 28, 2026') && second.text.includes('Method: Stock'), second.text.join(' | '));
+});
+
+await check('the day issued is its own line: the day the receipt was made, on the charity’s own clock', async () => {
+  // Half past nine in the evening in Texas, which is already the 11th by UTC,
+  // for a check that came in two days before.
+  db.clock = new Date('2026-12-11T03:30:00Z');
+  const a = await save(gift({ received_date: '2026-12-08' }));
+  assert.equal(a.body.receipt_number, '2612102130', JSON.stringify(a.body));
+  const first = readPdf(stored(CHARITY, a.body.donation_id));
+  const at = first.text.indexOf('Date received: December 8, 2026');
+  assert.ok(at > -1, first.text.join(' | '));
+  assert.equal(first.text[at + 1], 'Date issued: December 10, 2026', 'the 10th where the charity is, though UTC says the 11th');
+  keep('receipt-issued-later.pdf', stored(CHARITY, a.body.donation_id));
+  // An edit two days on makes a new receipt: its own day issued, the same day received.
+  db.clock = new Date('2026-12-12T18:00:00Z');
+  const b = await save(gift({ received_date: '2026-12-08', donation_id: a.body.donation_id, amount_cents: 26000 }));
+  const second = readPdf(stored(CHARITY, b.body.donation_id));
+  assert.ok(second.text.includes('Date received: December 8, 2026'), second.text.join(' | '));
+  assert.ok(second.text.includes('Date issued: December 12, 2026'), second.text.join(' | '));
+  assert.equal(second.text.filter((t) => t.startsWith('Date issued:')).length, 1);
+});
+
+await check('the day issued follows the charity’s time zone, and Texas time when it has none', async () => {
+  // The same moment, 16:05 UTC on the 10th, is already the 11th in Auckland.
+  table('charities').find((c) => c.id === CHARITY).default_tz = 'Pacific/Auckland';
+  const far = await save(gift());
+  assert.equal(far.body.receipt_number, '2612110505', JSON.stringify(far.body));
+  assert.ok(readPdf(stored(CHARITY, far.body.donation_id)).text.includes('Date issued: December 11, 2026'));
+  // No zone: the database numbers the receipt on Texas time, and the day
+  // issued agrees with it. (A zone the database does not know never gets this
+  // far: it refuses to hand out a number.)
+  reset();
+  db.clock = new Date('2026-12-11T03:30:00Z');
+  table('charities').find((c) => c.id === CHARITY).default_tz = null;
+  const none = await save(gift());
+  assert.equal(none.body.receipt_number, '2612102130', JSON.stringify(none.body));
+  assert.ok(readPdf(stored(CHARITY, none.body.donation_id)).text.includes('Date issued: December 10, 2026'));
 });
 
 await check('letters outside plain ASCII come out as themselves, and the file is still sound', async () => {

@@ -2,8 +2,8 @@
 //
 // We avoid pulling in @react-pdf/renderer (which has heavy deps in Deno) and
 // instead emit a hand-rolled PDF in Helvetica. It prints the charity's
-// identifying info, the donor's, the amount, date and method, and the
-// charity's own disclaimer (which starts out as the statement that no goods
+// identifying info, the donor's, the amount, the day received, the day the
+// receipt was issued and the method, and the charity's own disclaimer (which starts out as the statement that no goods
 // or services were exchanged).
 //
 // `node scripts/receipt-replay.mjs` renders receipts from made-up records and
@@ -17,6 +17,8 @@ interface RenderArgs {
     amount_cents: number;
     method: string;
     received_date: string;
+    // The day this receipt was made, as "2026-12-10": see `dayOnClock`.
+    issued_date: string;
     reference?: string | null;
   };
 }
@@ -60,6 +62,30 @@ export function plainDate(isoDay: string): string {
   return `${month} ${day}, ${m[1]}`;
 }
 
+// The day it is on a charity's own clock (`charities.default_tz`), as
+// "2026-12-10": the clock its receipt numbers are made from, so a receipt
+// made at nine in the evening in Texas is issued that day and not on UTC's
+// tomorrow. A zone the runtime does not know is read as the one the database
+// falls back to.
+const FALLBACK_ZONE = 'America/Chicago';
+export function dayOnClock(timeZone: unknown, now: Date = new Date()): string {
+  const day = (zone: string): string => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  };
+  try {
+    return day(str(timeZone) || FALLBACK_ZONE);
+  } catch {
+    return day(FALLBACK_ZONE);
+  }
+}
+
 // The form's own names for the ways to give (`METHODS` in DonationModal.tsx).
 const METHOD_WORDS: Record<string, string> = {
   check: 'Check',
@@ -97,6 +123,9 @@ function composeLines(args: RenderArgs): Line[] {
     { text: 'Official Donation Receipt', size: 16, bold: true },
     { text: `Receipt #${d.receipt_number}`, size: 12 },
     { text: `Date received: ${plainDate(d.received_date)}`, size: 12 },
+    // The day the gift came in, then the day this receipt was made: an edit
+    // or a second send makes a new receipt, with its own day.
+    { text: `Date issued: ${plainDate(d.issued_date)}`, size: 12 },
     { text: '', size: 10 },
     { text: 'Donor', size: 12, bold: true },
     { text: donorName, size: 12 },
