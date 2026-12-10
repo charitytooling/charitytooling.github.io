@@ -4,7 +4,7 @@ CharityTooling's verbs for an agent: find things, read a rep's daily work, chang
 
 **Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
 
-**Version 0.3.0 is running, deployed 2026-12-10.** Over 0.1.0 it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write are switched off: see "The switch for notes and follow-ups". So an agent is offered 23 verbs. A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only; an answer with no version in it is 0.1.0.
+**Version 0.3.0 is running, deployed 2026-12-10.** Over 0.1.0 it adds five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". So an agent is offered 26 verbs. A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only or read and write; an answer with no version in it is 0.1.0.
 
 ## How it works
 
@@ -41,9 +41,9 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 | `list_notes` | A sponsor's notes, newest first, with who wrote each and who it was with | a member |
 | `list_follow_ups` | The follow-ups still to do in a charity: the account's own and those that belong to nobody, a teammate's, or everyone's | a member |
 | `list_donations` | The gifts recorded from a sponsor, with receipt numbers and totals | a member |
-| `add_note` | Writes a note on a sponsor. Its first line says an agent wrote it. A call, email or meeting note also marks the sponsor as contacted and can lock the person in on it. **Off until the switch is on.** | a member |
-| `add_follow_up` | Sets a follow-up on a sponsor for a day, with an optional time and person. It belongs to the signed-in person. **Off until the switch is on.** | a member |
-| `complete_follow_up` | Marks a follow-up done: the person's own, or one that belongs to nobody. **Off until the switch is on.** | a member |
+| `add_note` | Writes a note on a sponsor. Its first line says an agent wrote it. A call, email or meeting note also marks the sponsor as contacted and can lock the person in on it. Behind the switch. | a member |
+| `add_follow_up` | Sets a follow-up on a sponsor for a day, with an optional time and person. It belongs to the signed-in person. Behind the switch. | a member |
+| `complete_follow_up` | Marks a follow-up done: the person's own, or one that belongs to nobody. Behind the switch. | a member |
 | `update_charity_settings` | Name, EIN, address, time zone, sender name, receipt wording | admin |
 | `update_charity_facts` | The facts reps quote | admin |
 | `create_charity` | Add a charity | super admin |
@@ -67,10 +67,10 @@ Left out on purpose, and done in the app:
 
 ## The switch for notes and follow-ups
 
-Whether an agent may write a rep's work at all is the owner's to answer: it is card #15's open question, and on 2026-12-10 it had not been answered. So `add_note`, `add_follow_up` and `complete_follow_up` are built and tested, and **left out of what an agent is offered** until `REP_WORK_WRITES` in `wrangler.jsonc` reads `"on"`. It is committed as `"off"`.
+Whether an agent may write a rep's work at all is the owner's to answer: it was card #15's open question. **On 2026-12-10 the owner said yes,** so `REP_WORK_WRITES` in `wrangler.jsonc` is committed as `"on"`, and the Worker was deployed with it that day. `add_note`, `add_follow_up` and `complete_follow_up` are offered only while it reads `"on"`.
 
-- **Off:** every verb about sponsors, notes, follow-ups and donations only reads. This is what a deploy of `main` gives.
-- **On:** the three are offered to every approved agent. This is the card's recommended answer. To take it, change `"off"` to `"on"` in `wrangler.jsonc`, merge that, and deploy; or, for one deploy without changing the file, `npx wrangler deploy --var REP_WORK_WRITES:on`.
+- **On:** the three are offered to every approved agent. This is what a deploy of `main` gives.
+- **Off:** every verb about sponsors, notes, follow-ups and donations only reads. To go back to it, change `"on"` to `"off"` in `wrangler.jsonc`, merge that, and deploy; or, for one deploy without changing the file, `npx wrangler deploy --var REP_WORK_WRITES:off`. What was already written stays.
 
 The verbs that change a charity or its people are not behind the switch; they were switched on with the server.
 
@@ -147,7 +147,7 @@ To switch it off: turn the OAuth server off in the Supabase dashboard (every age
 
 - **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
 - **No verb has been called on live data.** The test below runs on a stand-in.
-- **The three writing verbs have never met the real database either,** and its triggers are played by hand in the test: a note's author, a person belonging to the sponsor, an approach opening, a follow-up going to whoever made it. When the switch is first turned on, try each in a sandbox charity only (card #12 has the two), as a rep, and read the result in the app.
+- **The three writing verbs have never met the real database either,** and its triggers are played by hand in the test: a note's author, a person belonging to the sponsor, an approach opening, a follow-up going to whoever made it. They are switched on and no agent has called one. Try each in a sandbox charity only (card #12 has the two), as a rep, and read the result in the app, before an agent is pointed at a real charity.
 - **The five reading verbs have never met the real database,** though they are deployed. Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after card #13's check.
 - **Settings, Agents has never met the live OAuth server.** It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends is seen the first time a person with an approved agent opens Settings. Until an agent is approved the section is hidden.
 - **How fast Take back bites has not been seen.** Supabase says it deletes the agent's sessions and refresh tokens. This Worker asks Supabase about the token on every request, so a verb should be refused on the agent's next call. An access token the agent already holds is good for up to an hour if it is used on the database directly and not through this Worker.
