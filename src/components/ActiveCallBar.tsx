@@ -3,24 +3,22 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { endedLine, isLive, liveLine, prettyNumber } from '@/lib/phone';
 import { dismissActiveCall, endActiveCall, useActiveCall, useCall, useMyRepPhone, usePhoneLine } from '@/state/phone';
-import { hangUpTalk, sendTalkDigit, toggleTalkMute, useTalk } from '@/state/talk';
-import { CallRingingPanel } from './CallRingingPanel';
+import { hangUpTalk, toggleTalkMute, useTalk, useTalkStarting } from '@/state/talk';
+import { CallScreen } from './CallScreen';
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
-
-// Follows the call the rep placed through the app (card #7): their phone
-// ringing, the press of 1, the sponsor's phone ringing, the call itself, and
-// how it ended. It sits above the bottom bar on every screen, so it stays put
-// when the rep moves from the Calendar to the sponsor's page mid-call.
+// Follows the call the rep placed through the app (card #7), from the press
+// of the button to how it ended, on every screen.
 //
-// Until the sponsor answers, the same call is shown as a panel in the middle
-// of the screen instead (CallRingingPanel): which phone is ringing, by its
-// number, and the one key to press. Hide puts the panel away and leaves this
-// bar, with Show to bring it back.
+// The call is shown on the call screen (CallScreen): how it is getting on,
+// then, once the sponsor answers, the call script and the FAQ to read from.
+// Hide puts the screen away and leaves this bar above the bottom bar, with
+// Show to bring it back, so the rep can read the sponsor's page or move to
+// the Calendar mid-call. A call that ends while the screen is up stays up,
+// saying how it ended, until the rep closes it.
 //
-// A call the rep talks on through this tab (Talk here) has no phone to mute
-// or hang up, so the bar carries those itself: Mute, a keypad for the other
-// side's menu, and Hang up.
+// A call the rep talks on through this page (Talk here) has no phone to mute
+// or hang up, so the screen carries those: Mute, a keypad for the other
+// side's menu, and Hang up. The bar keeps Mute and Hang up.
 export function ActiveCallBar() {
   const { user } = useAuth();
   const active = useActiveCall();
@@ -31,8 +29,9 @@ export function ActiveCallBar() {
   const line = usePhoneLine(charityId, !!active);
   const mine = useMyRepPhone(user?.id ?? null, !!active);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
-  const [keypadFor, setKeypadFor] = useState<string | null>(null);
   const talk = useTalk();
+  // Talk here was pressed and the call does not exist yet.
+  const starting = useTalkStarting();
   const qc = useQueryClient();
   const status = call.data?.status ?? 'starting';
   const live = isLive(status);
@@ -58,13 +57,15 @@ export function ActiveCallBar() {
     }, 4000);
   }, [callId, ended, qc]);
 
-  // How it ended stays up for a while, then the bar goes by itself.
+  // How it ended stays on the bar for a while, then the bar goes by itself.
+  // The screen does not: a rep may still be ticking the script.
   const over = !!active?.over;
+  const onBar = hiddenFor === callId;
   useEffect(() => {
-    if (!over) return;
+    if (!over || !onBar) return;
     const close = setTimeout(dismissActiveCall, 20000);
     return () => clearTimeout(close);
-  }, [over, callId]);
+  }, [over, onBar, callId]);
 
   const hide = useCallback(() => setHiddenFor(callId), [callId]);
 
@@ -84,22 +85,42 @@ export function ActiveCallBar() {
     wasTalking.current = talking;
   }, [talking, callId, qc]);
 
-  if (!active) return null;
-
-  // Before the sponsor answers: the rep's phone ringing, the press of 1, the
-  // sponsor's phone ringing.
-  const connecting = live && status !== 'answered';
-  if (connecting && hiddenFor !== callId) {
+  if (!active) {
+    // The press of Talk here is answered at once, before there is a call.
+    if (!starting) return null;
     return (
-      <CallRingingPanel
-        status={status}
+      <CallScreen
+        via="browser"
+        who={starting.who}
+        starting={starting}
+        call={null}
+        talk={null}
+        myNumber={null}
+        lineNumber={null}
+        customerId={starting.customerId}
+        charityId={starting.charityId}
+        onHide={hide}
+        onClose={dismissActiveCall}
+      />
+    );
+  }
+
+  const connecting = live && status !== 'answered';
+  if (!onBar) {
+    return (
+      <CallScreen
         via={browser ? 'browser' : 'phone'}
-        onHangUp={talking ? hangUpTalk : undefined}
         who={active.who}
+        starting={null}
+        call={call.data ?? null}
+        talk={talking ? talk : null}
         myNumber={mine.data?.phone_number ?? null}
         lineNumber={line.data?.phone_number ?? null}
-        otherNumber={call.data?.other_number ?? null}
+        // A call picked up again after a reload does not say whose it is; its row does.
+        customerId={active.customerId || call.data?.customer_id || null}
+        charityId={charityId}
         onHide={hide}
+        onClose={dismissActiveCall}
       />
     );
   }
@@ -108,26 +129,11 @@ export function ActiveCallBar() {
   const words = live
     ? liveLine(status, active.who, browser ? 'browser' : 'phone')
     : endedLine(status, call.data?.duration_seconds ?? null);
-  const keypad = talking && live && keypadFor === callId;
 
   return (
     <div className="fixed inset-x-0 bottom-24 z-40 px-3" role="status" aria-live="polite">
-      {keypad && (
-        <div className="mx-auto mb-2 grid w-44 grid-cols-3 gap-1.5 rounded-xl bg-ink-900 p-2 shadow-xl" role="group" aria-label="Keypad">
-          {KEYS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="rounded-lg bg-ink-700 py-2 text-base font-semibold text-white tabular-nums hover:bg-ink-600"
-              onClick={() => sendTalkDigit(k)}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="mx-auto max-w-3xl rounded-xl bg-ink-900 text-white shadow-xl px-4 py-3 flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-ink-900 px-4 py-3 text-white shadow-xl">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="text-sm font-medium">{words || 'Call ended.'}</p>
           {connecting && !browser && <p className="text-xs text-ink-300">To stop, hang up your phone.</p>}
           {talking && live && talk?.quiet && !talk.muted && (
@@ -135,12 +141,7 @@ export function ActiveCallBar() {
               Your microphone has gone quiet. The other side may not hear you.
             </p>
           )}
-          {talking && live && (
-            <p className="text-xs text-ink-300">
-              {talk?.muted ? 'You are muted. ' : ''}
-              {talk?.mic ? `Microphone: ${talk.mic}. ` : ''}The call lives in this tab. Closing the tab ends it.
-            </p>
-          )}
+          {talking && live && talk?.muted && <p className="text-xs text-ink-300">You are muted. They cannot hear you.</p>}
           {status === 'rep_missed' && (
             <p className="text-xs text-ink-300">
               If your phone never rang, your phone company may be holding the call back.{' '}
@@ -154,26 +155,24 @@ export function ActiveCallBar() {
             </p>
           )}
         </div>
-        {connecting && (
-          <button type="button" className="shrink-0 text-xs text-ink-200 underline" onClick={() => setHiddenFor(null)}>
-            Show
-          </button>
-        )}
-        {talking && live && (
+        {live && (
           <div className="flex shrink-0 items-center gap-3">
-            <button type="button" className="text-xs text-ink-200 underline" aria-pressed={!!talk?.muted} onClick={toggleTalkMute}>
-              {talk?.muted ? 'Unmute' : 'Mute'}
-            </button>
+            {talking && (
+              <button type="button" className="text-xs text-ink-200 underline" aria-pressed={!!talk?.muted} onClick={toggleTalkMute}>
+                {talk?.muted ? 'Unmute' : 'Mute'}
+              </button>
+            )}
+            {talking && (
+              <button type="button" className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-500" onClick={hangUpTalk}>
+                Hang up
+              </button>
+            )}
             <button
               type="button"
-              className="text-xs text-ink-200 underline"
-              aria-expanded={keypad}
-              onClick={() => setKeypadFor(keypad ? null : callId)}
+              className="rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-900 hover:bg-ink-100"
+              onClick={() => setHiddenFor(null)}
             >
-              Keypad
-            </button>
-            <button type="button" className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-500" onClick={hangUpTalk}>
-              Hang up
+              {connecting ? 'Show' : 'Script and FAQ'}
             </button>
           </div>
         )}
