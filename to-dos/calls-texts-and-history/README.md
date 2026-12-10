@@ -42,7 +42,7 @@ Written by the session that worked this card all day on 2026-12-10, as it stoppe
 
 **What to do next, in order**
 
-1. **The owner accepts Twilio's AI/ML addendum.** Owner's, since it is accepting terms. Where Twilio offers it has not been found; likely the console's Transcriptions or Voice Intelligence pages, in the charity's sub-account, or the main account's settings. Which account must accept is not known: the transcript request is signed as the sub-account. A session may open the pages and point at the button, and press nothing.
+1. **The owner accepts Twilio's AI/ML addendum.** Owner's, since it is accepting terms. Where Twilio offers it was read from Twilio's documentation later on 2026-12-10, and not yet seen in the console: **Communications > Voice > Settings > Privacy & Security**, under the heading "These features are subject to the predictive and generative AI/ML features addendum", where the terms are read and accepted and then **Save** is pressed. The older console has it under Voice, Settings, General. That is from [Twilio's ConversationRelay onboarding page](https://www.twilio.com/docs/voice/conversationrelay/onboarding); the transcription pages name the addendum and no place to accept it. Which account must accept is still not said on any page: the transcript request is signed as the sub-account, so look in the charity's sub-account first, then the main account. A session may open the pages and point at the button, and press nothing.
 2. **One call of about a minute** on the test sponsor in the sandbox charity, both sides talking. Then read the call's row (`select status, recording_status, transcript_status, last_error from public.calls order by created_at desc limit 1;`), and the transcript in the sponsor's History. If it still fails, `last_error` now carries Twilio's words.
 3. **Move the line to the first charity**, one statement in the SQL editor on the owner's yes: `update public.phone_lines set charity_id = '<the first charity's id>' where id = '<the line's id>';`. The owner proves a phone in that charity's Settings and makes one call there.
 4. **Build browser calling, "Talk here"**, as its own pull request. The owner chose this order on 2026-12-10: transcript first, then this, then step 2. The plan is below.
@@ -138,6 +138,12 @@ A session on 2026-12-10, given this card alone, with the owner at hand:
 - **Nobody has yet listened to a recording through the page.** The rows and the files in the bucket were read. "Play the recording" on the sponsor's page was not pressed by a session.
 - **The owner asked for a second way to call, on 2026-12-10:** start the call in the app and talk through the computer, with no phone, as another button beside Call. Not designed on this card yet and not built. Twilio's Voice JavaScript SDK is what would carry it.
 - **The built-in browser pane was not used for the call.** The owner said the call could not be done there and asked for Chrome. The site was opened in the owner's Chrome with a plain `open`, and the owner signed in there. The Chrome extension was not connected, so the session could not see that window. What stopped the pane is not known. A page's own `alert()` may not show there, and Call's refusals are alerts.
+
+A session later on 2026-12-10, one of nine the owner started that day with a card each, changed nothing at Twilio, in the database or on the server. What it found:
+
+- **Nothing had moved.** On `main` at pull request 165, `npm ci --ignore-scripts` and `node scripts/phone-replay.mjs` pass, fourteen checks. No pull request for this card was open.
+- **Where the addendum is accepted, by Twilio's documentation.** It is written into step 1 of "What to do next", above. Five of Twilio's pages were read, signed in to nothing. Both batch transcription pages say that enabling or using the feature is subject to the addendum; neither says where to accept it, and none says whether a sub-account takes its main account's acceptance or needs its own.
+- **The browser pane was signed out of Twilio**, so the page was not seen in the console. It was left on Twilio's sign-in page for the owner.
 
 ### What is done at Twilio
 
