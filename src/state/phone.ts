@@ -8,6 +8,7 @@ import {
   REP_PHONE_COLUMNS,
   isLive,
   type Call,
+  type CallVia,
   type PhoneLine,
   type RepPhone,
   type TranscriptTurn,
@@ -85,6 +86,25 @@ export function useAppCalling(charityId: string | null | undefined, userId: stri
   };
 }
 
+// Whether Talk here is switched on for a line (the phone_talk_here migration,
+// and then the owner's switch on the line). Asked on its own, and not with
+// the line's other columns, so that Call still works on a database where the
+// column does not exist yet: there the question is refused, which is a no.
+export function useLineTalks(lineId: string | null | undefined) {
+  const q = useQuery({
+    queryKey: ['phone_line_talks', lineId],
+    enabled: !!lineId,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.from('phone_lines').select('talk_enabled').eq('id', lineId!).maybeSingle();
+      if (error) return false;
+      return (data as unknown as { talk_enabled: boolean | null } | null)?.talk_enabled === true;
+    },
+  });
+  return q.data === true;
+}
+
 export function useVerifyStart() {
   const qc = useQueryClient();
   return useMutation({
@@ -117,7 +137,15 @@ export function useForgetPhone() {
 
 // `over` is set once the call has ended: the bar still says how it ended, and
 // Call is free again.
-export type ActiveCall = { callId: string; customerId: string; who: string; charityId?: string; over?: boolean };
+// `via` is 'browser' for a call the rep talks on through this tab (Talk here).
+export type ActiveCall = {
+  callId: string;
+  customerId: string;
+  who: string;
+  charityId?: string;
+  via?: CallVia;
+  over?: boolean;
+};
 
 let active: ActiveCall | null = null;
 const listeners = new Set<() => void>();

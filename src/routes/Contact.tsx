@@ -30,6 +30,8 @@ import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, type Call } from '@/lib/phone';
 import { CallButton } from '@/components/CallButton';
+import { TalkButton } from '@/components/TalkButton';
+import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
 import { NoteList } from './contact/NoteList';
 import { FollowUpList } from './contact/FollowUpList';
@@ -90,6 +92,7 @@ export function ContactPage() {
   // Card #7: calls through the charity's own line, once the database can
   // hold them, the charity has a line and this rep has proved a phone.
   const calling = useAppCalling(customer.data?.charity_id ?? null, user?.id ?? null);
+  const talkHere = useTalkHere(customer.data?.charity_id ?? null);
   const calls = useCustomerCalls(id, calling.hasTables);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
@@ -162,6 +165,8 @@ export function ContactPage() {
   // The number Call rings: the primary person's own line when there is one,
   // else the sponsor's front door, as the Calendar row and phone-call do.
   const callPhone = primaryPhone?.trim() || c.website_phone?.trim() || c.filing_phone?.trim() || null;
+  // Talk here is a second button beside Call, where it can work (card #7).
+  const talkOffered = talkHere && !!usNumber(callPhone);
   // Hide fully-empty placeholder contacts (no name, email, phone, or note) so
   // the People card doesn't surface '(1)' / '(unnamed)' for nothing. The DB
   // rows are untouched -- this is display-only, so primaryContact() and the
@@ -328,7 +333,7 @@ export function ContactPage() {
               FAQ
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={talkOffered ? 'grid grid-cols-2 sm:grid-cols-4 gap-2' : 'grid grid-cols-3 gap-2'}>
             <CallButton
               className="btn-primary"
               charityId={c.charity_id}
@@ -350,6 +355,15 @@ export function ContactPage() {
                   ...(withPeople && primary ? { contact_id: primary.id } : {}),
                 });
               }}
+            />
+            <TalkButton
+              className="btn-primary"
+              charityId={c.charity_id}
+              customerId={c.id}
+              contactId={primary?.id ?? null}
+              phone={callPhone}
+              who={callWho}
+              lockedFor={lockedFor}
             />
             <button
               type="button"
@@ -385,6 +399,13 @@ export function ContactPage() {
                 </>
               ) : (
                 <>This number is not one the charity's line can call, so Call opens your own dialer.</>
+              )}
+              {talkOffered && (
+                <>
+                  {' '}
+                  Talk here places the same call through this computer's microphone, and no phone rings on your
+                  side.
+                </>
               )}
             </p>
           )}

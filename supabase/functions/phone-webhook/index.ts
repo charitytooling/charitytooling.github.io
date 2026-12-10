@@ -21,6 +21,17 @@
 //   transcript the transcript is ready. Save it and delete Twilio's copy of
 //              the audio.
 //
+// Talk here is the same call with the rep's side carried by their browser
+// (Twilio's Voice SDK) in place of their phone. Nothing rings the rep and
+// there is no 1 to press. Twilio asks the line's "TwiML App", which has two
+// addresses, again with no call id in them:
+//
+//   talk         the rep's browser has connected. The message names the call
+//                and the browser. Dial the sponsor, exactly as `go` does.
+//   talk-status  the browser's side of the call is over, however it ended.
+//
+// From there `whisper`, `after`, `recording` and `transcript` are the same.
+//
 // The rep presses 1 so that a voicemail greeting on the rep's own phone is
 // never connected to a sponsor.
 //
@@ -34,6 +45,7 @@ import {
   mainAccount,
   sha256Hex,
   signedByTwilio,
+  talkIdentity,
   twilioDelete,
   twilioFetch,
   twiml,
@@ -120,6 +132,23 @@ Deno.serve(async (req) => {
     const fields = [...new URLSearchParams(raw).entries()];
     const f = (name: string) => fields.find(([k]) => k === name)?.[1] ?? '';
 
+    if (step === 'talk' || step === 'talk-status') {
+      // One address for every browser call, so the account is all there is to
+      // check the signature against before anything is read.
+      const accountSid = f('AccountSid');
+      if (!accountSid || !(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields }))) {
+        return refuse(403, 'forbidden');
+      }
+      return step === 'talk'
+        ? await onTalk(svc, accountSid, {
+            callId: f('call'),
+            from: f('From'),
+            callSid: f('CallSid'),
+            appSid: f('ApplicationSid'),
+          })
+        : await onTalkStatus(svc, accountSid, f('CallSid'), f('CallStatus'));
+    }
+
     if (!callId || !/^[0-9a-f-]{36}$/i.test(callId)) return refuse(400, 'no-call');
     const call = await loadCall(svc, callId);
     if (!call) return refuse(404, 'no-call');
@@ -153,7 +182,7 @@ Deno.serve(async (req) => {
     console.error('phone-webhook', step, err);
     // For a step that speaks, say something and hang up rather than leave
     // the caller with Twilio's own error message.
-    if (step === 'answer' || step === 'go' || step === 'after') {
+    if (step === 'answer' || step === 'go' || step === 'after' || step === 'talk') {
       return hangUp('Sorry, the call could not be connected.');
     }
     // The sponsor is told the call is recorded even when the charity's own
@@ -201,18 +230,95 @@ async function onGo(svc: Service, call: CallRow, digits: string): Promise<Respon
     .eq('id', call.id)
     .in('status', ['starting', 'ringing_rep', 'rep_answered']);
 
-  // The joined call is recorded from the moment the sponsor's side answers.
-  // Dual: the rep is the first channel and the sponsor the second, which is
-  // how the transcript tells the speakers apart.
+  return dialSponsor(call.id, line.phone_number, call.other_number);
+}
+
+// Dials the sponsor from the charity's number and joins them to whoever is
+// already on the call: the rep's phone (Call) or the rep's browser (Talk
+// here). The joined call is recorded from the moment the sponsor's side
+// answers. Dual: the rep is the first channel and the sponsor the second,
+// which is how the transcript tells the speakers apart.
+function dialSponsor(callId: string, lineNumber: string, otherNumber: string): Response {
   return twiml(
-    `<Dial callerId="${xml(line.phone_number)}" timeout="${DIAL_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
-      ` action="${xml(webhookUrl('after', call.id))}" method="POST"` +
+    `<Dial callerId="${xml(lineNumber)}" timeout="${DIAL_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
+      ` action="${xml(webhookUrl('after', callId))}" method="POST"` +
       ` record="record-from-answer-dual"` +
-      ` recordingStatusCallback="${xml(webhookUrl('recording', call.id))}"` +
+      ` recordingStatusCallback="${xml(webhookUrl('recording', callId))}"` +
       ` recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed absent">` +
-      `<Number url="${xml(webhookUrl('whisper', call.id))}" method="POST">${xml(call.other_number)}</Number>` +
+      `<Number url="${xml(webhookUrl('whisper', callId))}" method="POST">${xml(otherNumber)}</Number>` +
       `</Dial>`,
   );
+}
+
+// --- Talk here: the rep's side is their browser ---------------------------------
+
+// The rep's browser has connected to Twilio, which asks what to do with it.
+// The message names the call (the page sends its id along) and the browser
+// (Twilio writes `client:` and the name the token was made for, which the
+// page cannot change). The sponsor is dialled only when the two agree: the
+// call is this rep's own, was started for a browser, and has not begun.
+async function onTalk(
+  svc: Service,
+  accountSid: string,
+  msg: { callId: string; from: string; callSid: string; appSid: string },
+): Promise<Response> {
+  const sorry = () => hangUp('Sorry, the call could not be connected.');
+  if (!/^[0-9a-f-]{36}$/i.test(msg.callId)) return sorry();
+  const { data } = await svc
+    .from('calls')
+    .select('id, rep_id, via, status, ended_at, line_id, other_number, twilio_account_sid, twilio_call_sid')
+    .eq('id', msg.callId)
+    .maybeSingle();
+  const call = data as {
+    id: string;
+    rep_id: string | null;
+    via: string | null;
+    status: string;
+    ended_at: string | null;
+    line_id: string | null;
+    other_number: string | null;
+    twilio_account_sid: string | null;
+    twilio_call_sid: string | null;
+  } | null;
+  if (!call || call.twilio_account_sid !== accountSid || call.via !== 'browser') return sorry();
+  if (!call.rep_id || msg.from !== `client:${talkIdentity(call.rep_id)}`) return sorry();
+  if (call.ended_at || !call.other_number || !call.line_id) return sorry();
+  // Twilio asking a second time about the same connection gets the same answer.
+  const again = call.status === 'dialing' && !!msg.callSid && call.twilio_call_sid === msg.callSid;
+  if (call.status !== 'starting' && !again) return sorry();
+
+  const { data: line } = await svc
+    .from('phone_lines')
+    .select('phone_number, twilio_app_sid')
+    .eq('id', call.line_id)
+    .maybeSingle();
+  if (!line?.phone_number) return sorry();
+  if (line.twilio_app_sid && msg.appSid && msg.appSid !== line.twilio_app_sid) return sorry();
+
+  if (!again) {
+    // Claim it: two browsers cannot both be this call.
+    const { data: claimed } = await svc
+      .from('calls')
+      .update({ status: 'dialing', twilio_call_sid: msg.callSid || null })
+      .eq('id', call.id)
+      .eq('status', 'starting')
+      .is('ended_at', null)
+      .select('id');
+    if (!claimed || claimed.length === 0) return sorry();
+  }
+  return dialSponsor(call.id, line.phone_number, call.other_number);
+}
+
+// The browser's side has ended. The call is found by the id Twilio gave the
+// connection, which `talk` kept. One that never got as far as `talk` is not
+// found: the page closes that one itself, through phone-call.
+async function onTalkStatus(svc: Service, accountSid: string, callSid: string, callStatus: string): Promise<Response> {
+  if (!/^CA[0-9a-fA-F]{32}$/.test(callSid)) return ok();
+  const { data } = await svc.from('calls').select(CALL_FIELDS).eq('twilio_call_sid', callSid).maybeSingle();
+  const call = data as unknown as CallRow | null;
+  if (!call) return ok();
+  if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
+  return await onStatus(svc, call, callStatus, true);
 }
 
 // --- The sponsor's side -------------------------------------------------------
@@ -266,7 +372,7 @@ async function onAfter(
 
 // The rep's side has ended. Usually `after` has already said how the
 // sponsor's side went. When it has not, this is the last word on the call.
-async function onStatus(svc: Service, call: CallRow, callStatus: string): Promise<Response> {
+async function onStatus(svc: Service, call: CallRow, callStatus: string, browser = false): Promise<Response> {
   if (callStatus !== 'completed' && callStatus !== 'busy' && callStatus !== 'no-answer' &&
       callStatus !== 'failed' && callStatus !== 'canceled') {
     return ok();
@@ -285,8 +391,8 @@ async function onStatus(svc: Service, call: CallRow, callStatus: string): Promis
   } else if (now.status === 'dialing') {
     await finish(svc, now, 'canceled', null, null);
   } else {
-    // The sponsor's phone never rang.
-    await finish(svc, now, callStatus === 'failed' ? 'failed' : 'rep_missed', null, null);
+    // The sponsor's phone never rang. A browser has no ring to miss.
+    await finish(svc, now, browser || callStatus === 'failed' ? 'failed' : 'rep_missed', null, null);
   }
   return ok();
 }

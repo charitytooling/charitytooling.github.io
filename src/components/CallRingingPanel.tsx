@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { prettyNumber, type CallStatus } from '@/lib/phone';
+import { prettyNumber, type CallStatus, type CallVia } from '@/lib/phone';
 
 // How long the line rings the rep's own phone before it gives up. The
 // phone-call function sets the same number (RING_SECONDS there).
@@ -19,15 +19,23 @@ function stepOf(status: CallStatus): 1 | 2 | 3 {
 // call comes from, and the one key to press. Once the sponsor answers it goes
 // by itself and the bar takes over, so the sponsor's page is free to read
 // during the call. Hide puts it away sooner; the bar is still there.
+//
+// For Talk here (`via` is 'browser') there is no phone to answer and no key
+// to press: the panel says the computer is connecting, then that the
+// sponsor's phone is ringing, and it carries Hang up, since there is no
+// phone to hang up.
 export function CallRingingPanel({
   status,
+  via = 'phone',
   who,
   myNumber,
   lineNumber,
   otherNumber,
   onHide,
+  onHangUp,
 }: {
   status: CallStatus;
+  via?: CallVia;
   // The person or sponsor being called, or '' when the call was picked up
   // again after a reload.
   who: string;
@@ -37,8 +45,11 @@ export function CallRingingPanel({
   lineNumber: string | null;
   otherNumber: string | null;
   onHide: () => void;
+  // Talk here only: ends the call from the page.
+  onHangUp?: () => void;
 }) {
-  const step = stepOf(status);
+  const browser = via === 'browser';
+  const step = browser ? (status === 'dialing' ? 3 : 1) : stepOf(status);
   const hideRef = useRef<HTMLButtonElement>(null);
 
   // Seconds since the panel came up, for the bar that shows the ring running
@@ -46,11 +57,11 @@ export function CallRingingPanel({
   // is off still counts from zero.
   const [waited, setWaited] = useState(0);
   useEffect(() => {
-    if (step !== 1) return;
+    if (step !== 1 || browser) return;
     const from = Date.now();
     const tick = setInterval(() => setWaited((Date.now() - from) / 1000), 500);
     return () => clearInterval(tick);
-  }, [step]);
+  }, [step, browser]);
   const left = Math.max(0, Math.ceil(RING_SECONDS - waited));
 
   // Escape puts it away, and the focus goes back where it was.
@@ -76,9 +87,15 @@ export function CallRingingPanel({
   const them = who || 'the sponsor';
 
   const headline =
-    step === 1 ? 'Your phone is ringing' : step === 2 ? 'Now press 1' : `Ringing ${them}`;
+    step === 3
+      ? `Ringing ${them}`
+      : browser
+        ? 'Connecting this computer'
+        : step === 1
+          ? 'Your phone is ringing'
+          : 'Now press 1';
   // The number under the headline: the phone that is ringing right now.
-  const number = step === 3 ? other : mine;
+  const number = step === 3 ? other : browser ? '' : mine;
 
   return createPortal(
     <div
@@ -117,7 +134,12 @@ export function CallRingingPanel({
           {headline}
         </p>
         {number && <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight">{number}</p>}
-        {step === 1 && (
+        {step === 1 && browser && (
+          <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
+            You talk through this computer&rsquo;s microphone. No phone rings on your side.
+          </p>
+        )}
+        {step === 1 && !browser && (
           <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
             {line ? (
               <>
@@ -134,16 +156,29 @@ export function CallRingingPanel({
           </p>
         )}
         {step === 3 && (
-          <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">Stay on the line. The call is recorded once they answer.</p>
+          <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
+            {browser
+              ? line
+                ? <>They see the charity&rsquo;s number, <span className="font-medium tabular-nums whitespace-nowrap">{line}</span>. The call is recorded once they answer.</>
+                : 'They see the charity’s number. The call is recorded once they answer.'
+              : 'Stay on the line. The call is recorded once they answer.'}
+          </p>
         )}
 
-        <ol className="mt-4 space-y-2 text-left">
-          <Step n={1} at={step} label="Answer your phone" />
-          <Step n={2} at={step} label="Press 1 to connect" />
-          <Step n={3} at={step} label={`We ring ${them}`} />
-        </ol>
+        {browser ? (
+          <ol className="mt-4 space-y-2 text-left">
+            <Step n={1} at={step === 3 ? 2 : 1} label="Connect this computer" />
+            <Step n={2} at={step === 3 ? 2 : 1} label={`We ring ${them}`} />
+          </ol>
+        ) : (
+          <ol className="mt-4 space-y-2 text-left">
+            <Step n={1} at={step} label="Answer your phone" />
+            <Step n={2} at={step} label="Press 1 to connect" />
+            <Step n={3} at={step} label={`We ring ${them}`} />
+          </ol>
+        )}
 
-        {step === 1 && (
+        {step === 1 && !browser && (
           <div className="mt-4">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800">
               <div
@@ -158,10 +193,19 @@ export function CallRingingPanel({
         )}
 
         <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-xs text-ink-500 dark:text-ink-400 text-left">To stop, hang up your phone.</p>
-          <button ref={hideRef} type="button" className="btn-ghost shrink-0" onClick={onHide}>
-            Hide
-          </button>
+          <p className="text-xs text-ink-500 dark:text-ink-400 text-left">
+            {browser ? 'The call lives in this tab. Closing the tab ends it.' : 'To stop, hang up your phone.'}
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            {browser && onHangUp && (
+              <button type="button" className="btn-ghost text-red-600" onClick={onHangUp}>
+                Hang up
+              </button>
+            )}
+            <button ref={hideRef} type="button" className="btn-ghost" onClick={onHide}>
+              Hide
+            </button>
+          </div>
         </div>
       </div>
     </div>,
