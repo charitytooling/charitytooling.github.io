@@ -497,6 +497,16 @@ async function dropTwilioCopy(
 // These requests go to voice.twilio.com, which takes the owning account's own
 // credentials: for a sub-account, its id and the token read from Twilio.
 
+// Why Twilio refused, kept short for `last_error`: the status, Twilio's own
+// code, and its words. Any Twilio id in the words is cut out, because a
+// member can read `last_error` and an account's id is not theirs to see.
+// deno-lint-ignore no-explicit-any
+function refusal(status: number, body: any): string {
+  const said = typeof body?.message === 'string' ? body.message : typeof body?.detail === 'string' ? body.detail : '';
+  const words = said.replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)').replace(/\s+/g, ' ').trim();
+  return `${status} ${body?.code ?? ''} ${words}`.replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+
 async function ownCredentials(main: TwilioAccount, account: string): Promise<string | null> {
   const token = await accountToken(main, account);
   return token ? 'Basic ' + btoa(`${account}:${token}`) : null;
@@ -543,7 +553,7 @@ async function askForTranscript(
     });
     const body = await made.json().catch(() => null);
     if (!made.ok || typeof body?.id !== 'string') {
-      return { ok: false, reason: `configuration ${made.status} ${body?.code ?? ''}`.trim() };
+      return { ok: false, reason: `configuration ${refusal(made.status, body)}` };
     }
     configId = body.id as string;
     await svc.from('phone_lines').update({ twilio_transcription_config: configId }).eq('id', line.id);
@@ -559,7 +569,7 @@ async function askForTranscript(
     }),
   });
   const body = await asked.json().catch(() => null);
-  if (!asked.ok) return { ok: false, reason: `request ${asked.status} ${body?.code ?? ''}`.trim() };
+  if (!asked.ok) return { ok: false, reason: `request ${refusal(asked.status, body)}` };
   const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
   return { ok: true, id };
 }
