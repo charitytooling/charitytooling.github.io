@@ -697,6 +697,11 @@ export interface Database {
           charity_id: string;
           question: string;
           answer: string;
+          // Where the entry comes in the charity's list, lowest first (to-do
+          // card #14, step 3). Added by 20261210143000_faq_sort_order.sql;
+          // until that migration is applied the key is absent from the rows
+          // the API returns, and asking for it by name is refused.
+          sort_order?: number;
           created_by: string | null;
           created_at: string;
           updated_at: string;
