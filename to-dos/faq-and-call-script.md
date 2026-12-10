@@ -1,14 +1,14 @@
 ---
 name: "FAQ and call script: reachable without a sponsor open, named in the tutorial, in an order an admin sets, and edited by admins only"
 number: 14
-group: open
-status: seen 2026-12-07 by card #5's session and left as a note · asked for as a card 2026-12-10 by the owner · not designed
+group: building
+status: seen 2026-12-07 by card #5's session and left as a note · asked for as a card 2026-12-10 by the owner · a session is building it on 2026-12-10, one branch per step (`card-14-*`) · step 1, the FAQ from the Me page, is pull request 121
 summary: >
   The FAQ and the call script work, and four things about them were seen and never built. They
   open only from a sponsor's Contact page. The tutorial never mentions them. The FAQ is one flat
   list, newest first. Any rep can edit or delete any FAQ entry or script step. This card is those
   four, smallest first.
-next: A session builds step 1 and step 2, which are the site only. Step 4 changes database rules, so its migration waits on the owner's OK.
+next: The same session builds step 2, then the screen half of step 4, then writes the two migrations. Each migration waits on the owner's OK.
 size: M as a train of four (S · S · S · S)
 blocker: none for steps 1 to 3. Step 4's migration waits on the owner's OK, as every migration does.
 ---
@@ -25,7 +25,7 @@ Read in the code and the live database on 2026-12-10.
 
 - **The FAQ** is `src/routes/contact/FaqModal.tsx`, fed by `src/state/faq.ts` from `faq_entries`. It needs only a charity. It already has a search box, which reads the filled-in wording. It lists newest first (`order('created_at', { ascending: false })`), and the table has no order column.
 - **The call script** is `src/routes/contact/CallScriptModal.tsx`, fed by `src/state/callScript.ts` from `call_script_items`, which has a `sort_order`. Its ticks (`call_script_ticks`) belong to one sponsor, so the script as built needs a sponsor.
-- **Both open from one place:** two buttons on `src/routes/Contact.tsx`.
+- **Both open from a sponsor's page:** two buttons on `src/routes/Contact.tsx`. Since step 1 the FAQ also opens from the Me page.
 - **The tutorial** (`src/components/Tutorial.tsx`) names neither.
 - **Who may write.** The rules in `supabase/migrations/20260528000000_call_script_and_faq.sql` let any member of the charity insert, update and delete in both tables. The screens offer edit and delete to every member.
 - **How much is there.** 42 FAQ entries and 27 script steps across the three charities.
@@ -34,7 +34,7 @@ Read in the code and the live database on 2026-12-10.
 
 Not made. Recommended, and easy to change:
 
-1. **Where they open from.** The FAQ gets a second way in that needs no sponsor: a row on the Me page or in the top bar's menu, for the charity in the top bar. The call script stays on the sponsor's page, because its ticks are the sponsor's; reading it without ticks from the same new place is a small extra if the owner wants it.
+1. **Where they open from.** The FAQ gets a second way in that needs no sponsor, for the charity in the top bar. **Built as a row at the top of the Me page**, which the mark in the top bar opens from every screen. The top bar was the other candidate and has no menu to put a row in: it holds the mark, the charity's name, Calendar and Settings, a fifth thing does not fit at phone width, and the tutorial fogs and lights each thing in that bar. This was the session's pick between the two places the card named, not the owner's; moving the row is a small change. The call script stays on the sponsor's page, because its ticks are the sponsor's; reading it without ticks from the same new place is a small extra if the owner wants it.
 2. **The tutorial** gains one card, or one line on the Contact card, that names both.
 3. **The FAQ's order.** An admin sets it, the way the script's steps are ordered. That needs a `sort_order` column on `faq_entries`: a migration. Until it runs the list stays newest first.
 4. **Who edits.** Admins of the charity add, edit and delete; every member reads. This is the split email templates and the materials library already use. The screens hide the buttons from a rep first, which needs nothing from the database; the rules follow in a migration, so that a rep cannot write around the screen.
@@ -48,7 +48,7 @@ Open, for the owner:
 
 Each step is one pull request with `npm run lint` and `npm run build` passing.
 
-1. **A second way in to the FAQ (S).** The site only.
+1. **A second way in to the FAQ (S). Pull request 121.** The site only. `src/routes/Me.tsx` opens `FaqModal` for the charity in the top bar. Checked against a stand-in at phone width as a Rep and as an Admin.
 2. **The tutorial names them (S).** The site only.
 3. **An order for the FAQ (S).** A migration adding `sort_order`, a probe so the screen hides the reorder controls until the column exists, and the controls for an admin.
 4. **Admins edit, members read (S).** The buttons first; then a migration that replaces the insert, update and delete rules on both tables. It is safe to merge before the migration runs.
