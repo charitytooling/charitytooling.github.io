@@ -18,7 +18,9 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { build } from 'esbuild';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { ADMIN, CHARITY, INVITATION, REP, startMock, tokenFor } from './mock-supabase.mjs';
+import {
+  ADMIN, CHARITY, INVITATION, OTHER_CHARITY, OTHER_SPONSOR, OUTSIDER, PERSON, REP, SECRETS, SPONSOR, SPONSOR_WEST, startMock, tokenFor,
+} from './mock-supabase.mjs';
 
 const MOCK_PORT = 58731;
 const WORKER_PORT = 58732;
@@ -82,6 +84,9 @@ async function connect(userId) {
   return client;
 }
 
+// The verbs for a rep's daily work. All five only read.
+const SPONSOR_VERBS = ['get_sponsor', 'list_donations', 'list_follow_ups', 'list_notes', 'list_sponsors'];
+
 async function call(client, name, args = {}) {
   const result = await client.callTool({ name, arguments: args });
   const text = result.content?.[0]?.text ?? '';
@@ -108,6 +113,9 @@ test('the Worker, end to end', async (t) => {
     const meta = await (await fetch(`${WORKER}/.well-known/oauth-protected-resource/mcp`)).json();
     assert.equal(meta.resource, `${WORKER}/mcp`);
     assert.deepEqual(meta.authorization_servers, [`${mock.base}/auth/v1`]);
+
+    // The root address names the version, so a deploy can be told from outside.
+    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.2\.0/);
   });
 
   await t.test('a token that names nobody is refused', async () => {
@@ -126,11 +134,14 @@ test('the Worker, end to end', async (t) => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
-      'change_member_role', 'create_charity', 'decide_access_request', 'find_sponsors', 'find_user', 'get_charity',
-      'invite_user', 'list_access_requests', 'list_charities', 'list_invitations', 'list_members', 'remove_member',
-      'revoke_invitation', 'set_account_suspended', 'set_member_active', 'update_charity_facts', 'update_charity_settings', 'whoami',
+      'change_member_role', 'create_charity', 'decide_access_request', 'find_sponsors', 'find_user', 'get_charity', 'get_sponsor',
+      'invite_user', 'list_access_requests', 'list_charities', 'list_donations', 'list_follow_ups', 'list_invitations', 'list_members',
+      'list_notes', 'list_sponsors', 'remove_member', 'revoke_invitation', 'set_account_suspended', 'set_member_active',
+      'update_charity_facts', 'update_charity_settings', 'whoami',
     ]);
     for (const t of tools) assert.ok(t.description && t.description.length > 40, `${t.name} has a description`);
+    // The verbs for a rep's daily work only read, and say so to the agent's client.
+    for (const name of SPONSOR_VERBS) assert.equal(tools.find((t) => t.name === name).annotations?.readOnlyHint, true, `${name} is marked read-only`);
     await client.close();
   });
 
@@ -228,6 +239,190 @@ test('the Worker, end to end', async (t) => {
     const state = await (await fetch(`${mock.base}/__state`)).json();
     assert.equal(state.charities[0].city, 'Austin');
     assert.equal(state.members.find((m) => m.user_id === ADMIN).role, 'admin');
+    await client.close();
+  });
+
+  await t.test('a rep reads their charity\'s sponsors, by filter and one at a time', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(REP);
+
+    const all = await call(client, 'list_sponsors', { charity_id: CHARITY });
+    assert.equal(all.data.total, 2);
+    assert.deepEqual(all.data.sponsors.map((s) => s.display_name), ['Lone Star Giving Fund', 'Pacific Donor Trust']);
+    assert.deepEqual(Object.keys(all.data.sponsors[0]), ['id', 'display_name', 'city', 'state', 'website', 'tags', 'fit', 'last_contacted_at', 'archived_at']);
+
+    const texas = await call(client, 'list_sponsors', { charity_id: CHARITY, state: 'tx' });
+    assert.deepEqual(texas.data.sponsors.map((s) => s.id), [SPONSOR]);
+    const tagged = await call(client, 'list_sponsors', { charity_id: CHARITY, tag: 'National' });
+    assert.deepEqual(tagged.data.sponsors.map((s) => s.id), [SPONSOR]);
+    // A tag with a comma in it is one tag, not two.
+    const comma = await call(client, 'list_sponsors', { charity_id: CHARITY, tag: 'Faith, family' });
+    assert.deepEqual(comma.data.sponsors.map((s) => s.id), [SPONSOR]);
+    const unjudged = await call(client, 'list_sponsors', { charity_id: CHARITY, fit: 'not_judged' });
+    assert.deepEqual(unjudged.data.sponsors.map((s) => s.id), [SPONSOR_WEST]);
+    const named = await call(client, 'list_sponsors', { charity_id: CHARITY, query: 'donor', fit: 'fit' });
+    assert.equal(named.data.total, 0);
+    assert.match(named.data.note, /No sponsor matched/);
+    const withArchived = await call(client, 'list_sponsors', { charity_id: CHARITY, include_archived: true });
+    assert.equal(withArchived.data.total, 3);
+
+    const page = await call(client, 'list_sponsors', { charity_id: CHARITY, limit: 1 });
+    assert.equal(page.data.total, 2);
+    assert.equal(page.data.sponsors.length, 1);
+    assert.match(page.data.note, /offset 1/);
+    const next = await call(client, 'list_sponsors', { charity_id: CHARITY, limit: 1, offset: 1 });
+    assert.deepEqual(next.data.sponsors.map((s) => s.id), [SPONSOR_WEST]);
+    assert.equal(next.data.note, undefined);
+
+    const one = await call(client, 'get_sponsor', { sponsor_id: SPONSOR });
+    assert.equal(one.isError, false);
+    assert.equal(one.data.display_name, 'Lone Star Giving Fund');
+    assert.equal(one.data.charity_name, 'Example Food Bank');
+    assert.equal(one.data.fit, 'fit');
+    assert.equal(one.data.giving_total_cents, 150000);
+    assert.deepEqual(one.data.people, [
+      { id: PERSON, name: 'Grace Grant', title: 'Program officer', email: 'grace@lonestar.example.test', phone: '555-0101', note: null, is_primary: true },
+    ]);
+    // An archived extra field is not shown.
+    assert.deepEqual(one.data.extra_fields, [{ label: 'Grant cycle', kind: 'text', value: 'Spring' }]);
+    assert.equal(one.data.open_follow_ups.length, 1);
+    assert.equal(one.data.open_follow_ups[0].reason, 'Send the one-pager');
+    assert.equal(one.data.open_follow_ups[0].due_time, '14:30:00');
+    assert.deepEqual(one.data.open_follow_ups[0].with_person, { id: PERSON, name: 'Grace Grant', title: 'Program officer' });
+    assert.deepEqual(one.data.locked_in, { rep: { user_id: REP, full_name: 'Rex Rep', email: 'rep@example.test' }, since: '2026-12-01T15:00:00Z' });
+
+    const quiet = await call(client, 'get_sponsor', { sponsor_id: SPONSOR_WEST });
+    assert.deepEqual(quiet.data.people, []);
+    assert.equal(quiet.data.locked_in, null);
+    await client.close();
+  });
+
+  await t.test('a rep reads a sponsor\'s notes and donations, and their own follow-ups', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(REP);
+
+    const notes = await call(client, 'list_notes', { sponsor_id: SPONSOR });
+    assert.equal(notes.isError, false);
+    assert.deepEqual(notes.data.sponsor, { id: SPONSOR, display_name: 'Lone Star Giving Fund' });
+    assert.equal(notes.data.total, 2);
+    assert.deepEqual(notes.data.notes.map((n) => [n.kind, n.written_by.full_name]), [['call', 'Rex Rep'], ['research', 'Ada Admin']]);
+    assert.deepEqual(notes.data.notes[0].with_person, { id: PERSON, name: 'Grace Grant', title: 'Program officer' });
+    assert.equal(notes.data.notes[1].with_person, null);
+    const newest = await call(client, 'list_notes', { sponsor_id: SPONSOR, limit: 1 });
+    assert.equal(newest.data.notes.length, 1);
+    assert.match(newest.data.note, /2 notes in all/);
+
+    // Left alone: the rep's own, and the one that belongs to nobody.
+    const mine = await call(client, 'list_follow_ups', { charity_id: CHARITY });
+    assert.match(mine.data.today, /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(mine.data.whose, { user_id: REP, and_unassigned: true });
+    assert.deepEqual(mine.data.follow_ups.map((f) => f.id), ['fu-1', 'fu-2']);
+    assert.ok(mine.data.follow_ups[0].days_overdue > 300, 'the January follow-up is overdue');
+    assert.equal(mine.data.follow_ups[1].days_overdue, 0);
+    assert.deepEqual(mine.data.follow_ups[0].sponsor, { id: SPONSOR, display_name: 'Lone Star Giving Fund' });
+    assert.equal(mine.data.follow_ups[0].assigned_to.full_name, 'Rex Rep');
+    assert.equal(mine.data.follow_ups[1].assigned_to, null);
+    assert.equal(mine.data.follow_ups[1].status, 'snoozed');
+
+    const onlyMine = await call(client, 'list_follow_ups', { charity_id: CHARITY, include_unassigned: false });
+    assert.deepEqual(onlyMine.data.follow_ups.map((f) => f.id), ['fu-1']);
+    const admins = await call(client, 'list_follow_ups', { charity_id: CHARITY, user_id: ADMIN, include_unassigned: false });
+    assert.deepEqual(admins.data.follow_ups.map((f) => f.id), ['fu-3']);
+    // Everyone's: the three still to do, and not the one that is done.
+    const everyone = await call(client, 'list_follow_ups', { charity_id: CHARITY, everyone: true });
+    assert.equal(everyone.data.whose, 'everyone');
+    assert.deepEqual(everyone.data.follow_ups.map((f) => f.id), ['fu-1', 'fu-2', 'fu-3']);
+
+    const gifts = await call(client, 'list_donations', { sponsor_id: SPONSOR });
+    assert.equal(gifts.isError, false);
+    assert.equal(gifts.data.count, 2);
+    assert.deepEqual(gifts.data.totals, [{ currency: 'usd', amount_cents: 150000, amount: '$1,500.00' }]);
+    assert.deepEqual(gifts.data.donations.map((g) => [g.id, g.amount, g.method]), [['gift-2', '$500.00', 'card'], ['gift-1', '$1,000.00', 'check']]);
+    // Exactly these, and so no Stripe id and no path to the receipt file.
+    assert.deepEqual(Object.keys(gifts.data.donations[0]), [
+      'id', 'amount_cents', 'amount', 'currency', 'method', 'received_date', 'reference', 'notes', 'receipt_number', 'receipt_sent_at', 'recorded_at',
+    ]);
+    // A check number a rep typed stays; Stripe's id for a card gift does not.
+    assert.equal(gifts.data.donations[1].reference, 'CHK-1001');
+    assert.equal(gifts.data.donations[0].reference, null);
+    await client.close();
+  });
+
+  await t.test('another charity\'s member sees none of it', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const client = await connect(OUTSIDER);
+
+    const listed = await call(client, 'list_sponsors', { charity_id: CHARITY });
+    assert.equal(listed.data.total, 0);
+    assert.deepEqual(listed.data.sponsors, []);
+    const found = await call(client, 'find_sponsors', { charity_id: CHARITY, query: 'Lone' });
+    assert.deepEqual(found.data.sponsors, []);
+
+    for (const verb of ['get_sponsor', 'list_notes', 'list_donations']) {
+      const refused = await call(client, verb, { sponsor_id: SPONSOR });
+      assert.equal(refused.isError, true, `${verb} is refused`);
+      assert.match(refused.text, /No such sponsor, or your account cannot see it/);
+      assert.doesNotMatch(refused.text, /Lone Star/);
+    }
+
+    const followUps = await call(client, 'list_follow_ups', { charity_id: CHARITY, everyone: true });
+    assert.equal(followUps.data.total, 0);
+    assert.deepEqual(followUps.data.follow_ups, []);
+    // Naming a person of the other charity gets nothing of theirs either.
+    const theirs = await call(client, 'list_follow_ups', { charity_id: CHARITY, user_id: REP });
+    assert.deepEqual(theirs.data.follow_ups, []);
+
+    // Their own charity answers as usual.
+    const own = await call(client, 'list_sponsors', { charity_id: OTHER_CHARITY });
+    assert.deepEqual(own.data.sponsors.map((s) => s.id), [OTHER_SPONSOR]);
+    const ownNotes = await call(client, 'list_notes', { sponsor_id: OTHER_SPONSOR });
+    assert.equal(ownNotes.data.total, 1);
+    await client.close();
+  });
+
+  await t.test('the reading verbs change nothing and hand out no bank details, Stripe ids or join codes', async () => {
+    await fetch(`${mock.base}/__reset`);
+    const before = await (await fetch(`${mock.base}/__state`)).json();
+    // An admin, who can see the most.
+    const client = await connect(ADMIN);
+    const answers = [
+      await call(client, 'list_sponsors', { charity_id: CHARITY, include_archived: true }),
+      await call(client, 'get_sponsor', { sponsor_id: SPONSOR }),
+      await call(client, 'list_notes', { sponsor_id: SPONSOR }),
+      await call(client, 'list_follow_ups', { charity_id: CHARITY, everyone: true }),
+      await call(client, 'list_donations', { sponsor_id: SPONSOR }),
+    ];
+    for (const a of answers) {
+      assert.equal(a.isError, false);
+      for (const [what, secret] of Object.entries(SECRETS)) assert.ok(!a.text.includes(secret), `no ${what} in an answer`);
+      assert.doesNotMatch(a.text, /stripe|routing|account_number|receipt_storage_path|join_code/i);
+    }
+
+    const after = await (await fetch(`${mock.base}/__state`)).json();
+    // The columns that hold those were never asked for, of any table.
+    const asked = new Set(after.reads.flatMap((r) => r.columns));
+    for (const column of ['*', 'stripe_payment_intent_id', 'receipt_storage_path', 'stripe_account_id', 'ach_routing_number', 'ach_account_number', 'code']) {
+      assert.ok(!asked.has(column), `${column} was never asked for`);
+    }
+    assert.ok(!after.reads.some((r) => r.table === 'join_codes' || r.table === 'invitations'), 'no join code table was read');
+    // And nothing was written.
+    assert.deepEqual({ ...after, reads: [] }, { ...before, reads: [] });
+    await client.close();
+  });
+
+  await t.test('a database without the newer columns still answers', async () => {
+    await fetch(`${mock.base}/__reset`);
+    await fetch(`${mock.base}/__without?table=follow_ups&column=due_time`);
+    await fetch(`${mock.base}/__without?table=customers&column=fit_scope`);
+    await fetch(`${mock.base}/__without?table=customer_contacts&column=title`);
+    const client = await connect(REP);
+    const one = await call(client, 'get_sponsor', { sponsor_id: SPONSOR });
+    assert.equal(one.isError, false);
+    assert.equal(one.data.display_name, 'Lone Star Giving Fund');
+    assert.equal(one.data.fit_scope, undefined);
+    assert.equal(one.data.people[0].title, null);
+    assert.equal(one.data.open_follow_ups[0].due_time, null);
+    assert.equal(one.data.open_follow_ups[0].reason, 'Send the one-pager');
     await client.close();
   });
   } finally {

@@ -1,8 +1,9 @@
 // A stand-in for the Supabase project, for the end-to-end test. There is no
 // test database, so this answers just enough of the Auth, REST and Functions
 // APIs for the Worker's verbs, and plays row-level security by hand: the
-// admin may change the charity, the rep may not. Every person and charity
-// here is made up.
+// admin may change the charity, the rep may not, and a member of one charity
+// sees nothing of another. Every person, charity, sponsor and gift here is
+// made up.
 
 import http from 'node:http';
 
@@ -10,6 +11,25 @@ export const CHARITY = '11111111-1111-4111-8111-111111111111';
 export const ADMIN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const REP = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 export const INVITATION = '22222222-2222-4222-8222-222222222222';
+// A second charity and its one member, who is in no charity of the others'.
+export const OTHER_CHARITY = '33333333-3333-4333-8333-333333333333';
+export const OUTSIDER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+// Sponsors: two on the first charity's list, one archived there, one on the
+// other charity's list.
+export const SPONSOR = '44444444-4444-4444-8444-444444444441';
+export const SPONSOR_WEST = '44444444-4444-4444-8444-444444444442';
+export const SPONSOR_ARCHIVED = '44444444-4444-4444-8444-444444444443';
+export const OTHER_SPONSOR = '44444444-4444-4444-8444-444444444444';
+export const PERSON = '55555555-5555-4555-8555-555555555551';
+// What must never reach an agent. The test looks for each of these.
+export const SECRETS = {
+  joinCode: 'EXAM-1234',
+  routing: '110000000',
+  account: '000123456789',
+  stripeAccount: 'acct_test_charity',
+  paymentIntent: 'pi_test_gift_1',
+  receiptPath: 'receipts/example/r-0002.pdf',
+};
 
 /** An unsigned token in a JWT's shape. The mock reads who it names. */
 export function tokenFor(sub, extra = {}) {
@@ -23,18 +43,101 @@ function freshState() {
     profiles: [
       { id: ADMIN, email: 'admin@example.test', full_name: 'Ada Admin', is_super_admin: false, suspended_at: null },
       { id: REP, email: 'rep@example.test', full_name: 'Rex Rep', is_super_admin: false, suspended_at: null },
+      { id: OUTSIDER, email: 'outsider@example.test', full_name: 'Olive Outsider', is_super_admin: false, suspended_at: null },
     ],
     charities: [
-      { id: CHARITY, name: 'Example Food Bank', ein: null, city: 'Austin', state: 'TX', default_tz: 'America/Chicago', resend_from_email: null, fact_what_we_do: null, fact_people_helped: null },
+      {
+        id: CHARITY, name: 'Example Food Bank', ein: null, city: 'Austin', state: 'TX', default_tz: 'America/Chicago', resend_from_email: null, fact_what_we_do: null, fact_people_helped: null,
+        // Bank details and Stripe, as the real table holds them. No verb asks for these.
+        ach_routing_number: SECRETS.routing, ach_account_number: SECRETS.account, stripe_account_id: SECRETS.stripeAccount,
+      },
+      { id: OTHER_CHARITY, name: 'Other Shelter', ein: null, city: 'Reno', state: 'NV', default_tz: 'America/Los_Angeles', resend_from_email: null, fact_what_we_do: null, fact_people_helped: null },
     ],
     members: [
       { charity_id: CHARITY, user_id: ADMIN, role: 'admin', invited_at: null, accepted_at: '2026-01-01T00:00:00Z', deactivated_at: null },
       { charity_id: CHARITY, user_id: REP, role: 'rep', invited_at: null, accepted_at: '2026-01-02T00:00:00Z', deactivated_at: null },
+      { charity_id: OTHER_CHARITY, user_id: OUTSIDER, role: 'admin', invited_at: null, accepted_at: '2026-01-03T00:00:00Z', deactivated_at: null },
+    ],
+    customers: [
+      {
+        id: SPONSOR, charity_id: CHARITY, display_name: 'Lone Star Giving Fund', website: 'https://lonestar.example.test', address_line1: '1 Main St', address_line2: null,
+        city: 'Dallas', state: 'TX', postal_code: '75001', country: 'US', preferred_contact_method: 'phone', last_contacted_at: '2026-12-01T15:00:00Z',
+        giving_total_cents: 150000, tags: ['National', 'Faith, family'], notes_summary: null, ein: '00-0000001', filing_revenue: 1000000, filing_income: 900000,
+        filing_assets: 5000000, filing_tax_period: '2025-12', filing_phone: '555-0100', website_phone: null, fit: 'fit', fit_scope: 'national', fit_note: 'Funds food banks.',
+        fit_set_at: '2026-12-01T00:00:00Z', archived_at: null, created_at: '2026-06-01T00:00:00Z', updated_at: '2026-12-01T15:00:00Z',
+      },
+      {
+        id: SPONSOR_WEST, charity_id: CHARITY, display_name: 'Pacific Donor Trust', website: null, address_line1: null, address_line2: null, city: 'Oakland', state: 'CA',
+        postal_code: null, country: 'US', preferred_contact_method: null, last_contacted_at: null, giving_total_cents: 0, tags: [], notes_summary: null, ein: null,
+        filing_revenue: null, filing_income: null, filing_assets: null, filing_tax_period: null, filing_phone: null, website_phone: null, fit: null, fit_scope: null,
+        fit_note: null, fit_set_at: null, archived_at: null, created_at: '2026-06-02T00:00:00Z', updated_at: '2026-06-02T00:00:00Z',
+      },
+      {
+        id: SPONSOR_ARCHIVED, charity_id: CHARITY, display_name: 'Closed Community Fund', website: null, address_line1: null, address_line2: null, city: 'Austin', state: 'TX',
+        postal_code: null, country: 'US', preferred_contact_method: null, last_contacted_at: null, giving_total_cents: 0, tags: [], notes_summary: null, ein: null,
+        filing_revenue: null, filing_income: null, filing_assets: null, filing_tax_period: null, filing_phone: null, website_phone: null, fit: 'not_fit', fit_scope: null,
+        fit_note: null, fit_set_at: null, archived_at: '2026-11-01T00:00:00Z', created_at: '2026-06-03T00:00:00Z', updated_at: '2026-11-01T00:00:00Z',
+      },
+      {
+        id: OTHER_SPONSOR, charity_id: OTHER_CHARITY, display_name: 'Lone Pine Foundation', website: null, address_line1: null, address_line2: null, city: 'Reno', state: 'NV',
+        postal_code: null, country: 'US', preferred_contact_method: null, last_contacted_at: null, giving_total_cents: 0, tags: ['National'], notes_summary: null, ein: null,
+        filing_revenue: null, filing_income: null, filing_assets: null, filing_tax_period: null, filing_phone: null, website_phone: null, fit: 'fit', fit_scope: null,
+        fit_note: null, fit_set_at: null, archived_at: null, created_at: '2026-06-04T00:00:00Z', updated_at: '2026-06-04T00:00:00Z',
+      },
+    ],
+    customer_contacts: [
+      { id: PERSON, customer_id: SPONSOR, charity_id: CHARITY, first_name: 'Grace', last_name: 'Grant', title: 'Program officer', email: 'grace@lonestar.example.test', phone: '555-0101', note: null, is_primary: true, sort_order: 0 },
+    ],
+    customer_field_defs: [
+      { id: 'def-1', charity_id: CHARITY, label: 'Grant cycle', kind: 'text', sort_order: 0, archived_at: null },
+      { id: 'def-2', charity_id: CHARITY, label: 'Old field', kind: 'text', sort_order: 1, archived_at: '2026-10-01T00:00:00Z' },
+    ],
+    customer_field_values: [
+      { id: 'val-1', customer_id: SPONSOR, charity_id: CHARITY, field_def_id: 'def-1', value: 'Spring' },
+    ],
+    notes: [
+      { id: 'note-1', customer_id: SPONSOR, charity_id: CHARITY, kind: 'call', body: 'Spoke with Grace. Send the one-pager.', contact_id: PERSON, created_by: REP, created_at: '2026-12-01T15:00:00Z' },
+      { id: 'note-2', customer_id: SPONSOR, charity_id: CHARITY, kind: 'research', body: 'Their 990 lists food programs.', contact_id: null, created_by: ADMIN, created_at: '2026-11-20T10:00:00Z' },
+      { id: 'note-9', customer_id: OTHER_SPONSOR, charity_id: OTHER_CHARITY, kind: 'call', body: 'A note of the other charity.', contact_id: null, created_by: OUTSIDER, created_at: '2026-12-02T10:00:00Z' },
+    ],
+    follow_ups: [
+      { id: 'fu-1', customer_id: SPONSOR, charity_id: CHARITY, due_date: '2026-01-15', due_time: '14:30:00', status: 'open', reason: 'Send the one-pager', contact_id: PERSON, assigned_to: REP, created_by: REP, created_at: '2026-12-01T15:01:00Z' },
+      { id: 'fu-2', customer_id: SPONSOR_WEST, charity_id: CHARITY, due_date: '2099-03-01', due_time: null, status: 'snoozed', reason: 'First call', contact_id: null, assigned_to: null, created_by: ADMIN, created_at: '2026-12-02T09:00:00Z' },
+      { id: 'fu-3', customer_id: SPONSOR_WEST, charity_id: CHARITY, due_date: '2099-04-01', due_time: null, status: 'open', reason: 'Board intro', contact_id: null, assigned_to: ADMIN, created_by: ADMIN, created_at: '2026-12-02T09:05:00Z' },
+      { id: 'fu-4', customer_id: SPONSOR, charity_id: CHARITY, due_date: '2026-11-01', due_time: null, status: 'done', reason: 'Intro email', contact_id: null, assigned_to: REP, created_by: REP, created_at: '2026-10-20T09:00:00Z' },
+      { id: 'fu-9', customer_id: OTHER_SPONSOR, charity_id: OTHER_CHARITY, due_date: '2099-01-01', due_time: null, status: 'open', reason: 'Of the other charity', contact_id: null, assigned_to: null, created_by: OUTSIDER, created_at: '2026-12-02T10:00:00Z' },
+    ],
+    donations: [
+      {
+        id: 'gift-1', charity_id: CHARITY, customer_id: SPONSOR, amount_cents: 100000, currency: 'usd', method: 'check', received_date: '2026-11-15', reference: 'CHK-1001',
+        notes: 'Year-end gift', receipt_number: 'R-0001', receipt_storage_path: 'receipts/example/r-0001.pdf', receipt_sent_at: '2026-11-15T18:00:00Z',
+        stripe_payment_intent_id: null, created_by: ADMIN, created_at: '2026-11-15T17:00:00Z',
+      },
+      {
+        id: 'gift-2', charity_id: CHARITY, customer_id: SPONSOR, amount_cents: 50000, currency: 'usd', method: 'card', received_date: '2026-12-01', reference: SECRETS.paymentIntent,
+        notes: null, receipt_number: 'R-0002', receipt_storage_path: SECRETS.receiptPath, receipt_sent_at: '2026-12-01T18:00:00Z',
+        stripe_payment_intent_id: SECRETS.paymentIntent, created_by: null, created_at: '2026-12-01T17:00:00Z',
+      },
+      {
+        id: 'gift-9', charity_id: OTHER_CHARITY, customer_id: OTHER_SPONSOR, amount_cents: 7700, currency: 'usd', method: 'cash', received_date: '2026-12-02', reference: null,
+        notes: null, receipt_number: 'R-9001', receipt_storage_path: null, receipt_sent_at: null, stripe_payment_intent_id: null, created_by: OUTSIDER, created_at: '2026-12-02T17:00:00Z',
+      },
+    ],
+    approaches: [
+      { id: 'approach-1', charity_id: CHARITY, customer_id: SPONSOR, ein: '000000001', rep_id: REP, opened_at: '2026-12-01T15:00:00Z', opened_by: REP, closed_at: null, closed_by: null, outcome: null, outcome_note: null },
     ],
     invitations: [{ id: INVITATION, charity_id: CHARITY, email: 'new@example.test', role: 'rep', code: 'EXAM-1234', created_at: '2026-12-01T00:00:00Z', expires_at: '2026-12-08T00:00:00Z', accepted_at: null }],
     functionCalls: [],
+    // Every read's table and the columns it named, so the test can say what
+    // was never asked for.
+    reads: [],
+    // { table: [column] } the database "does not have yet": a migration not run.
+    missing: {},
   };
 }
+
+// Tables any member of the row's charity may read, and nobody else.
+const MEMBER_READS = ['customers', 'customer_contacts', 'customer_field_defs', 'customer_field_values', 'notes', 'follow_ups', 'donations', 'approaches'];
 
 export function startMock(port) {
   let state = freshState();
@@ -51,17 +154,45 @@ export function startMock(port) {
   };
   const isAdmin = (user, charityId) => state.members.some((m) => m.user_id === user.id && m.charity_id === charityId && m.role === 'admin' && !m.deactivated_at);
 
-  // PostgREST filters as supabase-js writes them: col=eq.value, col=is.null, col=ilike.pattern.
+  // PostgREST filters as supabase-js writes them: col=eq.value, col=is.null,
+  // col=ilike.pattern, col=in.(a,b), col=cs.{a,b} and or=(col.op.value,...).
+  const unquote = (v) => (v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1).replace(/\\(.)/g, '$1') : v);
+  const listOf = (inner) => (inner.match(/"(?:[^"\\]|\\.)*"|[^,]+/g) ?? []).map((v) => unquote(v.trim()));
+  const matches = (value, op) => {
+    if (op.startsWith('eq.')) return String(value) === op.slice(3);
+    if (op === 'is.null') return value === null || value === undefined;
+    if (op.startsWith('ilike.')) return new RegExp('^' + op.slice(6).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i').test(String(value ?? ''));
+    if (op.startsWith('in.(') && op.endsWith(')')) return listOf(op.slice(4, -1)).includes(String(value));
+    if (op.startsWith('cs.{') && op.endsWith('}')) return listOf(op.slice(4, -1)).every((v) => (value ?? []).includes(v));
+    throw new Error(`mock has no filter ${op}`);
+  };
   const filterRows = (rows, params) =>
     rows.filter((row) =>
       [...params].every(([k, v]) => {
         if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) return true;
-        if (v.startsWith('eq.')) return String(row[k]) === v.slice(3);
-        if (v === 'is.null') return row[k] === null || row[k] === undefined;
-        if (v.startsWith('ilike.')) return new RegExp('^' + v.slice(6).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i').test(String(row[k] ?? ''));
-        return true;
+        if (k === 'or') {
+          return v.slice(1, -1).split(',').some((part) => {
+            const dot = part.indexOf('.');
+            return matches(row[part.slice(0, dot)], part.slice(dot + 1));
+          });
+        }
+        return matches(row[k], v);
       }),
     );
+  // order=col.asc,col2.desc, as supabase-js writes it.
+  const sortRows = (rows, order) => {
+    if (!order) return rows;
+    const keys = order.split(',').map((o) => { const [col, dir] = o.split('.'); return { col, desc: dir === 'desc' }; });
+    return [...rows].sort((a, b) => {
+      for (const { col, desc } of keys) {
+        const x = a[col] ?? '';
+        const y = b[col] ?? '';
+        if (x === y) continue;
+        return (x < y ? -1 : 1) * (desc ? -1 : 1);
+      }
+      return 0;
+    });
+  };
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, base);
@@ -73,8 +204,16 @@ export function startMock(port) {
       res.end(data === undefined ? '' : JSON.stringify(data));
     };
     // .maybeSingle() and .single() ask for one object, not a list.
-    const sendRows = (all) => {
-      // Like PostgREST, hand back only the columns that were asked for.
+    const sendRows = (matched) => {
+      // Like PostgREST: sort, cut to the page asked for, say how many there
+      // were in all, and hand back only the columns that were asked for.
+      const sorted = sortRows(matched, url.searchParams.get('order'));
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : sorted.length;
+      const all = sorted.slice(offset, offset + limit);
+      if ((req.headers.prefer ?? '').includes('count=exact')) {
+        res.setHeader('Content-Range', `${all.length ? `${offset}-${offset + all.length - 1}` : '*'}/${matched.length}`);
+      }
       const select = url.searchParams.get('select');
       const cols = select && select !== '*' ? select.split(',').map((c) => c.trim()) : null;
       const rows = cols ? all.map((r) => Object.fromEntries(cols.map((c) => [c, r[c] ?? null]))) : all;
@@ -87,6 +226,12 @@ export function startMock(port) {
 
     if (url.pathname === '/__reset') { state = freshState(); return send(200, { ok: true }); }
     if (url.pathname === '/__state') return send(200, state);
+    // /__without?table=follow_ups&column=due_time: as before that migration ran.
+    if (url.pathname === '/__without') {
+      const t = url.searchParams.get('table');
+      (state.missing[t] ??= []).push(url.searchParams.get('column'));
+      return send(200, { ok: true });
+    }
 
     if (url.pathname === '/.well-known/oauth-authorization-server/auth/v1') {
       return send(200, {
@@ -129,7 +274,20 @@ export function startMock(port) {
 
     const table = url.pathname.replace('/rest/v1/', '');
     const mine = (charityId) => state.members.some((m) => m.user_id === user.id && m.charity_id === charityId);
-    if (table === 'profiles' && req.method === 'GET') return sendRows(filterRows(state.profiles, url.searchParams));
+    if (req.method === 'GET') {
+      const named = (url.searchParams.get('select') ?? '*').split(',').map((c) => c.trim());
+      state.reads.push({ table, columns: named });
+      const gone = (state.missing[table] ?? []).find((c) => named.includes(c));
+      if (gone) return send(400, { code: '42703', message: `column ${table}.${gone} does not exist` });
+    }
+    if (table === 'profiles' && req.method === 'GET') {
+      // A person reads their own row and the rows of people in a charity of theirs.
+      const peers = new Set(state.members.filter((m) => mine(m.charity_id)).map((m) => m.user_id));
+      return sendRows(filterRows(state.profiles.filter((p) => p.id === user.id || peers.has(p.id)), url.searchParams));
+    }
+    if (MEMBER_READS.includes(table) && req.method === 'GET') {
+      return sendRows(filterRows(state[table].filter((r) => mine(r.charity_id)), url.searchParams));
+    }
     if (table === 'charities') {
       const visible = state.charities.filter((c) => mine(c.id));
       if (req.method === 'GET') return sendRows(filterRows(visible, url.searchParams));

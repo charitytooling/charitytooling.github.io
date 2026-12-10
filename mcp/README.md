@@ -1,8 +1,10 @@
 # mcp.charitytooling.com
 
-CharityTooling's verbs for an agent: find things, change a charity, let people in and change what they may do. It is a Cloudflare Worker that speaks the Model Context Protocol (MCP) at `https://mcp.charitytooling.com/mcp`.
+CharityTooling's verbs for an agent: find things, read a rep's daily work, change a charity, let people in and change what they may do. It is a Cloudflare Worker that speaks the Model Context Protocol (MCP) at `https://mcp.charitytooling.com/mcp`.
 
 **Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
+
+**Version 0.2.0 is merged and not deployed.** It adds the five verbs that read sponsors, notes, follow-ups and donations (card #15). A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with, which is 0.1.0 and its 18 verbs. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on; an answer with no version in it is 0.1.0.
 
 ## How it works
 
@@ -34,6 +36,11 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 | `find_user` | A person by part of a name or email, and the charities they are in | admin |
 | `list_access_requests` | Sign-in requests and what was decided | super admin |
 | `find_sponsors` | Sponsors in one charity's list, by name | a member |
+| `list_sponsors` | One charity's sponsors by state, tag, fit and part of the name, a page at a time, with the total that match | a member |
+| `get_sponsor` | One sponsor's record: address, phones, filing figures, tags, fit, the people there, the charity's extra fields, its open follow-ups, and the rep locked in on it | a member |
+| `list_notes` | A sponsor's notes, newest first, with who wrote each and who it was with | a member |
+| `list_follow_ups` | The follow-ups still to do in a charity: the account's own and those that belong to nobody, a teammate's, or everyone's | a member |
+| `list_donations` | The gifts recorded from a sponsor, with receipt numbers and totals | a member |
 | `update_charity_settings` | Name, EIN, address, time zone, sender name, receipt wording | admin |
 | `update_charity_facts` | The facts reps quote | admin |
 | `create_charity` | Add a charity | super admin |
@@ -51,7 +58,9 @@ Left out on purpose, and done in the app:
 - **The address a charity's email is sent from.** A wrong one stops every email the charity sends, receipts included.
 - **Sign-in links, temporary passwords and join codes.**
 - **A person's own access.** An agent cannot demote, deactivate, remove or suspend the account it is acting as.
-- **Sponsors, notes, follow-ups and donations**, apart from finding a sponsor by name. Those are the next verbs to add.
+- **Anything that changes a sponsor, a note, a follow-up or a donation.** The five verbs above only read. Writing a note or a follow-up is card #15's next step, and waits on the owner's answer there.
+- **Recording a donation,** which sends a receipt to a donor. **Sending an email, placing a call, and deleting or archiving a sponsor.**
+- **Stripe's payment id on a card gift, and the receipt file.** `list_donations` does not ask the database for either. A card gift's `reference` holds Stripe's id, so it comes back empty; a check number or wire id a rep typed is shown.
 
 ## What approving an agent means
 
@@ -97,12 +106,26 @@ In this order. Each step is the owner's, or done on the owner's word. Steps 1 to
    ```
    Then `/mcp` in a session to sign in. First try it as a rep on a made-up charity: `list_members` should come back empty and `update_charity_settings` should say nothing was changed.
 
+### Deploying a change
+
+A merge to `main` deploys the site and not the Worker. After a change under `mcp/` is merged, the owner deploys it, from an up-to-date `main`, with Node 22.12 or newer:
+
+```bash
+cd mcp
+npm ci
+npx wrangler login
+npx wrangler deploy
+```
+
+The two secrets stay set from the first deploy. Then `curl https://mcp.charitytooling.com/` should name the new version, and the three checks in step 5 should still pass. An agent that is already connected sees the new verbs when it next lists them, which for most is its next session.
+
 To switch it off: turn the OAuth server off in the Supabase dashboard (every agent's token stops at once), or `npx wrangler delete` in this folder.
 
 ## Not yet proven
 
 - **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
 - **No verb has been called on live data.** The test below runs on a stand-in.
+- **The five reading verbs of 0.2.0 have never met the real database.** Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after the deploy and after card #13's check.
 - **A token is not tied to this server.** The protocol lets a token be marked as issued for one server only; Supabase's are marked for the whole project. That is the same point as "What approving an agent means".
 
 ## Working on it
@@ -114,7 +137,7 @@ npm run typecheck
 npm test
 ```
 
-`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. It touches nothing live, and every person in it is made up.
+`npm test` starts the Worker's code and a stand-in for Supabase on this machine, connects the official MCP client, and checks the sign-in challenge, the list of verbs, an admin's changes, that a rep is refused, and that no join code reaches the agent. For the verbs that read sponsors, notes, follow-ups and donations it checks what a rep gets, that a member of another charity gets nothing, that nothing is written, and that no bank detail, Stripe id, receipt path or join code is in an answer or was even asked for. It touches nothing live, and every person in it is made up.
 
 There is no test database, so a verb cannot be tried against real data without being signed in as a real person. Try a new verb as a rep on a made-up charity first.
 
@@ -123,7 +146,8 @@ There is no test database, so a verb cannot be tried against real data without b
 | `src/index.ts` | The Worker: routes, the token check, the server's instructions to an agent |
 | `src/auth.ts` | Checking a token with Supabase, and telling a client where to sign in |
 | `src/context.ts` | The database client that acts as the caller, and how a verb answers |
-| `src/verbs/find.ts` | Verbs that only read |
+| `src/verbs/find.ts` | Verbs that only read: accounts, charities, and finding a sponsor by name |
+| `src/verbs/sponsors.ts` | Verbs that only read a rep's daily work: sponsors, notes, follow-ups, donations |
 | `src/verbs/charities.ts` | Verbs that change a charity |
 | `src/verbs/users.ts` | Verbs that let people in and change what they may do |
 | `test/` | The end-to-end test and the stand-in |
