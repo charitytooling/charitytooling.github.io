@@ -467,6 +467,73 @@ await check('the receipt reads right on every line', async () => {
   assert.ok(!/\d\.\d{3,} Tm/.test(pdf.raw), 'positions are written to two decimals, not 636.8000000000001');
 });
 
+await check('a charity’s phone, website and tax-exempt line print on its receipt, and a reply goes to its reply-to address', async () => {
+  Object.assign(table('charities').find((c) => c.id === CHARITY), {
+    phone: ' (555) 010-0100 ',
+    website: 'brightside.example',
+    receipt_tax_exempt_line: 'Brightside Fund is a 501(c)(3) tax-exempt organization. Gifts are deductible as the law allows.',
+    receipt_reply_to_email: ' giving@brightside.example ',
+  });
+  const r = await save(gift());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const pdf = readPdf(stored(CHARITY, r.body.donation_id));
+  assert.deepEqual(pdf.text, [
+    'Brightside Fund',
+    '100 Example Street, Springfield, TX 75001',
+    '(555) 010-0100 · brightside.example',
+    'EIN: 12-3456789',
+    'Official Donation Receipt',
+    'Receipt #2612101005',
+    'Date received: December 10, 2026',
+    'Date issued: December 10, 2026',
+    'Donor',
+    'Harlow Community Foundation',
+    '7 Sample Avenue, Riverton, TX 75010',
+    'Email: avery@harlow.example',
+    'Amount: $250.00',
+    'Method: Check no. 1042',
+    STANDARD_DISCLAIMER,
+    'Brightside Fund is a 501(c)(3) tax-exempt organization. Gifts are deductible as the law allows.',
+    'Acknowledged by Jordan Sample, Treasurer',
+  ]);
+  assert.equal(pdf.pages, 1);
+  assert.equal(mail.sent[0].reply_to, 'giving@brightside.example');
+  assert.equal(mail.sent[0].from, 'Brightside Fund <receipts@charitytooling.com>', 'the sender is as before');
+  keep('receipt-with-charity-lines.pdf', stored(CHARITY, r.body.donation_id));
+
+  // Only one of the two under the address: no stray dot.
+  reset();
+  Object.assign(table('charities').find((c) => c.id === CHARITY), { phone: null, website: 'brightside.example' });
+  const web = await save(gift());
+  const webPdf = readPdf(stored(CHARITY, web.body.donation_id));
+  assert.equal(webPdf.text[2], 'brightside.example');
+});
+
+await check('a charity that has filled in none of them: no new line on the receipt and no reply-to on the email', async () => {
+  // Before the migration the row has no such columns; after it, empty ones.
+  const before = await save(gift());
+  const plain = readPdf(stored(CHARITY, before.body.donation_id)).text;
+  assert.ok(!('reply_to' in mail.sent[0]), 'no reply-to is sent at all');
+  reset();
+  Object.assign(table('charities').find((c) => c.id === CHARITY), {
+    phone: null, website: '', receipt_tax_exempt_line: '  ', receipt_reply_to_email: null,
+  });
+  const after = await save(gift());
+  assert.deepEqual(readPdf(stored(CHARITY, after.body.donation_id)).text, plain);
+  assert.ok(!('reply_to' in mail.sent[0]));
+});
+
+await check('a reply-to that is not an address is left out, and the receipt still goes', async () => {
+  for (const typed of ['the office', 'giving@brightside', 'a@b.example, c@d.example', 'Giving <giving@brightside.example>']) {
+    reset();
+    table('charities').find((c) => c.id === CHARITY).receipt_reply_to_email = typed;
+    const r = await save(gift());
+    assert.equal(r.status, 200, `${typed}: ${JSON.stringify(r.body)}`);
+    assert.equal(mail.sent.length, 1, typed);
+    assert.ok(!('reply_to' in mail.sent[0]), typed);
+  }
+});
+
 await check('the day and the method are in plain words, whatever the method', async () => {
   const wire = await save(gift({ method: 'ach', reference: '88-A', received_date: '2026-01-05' }));
   const pdf = readPdf(stored(CHARITY, wire.body.donation_id));

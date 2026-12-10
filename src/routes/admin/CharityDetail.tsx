@@ -311,7 +311,15 @@ const settingsSchema = z.object({
   resend_from_name: z.string().nullable().optional(),
   receipt_signatory_name: z.string().nullable().optional(),
   receipt_disclaimer: z.string().nullable().optional(),
+  // These four arrive with the charity_contact_and_receipt_lines migration
+  // (card #17); see `hasReceiptBoxes` below.
+  phone: z.string().nullable().optional(),
+  website: z.string().nullable().optional(),
+  receipt_tax_exempt_line: z.string().nullable().optional(),
+  receipt_reply_to_email: z.string().nullable().optional(),
 });
+
+const RECEIPT_BOXES = ['phone', 'website', 'receipt_tax_exempt_line', 'receipt_reply_to_email'] as const;
 
 function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
   const qc = useQueryClient();
@@ -320,12 +328,26 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
     defaultValues: charity as Record<string, string>,
   });
 
+  // The boxes for the charity's phone, website, tax-exempt line and reply-to
+  // show once their columns are in the database. Before that the row has no
+  // such keys, the boxes are not drawn, and a save does not name them.
+  const hasReceiptBoxes = 'receipt_tax_exempt_line' in charity;
+
   const update = useMutation({
     mutationFn: async (values: Record<string, string>) => {
       const parsed = settingsSchema.partial().parse(values);
+      const boxes: Record<string, string | null> = {};
+      if (hasReceiptBoxes) {
+        // An emptied box is saved as nothing, not as an empty line.
+        for (const key of RECEIPT_BOXES) boxes[key] = parsed[key]?.trim() || null;
+        const replyTo = boxes.receipt_reply_to_email;
+        if (replyTo && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(replyTo)) {
+          throw new Error('Reply-to for receipts is not an email address.');
+        }
+      }
       const { error } = await supabase
         .from('charities')
-        .update({ ...parsed, resend_from_email: parsed.resend_from_email || null })
+        .update({ ...parsed, ...boxes, resend_from_email: parsed.resend_from_email || null })
         .eq('id', charity.id as string);
       if (error) throw error;
     },
@@ -405,6 +427,23 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
               <input className="field" {...register('postal_code')} />
             </div>
           </div>
+          {hasReceiptBoxes && (
+            <div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor={`${panelId}-phone`}>Phone</label>
+                  <input className="field" id={`${panelId}-phone`} type="tel" {...register('phone')} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`${panelId}-website`}>Website</label>
+                  <input className="field" id={`${panelId}-website`} {...register('website')} />
+                </div>
+              </div>
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+                Printed under the address on a receipt, as typed. Empty: not printed.
+              </p>
+            </div>
+          )}
           <div>
             <label className="label">Resend from email</label>
             <input className="field" type="email" {...register('resend_from_email')} />
@@ -413,6 +452,20 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
             <label className="label">Resend from name</label>
             <input className="field" {...register('resend_from_name')} />
           </div>
+          {hasReceiptBoxes && (
+            <div>
+              <label className="label" htmlFor={`${panelId}-reply-to`}>Reply-to for receipts</label>
+              <input
+                className="field"
+                id={`${panelId}-reply-to`}
+                type="email"
+                {...register('receipt_reply_to_email')}
+              />
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+                A donor&apos;s reply to a receipt email goes to this address. Empty: it goes to the sender&apos;s address.
+              </p>
+            </div>
+          )}
           <div>
             <label className="label">Receipt signatory</label>
             <input className="field" {...register('receipt_signatory_name')} />
@@ -421,6 +474,22 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
             <label className="label">Receipt disclaimer</label>
             <textarea className="field" rows={3} {...register('receipt_disclaimer')} />
           </div>
+          {hasReceiptBoxes && (
+            <div>
+              <label className="label" htmlFor={`${panelId}-tax-exempt`}>Tax-exempt line</label>
+              <textarea
+                className="field"
+                id={`${panelId}-tax-exempt`}
+                rows={2}
+                placeholder="For example: Your Charity is a 501(c)(3) tax-exempt organization."
+                {...register('receipt_tax_exempt_line')}
+              />
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+                Your own sentence about the charity&apos;s tax-exempt status, printed on a receipt under the disclaimer.
+                Empty: the receipt prints no such line.
+              </p>
+            </div>
+          )}
           {update.error && <p className="text-red-600 text-sm">{(update.error as Error).message}</p>}
           <button type="submit" className="btn-primary w-full" disabled={!isDirty || isSubmitting}>
             {isSubmitting ? 'Saving...' : 'Save'}

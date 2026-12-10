@@ -103,6 +103,13 @@ export interface Database {
           fact_tax_receipt_answer: string | null;
           fact_reporting_promise: string | null;
           facts_updated_at: string | null;
+          // Under Settings (to-do card #17). They arrive with the
+          // charity_contact_and_receipt_lines migration, so a row read
+          // before it runs has none of them.
+          phone?: string | null;
+          website?: string | null;
+          receipt_tax_exempt_line?: string | null;
+          receipt_reply_to_email?: string | null;
           // A charity for testing (to-do card #12), set in the SQL editor
           // only. Arrived with the test_sign_ins migration. Card #16 reads
           // it: a sandbox charity's verification is never due.
