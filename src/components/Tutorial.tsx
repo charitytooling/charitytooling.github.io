@@ -383,7 +383,7 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
         </>
       );
 
-    // A result is swiped to the right and comes back marked as in the ledger.
+    // A result is swiped to the right and comes back in the ledger's green.
     case 'search':
       return (
         <>
@@ -394,12 +394,19 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
           <Row name="Brightwater Family Fund" sub="Springfield · $4.2M revenue" className="mb-2" />
           <div className="relative mb-2 overflow-hidden rounded-2xl bg-accent">
             <div className="absolute inset-0 flex items-center pl-3 text-xs font-semibold text-white">＋ Add to ledger</div>
-            <Row name="Tolliver Family Fund" sub="Riverton · $1.8M revenue" className="tut-swipe" style={at(1)}>
-              <span className={`tut-in absolute right-3 top-3 ${BADGE}`} style={at(2.9)}>
-                ✓ In ledger
-              </span>
+            {/* As on the Search page itself: no badge, the row takes the
+                ledger's soft green as it is let go. The words are `relative`
+                to stay above the green. */}
+            <div className={`${ITEM} tut-swipe`} style={at(1)}>
+              <span
+                aria-hidden="true"
+                className="tut-fade pointer-events-none absolute inset-0 rounded-2xl bg-emerald-500/[0.10] dark:bg-emerald-500/[0.15]"
+                style={at(2.2)}
+              />
+              <div className="relative font-semibold">Tolliver Family Fund</div>
+              <div className={`relative ${SUB}`}>Riverton · $1.8M revenue</div>
               <Finger d={0.8} hold className="tut-finger-left" />
-            </Row>
+            </div>
           </div>
           <Row name="Ashgrove Family Fund" sub="Fairview · $950K revenue" />
         </>
