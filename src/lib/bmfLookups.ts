@@ -192,7 +192,12 @@ export const formatRuling = (v: string | null | undefined): string =>
 // and red (too alarming for a neutral metric).
 // -----------------------------------------------------------------------------
 
+// The four classes a ratio falls in, and 'assets-only' for an organization
+// that reports assets and no revenue. The Ledger filters on these.
+export type RatioKind = 'endowed' | 'reserve-rich' | 'balanced' | 'lean' | 'assets-only';
+
 export type RatioTier = {
+  kind: RatioKind;
   ratio: number | null; // assets / revenue; null when revenue is missing/zero
   caption: string; // compact row caption, e.g. "5.7× reserve-rich"
   detail: string; // modal value, e.g. "5.7× · reserve-rich"
@@ -215,6 +220,7 @@ export function assetRevenueTier(
 
   if (a > 0 && r === 0) {
     return {
+      kind: 'assets-only',
       ratio: null,
       caption: 'assets-only',
       detail: 'assets-only (no revenue)',
@@ -222,12 +228,12 @@ export function assetRevenueTier(
     };
   }
   if (a === 0 && r > 0) {
-    return { ratio: 0, caption: '0× lean', detail: '0× · lean', textClass: 'text-amber-600 dark:text-amber-400' };
+    return { kind: 'lean', ratio: 0, caption: '0× lean', detail: '0× · lean', textClass: 'text-amber-600 dark:text-amber-400' };
   }
 
   const ratio = a / r;
   const x = fmtRatioX(ratio);
-  let label: string;
+  let label: Exclude<RatioKind, 'assets-only'>;
   let textClass: string;
   if (ratio >= 5) {
     label = 'endowed';
@@ -242,5 +248,5 @@ export function assetRevenueTier(
     label = 'lean';
     textClass = 'text-amber-600 dark:text-amber-400';
   }
-  return { ratio, caption: `${x} ${label}`, detail: `${x} · ${label}`, textClass };
+  return { kind: label, ratio, caption: `${x} ${label}`, detail: `${x} · ${label}`, textClass };
 }

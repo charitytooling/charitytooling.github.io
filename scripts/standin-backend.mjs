@@ -186,6 +186,8 @@ const newId = () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0'
 
 // LEDGER sponsors already in the ledger, in the order the Ledger asks for: by name.
 // One in three has a person with an email and a phone, so the rows differ in height.
+// Three in four were last contacted some days ago, up to two years, so the
+// Ledger's sorts and its Last contact filter have something to show.
 for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
   const id = newId();
   tables.customers.push({
@@ -201,9 +203,9 @@ for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
     fit_note: null,
     filing_revenue: o.revenue,
     filing_assets: o.assets,
-    last_contacted_at: null,
+    last_contacted_at: i % 4 === 0 ? null : new Date(Date.now() - ((i * 37) % 730) * 86_400_000).toISOString(),
     archived_at: null,
-    created_at: '2026-01-01T00:00:00Z',
+    created_at: new Date(Date.parse('2026-01-01T00:00:00Z') + i * 60_000).toISOString(),
     customer_contacts:
       i % 3 === 0
         ? [{ id: newId(), customer_id: id, first_name: 'Made', last_name: `Up ${i}`, title: null, email: `person${i}@standin.test`, phone: `555-01${String(i % 100).padStart(2, '0')}`, note: null, is_primary: true, created_at: '2026-01-01T00:00:00Z' }]
