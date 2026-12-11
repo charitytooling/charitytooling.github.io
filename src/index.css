@@ -94,6 +94,13 @@
   .field:where([type='date'], [type='time'])::-webkit-date-and-time-value {
     text-align: left;
   }
+  /* A browser on a computer pads the date's and the time's own parts by a
+     pixel above and below, which made these boxes two pixels taller than the
+     text boxes beside them. */
+  .field:where([type='date'], [type='time'])::-webkit-datetime-edit-fields-wrapper {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
   .label {
     @apply block text-sm font-medium text-ink-700 mb-1 dark:text-ink-300;
   }
