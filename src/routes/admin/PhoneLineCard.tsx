@@ -1,10 +1,14 @@
+import { useState } from 'react';
+import { askConfirm } from '@/components/ConfirmDialog';
 import { prettyNumber } from '@/lib/phone';
 import { useLineTalkSwitch, usePhoneLine, usePhoneTables } from '@/state/phone';
+import { useLineTextsSwitch, useSetLineTexts } from '@/state/texts';
 
 // Twilio's console, at the compliance profiles of whichever account was open
 // last. The address names no account, so it is the same for every charity.
 export const TWILIO_PROFILES_URL =
   'https://1console.twilio.com/go?to=/account/__account__/us1/trusthub/compliance-profiles';
+const TWILIO_A2P_GUIDE = 'https://www.twilio.com/docs/messaging/compliance/a2p-10dlc';
 const TWILIO_SHAKEN_GUIDE =
   'https://www.twilio.com/docs/voice/trusted-calling-with-shakenstir/shakenstir-onboarding/shakenstir-onboarding-in-the-twilio-console';
 
@@ -17,7 +21,8 @@ const TWILIO_SHAKEN_GUIDE =
 // is done. A charity that has its line shows the number, and whether Call
 // here is switched on for it. Call here needs three more steps for each
 // charity, none of them done by adding the line, so a line with it off lists
-// them.
+// them. Texts (step 5) have a switch of their own here, off to start, and
+// their own steps at Twilio.
 //
 // Hidden until the phone tables exist. A sandbox charity stands for no legal
 // body, so it is not asked for a profile: it shows a line only if it has one.
@@ -25,6 +30,7 @@ export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isS
   const hasPhone = usePhoneTables();
   const line = usePhoneLine(charityId, hasPhone);
   const talk = useLineTalkSwitch(line.data?.id);
+  const texts = useLineTextsSwitch(line.data?.id);
 
   if (!hasPhone || line.isLoading || line.error) return null;
 
@@ -46,6 +52,7 @@ export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isS
             <CallHereSteps />
           </div>
         )}
+        {texts.known && <TextsSwitch lineId={line.data.id} on={texts.on} />}
         {!isSandbox && (
           <p className="text-xs text-ink-500 dark:text-ink-400">
             Carriers trust the number once its Twilio sub-account has an approved profile with the number
@@ -124,6 +131,90 @@ export function CallHereSteps() {
       <li>
         Have Call here switched on for the line. There is no screen for that yet. The button then shows
         after a reload, and the first press sets up the rest at Twilio by itself.
+      </li>
+    </ol>
+  );
+}
+
+// The line's switch for texts (card #7, step 5), and what has to be true at
+// Twilio before it is worth turning on. Shown only where the switch can be
+// read, which is where the text_messages migration has run. The database
+// lets only a super admin turn it, and this card is a super admin's.
+function TextsSwitch({ lineId, on }: { lineId: string; on: boolean }) {
+  const set = useSetLineTexts();
+  const [error, setError] = useState<string | null>(null);
+
+  async function turn(next: boolean) {
+    setError(null);
+    const sure = await askConfirm(
+      next
+        ? 'Turn texts on for this line? Its reps will see a Text button. Until the number is registered for texting at Twilio, every text will come back "not sent".'
+        : 'Turn texts off for this line? Its reps will no longer see a Text button. Texts already in History stay.',
+      { confirmLabel: next ? 'Turn texts on' : 'Turn texts off' },
+    );
+    if (!sure) return;
+    try {
+      await set.mutateAsync({ lineId, on: next });
+    } catch {
+      setError('The switch did not change. Only a super admin can turn it.');
+    }
+  }
+
+  return (
+    <div className="space-y-2 border-t border-ink-100 pt-2 dark:border-ink-800">
+      <p className="text-sm">
+        {on
+          ? 'Texts are on for this line: a rep can text a sponsor from the sponsor\u2019s page, and replies are filed in History.'
+          : 'Texts are off for this line, so its reps see no Text button. Before turning them on:'}
+      </p>
+      {!on && <TextSteps />}
+      <button type="button" className="btn-ghost min-h-[44px] w-full sm:w-auto" onClick={() => turn(!on)} disabled={set.isPending}>
+        {set.isPending ? 'Saving...' : on ? 'Turn texts off' : 'Turn texts on'}
+      </button>
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Where Twilio sends a text that comes in to a line: this project's
+// text-webhook function. Built from the address the app itself uses, so it
+// is right for whichever project the site is built against, and is written
+// nowhere else.
+function incomingTextAddress(): string {
+  const base = String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
+  return `${base}/functions/v1/text-webhook?step=incoming`;
+}
+
+// What a line needs at Twilio before it may text (card #7, step 5). Only
+// the owner can do these: they are made in the charity's own name.
+export function TextSteps() {
+  return (
+    <ol className="list-decimal space-y-1 pl-5 text-sm">
+      <li>
+        At Twilio, with the charity's sub-account open, register the charity for texting: Messaging,
+        Regulatory Compliance, A2P 10DLC. It asks for a brand (the charity, with its EIN) and a campaign
+        (what the texts are for, two sample texts, and how people agree to get them). The carriers review
+        it, which takes days to weeks. Until it is approved, Twilio refuses every text from the number.{' '}
+        <a href={TWILIO_A2P_GUIDE} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+          Twilio's guide
+        </a>
+      </li>
+      <li>
+        The campaign has a Messaging Service. Add the charity's number to that service's sender pool, and
+        in the service's Integration settings choose to defer to the sender's webhook, so a text coming in
+        goes to the number's own address.
+      </li>
+      <li>
+        On the number itself, under Messaging, set "A message comes in" to this address, as a webhook, HTTP
+        POST: <code className="break-all text-xs">{incomingTextAddress()}</code>
+      </li>
+      <li>
+        Turn texts on with the button below. Delivery reports need no setting: each text names where its
+        own report goes.
       </li>
     </ol>
   );
