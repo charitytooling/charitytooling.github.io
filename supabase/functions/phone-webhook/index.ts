@@ -615,7 +615,7 @@ function refusal(status: number, body: any): string {
   if (body && typeof body === 'object') {
     const rest: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(body)) {
-      if (['message', 'detail', 'code', 'status', 'httpStatusCode', 'more_info', 'moreInfo', 'userError'].includes(k)) continue;
+      if (['message', 'detail', 'code', 'status', 'httpStatusCode', 'more_info', 'moreInfo', 'userError', 'type'].includes(k)) continue;
       if (v == null || v === '' || (typeof v === 'object' && Object.keys(v as object).length === 0)) continue;
       rest[k] = v;
     }
@@ -682,26 +682,44 @@ async function askForTranscript(
     await svc.from('phone_lines').update({ twilio_transcription_config: configId }).eq('id', line.id);
   }
 
-  const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
-    method: 'POST',
-    headers: { Authorization: auth, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      transcriptionConfigurationId: configId,
-      inputSource: 'SOURCE_ID',
-      sourceId: recordingSid,
-      // Twilio's page says who is on which channel is worked out from the
-      // call. Its own example names them all the same, and the first requests
-      // sent without them were refused as malformed (2026-12-10), so say it.
-      participants: [
-        { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
-        { audioChannelIndex: 2, type: 'CUSTOMER' },
-      ],
-    }),
-  });
-  const body = await asked.json().catch(() => null);
-  if (!asked.ok) return { ok: false, reason: `request ${refusal(asked.status, body)}` };
-  const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
-  return { ok: true, id };
+  // Twilio refused this request three times as "Malformed request body" (code
+  // 1308, which has no page), with nothing on which part: first as its
+  // documentation page gives it, then with the participants named as well
+  // (2026-12-10 and 11). It matches Twilio's published definition field for
+  // field. What the refused requests shared, and Twilio's own example in that
+  // definition does not have, is `inputSource`. So ask as the example does,
+  // and if that too is called malformed, with the two required fields alone.
+  // Each refusal is written to the log in full, with Twilio's id for the
+  // request, which is what its support would ask for.
+  const participants = [
+    { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+    { audioChannelIndex: 2, type: 'CUSTOMER' },
+  ];
+  const ways: Array<[string, Record<string, unknown>]> = [
+    ['as the example', { transcriptionConfigurationId: configId, sourceId: recordingSid, participants }],
+    ['the two fields alone', { transcriptionConfigurationId: configId, sourceId: recordingSid }],
+  ];
+  const refused: string[] = [];
+  for (const [way, payload] of ways) {
+    const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
+      method: 'POST',
+      headers: { Authorization: auth, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await asked.json().catch(() => null);
+    if (asked.ok) {
+      console.log(`transcript asked for, ${way}`);
+      const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
+      return { ok: true, id };
+    }
+    console.log(
+      `transcript refused, ${way}: ${asked.status} request ${asked.headers.get('twilio-request-id') ?? 'unknown'} ${JSON.stringify(body)}`,
+    );
+    refused.push(`${way}: ${refusal(asked.status, body)}`);
+    // Only a body called malformed is worth sending another way.
+    if (!(asked.status === 400 && body?.code === 1308)) break;
+  }
+  return { ok: false, reason: `request ${refused.join('; ')}` };
 }
 
 // The result arrives as JSON at the one address the configuration names, so
