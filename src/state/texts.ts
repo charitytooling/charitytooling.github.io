@@ -284,3 +284,29 @@ export function useSetTextAside() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['texts'] }),
   });
 }
+
+// The charity's texts with its sponsors since a moment, newest first, for the
+// charity-wide Activity page (card #23). A text that is filed on no sponsor
+// yet is left out: every line of that page links to its sponsor. An empty
+// list, never an error, while the table does not exist or cannot be read.
+export const CHARITY_TEXTS_LIMIT = 1000;
+export function useCharityTexts(charityId: string | null | undefined, since: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['texts', 'charity', charityId, since],
+    enabled: enabled && !!charityId && !!since,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async (): Promise<TextMessage[]> => {
+      const { data, error } = await supabase
+        .from('text_messages')
+        .select(TEXT_COLUMNS)
+        .eq('charity_id', charityId!)
+        .not('customer_id', 'is', null)
+        .gte('created_at', since!)
+        .order('created_at', { ascending: false })
+        .limit(CHARITY_TEXTS_LIMIT);
+      if (error) return [];
+      return (data ?? []) as unknown as TextMessage[];
+    },
+  });
+}

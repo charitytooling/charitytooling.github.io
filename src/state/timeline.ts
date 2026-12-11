@@ -127,3 +127,23 @@ export function useCharityActivity(charityId: string | null | undefined, since: 
     },
   });
 }
+
+// The names of sponsors by id, for a line whose own read does not carry its
+// sponsor's name (a text, a saved mail). Asked only for the ids given.
+export function useSponsorNames(ids: string[]) {
+  const key = [...ids].sort().join(',');
+  return useQuery({
+    queryKey: ['sponsor_names', key],
+    enabled: ids.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<Map<string, string>> => {
+      const names = new Map<string, string>();
+      const all = key.split(',');
+      for (let i = 0; i < all.length; i += 200) {
+        const { data } = await supabase.from('customers').select('id, display_name').in('id', all.slice(i, i + 200));
+        for (const c of data ?? []) names.set(c.id, c.display_name ?? 'Unnamed sponsor');
+      }
+      return names;
+    },
+  });
+}

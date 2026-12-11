@@ -5,14 +5,23 @@
 // answered" reads true. A mail's words are read when its fold is opened.
 //
 // While the tables do not exist or cannot be read this answers nothing, and
-// the Gmail chip stays hidden. It serves a sponsor's page only for now.
+// the Gmail chip stays hidden. It serves a sponsor's page, and the charity's
+// Activity page (every sponsor's saved mail since a day).
 
 import { useMemo, useState } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { teammateLabel } from '@/lib/relationships';
 import { refusalWords, type SavedLine, type SavedThread } from '@/lib/sponsorMail';
 import type { TimelineItem, TimelineScope } from '@/lib/timeline';
-import { refusalWord, useSavedMailLines, useSavedMailOne, useSavedMailThreads, useUntagMail } from '@/state/sponsorMail';
+import {
+  CHARITY_MAIL_LIMIT,
+  refusalWord,
+  useCharitySavedMail,
+  useSavedMailLines,
+  useSavedMailOne,
+  useSavedMailThreads,
+  useUntagMail,
+} from '@/state/sponsorMail';
 import { MailMessages } from '../MailMessages';
 import type { TimelineCtx, TimelineSource } from './source';
 
@@ -48,12 +57,17 @@ export function savedMailItem(line: SavedLine, thread: SavedThread | null): Time
 
 function useItems(scope: TimelineScope) {
   const customerId = scope.kind === 'sponsor' ? scope.customerId : null;
+  const since = scope.kind === 'charity' ? scope.since : null;
   const lines = useSavedMailLines(customerId);
   const threads = useSavedMailThreads(customerId);
+  const wide = useCharitySavedMail(since ? scope.charityId : null, since);
+  const lineRows = since ? wide.data?.lines : lines.data;
+  const threadRows = since ? wide.data?.threads : threads.data;
   const items = useMemo(() => {
-    const byId = new Map((threads.data ?? []).map((t) => [t.id, t]));
-    return (lines.data ?? []).map((l) => savedMailItem(l, byId.get(l.thread_id) ?? null));
-  }, [lines.data, threads.data]);
+    const byId = new Map((threadRows ?? []).map((t) => [t.id, t]));
+    return (lineRows ?? []).map((l) => savedMailItem(l, byId.get(l.thread_id) ?? null));
+  }, [lineRows, threadRows]);
+  if (since) return { items, loading: wide.isLoading, cut: (wide.data?.lines.length ?? 0) >= CHARITY_MAIL_LIMIT };
   return { items, loading: !!customerId && (lines.isLoading || threads.isLoading) };
 }
 

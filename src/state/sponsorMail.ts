@@ -349,3 +349,41 @@ export function useCharityMail(charityIds: string[], activeCharityId: string | n
   }
   return out;
 }
+
+// Every mail saved on any of the charity's sponsors since a moment, newest
+// first and without its words, with the conversations they were saved in:
+// for the charity-wide Activity page (card #23). Empty, never an error, while
+// the tables do not exist or cannot be read.
+export const CHARITY_MAIL_LIMIT = 1000;
+export function useCharitySavedMail(charityId: string | null | undefined, since: string | null) {
+  return useQuery({
+    queryKey: ['sponsor_mail_saved', 'charity', charityId, since],
+    enabled: !!charityId && !!since,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async (): Promise<{ lines: SavedLine[]; threads: SavedThread[] }> => {
+      const [linesR, threadsR] = await Promise.all([
+        supabase
+          .from('sponsor_mail_messages')
+          .select(SAVED_LINE_COLUMNS)
+          .eq('charity_id', charityId!)
+          .gte('sent_at', since!)
+          .order('sent_at', { ascending: false })
+          .limit(CHARITY_MAIL_LIMIT),
+        // A mail in the range belongs to a conversation whose last mail is in
+        // the range too.
+        supabase
+          .from('sponsor_mail_threads')
+          .select(SAVED_THREAD_COLUMNS)
+          .eq('charity_id', charityId!)
+          .gte('last_mail_at', since!)
+          .limit(CHARITY_MAIL_LIMIT),
+      ]);
+      if (linesR.error) return { lines: [], threads: [] };
+      return {
+        lines: (linesR.data ?? []) as unknown as SavedLine[],
+        threads: (threadsR.error ? [] : threadsR.data ?? []) as unknown as SavedThread[],
+      };
+    },
+  });
+}

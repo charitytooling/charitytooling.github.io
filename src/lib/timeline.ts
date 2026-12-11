@@ -67,7 +67,9 @@ export type TimelineScope =
 // What a source's hook answers. `items` is empty, never an error, while the
 // channel's table does not exist or cannot be read: the rest of History must
 // still show.
-export type TimelineRead<D = unknown> = { items: TimelineItem<D>[]; loading: boolean };
+// `cut` is true when the range asked for held more rows than were read, so the
+// page can say that there is more than it shows.
+export type TimelineRead<D = unknown> = { items: TimelineItem<D>[]; loading: boolean; cut?: boolean };
 
 // --- The rows the built-in channels are made from ---------------------------------
 

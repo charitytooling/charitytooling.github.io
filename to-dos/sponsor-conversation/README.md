@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 of the train are built
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are built
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -29,8 +29,8 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
-- Carriages 1 to 4 are built (pull requests 314 to 317, and 318 for the rest of 4). See their
-  ticks under "The train".
+- Carriages 1 to 4 and 6 are built (pull requests 314 to 317, 318 for the rest of 4, and 319
+  for 6). See their ticks under "The train".
 - Each carriage that moves things on the screen wants a walker's look once it is live. None has
   had one yet.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
@@ -277,11 +277,21 @@ move things also name a look.
   *Checked by* `timeline-check`: the order, and what "Show earlier" adds. *And a look* in the
   iPhone simulator by the phone walker: the box with the keyboard up, a call going, Back from
   the Ledger.
-- [ ] **6. Activity reads every channel (S).** `textSource` and `gmailSource` answer the
-  charity-wide scope as well as a sponsor's. No migration: a member may already read both tables
-  for their charity.
-  *Checked by* `timeline-check`, in its drawing of the Activity page, with made-up texts and
-  saved mail: both chips appear and the counts add up; each line links to its sponsor.
+- [x] **6. Activity reads every channel (S).** Built 2026-12-11. `textSource` and `gmailSource`
+  answer the charity-wide scope as well as a sponsor's: the charity's texts since the day asked
+  for (`useCharityTexts`) and the mail saved on any of its sponsors since then
+  (`useCharitySavedMail`), each up to 1,000 rows, after which the page says there is more than
+  it shows. No migration: a member may already read both tables for their charity. A text filed
+  on no sponsor yet is left out, since every line of the page links to its sponsor. A sponsor
+  that no note, email or call of the range names has its name asked for (`useSponsorNames`).
+  The page's drawing is unchanged: a text or a saved mail is a line like any other, and its
+  words are read on the sponsor's page.
+  *Checked by* `timeline-check`, 17 more checks (466 in all), in its drawing of the Activity
+  page with made-up texts and saved mail: both chips appear and the chips add up; each line
+  links to its sponsor, by name; under Me a rep sees the text they sent and none of a
+  teammate's saved mail; with neither table the page is as it was.
+  *Not looked at:* the live site, where there are no texts yet and saved mail only where a rep
+  has saved some.
 - [ ] **7. The inbox (M).** One rule added to `timeline.ts`: one row for each sponsor, with its
   newest item. `Activity.tsx` draws two panes from `lg` up, the list and the sponsor's
   conversation, and the list alone below it. "They wrote last" is a filter beside the others.

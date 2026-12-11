@@ -770,6 +770,57 @@ same(
   ok(asAdmin.includes(`value="${OTHER_REP}"`) && text(asAdmin).includes('Rep Two (rep.two)'), 'an admin can pick out a teammate');
   ok(!asAdmin.includes(`<option value="${REP}"`), 'and is "Me", not a second entry');
 
+  // Card #23, carriage 6: the page reads every channel. Texts and saved mail
+  // of the range are listed with the calls, the emails and the notes.
+  {
+    const OTHER_SPONSOR = 'a0000000-0000-4000-8000-0000000000b2';
+    const soon = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const textOf = (id, over) => ({
+      id, charity_id: 'ch', customer_id: SPONSOR, contact_id: PERSON, rep_id: null, direction: 'inbound', status: 'received',
+      other_number: '+15553010177', body: 'Tuesday works.', media_count: 0, keyword: null, error_code: null, refused_for: null,
+      set_aside_at: null, created_at: soon(30), ...over,
+    });
+    const texts = [
+      textOf('t-in'),
+      textOf('t-out', { direction: 'outbound', status: 'delivered', rep_id: REP, body: 'See you Tuesday.', created_at: soon(20) }),
+      // A sponsor that no note, email or call of the range names.
+      textOf('t-other', { customer_id: OTHER_SPONSOR, contact_id: null, body: 'Please call our office.', created_at: soon(10) }),
+    ];
+    const thread = { id: 'th-1', charity_id: 'ch', customer_id: SPONSOR, contact_id: PERSON, user_id: OTHER_REP, subject: 'Gala tables', mail_count: 2, in_count: 1, first_mail_at: soon(300), last_mail_at: soon(200), last_direction: 'in', saved_at: soon(100) };
+    const mailOf = (id, over) => ({ id, thread_id: 'th-1', customer_id: SPONSOR, sent_at: soon(300), direction: 'out', from_sponsor: false, from_name: 'Rep Two', from_email: 'rep.two@example.com', subject: 'Gala tables', snippet: 'Could we hold two tables?', created_at: soon(100), ...over });
+    const mail = { lines: [mailOf('m-out'), mailOf('m-in', { sent_at: soon(200), direction: 'in', from_sponsor: true, from_name: 'Dana Example', from_email: 'dana@example.com', snippet: 'Yes, two tables.' })], threads: [thread] };
+    const every = (extra = []) => [
+      [['phone_tables'], true],
+      [['charity_activity', 'ch', since, true], data],
+      [['teammates', 'ch'], team],
+      [['texts', 'charity', 'ch', since], texts],
+      [['sponsor_mail_saved', 'charity', 'ch', since], mail],
+      [['sponsor_names', OTHER_SPONSOR], new Map([[OTHER_SPONSOR, 'Brightside Example Fund']])],
+      ...extra,
+    ];
+    const drawn = drawActivity('ch', every());
+    const words = text(drawn);
+    const chipOf = (html, name) => drawnChips(html)[name] ?? 0;
+    same(chipOf(drawn, 'Texts'), 3, 'Activity has a Texts chip that counts the range’s texts');
+    same(chipOf(drawn, 'Gmail'), 2, 'and a Gmail chip that counts its saved mail');
+    ok(chipsSum(drawn), `and the chips still add up to All: ${JSON.stringify(drawnChips(drawn))}`);
+    same(chipOf(drawn, 'All'), chipOf(asRep, 'All') + 5, 'All is the calls, emails and notes it listed before, and these five');
+    for (const said of ['Tuesday works.', 'See you Tuesday.', 'Delivered', 'Gala tables', 'Yes, two tables.', 'Received']) ok(words.includes(said), `Activity says "${said}"`);
+    ok(drawn.includes(`href="/contact/${OTHER_SPONSOR}"`) && words.includes('Brightside Example Fund'), 'a text on a sponsor no other line names links to that sponsor, by name');
+    same((drawn.match(/<li class="py-2\.5">/g) ?? []).length, (drawn.match(/<a class="text-sm font-medium text-accent[^"]*" href="\/contact\//g) ?? []).length, 'every line links to its sponsor');
+    ok(!drawn.includes('<iframe') && !/Read the mail|Take off/.test(words), 'a saved mail is a line here: its words are read on the sponsor’s page');
+    // Whose lines: a text a rep sent and a mail a rep saved are theirs; what the sponsor sent is everyone's.
+    const mine = drawActivity('ch', every(), '/activity?rep=me');
+    same([chipOf(mine, 'Texts'), chipOf(mine, 'Gmail')], [1, 0], 'under Me: the text this rep sent, and none of a teammate’s saved mail');
+    const theirs = drawActivity('ch', every([[['memberships', REP], [{ charity_id: 'ch', role: 'admin' }]]]), `/activity?rep=${OTHER_REP}`);
+    same(chipOf(theirs, 'Gmail'), 2, 'an admin who picks the teammate sees the mail they saved');
+    // Without the tables, or with nothing in the range, the page is as it was.
+    const none = drawActivity('ch', every().filter(([k]) => k[0] !== 'texts' && k[0] !== 'sponsor_mail_saved'));
+    same([chipOf(none, 'Texts'), chipOf(none, 'Gmail'), chipOf(none, 'All')], [0, 0, chipOf(asRep, 'All')], 'with no texts and no saved mail there are no such chips, and All is what it was');
+    const full = drawActivity('ch', [...every().filter(([k]) => k[0] !== 'texts'), [['texts', 'charity', 'ch', since], Array.from({ length: 1000 }, (_, i) => textOf(`t-${i}`))]]);
+    ok(text(full).includes('There is more in these 7 days than is shown'), 'a range with more texts than are read says so');
+  }
+
   ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]])).includes('Nothing in the last 7 days.'));
   ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, cut: true }], [['teammates', 'ch'], team]])).includes('There is more in these 7 days than is shown'));
   ok(text(drawActivity('ch', [])).includes('Loading...'));
