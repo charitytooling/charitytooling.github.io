@@ -101,6 +101,10 @@ xcrun simctl openurl <udid> "http://localhost:4318/standin"
 - `/standin` signs the browser in as the made-up rep and lands on Search. `/standin?to=/ledger` lands on the Ledger, and `LEDGER=3000` before `node` starts it with that many made-up sponsors. The top of the script lists the rest: a heartbeat that shows a page has died, a pass that uses Search by itself, and the stress page.
 - It remembers no charity, as a person who has never picked one in the top bar. Until pull request 176 it stored one, and that hid a fault the live site had.
 - The app's service worker keeps its own copy of the page, so after a rebuild use another port.
+- For a dialog over a sponsor's page: start it with `LEDGER=30` and it prints the address of a made-up sponsor's page. The made-up charity has an FAQ of numbered questions (`&faq=3` for a short one, 14 unless told), and `&role=admin` makes the rep an admin of the charity.
+- `&probe=1` writes every touch, tap, change of focus and move of the screen to the stand-in's log and to `/standin/probe/log`, and shows the same numbers in a yellow line at the top of the page: where the page is scrolled, how much of it is in view (an iPhone's keyboard changes that), and where the dialog stands. Whoever taps need read nothing; the log says what each tap was counted on. `&probe=0` ends it.
+- `&hold=1` keeps the sign-in page still in Safari so it can be added to the Home Screen; opened from there it signs the installed app in. That copy has iOS's own title bar and a bar at the foot, which the live site's app does not.
+- The simulator does not hold its keyboard up while the Mac's keyboard is connected to it (the Simulator app's "Connect Hardware Keyboard", shared by every simulator). A check that needs the keyboard up needs that off, or a real iPhone.
 - Put the two `tsconfig.*.tsbuildinfo` files back after the build, and never deploy or commit that `dist`.
 - A desktop browser works against it too, at `http://localhost:4318/standin`.
 
