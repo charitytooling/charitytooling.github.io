@@ -572,9 +572,12 @@ export function activityQuery(filters: Partial<ActivityFilters>, keep?: URLSearc
   return q ? `?${q}` : '';
 }
 
-// Where a link to a filtered Activity page goes.
-export function activityAddress(filters: Partial<ActivityFilters> = {}): string {
-  return `/activity${activityQuery(filters)}`;
+// Where a link to a filtered Activity page goes. The page shows one charity,
+// the one in the top bar, so a link from a page about a charity names it
+// (`charity=`): the Activity page moves the top bar to it, where the reader
+// has it, and then drops it from the address.
+export function activityAddress(filters: Partial<ActivityFilters> = {}, charityId?: string | null): string {
+  return `/activity${activityQuery(filters, charityId ? new URLSearchParams({ charity: charityId }) : undefined)}`;
 }
 
 // The day a line is listed under, on this device's clock: "Today",
