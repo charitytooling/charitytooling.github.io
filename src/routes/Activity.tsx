@@ -1,0 +1,295 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthProvider';
+import { teammateLabel } from '@/lib/relationships';
+import {
+  OUTCOME_LABEL,
+  chipsFor,
+  coreTimeline,
+  dayHeading,
+  forRep,
+  hasOutcome,
+  inChip,
+  mergeTimeline,
+  type ActivityOutcome,
+  type NoteDetail,
+  type TimelineChip,
+  type TimelineItem,
+  type TimelineScope,
+  type TimelineTone,
+} from '@/lib/timeline';
+import { useActiveCharity } from '@/state/activeCharity';
+import { useMyCharities } from '@/state/charities';
+import type { NoteRow } from '@/state/notes';
+import { usePhoneTables } from '@/state/phone';
+import { useIsCharityAdmin } from '@/state/profile';
+import { useTeammates } from '@/state/relationships';
+import { ACTIVITY_LIMIT, useCharityActivity } from '@/state/timeline';
+import { MORE_SOURCES } from './contact/timeline/sources';
+
+const PAGE = 100;
+const RANGES = [7, 30, 90] as const;
+type Range = (typeof RANGES)[number];
+
+// The charity's Activity: every call, email and note with every sponsor,
+// newest first, for the last week, month or three months. Any member of the
+// charity may open it, since any member may already read every sponsor's
+// History. Picking out one teammate's lines is for the charity's admins.
+export function ActivityPage() {
+  const { activeCharityId } = useActiveCharity();
+  const { data: charities } = useMyCharities();
+  const name = charities?.find((c) => c.id === activeCharityId)?.name ?? null;
+
+  return (
+    <div className="space-y-4">
+      <header className="card space-y-1">
+        <h1 className="text-xl font-semibold">Activity</h1>
+        <p className="text-sm text-ink-500 dark:text-ink-400">
+          Every call, email and note{name ? ` at ${name}` : ''}, newest first. Open a sponsor for the recording, the
+          transcript or the email itself.
+        </p>
+      </header>
+      {activeCharityId ? (
+        // A different charity starts again, on its own filters.
+        <ActivityList key={activeCharityId} charityId={activeCharityId} />
+      ) : (
+        <p className="card text-sm text-ink-500 dark:text-ink-400">Pick a charity first.</p>
+      )}
+    </div>
+  );
+}
+
+const TONE: Record<TimelineTone, string> = {
+  good: 'text-green-700 dark:text-green-400',
+  bad: 'text-red-600 dark:text-red-400',
+  plain: 'text-ink-600 dark:text-ink-300',
+};
+
+const CHIP_LOOK = 'rounded-full px-3 py-1 text-xs font-medium border';
+const CHIP_ON = 'bg-accent text-white border-accent';
+const CHIP_OFF =
+  'bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-800';
+
+// Exported for scripts/timeline-check.mjs, which draws it to text.
+export function ActivityList({ charityId }: { charityId: string }) {
+  const { user } = useAuth();
+  const isAdmin = useIsCharityAdmin(charityId);
+  const hasPhone = usePhoneTables();
+  const teammates = useTeammates(charityId);
+  const [days, setDays] = useState<Range>(7);
+  // 'all', 'me', or a teammate's id (admins only).
+  const [rep, setRep] = useState<string>('all');
+  const [chip, setChip] = useState<TimelineChip>('all');
+  const [outcome, setOutcome] = useState<ActivityOutcome>('all');
+  const [shown, setShown] = useState(PAGE);
+
+  // From the start of the day, so the question stays the same all day long.
+  const since = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (days - 1));
+    return d.toISOString();
+  }, [days]);
+
+  const activity = useCharityActivity(charityId, since, hasPhone);
+  const scope = useMemo<TimelineScope>(() => ({ kind: 'charity', charityId, since, repId: null }), [charityId, since]);
+  // A fixed list, so the hooks run in the same order on every draw.
+  const more = MORE_SOURCES.map((s) => s.useItems(scope));
+  const moreItems = more.map((m) => m.items);
+
+  const all = useMemo(
+    () =>
+      activity.data
+        ? mergeTimeline(
+            coreTimeline({ notes: activity.data.notes, calls: activity.data.calls, emails: activity.data.emails, followUps: [] }),
+            ...moreItems,
+          )
+        : [],
+    // MORE_SOURCES never changes length, so neither does this list.
+    [activity.data, ...moreItems],
+  );
+
+  const team = teammates.data ?? [];
+  // A teammate picked before the list of them changed falls back to everyone.
+  const repId = rep === 'all' ? null : rep === 'me' ? user?.id ?? null : isAdmin && team.some((t) => t.user_id === rep) ? rep : null;
+  const mine = forRep(all, repId);
+  const chips = chipsFor(mine);
+  const active = chips.some((c) => c.chip === chip) ? chip : 'all';
+  const filtered = mine.filter((i) => inChip(i, active) && hasOutcome(i, outcome));
+  const visible = filtered.slice(0, shown);
+  const restart = () => setShown(PAGE);
+
+  // The lines under a heading for each day, in the order they already have.
+  const byDay: { day: string; items: TimelineItem[] }[] = [];
+  for (const item of visible) {
+    const day = dayHeading(item.at);
+    const last = byDay[byDay.length - 1];
+    if (last && last.day === day) last.items.push(item);
+    else byDay.push({ day, items: [item] });
+  }
+
+  const whoOf = (item: TimelineItem): string | null => {
+    const mate = team.find((t) => t.user_id === item.repId);
+    if (mate?.email) return mate.email.split('@')[0];
+    const note = item.source === 'notes' ? (item.detail as NoteDetail<NoteRow>).note : null;
+    return note?.author?.email ? note.author.email.split('@')[0] : null;
+  };
+
+  return (
+    <section className="card space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="How far back">
+          {RANGES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={days === r}
+              onClick={() => {
+                setDays(r);
+                restart();
+              }}
+              className={[CHIP_LOOK, days === r ? CHIP_ON : CHIP_OFF].join(' ')}
+            >
+              {r} days
+            </button>
+          ))}
+        </div>
+        <div className="grow sm:grow-0">
+          <label className="sr-only" htmlFor="activity-rep">
+            Whose activity
+          </label>
+          <select
+            id="activity-rep"
+            className="field"
+            value={rep === 'all' || rep === 'me' || repId === rep ? rep : 'all'}
+            onChange={(e) => {
+              setRep(e.target.value);
+              restart();
+            }}
+          >
+            <option value="all">Everyone</option>
+            <option value="me">Me</option>
+            {isAdmin &&
+              team
+                .filter((t) => t.user_id !== user?.id)
+                .map((t) => (
+                  <option key={t.user_id} value={t.user_id}>
+                    {t.full_name?.trim() || teammateLabel(t)}
+                    {t.email ? ` (${t.email.split('@')[0]})` : ''}
+                  </option>
+                ))}
+          </select>
+        </div>
+        <div className="grow sm:grow-0">
+          <label className="sr-only" htmlFor="activity-outcome">
+            Outcome
+          </label>
+          <select
+            id="activity-outcome"
+            className="field"
+            value={outcome}
+            onChange={(e) => {
+              setOutcome(e.target.value as ActivityOutcome);
+              restart();
+            }}
+          >
+            {(Object.keys(OUTCOME_LABEL) as ActivityOutcome[]).map((o) => (
+              <option key={o} value={o}>
+                {OUTCOME_LABEL[o]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {activity.isLoading ? (
+        <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
+      ) : activity.isError ? (
+        <p className="text-sm text-red-600">
+          Could not load the activity.{' '}
+          <button type="button" className="text-accent underline" onClick={() => activity.refetch()}>
+            Retry
+          </button>
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Show in Activity">
+            {chips.map((c) => (
+              <button
+                key={c.chip}
+                type="button"
+                aria-pressed={active === c.chip}
+                onClick={() => {
+                  setChip(c.chip);
+                  restart();
+                }}
+                className={[CHIP_LOOK, active === c.chip ? CHIP_ON : CHIP_OFF].join(' ')}
+              >
+                {c.label}{' '}
+                <span className={active === c.chip ? 'opacity-80' : 'text-ink-400 dark:text-ink-500'}>{c.count}</span>
+              </button>
+            ))}
+          </div>
+
+          {activity.data?.cut && (
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              There is more in these {days} days than is shown: only the newest {ACTIVITY_LIMIT.toLocaleString()} notes,
+              emails and calls are read. Pick fewer days to see all of them.
+            </p>
+          )}
+
+          {filtered.length === 0 ? (
+            <p className="text-sm text-ink-500 dark:text-ink-400">
+              {all.length === 0 ? `Nothing in the last ${days} days.` : 'Nothing matches these filters.'}
+            </p>
+          ) : (
+            byDay.map((group) => (
+              <div key={group.day}>
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400 pt-1">
+                  {group.day}
+                </h2>
+                <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+                  {group.items.map((item) => {
+                    const who = whoOf(item);
+                    const sponsor = item.customerId ? activity.data?.sponsors.get(item.customerId) ?? 'A sponsor' : null;
+                    return (
+                      <li key={item.key} className="py-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-500 dark:text-ink-400">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-medium uppercase tracking-wide">{item.label}</span>
+                            {who && (
+                              <span className="rounded-full bg-ink-100 dark:bg-ink-800 px-2 py-0.5 text-[11px] normal-case">
+                                {who}
+                              </span>
+                            )}
+                            {item.outcome && <span className={`font-medium ${TONE[item.tone]}`}>{item.outcome}</span>}
+                          </div>
+                          <span>{new Date(item.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+                        </div>
+                        {item.customerId && (
+                          <Link to={`/contact/${item.customerId}`} className="text-sm font-medium text-accent hover:underline break-words">
+                            {sponsor}
+                          </Link>
+                        )}
+                        {item.text && (
+                          <p className="text-sm whitespace-pre-wrap break-words line-clamp-2 text-ink-700 dark:text-ink-200">
+                            {item.text}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+          {filtered.length > visible.length && (
+            <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
+              Show {Math.min(PAGE, filtered.length - visible.length)} more
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

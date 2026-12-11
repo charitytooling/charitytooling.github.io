@@ -26,16 +26,12 @@ import type { Call } from '@/lib/phone';
 import { useDeleteNote, useUpdateNote, type FollowUpRow, type NoteRow } from '@/state/notes';
 import { useCustomerEmails, useEmailBody } from '@/state/timeline';
 import { CallDetails } from '../CallDetails';
-import { gmailSource } from './gmailSource';
-import type { TimelineCtx, TimelineSource } from './source';
-import { textSource } from './textSource';
+import type { TimelineCtx } from './source';
+import { MORE_SOURCES } from './sources';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const PAGE = 100;
 
-// The channels that are not part of the app's first tables. Each one fills in
-// its own file; the timeline asks them all, in this order, on every draw.
-const MORE_SOURCES: TimelineSource<unknown>[] = [textSource, gmailSource];
 
 // A sponsor's History: every call, email, note and follow-up, and whatever
 // the newer channels hand over, as one list with the newest first.

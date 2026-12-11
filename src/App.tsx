@@ -23,6 +23,7 @@ import { CallsPage } from './routes/Calls';
 import { AdminPage } from './routes/Admin';
 import { SettingsPage } from './routes/Settings';
 import { MePage } from './routes/Me';
+import { ActivityPage } from './routes/Activity';
 import { StripeCallback } from './routes/StripeCallback';
 
 // A failed or cancelled Google sign-in comes back with the error in the query
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="/admin/*" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/me" element={<MePage />} />
+        <Route path="/activity" element={<ActivityPage />} />
         <Route path="/charities/:id/stripe/callback" element={<StripeCallback />} />
       </Route>
       <Route path="*" element={<UnknownRoute />} />

@@ -418,4 +418,111 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   ok(bare.includes('Email sent: Thank you for meeting') && bare.includes('Called through the app. The line was busy.'), 'with only notes to read, every note is a line');
 }
 
+// --- The charity's Activity page -----------------------------------------------------
+
+same(items.filter((i) => tl.hasOutcome(i, 'answered')).map((i) => i.key).sort(), ['calls:call-answered', 'notes:n-meeting'], 'Answered: the call someone picked up, and the meeting');
+same(
+  items.filter((i) => tl.hasOutcome(i, 'unanswered')).map((i) => i.key).sort(),
+  ['calls:call-busy', 'calls:call-failed', 'calls:call-missed-in', 'calls:call-noanswer', 'calls:call-repmissed', 'calls:call-stuck', 'calls:call-voicemail'],
+  'Calls not answered: every call through the app that nobody picked up, and no typed note',
+);
+same(items.filter((i) => tl.hasOutcome(i, 'undelivered')).map((i) => i.key), ['email_log:em-bounced'], 'Did not arrive: the bounced email');
+same(tl.forRep(items, null).length, items.length);
+same(tl.forRep(items, OTHER_REP).map((i) => i.key), ['notes:n-other-rep'], 'one rep’s lines are theirs alone');
+ok(!tl.forRep(items, REP).some((i) => i.key === 'calls:call-missed-in'), 'a call nobody took belongs to no rep');
+same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))], ['Today', 'Yesterday']);
+
+{
+  const out3 = mkdtempSync(join(tmpdir(), 'timeline-check-'));
+  const file3 = join(out3, 'activity.mjs');
+  await build({
+    stdin: {
+      contents: `
+        import { createElement } from 'react';
+        import { renderToStaticMarkup } from 'react-dom/server';
+        import { StaticRouter } from 'react-router-dom/server';
+        import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+        import { ActivityList } from '@/routes/Activity';
+        export const drawActivity = (charityId, cache) => {
+          const qc = new QueryClient();
+          for (const [key, data] of cache) qc.setQueryData(key, data);
+          return renderToStaticMarkup(
+            createElement(QueryClientProvider, { client: qc },
+              createElement(StaticRouter, { location: '/activity' }, createElement(ActivityList, { charityId }))),
+          );
+        };
+      `,
+      resolveDir: root,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    outfile: file3,
+    logLevel: 'silent',
+    jsx: 'automatic',
+    alias: { '@': join(root, 'src') },
+    define: { 'import.meta.env': '{}' },
+    // No backend and no sign-in: the reads are answered from what is put in
+    // the cache below, and the signed-in rep is whoever the check says.
+    plugins: [
+      {
+        name: 'no-backend',
+        setup(b) {
+          b.onResolve({ filter: /(^|\/)supabase$/ }, () => ({ path: 'supabase', namespace: 'no-backend' }));
+          b.onResolve({ filter: /auth\/AuthProvider$/ }, () => ({ path: 'auth', namespace: 'no-backend' }));
+          b.onLoad({ filter: /.*/, namespace: 'no-backend' }, (args) => ({
+            contents: args.path === 'auth' ? 'export const useAuth = () => ({ user: { id: globalThis.__signedIn } });' : 'export const supabase = {};',
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+    banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  });
+  const { drawActivity } = await import(pathToFileURL(file3).href);
+  rmSync(out3, { recursive: true, force: true });
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+
+  // Rows from the last few days, as the page's own read would bring them.
+  const recent = (iso) => new Date(Date.now() - (NOW - Date.parse(iso)) % (5 * 86_400_000)).toISOString();
+  const named = { customer: { id: SPONSOR, display_name: 'Harlow Example Foundation' } };
+  const data = {
+    notes: notes.map((n) => ({ ...n, created_at: recent(n.created_at), charity_id: 'ch', author: { id: n.created_by, email: n.created_by === REP ? 'rep.one@example.com' : 'rep.two@example.com' }, ...named })),
+    emails: emails.map((e) => ({ ...e, sent_at: recent(e.sent_at), ...named })),
+    calls: calls.map((c) => ({ ...c, started_at: recent(c.started_at) })),
+    sponsors: new Map([[SPONSOR, 'Harlow Example Foundation']]),
+    cut: false,
+  };
+  const since = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6); return d.toISOString(); })();
+  const team = [
+    { user_id: REP, full_name: 'Rep One', email: 'rep.one@example.com' },
+    { user_id: OTHER_REP, full_name: 'Rep Two', email: 'rep.two@example.com' },
+  ];
+  const cache = (extra = []) => [
+    [['charity_activity', 'ch', since, false], data],
+    [['teammates', 'ch'], team],
+    ...extra,
+  ];
+
+  globalThis.__signedIn = REP;
+  const asRep = drawActivity('ch', cache());
+  const page = text(asRep);
+  for (const words of ['7 days', '30 days', '90 days', 'Everyone', 'Me', 'Any outcome', 'Calls not answered', 'All', 'Calls', 'Emails', 'Notes', 'Harlow Example Foundation', 'No answer', 'Bounced: it did not arrive', 'rep.one', 'rep.two']) {
+    ok(page.includes(words), `Activity says "${words}"`);
+  }
+  ok(asRep.includes('href="/contact/' + SPONSOR + '"'), 'each line links to its sponsor');
+  ok(!asRep.includes(`value="${OTHER_REP}"`), 'a rep who is no admin cannot pick out a teammate');
+  ok(!/Follow-up/.test(page), 'follow-ups are the Calendar’s, not this page’s');
+  ok(!asRep.includes('<iframe') && !/Edit|Delete|transcript/.test(page), 'the page reads only: no email body, no transcript, nothing to change');
+
+  const asAdmin = drawActivity('ch', cache([[['memberships', REP], [{ charity_id: 'ch', role: 'admin' }]]]));
+  ok(asAdmin.includes(`value="${OTHER_REP}"`) && text(asAdmin).includes('Rep Two (rep.two)'), 'an admin can pick out a teammate');
+  ok(!asAdmin.includes(`<option value="${REP}"`), 'and is "Me", not a second entry');
+
+  ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]])).includes('Nothing in the last 7 days.'));
+  ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, cut: true }], [['teammates', 'ch'], team]])).includes('There is more in these 7 days than is shown'));
+  ok(text(drawActivity('ch', [])).includes('Loading...'));
+}
+
 console.log(`timeline-check: ${checks} checks passed`);
