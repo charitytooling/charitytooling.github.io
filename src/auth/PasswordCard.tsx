@@ -54,7 +54,7 @@ export function PasswordCard({
           {intro ?? (
             <>
               You're signed in{email ? <> as <span className="font-medium">{email}</span></> : null}.
-              Set a password to make signing in easier next time. You can also keep using magic links.
+              Set a password to make signing in easier next time. You can also keep using sign-in links.
             </>
           )}
         </p>

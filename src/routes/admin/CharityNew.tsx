@@ -45,6 +45,9 @@ export function CharityNew() {
   // Hidden until the table that keeps a charity's mail domains exists.
   const hasMailDomains = useMailDomainTable();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
+    // A box with a rule of its own (the mail domain) says what is wrong on
+    // leaving it, and stops saying it as soon as it is put right.
+    mode: 'onTouched',
     defaultValues: {
       country: 'US',
       default_tz: 'America/Chicago',
@@ -138,6 +141,7 @@ export function CharityNew() {
             <input
               className="field"
               {...register('mail_domain', { validate: (v) => !v?.trim() || !!tidyDomain(v) || refusalWords('bad-domain') })}
+              aria-invalid={errors.mail_domain ? true : undefined}
               placeholder="example.org"
               inputMode="url"
               autoCapitalize="none"
@@ -177,8 +181,11 @@ export function CharityNew() {
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="label">{label}</label>
-      {children}
+      {/* The box sits inside its label, so a click on the words lands in it. */}
+      <label className="block">
+        <span className="label">{label}</span>
+        {children}
+      </label>
       {hint && <p className="text-xs text-ink-500 dark:text-ink-400 mt-1">{hint}</p>}
       {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
     </div>
