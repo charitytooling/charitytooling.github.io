@@ -2,7 +2,7 @@
 name: "My email with a sponsor: the looks nobody has made yet, and what is left to build"
 number: 21
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289) · no real mailbox has been read
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289, 290) · no real mailbox has been read
 summary: >
   A rep can see their own Google Mail with a sponsor on the sponsor's page, and save a
   conversation onto that sponsor's History. The function, its tables, the screens, the charity
@@ -28,17 +28,25 @@ made and each piece under "Not built" is built or dropped.
 - **2026-12-11, later the same day.** The owner picked items 13 and 16 from "Not built" and chose
   to wait on 14, 15 and 17 until the first real look. Item 13 is built and merged (pull request
   289, the site alone: no migration, no deploy). Item 16, a rep's own switch for mail reading,
-  is next: see its line under "Not built".
+  is built and merged (pull request 290). It owes the migration
+  `20261211200000_sponsor_mail_off.sql` and a deploy of `sponsor-mail`; until both are done the
+  app works as before and Settings shows no switch. Neither was done when this was written. To
+  find out: `supabase functions list` shows whether `sponsor-mail` was deployed after pull
+  request 290 merged, and the live API, asked for `sponsor_mail_off` with the site's public key,
+  says "not in the schema cache" until the migration has run.
+- **Next for a session:** nothing to build. Items 14, 15 and 17 wait on the first real look.
+  Looks 13a and 16a are new and not made.
 
 - **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
-  `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261, both
+  `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261 (the
+  switch's table, `sponsor_mail_off`, is in the note of 2026-12-11 above), both
   function secrets, and every screen below.
 - **Google:** one Workspace has let the app read mail (a service account with domain-wide
   delegation, the read-only Gmail scope alone). No other organization's Workspace has been set up.
 - **Sign-in settings:** "manual linking" is switched on for the shared backend, so "Connect a
   Google mailbox" reaches Google.
 - **Each charity has one mail domain** on its Mail domains card.
-- **Checked:** `node scripts/sponsor-mail-replay.mjs` (61 checks against made-up Gmail answers),
+- **Checked:** `node scripts/sponsor-mail-replay.mjs` (73 checks against made-up Gmail answers),
   `npm run lint`, `npm run build`.
 
 **The rules that hold.** A session reads no real mailbox: the looks at real mail are the owner's,
@@ -83,6 +91,14 @@ Each is built and live and has never been seen working with real mail.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
   line.
 
+- [ ] **16a. A rep's own switch** (pull request 290), once its migration is run and
+  `sponsor-mail` deployed. On Settings, Google mailboxes shows "Read my Google Mail with
+  sponsors", ticked. Unticked: a sponsor's page has no "My email with this sponsor", the Calls
+  page no "My mail to file", the charity menu no "Mail:" line; Settings still shows the card,
+  and a conversation saved before stays in History. Ticked again: all of it comes back. The
+  card shows only to someone the charity in view offers mail to, so the whole look needs an
+  address on a mail domain: it is the owner's, after the first real look. A session can see
+  only whether the switch is drawn.
 - [ ] **13a. The mail domain box on New charity** (pull request 289). As the owner, Admin, New
   charity shows "Mail domain (optional)" under the receipt disclaimer. Typing something that is
   not a domain stops the form with the reason and makes nothing. Making a charity is a live
@@ -122,7 +138,14 @@ start those three before it.
 - [ ] **15. Follow a saved conversation for 60 days**, so later replies are picked up without a
   new save. M: a scheduled function and a "followed until" date. Waits on the first real look
   (the owner, 2026-12-11).
-- [ ] **16. A switch for each rep** to turn mail reading off for themselves. S.
+- [x] **16. A switch for each rep** to turn mail reading off for themselves. Built 2026-12-11 by
+  a session (pull request 290), on the owner's three picks of that day: the choice is kept in a
+  table of its own (`sponsor_mail_off`, one row per person who turned it off, read and written
+  only by the function); it is one switch for the whole account, and it turns off "My mail to
+  file" on the Calls page too; nobody but the rep sees it. The switch is "Read my Google Mail
+  with sponsors", on Settings under Google mailboxes. With it off the function asks Google
+  nothing for that person, and what is already saved on sponsors stays. Proved by 12 new checks
+  in the replay script, against made-up answers. Not yet seen on the live site (look 16a).
 - [ ] **17. Attachments' files.** Today only their names show. M: a size limit and where a file
   is kept. Waits on the first real look (the owner, 2026-12-11).
 
@@ -136,7 +159,8 @@ start those three before it.
 
 ## How to verify
 
-- `node scripts/sponsor-mail-replay.mjs`: 61 checks pass.
+- `node scripts/sponsor-mail-replay.mjs`: 73 checks pass.
 - `supabase functions list`: `sponsor-mail` is ACTIVE, deployed after the last commit on `main`
   under `supabase/functions/sponsor-mail/`.
-- The read-back queries for the two migrations are in pull requests 233 and 263.
+- The read-back queries for the two migrations are in pull requests 233 and 263. The one for
+  the switch's table is at the foot of `20261211200000_sponsor_mail_off.sql`.
