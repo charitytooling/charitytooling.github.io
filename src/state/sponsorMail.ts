@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { supabase } from '@/lib/supabase';
+import type { UserIdentity } from '@supabase/supabase-js';
 import {
   SAVED_LINE_COLUMNS,
   SAVED_MESSAGE_COLUMNS,
@@ -21,26 +22,43 @@ import {
 // by signing in with Google, and this one was not.
 export type MyMailState = 'yes' | 'no' | 'sign-in';
 
-export function useMyMailState(userId: string | null | undefined, charityId: string): MyMailState {
+// The same answer with what the page may say about it. 'connect': the charity
+// has mail domains of its own (`domains`) and none of the person's Google
+// mailboxes is on one, so they can connect one in Settings. `address`: which
+// of their mailboxes this charity reads.
+export type MyMail = { state: MyMailState | 'connect'; address: string | null; domains: string[] };
+const NO_MAIL: MyMail = { state: 'no', address: null, domains: [] };
+
+export function useMyMail(userId: string | null | undefined, charityId: string): MyMail {
   const q = useQuery({
     // Asked for each charity: each has its own list of mail domains.
     queryKey: ['sponsor_mail_status', userId, charityId],
-    enabled: !!userId,
+    enabled: !!userId && !!charityId,
     // It changes only when someone sets the Workspace up, so ask rarely.
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
     retry: false,
-    queryFn: async (): Promise<MyMailState> => {
+    queryFn: async (): Promise<MyMail> => {
       try {
         const r = await edgeFunctions.sponsorMailStatus(charityId);
-        if (r?.ok !== true) return 'no';
-        return r.available === true ? 'yes' : r.sign_in_with_google === true ? 'sign-in' : 'no';
+        if (r?.ok !== true) return NO_MAIL;
+        if (r.available === true) return { state: 'yes', address: typeof r.address === 'string' ? r.address : null, domains: [] };
+        if (r.sign_in_with_google === true) return { ...NO_MAIL, state: 'sign-in' };
+        if (r.connect === true) return { state: 'connect', address: null, domains: Array.isArray(r.domains) ? r.domains.filter((d) => typeof d === 'string') : [] };
+        return NO_MAIL;
       } catch {
-        return 'no';
+        return NO_MAIL;
       }
     },
   });
-  return q.data ?? 'no';
+  return q.data ?? NO_MAIL;
+}
+
+// The plain answer, for a screen that only shows or hides. Someone who could
+// connect a mailbox is a 'no' here: nothing of theirs can be read yet.
+export function useMyMailState(userId: string | null | undefined, charityId: string): MyMailState {
+  const { state } = useMyMail(userId, charityId);
+  return state === 'connect' ? 'no' : state;
 }
 
 // The function's one word for why it refused, for refusalWords().
@@ -185,6 +203,46 @@ export function useChangeMailDomains(charityId: string) {
         : edgeFunctions.sponsorMailDomainRemove({ charity_id: charityId, domain_id: change.remove }),
     onSuccess: (r) => {
       qc.setQueryData(['sponsor_mail_domains', charityId], r.ready ? r : null);
+      qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
+    },
+  });
+}
+
+// The Google addresses this account has proved are its own: one for each
+// Google identity the sign-in server holds for it. The first is the one the
+// person signs in with; any other was connected in Settings.
+export type GoogleMailbox = { identity: UserIdentity; address: string };
+
+export function useGoogleMailboxes(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['google_mailboxes', userId],
+    enabled: !!userId,
+    retry: false,
+    queryFn: async (): Promise<{ mailboxes: GoogleMailbox[]; identities: number }> => {
+      const { data, error } = await supabase.auth.getUserIdentities();
+      if (error) throw error;
+      const all = data?.identities ?? [];
+      const mailboxes: GoogleMailbox[] = [];
+      for (const identity of all) {
+        const address = identity.provider === 'google' && typeof identity.identity_data?.email === 'string' ? identity.identity_data.email.trim().toLowerCase() : '';
+        if (address && !mailboxes.some((m) => m.address === address)) mailboxes.push({ identity, address });
+      }
+      return { mailboxes, identities: all.length };
+    },
+  });
+}
+
+// Take a connected mailbox off the account. The sign-in server refuses when
+// it is the account's only way in.
+export function useDisconnectMailbox(userId: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (identity: UserIdentity) => {
+      const { error } = await supabase.auth.unlinkIdentity(identity);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['google_mailboxes', userId] });
       qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
     },
   });

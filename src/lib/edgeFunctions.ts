@@ -269,7 +269,13 @@ export const edgeFunctions = {
     // `sign_in_with_google`: the mailbox could be read, but this session was
     // not made by signing in with Google, so it is not. The charity is named
     // because each charity has its own list of mail domains.
-    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean }>('sponsor-mail', { action: 'status', charity_id: charityId });
+    // `connect`: the charity has mail domains of its own (`domains`) and none
+    // of the person's Google mailboxes is on one. `address`: the mailbox of
+    // theirs that this charity reads, when one can be.
+    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean; connect?: boolean; domains?: string[]; address?: string }>(
+      'sponsor-mail',
+      { action: 'status', charity_id: charityId },
+    );
   },
   // A charity's own list of mail domains, for a super admin. Each answers with
   // the list as it now stands. `ready` is false until the table exists;
