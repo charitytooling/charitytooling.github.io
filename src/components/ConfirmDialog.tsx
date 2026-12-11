@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { freezePage } from '@/lib/freezePage';
 
 // The app's own yes-or-no question, in place of the browser's `confirm()`.
 //
@@ -86,17 +87,11 @@ export function ConfirmHost() {
     }
     document.addEventListener('keydown', onKey, true);
 
-    const html = document.documentElement;
-    const body = document.body;
-    const prevHtml = html.style.overflow;
-    const prevBody = body.style.overflow;
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
+    const letGo = freezePage();
 
     return () => {
       document.removeEventListener('keydown', onKey, true);
-      html.style.overflow = prevHtml;
-      body.style.overflow = prevBody;
+      letGo();
       if (before && document.contains(before)) before.focus();
     };
     // `answer` closes over `current`, which is the one dependency.

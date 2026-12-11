@@ -22,6 +22,7 @@
 //   /standin?role=admin  the made-up rep is an admin of the charity (the FAQ then offers Reorder, Edit and Delete); role=rep puts it back
 //   /standin?hold=1      in Safari the page stays put, to be added to the Home Screen; opened from there it signs the installed app in, which keeps its own storage
 //   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it)
+//   /standin?calls=1     the made-up charity has a made-up phone line and the rep a proved phone, so Call on a sponsor's page opens the call screen; nothing is dialed, the call's row says "ringing" until "My phone is not ringing" ends it (calls=0 takes the line away)
 //   /standin/stress      a page with none of the app's code: thirty seconds of busy plain JavaScript (?m=dom for rows)
 //   /standin/stats       counts: calls to search_bmf, rows added to the ledger, heartbeats, finished robot passes
 //
@@ -257,6 +258,33 @@ function setFaq(n) {
 }
 setFaq(Number(process.env.FAQ ?? 14));
 
+// With /standin?calls=1 the made-up charity has a phone line and the made-up
+// rep a proved phone, both made-up numbers, and every made-up person's number
+// is one the line would dial. Call on a sponsor's page then goes through the
+// app and the call screen comes up. Nothing is dialed: "phone-call" below
+// writes a row that says the rep's phone is ringing and leaves it there.
+const LINE_ID = '00000000-0000-4000-8000-0000000000d1';
+function setCalls(on) {
+  tables.phone_lines = on ? [{ id: LINE_ID, charity_id: CHARITY_ID, phone_number: '+12025550100', recording_notice: 'This call is recorded.', active: true, talk_enabled: false, notice_enabled: true }] : [];
+  tables.rep_phones = on ? [{ user_id: USER_ID, phone_number: '+12025550101', verified_at: '2026-01-01T00:00:00Z' }] : [];
+  tables.calls = [];
+  for (const c of tables.customers) for (const person of c.customer_contacts) person.phone = on ? `(202) 555-01${person.phone.slice(-2)}` : `555-01${person.phone.slice(-2)}`;
+}
+function phoneCall(body) {
+  if (body?.action === 'start') {
+    const person = tables.customers.find((c) => c.id === body.customer_id)?.customer_contacts.find((x) => x.id === body.contact_id);
+    const call = { id: newId(), charity_id: CHARITY_ID, line_id: LINE_ID, customer_id: body.customer_id ?? null, contact_id: body.contact_id ?? null, rep_id: USER_ID, direction: 'outbound', status: 'ringing_rep', other_number: person ? `+1${person.phone.replace(/\D/g, '')}` : null, started_at: now(), answered_at: null, ended_at: null, duration_seconds: null, notice_played_at: null, notice_off: false, recording_status: null, recording_path: null, recording_seconds: null, transcript_status: null, transcript: null, summary: null, note_id: null, created_at: now() };
+    (tables.calls ??= []).push(call);
+    return { ok: true, call_id: call.id };
+  }
+  if (body?.action === 'not-ringing') {
+    const call = (tables.calls ?? []).find((c) => c.id === body.call_id);
+    if (call) Object.assign(call, { status: 'canceled', ended_at: now() });
+    return { ok: true, stopped: !!call };
+  }
+  return {};
+}
+
 // With /standin?probe=1 the page says what each touch did: where the finger
 // was, what lay under it, what the tap was counted on, what took or lost the
 // focus, and every move of the screen (the page's scroll and the part of it
@@ -416,6 +444,8 @@ const server = http.createServer(async (req, res) => {
     if (faq !== null && Number.isFinite(Number(faq))) setFaq(Number(faq));
     const role = url.searchParams.get('role');
     if (role === 'admin' || role === 'rep') tables.charity_members[0].role = role;
+    const calls = url.searchParams.get('calls');
+    if (calls === '1' || calls === '0') setCalls(calls === '1');
     return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1', url.searchParams.get('probe'), url.searchParams.get('hold') === '1'), { 'content-type': TYPES['.html'] });
   }
   if (p === '/standin/probe') {
@@ -449,6 +479,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, {});
   }
 
+  if (p === '/functions/v1/phone-call') return send(res, 200, phoneCall(await readBody(req)));
   if (p.startsWith('/functions/v1/')) return send(res, 200, {});
 
   if (p.startsWith('/rest/v1/')) {
