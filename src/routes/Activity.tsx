@@ -31,7 +31,7 @@ import type { NoteRow } from '@/state/notes';
 import { useActiveCall, usePhoneTables } from '@/state/phone';
 import { useIsCharityAdmin, useMyMemberships, useProfile } from '@/state/profile';
 import { useTeammates } from '@/state/relationships';
-import { ACTIVITY_LIMIT, useCharityActivity } from '@/state/timeline';
+import { ACTIVITY_LIMIT, useCharityActivity, useSponsorNames } from '@/state/timeline';
 import { MORE_SOURCES } from './contact/timeline/sources';
 
 const PAGE = 100;
@@ -182,6 +182,15 @@ export function ActivityList({ charityId }: { charityId: string }) {
   // later call quiets "call again" on mine.
   const next = useMemo(() => followOns(all), [all]);
 
+  // A text or a saved mail names its sponsor by id alone. Where no note, email
+  // or call of the range named that sponsor, its name is asked for.
+  const named = activity.data?.sponsors;
+  const unnamed = useMemo(
+    () => [...new Set(all.map((i) => i.customerId).filter((id): id is string => !!id && !named?.has(id)))],
+    [all, named],
+  );
+  const moreNames = useSponsorNames(unnamed);
+
   const team = teammates.data ?? [];
   // A teammate picked before the list of them changed falls back to everyone.
   const whose = { userId: user?.id ?? null, isAdmin, mates: team.map((t) => t.user_id) };
@@ -308,7 +317,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
             ))}
           </div>
 
-          {activity.data?.cut && (
+          {(activity.data?.cut || more.some((m) => m.cut)) && (
             <p className="text-xs text-amber-700 dark:text-amber-400">
               There is more in these {days} days than is shown: only the newest {ACTIVITY_LIMIT.toLocaleString()} notes,
               emails and calls are read. Pick fewer days to see all of them.
@@ -328,7 +337,9 @@ export function ActivityList({ charityId }: { charityId: string }) {
                 <ul className="divide-y divide-ink-100 dark:divide-ink-800">
                   {group.items.map((item) => {
                     const who = whoOf(item);
-                    const sponsor = item.customerId ? activity.data?.sponsors.get(item.customerId) ?? 'A sponsor' : null;
+                    const sponsor = item.customerId
+                      ? named?.get(item.customerId) ?? moreNames.data?.get(item.customerId) ?? 'A sponsor'
+                      : null;
                     const move = item.customerId ? next.get(item.key) ?? null : null;
                     return (
                       <li key={item.key} className="py-2.5">

@@ -11,7 +11,8 @@ import { prettyNumber } from '@/lib/phone';
 import { didNotGo, keywordLine, statusLine, type TextMessage } from '@/lib/texts';
 import type { TimelineItem, TimelineTone } from '@/lib/timeline';
 import { usePhoneLine, usePhoneTables } from '@/state/phone';
-import { useCustomerTexts, useLineTexts } from '@/state/texts';
+import { useMemo } from 'react';
+import { CHARITY_TEXTS_LIMIT, useCharityTexts, useCustomerTexts, useLineTexts } from '@/state/texts';
 import type { TimelineSource } from './source';
 
 // How a text ended, in a rep's words, for the timeline's line.
@@ -74,15 +75,20 @@ export function textItems(texts: TextMessage[]): TimelineItem<TextMessage>[] {
 export const textSource: TimelineSource<unknown> = {
   source: 'text_messages',
   useItems(scope) {
-    // Only a sponsor's page is served for now. The hooks are still called,
-    // with nothing to ask, so their order never changes.
+    // A sponsor's page asks for that sponsor's texts; the Activity page for
+    // the charity's since a day. Both sets of hooks are called on every
+    // draw, the other with nothing to ask, so their order never changes.
     const customerId = scope.kind === 'sponsor' ? scope.customerId : null;
+    const since = scope.kind === 'charity' ? scope.since : null;
     const hasTables = usePhoneTables();
     const line = usePhoneLine(scope.charityId, hasTables && !!customerId);
     const textsOn = useLineTexts(line.data?.id);
     const texts = useCustomerTexts(customerId, hasTables, textsOn);
-    if (!customerId) return { items: [], loading: false };
-    return { items: textItems(texts.data ?? []), loading: hasTables && texts.isLoading };
+    const wide = useCharityTexts(since ? scope.charityId : null, since, hasTables);
+    const rows = since ? wide.data : texts.data;
+    const items = useMemo(() => textItems(rows ?? []), [rows]);
+    if (since) return { items, loading: hasTables && wide.isLoading, cut: (wide.data?.length ?? 0) >= CHARITY_TEXTS_LIMIT };
+    return { items, loading: hasTables && texts.isLoading };
   },
   Fold({ item }) {
     const t = item.detail as TextMessage;
