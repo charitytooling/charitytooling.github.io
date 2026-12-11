@@ -488,3 +488,44 @@ export function inWords(item: TimelineItem): string {
   const what = item.label.toLowerCase();
   return item.outcome ? `${what}, ${item.outcome.charAt(0).toLowerCase()}${item.outcome.slice(1)}` : what;
 }
+
+// --- The charity-wide Activity page -------------------------------------------------
+
+// What a manager asks of the list: who got through, who did not.
+export type ActivityOutcome = 'all' | 'answered' | 'unanswered' | 'undelivered';
+
+export const OUTCOME_LABEL: Record<ActivityOutcome, string> = {
+  all: 'Any outcome',
+  answered: 'Answered',
+  unanswered: 'Calls not answered',
+  undelivered: 'Emails and texts that did not arrive',
+};
+
+export function hasOutcome(item: TimelineItem, outcome: ActivityOutcome): boolean {
+  switch (outcome) {
+    case 'all':
+      return true;
+    case 'answered':
+      return item.attempt === 'answered';
+    case 'unanswered':
+      // A call the app placed, or one that came in, that nobody picked up.
+      return item.source === 'calls' && item.attempt !== 'answered';
+    case 'undelivered':
+      return (item.channel === 'email' || item.channel === 'text') && !item.typed && item.tone === 'bad';
+  }
+}
+
+// One rep's lines, or everyone's when `repId` is null. A call that came in
+// and nobody took belongs to no rep, so it shows only under everyone.
+export function forRep(items: TimelineItem[], repId: string | null): TimelineItem[] {
+  return repId ? items.filter((i) => i.repId === repId) : items;
+}
+
+// The day a line is listed under, on this device's clock: "Today",
+// "Yesterday", then the date.
+export function dayHeading(iso: string, now: Date = new Date()): string {
+  const words = agoWords(iso, now);
+  if (words === 'today') return 'Today';
+  if (words === 'yesterday') return 'Yesterday';
+  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}

@@ -1,6 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { CALL_COLUMNS, type Call } from '@/lib/phone';
 import type { TimelineEmail } from '@/lib/timeline';
+import type { NoteRow } from '@/state/notes';
 
 // The emails the app sent to a sponsor, newest first, without their bodies:
 // a body is read only when its fold is opened. A read that is refused answers
@@ -40,6 +42,88 @@ export function useEmailBody(emailId: string, enabled: boolean) {
       const { data, error } = await supabase.from('email_log').select('body_html').eq('id', emailId).maybeSingle();
       if (error) throw error;
       return data?.body_html ?? null;
+    },
+  });
+}
+
+// --- The charity-wide Activity page ----------------------------------------------
+
+// The most rows read from each table for one range. A range that reaches it
+// is cut short, and the page says so.
+export const ACTIVITY_LIMIT = 1000;
+
+type Named = { customer: { id: string; display_name: string | null } | null };
+export type ActivityNote = NoteRow & Named;
+export type ActivityEmail = TimelineEmail & Named;
+
+export type CharityActivity = {
+  notes: ActivityNote[];
+  emails: ActivityEmail[];
+  calls: Call[];
+  // The name of every sponsor a row belongs to.
+  sponsors: Map<string, string>;
+  // True when a table had more rows in the range than were read.
+  cut: boolean;
+};
+
+// Everything on record for a charity since a moment: the notes, the emails
+// the app sent, and the calls through the app, each read from its own table
+// with the signed-in rep's own rights. `withCalls` is false where the
+// database has no phone tables.
+export function useCharityActivity(charityId: string | null | undefined, since: string, withCalls: boolean) {
+  return useQuery({
+    queryKey: ['charity_activity', charityId, since, withCalls],
+    enabled: !!charityId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<CharityActivity> => {
+      const notesQ = supabase
+        .from('notes')
+        .select('*, author:profiles!notes_created_by_profile_fkey(id, email), customer:customers(id, display_name)')
+        .eq('charity_id', charityId!)
+        .gte('created_at', since)
+        .order('created_at', { ascending: false })
+        .limit(ACTIVITY_LIMIT);
+      const emailsQ = supabase
+        .from('email_log')
+        .select('id, customer_id, subject, to_email, status, sent_by, sent_at, customer:customers(id, display_name)')
+        .eq('charity_id', charityId!)
+        .gte('sent_at', since)
+        .order('sent_at', { ascending: false })
+        .limit(ACTIVITY_LIMIT);
+      const callsQ = withCalls
+        ? supabase
+            .from('calls')
+            .select(CALL_COLUMNS)
+            .eq('charity_id', charityId!)
+            .gte('started_at', since)
+            .order('started_at', { ascending: false })
+            .limit(ACTIVITY_LIMIT)
+        : null;
+      const [notesR, emailsR, callsR] = await Promise.all([notesQ, emailsQ, callsQ]);
+      // The notes are the page's backbone: without them it says so. The other
+      // two are left out when they cannot be read, as on a sponsor's page.
+      if (notesR.error) throw notesR.error;
+      const notes = (notesR.data ?? []) as unknown as ActivityNote[];
+      const emails = (emailsR.error ? [] : emailsR.data ?? []) as unknown as ActivityEmail[];
+      const calls = (callsR && !callsR.error ? callsR.data ?? [] : []) as unknown as Call[];
+
+      const sponsors = new Map<string, string>();
+      for (const row of [...notes, ...emails]) {
+        if (row.customer) sponsors.set(row.customer.id, row.customer.display_name ?? 'Unnamed sponsor');
+      }
+      // A call's row names its sponsor by id alone.
+      const missing = [...new Set(calls.map((c) => c.customer_id).filter((id): id is string => !!id && !sponsors.has(id)))];
+      for (let i = 0; i < missing.length; i += 200) {
+        const { data } = await supabase.from('customers').select('id, display_name').in('id', missing.slice(i, i + 200));
+        for (const c of data ?? []) sponsors.set(c.id, c.display_name ?? 'Unnamed sponsor');
+      }
+      return {
+        notes,
+        emails,
+        calls,
+        sponsors,
+        cut: notes.length >= ACTIVITY_LIMIT || emails.length >= ACTIVITY_LIMIT || calls.length >= ACTIVITY_LIMIT,
+      };
     },
   });
 }

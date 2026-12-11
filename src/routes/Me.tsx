@@ -125,6 +125,9 @@ export function MePage() {
             {tzName}
           </span>
         </div>
+        <Link to="/activity" className="inline-block text-sm text-accent hover:underline">
+          The charity&rsquo;s activity: every call, email and note
+        </Link>
         {isSuper && (
           <div>
             <label className="label" htmlFor="activity-scope">
