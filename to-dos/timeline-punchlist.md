@@ -29,7 +29,8 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 **Where this card stands, 2026-12-11 (the thread for card #22).**
 
 - The twelve picks are kept as built. No code changed for them.
-- The drawn check of the next moves on the sponsor's page is built and ticked under "Not built".
+- The drawn check of the next moves on the sponsor's page is built and ticked under "Not built"
+  (pull request 291).
   The drawing showed no layout fault in `src/routes/Contact.tsx`. It did show a fault in the
   check itself, mended with it: the made-up rows were pinned to noon UTC on 2026-12-11, so from
   three hours later `timeline-check` failed on `main` on a line that had nothing wrong with it.
@@ -134,7 +135,7 @@ counts sum"), so a typed call note is under Calls and not under Notes as well.
 ## Not built
 
 - [x] **A drawn check of the next-move buttons on the sponsor's page (S).** Built 2026-12-11 by
-  the thread for card #22, as the last part of `node scripts/timeline-check.mjs`. It draws the
+  the thread for card #22 (pull request 291), as the last part of `node scripts/timeline-check.mjs`. It draws the
   whole sponsor's page (`ContactPage` in `src/routes/Contact.tsx`) to text for a made-up sponsor
   and reads the moves off History's lines, 39 checks over 15 drawings:
   - the newest call, email and text each end in their move, and the older ones in none;
