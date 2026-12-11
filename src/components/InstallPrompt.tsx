@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isIOS, isStandalone } from '@/lib/push';
 
 const DISMISS_KEY = 'ct.installPromptDismissedAt';
@@ -29,54 +29,86 @@ export function InstallPrompt() {
 
   if (isIOS()) {
     return (
-      <div className="fixed inset-x-0 bottom-24 z-30 px-3">
-        <div className="mx-auto max-w-3xl card bg-ink-900 text-white border-0 shadow-xl">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="font-semibold">Install CharityTooling</p>
-              <p className="text-sm text-ink-200">
-                Tap <ShareIcon /> in Safari, then <span className="font-semibold">Add to Home Screen</span> for
-                the best experience, offline support, and notifications.
-              </p>
-            </div>
-            <button type="button" onClick={dismiss} className="text-ink-300 text-xs">
-              Later
-            </button>
-          </div>
-        </div>
-      </div>
+      <Shell onDismiss={dismiss}>
+        <p className="mt-0.5 text-sm text-ink-600 dark:text-ink-300">
+          Tap <ShareIcon /> in Safari, then <span className="font-semibold text-ink-900 dark:text-white">Add to Home Screen</span>,
+          for the best experience, offline support and notifications.
+        </p>
+      </Shell>
     );
   }
 
   if (deferredEvent) {
     return (
-      <div className="fixed inset-x-0 bottom-24 z-30 px-3">
-        <div className="mx-auto max-w-3xl card flex items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold">Install CharityTooling</p>
-            <p className="text-sm text-ink-500 dark:text-ink-400">Faster launch and offline access.</p>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" className="text-sm text-ink-500 dark:text-ink-400" onClick={dismiss}>
-              Later
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={async () => {
-                await deferredEvent.prompt();
-                dismiss();
-              }}
-            >
-              Install
-            </button>
-          </div>
-        </div>
-      </div>
+      <Shell
+        onDismiss={dismiss}
+        action={
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover active:scale-[0.98]"
+            onClick={async () => {
+              await deferredEvent.prompt();
+              dismiss();
+            }}
+          >
+            <DownloadIcon />
+            Install
+          </button>
+        }
+      >
+        <p className="mt-0.5 text-sm text-ink-600 dark:text-ink-300">Faster launch and offline access.</p>
+      </Shell>
     );
   }
 
   return null;
+}
+
+// The card both prompts share: the app's own icon, the words, and the buttons
+// under them. On a phone it spans the screen above the tabs; on anything wider
+// it is a small card in the bottom right corner, clear of the list.
+function Shell({
+  children,
+  action,
+  onDismiss,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="region"
+      aria-label="Install CharityTooling"
+      className="install-prompt fixed inset-x-3 bottom-24 z-30 sm:inset-x-auto sm:right-4 sm:w-[22rem]"
+    >
+      <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10 dark:border-ink-700 dark:bg-ink-900 dark:shadow-black/40">
+        <div className="flex items-start gap-3">
+          <img
+            src="/icon.svg"
+            alt=""
+            width={44}
+            height={44}
+            className="h-11 w-11 shrink-0 rounded-xl ring-1 ring-ink-900/5 dark:ring-white/10"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold leading-snug text-ink-900 dark:text-white">Install CharityTooling</p>
+            {children}
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-end gap-1">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-600 transition-colors hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"
+          >
+            Not now
+          </button>
+          {action}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function ShareIcon() {
@@ -85,6 +117,16 @@ function ShareIcon() {
       <path d="M12 3v12" />
       <path d="M8 7l4-4 4 4" />
       <path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v11" />
+      <path d="M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M5 19h14" />
     </svg>
   );
 }
