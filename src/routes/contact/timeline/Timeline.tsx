@@ -166,6 +166,18 @@ export function SponsorTimeline({
   );
 }
 
+// When a line happened, to the minute. The seconds History used to show pushed
+// the time onto a row of its own on a phone and told nobody anything.
+function whenWords(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 const TONE: Record<TimelineTone, string> = {
   good: 'text-green-700 dark:text-green-400',
   bad: 'text-red-600 dark:text-red-400',
@@ -254,7 +266,7 @@ function Line({
           )}
         </div>
         <div className="flex items-center gap-3">
-          <span>{new Date(item.at).toLocaleString()}</span>
+          <span>{whenWords(item.at)}</span>
           {!editing && canEdit && (
             <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
               {ownNote ? 'Edit' : 'Edit note'}

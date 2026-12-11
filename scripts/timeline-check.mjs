@@ -457,6 +457,7 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   const html = draw(props, emails);
   ok(!html.includes('mt-1.5 text-sm'), 'a page that draws no next moves has no row for one');
   ok(chipsSum(html), `History's chips add up to All as drawn: ${JSON.stringify(drawnChips(html))}`);
+  ok(/\d{1,2}:\d{2}/.test(html) && !/\d{1,2}:\d{2}:\d{2}/.test(html), 'History gives each time to the minute, with no seconds');
   {
     const offered = [];
     const withMoves = draw({ ...props, renderFollowOn: (m) => { offered.push(m); return `[[${m.label}]]`; } }, emails);
@@ -599,6 +600,7 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
   }
   ok(asRep.includes('href="/contact/' + SPONSOR + '"'), 'each line links to its sponsor');
   ok(chipsSum(asRep), `Activity's chips add up to All as drawn: ${JSON.stringify(drawnChips(asRep))}`);
+  ok((asRep.match(/<select[^>]*class="field sm:w-auto[^"]*"/g) ?? []).length === 2, 'Activity’s two pickers are full width on a phone and small beside the chips from a tablet up');
   {
     const writes = asRep.match(/href="\/contact\/[^"]*\?compose=[^"]*"[^>]*>Write again</g) ?? [];
     const opens = asRep.match(/>Open to (call again|call back|reply)</g) ?? [];
@@ -606,6 +608,7 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     ok(writes.length + opens.length >= 1, 'and at least one next move is offered');
     ok(writes.every((w) => w.includes(`/contact/${SPONSOR}?compose=`)), '"Write again" opens the sponsor’s page with the email window asked for');
     ok(!/<button[^>]*>(Call again|Call back|Reply|Write again)</.test(asRep), 'nothing is called or sent from the list itself: the moves are links to the sponsor');
+    ok(!/<\/a><a [^>]*>(Write again|Open to )/.test(asRep) && /<div class="mt-1"><a [^>]*>(Write again|Open to )/.test(asRep), 'each move is on a row of its own, not run on from the sponsor’s name');
   }
   ok(!asRep.includes(`value="${OTHER_REP}"`), 'a rep who is no admin cannot pick out a teammate');
   ok(!/Follow-up/.test(page), 'follow-ups are the Calendar’s, not this page’s');

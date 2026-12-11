@@ -142,7 +142,9 @@ export function ActivityList({ charityId }: { charityId: string }) {
 
   return (
     <section className="card space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
+      {/* On a phone the two pickers are full width and a thumb high; from a
+          tablet up they are as small as the chips, so all three share a row. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="How far back">
           {RANGES.map((r) => (
             <button
@@ -165,7 +167,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
           </label>
           <select
             id="activity-rep"
-            className="field"
+            className="field sm:w-auto sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm"
             value={rep === 'all' || rep === 'me' || repId === rep ? rep : 'all'}
             onChange={(e) => {
               setRep(e.target.value);
@@ -191,7 +193,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
           </label>
           <select
             id="activity-outcome"
-            className="field"
+            className="field sm:w-auto sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm"
             value={outcome}
             onChange={(e) => {
               setOutcome(e.target.value as ActivityOutcome);
@@ -288,16 +290,20 @@ export function ActivityList({ charityId }: { charityId: string }) {
                           // "Write again" opens the sponsor's page with the
                           // email window ready; a call or a text opens the page,
                           // where History offers it with its own checks.
-                          <Link
-                            to={
-                              move.kind === 'email'
-                                ? `/contact/${item.customerId}?compose=${move.contactId ?? 'primary'}`
-                                : `/contact/${item.customerId}`
-                            }
-                            className="mt-1 inline-block text-sm text-accent hover:underline"
-                          >
-                            {move.kind === 'email' ? move.label : `Open to ${move.label.toLowerCase()}`}
-                          </Link>
+                          // A row of its own: where a line has no words under the
+                          // sponsor's name, the link would otherwise run on from it.
+                          <div className="mt-1">
+                            <Link
+                              to={
+                                move.kind === 'email'
+                                  ? `/contact/${item.customerId}?compose=${move.contactId ?? 'primary'}`
+                                  : `/contact/${item.customerId}`
+                              }
+                              className="text-sm text-accent hover:underline"
+                            >
+                              {move.kind === 'email' ? move.label : `Open to ${move.label.toLowerCase()}`}
+                            </Link>
+                          </div>
                         )}
                       </li>
                     );
