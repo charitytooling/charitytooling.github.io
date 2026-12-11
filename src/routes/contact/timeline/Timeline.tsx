@@ -274,7 +274,7 @@ export function SponsorTimeline({
             </h3>
             <ul>
               {group.items.map((item) => (
-                <li key={item.key} data-side={sideOf(item)} className="py-2">
+                <li key={item.key} data-side={sideOf(item)} className="py-1">
                   <Line
                     item={item}
                     ctx={ctx}
@@ -377,15 +377,19 @@ function noteOf(item: TimelineItem): NoteRow | null {
 }
 
 // The round patch beside a line: whose it is.
-const PATCH = 'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold';
-// The small row under a bubble or a card: when, who, and what may be done.
-const UNDER = 'mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-500 dark:text-ink-400';
+const PATCH = 'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold';
+// Words longer than this are cut to three lines until "More" is pressed.
+const LONG = 220;
 
 // One line of the conversation (card #23). What the sponsor said or did is
 // on the left, what the charity did on the right, and what was said to nobody
 // (a note, a meeting, a follow-up) runs down the middle as a quiet block.
-// A text is a bubble; a call, an email and a saved mail are cards, since each
-// has more to open.
+//
+// Each line is built to be read at a glance: its first row says what it is,
+// who it was with, how it ended and when, and its words follow, cut to three
+// lines. The rest is there to dig into and takes no room until asked for: an
+// email's copy, a call's transcript and recording, a text's number and how it
+// went, the whole of a long note. A text is a bubble; the rest are cards.
 function Line({
   item,
   ctx,
@@ -401,6 +405,10 @@ function Line({
   onEdit: (on: boolean) => void;
   followOn: ReactNode;
 }) {
+  // Whether the line has been opened: its words whole, and a text's details.
+  const [open, setOpen] = useState(false);
+  // Whether the copy the app kept of an email is showing.
+  const [emailOpen, setEmailOpen] = useState(false);
   const note = noteOf(item);
   const ownNote = item.source === 'notes';
 
@@ -443,25 +451,51 @@ function Line({
 
   const facts = item.source === 'calls' ? (item.detail as CallDetail).facts : null;
   const side = sideOf(item);
+  const ours = side === 'us';
+  const isText = item.channel === 'text';
 
-  const label = (
-    <span data-part="label" className="font-semibold text-ink-900 dark:text-ink-100">
-      {item.label}
-    </span>
+  const long = !!item.text && (item.text.length > LONG || item.text.split('\n').length > 3);
+  const cut = long && !open ? 'line-clamp-3' : '';
+  // A text's number and how it went are said when asked for, and unasked
+  // where there is something to act on: it did not go, or it was a keyword.
+  const textNeedsSaying = isText && (item.tone === 'bad' || !!(item.detail as { keyword?: string | null } | null)?.keyword);
+  const hasMore = long || (item.source === 'text_messages' && !textNeedsSaying);
+
+  // The first row: what, with whom, how it ended, and when.
+  const head = (
+    <div data-part="head" className="flex items-start gap-x-2 text-xs text-ink-500 dark:text-ink-400">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+      <Mark item={item} />
+      <span data-part="label" className="text-[13px] font-semibold text-ink-900 dark:text-ink-100">
+        {item.label}
+      </span>
+      {!editing && withWords && <span className="min-w-0 break-words font-medium text-ink-700 dark:text-ink-200">{withWords}</span>}
+      {item.outcome && (
+        <span className={`font-medium ${TONE[item.tone]}`}>
+          {item.outcome}
+          {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
+        </span>
+      )}
+      {/* Beside a line of the charity's the rep's initials say who; here it is
+          said in words too, shown where there are no initials. */}
+      {who && <span className={side === 'none' ? '' : 'sr-only'}>by {who}</span>}
+      </div>
+      {/* The time keeps the row's right end, whatever wraps beside it. */}
+      <time dateTime={item.at} title={whenWords(item.at)} className="shrink-0 whitespace-nowrap pt-px">
+        {timeWords(item.at)}
+      </time>
+    </div>
   );
-  const outcome = item.outcome && (
-    <span className={`font-medium ${TONE[item.tone]}`}>
-      {item.outcome}
-      {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
-    </span>
-  );
-  const when = (
-    <time dateTime={item.at} title={whenWords(item.at)}>
-      {timeWords(item.at)}
-    </time>
-  );
-  const controls = (
-    <>
+  const hasControls = !editing && !!note && (canEdit || canDelete);
+  // The last row: the next move, what may be done to a note, and the way in.
+  const isEmail = item.source === 'email_log';
+  const foot = (followOn || hasControls || hasMore || isEmail) && (
+    <div data-part="line-foot" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
+      {followOn && (
+        <span data-part="move" className="text-[13px]">
+          {followOn}
+        </span>
+      )}
       {!editing && canEdit && (
         <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
           {ownNote ? 'Edit' : 'Edit note'}
@@ -481,14 +515,24 @@ function Line({
           }
         />
       )}
-    </>
+      {isEmail && (
+        <button type="button" className="text-accent hover:underline" aria-expanded={emailOpen} onClick={() => setEmailOpen(!emailOpen)}>
+          {emailOpen ? 'Hide the email' : 'View the email'}
+        </button>
+      )}
+      {hasMore && (
+        <button type="button" data-part="more" aria-expanded={open} className="hover:underline" onClick={() => setOpen(!open)}>
+          {open ? 'Less' : long ? 'More' : 'Details'}
+        </button>
+      )}
+    </div>
   );
   // A rep's words: the note being changed, or the line's own.
   const words =
     editing && note ? (
       <NoteEditor noteId={note.id} customerId={customerId} initialBody={note.body} onDone={() => onEdit(false)} />
-    ) : item.text ? (
-      <p className="text-sm whitespace-pre-wrap break-words">{item.text}</p>
+    ) : item.text && !isText ? (
+      <p className={`text-sm whitespace-pre-wrap break-words ${cut}`}>{item.text}</p>
     ) : null;
   const folds = (
     <>
@@ -502,40 +546,32 @@ function Line({
           Sent to {(item.detail as EmailDetail).email.to_email}. Check the address before writing again.
         </p>
       )}
-      {item.source === 'email_log' && <EmailFold item={item as TimelineItem<EmailDetail<NoteRow>>} />}
+      {item.source === 'email_log' && <EmailFold item={item as TimelineItem<EmailDetail<NoteRow>>} open={emailOpen} />}
       {item.source === 'follow_ups' && <FollowUpFacts item={item as TimelineItem<FollowUpDetail>} ctx={ctx} />}
       {MORE_SOURCES.map((s) =>
-        s.source === item.source && s.Fold ? <s.Fold key={s.source} item={item} ctx={ctx} /> : null,
+        s.source === item.source && s.Fold && (s.source !== 'text_messages' || open || textNeedsSaying) ? (
+          <s.Fold key={s.source} item={item} ctx={ctx} />
+        ) : null,
       )}
     </>
   );
-  const move = followOn && <div className="mt-1.5 text-sm">{followOn}</div>;
 
   if (side === 'none') {
     return (
       // As wide as its words, and the full width while it is being changed.
       <div
-        className={`mx-auto max-w-[92%] rounded-xl bg-ink-100 px-3 py-2 dark:bg-ink-800/70 sm:max-w-[75%] ${
+        className={`mx-auto max-w-[94%] rounded-xl bg-ink-100 px-3 py-1.5 dark:bg-ink-800/70 sm:max-w-[80%] ${
           editing ? 'w-full' : 'w-fit'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
-          <Mark item={item} />
-          {label}
-          {outcome}
-          {who && <span>by {who}</span>}
-          {when}
-          {controls}
-        </div>
-        {!editing && withWords && <p className="text-xs text-ink-500 dark:text-ink-400 break-words">{withWords}</p>}
+        {head}
         {words}
         {folds}
-        {move}
+        {foot}
       </div>
     );
   }
 
-  const ours = side === 'us';
   // Ours: the rep's initials. Theirs: the person's, or the channel's picture
   // where the app does not know who it was.
   const patch = ours ? (
@@ -555,7 +591,6 @@ function Line({
       {person ? initialsOf(personName(person)) : <MarkPicture mark={markOf(item)} />}
     </span>
   );
-  const isText = item.channel === 'text';
   // A red edge is for what wants a second look: an email that did not arrive,
   // and a call from the sponsor that nobody took. A call out that was not
   // answered is an ordinary day's work: its outcome is red, its card is not.
@@ -565,11 +600,12 @@ function Line({
     <div className={`flex items-start gap-2 ${ours ? 'justify-end' : ''}`}>
       {!ours && patch}
       {isText ? (
-        // A bubble is as wide as its words.
-        <div className={`flex min-w-0 max-w-[85%] flex-col sm:max-w-[70%] ${ours ? 'items-end' : 'items-start'}`}>
+        // A text: its first row, then its words in a bubble as wide as they are.
+        <div className={`flex min-w-0 max-w-[88%] flex-col sm:max-w-[80%] ${ours ? 'items-end' : 'items-start'}`}>
+          {head}
           {item.text && (
             <p
-              className={`rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+              className={`mt-0.5 rounded-2xl px-3 py-1.5 text-sm whitespace-pre-wrap break-words ${cut} ${
                 ours
                   ? 'rounded-br-md bg-accent text-white'
                   : 'rounded-bl-md bg-ink-200 text-ink-900 dark:bg-ink-800 dark:text-ink-100'
@@ -578,40 +614,21 @@ function Line({
               {item.text}
             </p>
           )}
-          <div className={UNDER}>
-            <Mark item={item} />
-            {label}
-            {outcome}
-            {when}
-            {ours && who && <span>by {who}</span>}
-          </div>
-          {!editing && withWords && <p className="text-[11px] text-ink-500 dark:text-ink-400 break-words">{withWords}</p>}
           {folds}
-          {move}
+          {foot}
         </div>
       ) : (
-        // A card keeps one width, so what opens inside it has room.
-        <div className={`flex w-[85%] min-w-0 flex-col sm:w-[70%] ${ours ? 'items-end' : 'items-start'}`}>
-          <div
-            className={`w-full rounded-2xl border bg-white p-3 shadow-sm dark:bg-ink-900 ${ours ? 'rounded-br-md' : 'rounded-bl-md'} ${
-              needsALook ? 'border-red-300 dark:border-red-500/50' : 'border-ink-200 dark:border-ink-700'
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
-              <Mark item={item} />
-              <span className="text-[13px]">{label}</span>
-              {outcome}
-            </div>
-            {!editing && withWords && <p className="text-xs text-ink-500 dark:text-ink-400 break-words">{withWords}</p>}
-            {words}
-            {folds}
-          </div>
-          <div className={UNDER}>
-            {when}
-            {who && <span>by {who}</span>}
-            {controls}
-          </div>
-          {move}
+        // A card keeps one width, so its rows line up down the page and what
+        // opens inside it has room.
+        <div
+          className={`w-[88%] min-w-0 rounded-xl border bg-white px-3 py-2 dark:bg-ink-900 sm:w-[80%] ${ours ? 'rounded-br-sm' : 'rounded-bl-sm'} ${
+            needsALook ? 'border-red-300 dark:border-red-500/50' : 'border-ink-200 dark:border-ink-700'
+          }`}
+        >
+          {head}
+          {words}
+          {folds}
+          {foot}
         </div>
       )}
       {ours && patch}
@@ -642,20 +659,11 @@ function CallFold({
 
 // The copy the app kept of an email, opened on demand. The email is drawn in
 // a box of its own that can run nothing and reach nothing on this page.
-function EmailFold({ item }: { item: TimelineItem<EmailDetail<NoteRow>> }) {
-  const [open, setOpen] = useState(false);
+function EmailFold({ item, open }: { item: TimelineItem<EmailDetail<NoteRow>>; open: boolean }) {
   const { email } = item.detail;
   const body = useEmailBody(email.id, open);
   return (
-    <div className="mt-1 space-y-1.5">
-      <button
-        type="button"
-        className="text-xs text-accent hover:underline"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? 'Hide the email' : 'View the email'}
-      </button>
+    <div className={open ? 'mt-1.5' : undefined}>
       {open && (
         <div className="rounded-lg border border-ink-100 dark:border-ink-800 p-3 space-y-2">
           <p className="text-xs text-ink-600 dark:text-ink-300 break-words">

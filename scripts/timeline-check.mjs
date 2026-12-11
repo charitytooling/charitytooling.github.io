@@ -484,14 +484,14 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
 
   const html = draw(props, emails);
   keep('history.html', html);
-  ok(!html.includes('mt-1.5 text-sm'), 'a page that draws no next moves has no row for one');
+  ok(!html.includes('data-part="move"'), 'a page that draws no next moves has no row for one');
   ok(chipsSum(html), `History's chips add up to All as drawn: ${JSON.stringify(drawnChips(html))}`);
   ok(/\d{1,2}:\d{2}/.test(text(html)) && !/\d{1,2}:\d{2}:\d{2}/.test(text(html)), 'History gives each time to the minute, with no seconds');
 
   // Card #23, carriage 5: the same History with its newest line last.
   {
     const items = tl.mergeTimeline(tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps }));
-    const keys = (h) => [...h.matchAll(/<li data-side="[^"]*" class="py-2">.*?<time dateTime="([^"]*)"/gs)].map((m) => m[1]);
+    const keys = (h) => [...h.matchAll(/<li data-side="[^"]*" class="py-1">.*?<time dateTime="([^"]*)"/gs)].map((m) => m[1]);
     const last = draw({ ...props, newestLast: true }, emails);
     keep('history-newest-last.html', last);
     same(keys(html), items.map((i) => i.at), 'History lists its lines newest first');
@@ -546,7 +546,7 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
     const want = tl.followOns(tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps }));
     same(offered.map((m) => m.label).sort(), [...want.values()].map((m) => m.label).sort(), 'History asks the page to draw exactly the moves the rule gives');
     ok(offered.length > 0 && offered.every((m) => withMoves.includes(`[[${m.label}]]`)), 'and what the page draws for each is on its line');
-    ok(!draw({ ...props, renderFollowOn: () => null }, emails).includes('mt-1.5 text-sm'), 'where the page offers nothing, the line has no empty row');
+    ok(!draw({ ...props, renderFollowOn: () => null }, emails).includes('data-part="move"'), 'where the page offers nothing, the line has no empty row');
   }
   const page = text(html);
   for (const words of [
@@ -1100,7 +1100,7 @@ same(
 
   // History as the page wrote it: each line's label and, where the line ends
   // in a next move, the control that move is.
-  const ROW = '<div class="mt-1.5 text-sm">';
+  const ROW = '<span data-part="move" class="text-[13px]">';
   // History is no longer the page's last block (card #23), so it is read to
   // the end of its own section.
   const history = (html) => {
@@ -1109,10 +1109,10 @@ same(
   };
   const attr = (attrs, name) => attrs.match(new RegExp(`(?:^| )${name}="([^"]*)"`))?.[1] ?? null;
   const lines = (html) =>
-    [...history(html).matchAll(/<li data-side="(?:us|them|none)" class="py-2">(.*?)<\/li>/gs)].map(([, body]) => {
-      // The move is the last thing in the line's own column; only the rep's
-      // initials, in a patch of their own beside it, may follow.
-      const m = body.match(/<div class="mt-1\.5 text-sm"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/div><\/div>(?:<span [^>]*>[^<]*<\/span>)?<\/div>$/);
+    [...history(html).matchAll(/<li data-side="(?:us|them|none)" class="py-1">(.*?)<\/li>/gs)].map(([, body]) => {
+      // The move has a place of its own, first in the line's last row, and
+      // holds one link or one button and nothing else.
+      const m = body.match(/<div data-part="line-foot"[^>]*><span data-part="move" class="text-\[13px\]"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/span>/);
       return {
         label: body.match(/<span data-part="label"[^>]*>([^<]*)<\/span>/)?.[1] ?? null,
         rows: body.split(ROW).length - 1,
