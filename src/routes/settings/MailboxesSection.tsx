@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { supabase } from '@/lib/supabase';
+import { cameBackFromConnect, forgetConnect, leaveForGoogle } from '@/lib/mailboxConnect';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useDisconnectMailbox, useGoogleMailboxes, useMyMail, type GoogleMailbox } from '@/state/sponsorMail';
 
@@ -30,17 +31,44 @@ export function MailboxesSection() {
   const disconnect = useDisconnectMailbox(user?.id);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(() => returnedWords());
+  // Back from Google after pressing Connect here: what the person left with,
+  // read once. With it the card can say what came of it, and bring itself
+  // into view, in place of a silent page.
+  const [back] = useState(() => cameBackFromConnect());
+  const [connected, setConnected] = useState<string[] | null>(null);
+  const card = useRef<HTMLElement>(null);
+  const loaded = !!boxes.data;
+  const now = (boxes.data?.mailboxes ?? []).map((m) => m.address).join(' ');
+
+  useEffect(() => {
+    if (!back || !loaded) return;
+    forgetConnect();
+    // The reason is in the address bar. Once it is on screen, drop it, so a
+    // reload or a bookmark does not show it again.
+    if (new URLSearchParams(window.location.search).has('error')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+    const fresh = now.split(' ').filter((a) => a && !back.had.includes(a));
+    if (!said) setConnected(fresh);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    // Once, when the list of mailboxes has loaded after the return.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [back, loaded]);
 
   const mailboxes = boxes.data?.mailboxes ?? [];
   if (!user || boxes.isLoading) return null;
-  if (mail.state === 'no' && mailboxes.length < 2) return null;
+  // Someone just back from Google is always told what came of it.
+  if (mail.state === 'no' && mailboxes.length < 2 && !back) return null;
 
   const signIn = (user.email ?? '').trim().toLowerCase();
 
   const connect = async () => {
     setSaid(null);
+    setConnected(null);
     setBusy(true);
     try {
+      leaveForGoogle(mailboxes.map((m) => m.address));
       const { error } = await supabase.auth.linkIdentity({
         provider: 'google',
         options: {
@@ -53,6 +81,7 @@ export function MailboxesSection() {
       if (error) throw error;
       // The browser is leaving for Google now; keep the button disabled.
     } catch (err) {
+      forgetConnect();
       setSaid(linkWords(err));
       setBusy(false);
     }
@@ -73,7 +102,7 @@ export function MailboxesSection() {
   };
 
   return (
-    <section className="card space-y-3">
+    <section ref={card} id="settings-mailboxes" className="card space-y-3 scroll-under-tall-top-bar">
       <div>
         <h2 className="font-semibold">Google mailboxes</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
@@ -129,6 +158,17 @@ export function MailboxesSection() {
           {said}
         </p>
       )}
+      {connected && connected.length > 0 && (
+        <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">
+          Connected {connected.join(', ')}. In a charity that reads mail on its domain, your mail with a sponsor now shows on the sponsor’s
+          page.
+        </p>
+      )}
+      {connected && connected.length === 0 && (
+        <p className="text-sm text-ink-500 dark:text-ink-400" role="status">
+          No new mailbox was connected. If you chose an address that is already in the list above, there was nothing to add.
+        </p>
+      )}
     </section>
   );
 }
@@ -145,7 +185,7 @@ function wordsFor(code: string, message: string): string {
     return 'Connecting a mailbox is not switched on for this app yet. Its owner can switch it on in the sign-in settings.';
   }
   if (code === 'identity_already_exists' || m.includes('already linked') || m.includes('already exists')) {
-    return 'That Google account is already connected, to your account or to someone else’s.';
+    return 'That Google address already has an account of its own here, so it cannot be connected to this one. To see its mail, sign out and sign in with the Google button as that address.';
   }
   if (code === 'single_identity_not_deletable') return 'That is the only way into your account, so it cannot be disconnected.';
   return 'That did not work. Try again.';

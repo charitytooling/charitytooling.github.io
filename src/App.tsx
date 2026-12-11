@@ -26,12 +26,19 @@ import { SettingsPage } from './routes/Settings';
 import { MePage } from './routes/Me';
 import { ActivityPage } from './routes/Activity';
 import { StripeCallback } from './routes/StripeCallback';
+import { cameBackFromConnect } from './lib/mailboxConnect';
 
 // A failed or cancelled Google sign-in comes back with the error in the query
 // string and in the URL fragment, which this hash router reads as an unknown
 // route. Send that to the sign-in screen, which shows the message.
+//
+// Connecting a Google mailbox from Settings comes back the same way when it
+// is refused. That person is signed in, so the sign-in screen would pass them
+// straight on with the reason unread: they go back to Settings, where the
+// Google mailboxes card reads it out.
 function UnknownRoute() {
   const authError = new URLSearchParams(window.location.search).has('error');
+  if (authError && cameBackFromConnect()) return <Navigate to="/settings" replace />;
   return <Navigate to={authError ? '/sign-in' : '/'} replace />;
 }
 
