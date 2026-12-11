@@ -473,7 +473,7 @@ Step 2 also owes a migration: new endings for a call (missed, voicemail), where 
 
 ### Step 2 as built
 
-Pull request PRNUM, 2026-12-11, built to the nine picks above after the owner said "picks are fine". The merge changes nothing anyone can see or hear: no line takes calls until its switch is on, and the number at Twilio does not point here yet.
+Pull request 213, 2026-12-11, built to the nine picks above after the owner said "picks are fine". The merge changes nothing anyone can see or hear: no line takes calls until its switch is on, and the number at Twilio does not point here yet.
 
 What happens to a call coming in, once a line takes calls:
 
