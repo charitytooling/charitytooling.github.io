@@ -1064,16 +1064,43 @@ same(
   const all = page();
   keep('sponsor-page.html', all);
 
-  // Card #23, carriage 1: History is right under the ways to reach the sponsor
-  // and the note box, and everything else about the sponsor follows it.
+  // Card #23, carriages 1 and 3: one composer, then History, then everything
+  // else about the sponsor.
   {
     const place = (words) => all.indexOf(words);
-    const order = ['>Reach out<', '>Log a note</h2>', '>History</h2>', '>People (', '>Donations</h2>'].map(place);
-    ok(order.every((i) => i > 0), `the page draws Reach out, Log a note, History, People and Donations: ${order}`);
+    const order = ['data-block="composer"', '>History</h2>', '>People (', ' Record a donation</button>', '>Donations</h2>'].map(place);
+    ok(order.every((i) => i > 0), `the page draws the composer, History, People, Record a donation and Donations: ${order}`);
     same([...order].sort((x, y) => x - y), order, 'in that order: History comes before People and Donations');
     same(all.split('>History</h2>').length - 1, 1, 'and History is drawn once');
     const archivedPage = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }) });
-    ok(archivedPage.includes('>History</h2>') && !archivedPage.includes('>Log a note</h2>') && !archivedPage.includes('>People ('), 'an archived sponsor keeps its History, and still has no note box and no People');
+    ok(archivedPage.includes('>History</h2>') && !archivedPage.includes('data-block="composer"') && !archivedPage.includes('>People ('), 'an archived sponsor keeps its History, and has no composer and no People');
+    ok(!archivedPage.includes(' Record a donation</button>'), 'nor a button to record a donation');
+
+    // The composer's tabs, as drawn: [id, pressable].
+    const tabs = (html) => [...html.matchAll(/<button type="button" role="tab" id="composer-tab-(\w+)"[^>]*?( disabled="")?[^>]*>/g)].map((m) => [m[1], !/ disabled=""/.test(m[0])]);
+    const composer = (html) => {
+      const from = html.indexOf('data-block="composer"');
+      return from < 0 ? '' : html.slice(from, html.indexOf('</section>', from));
+    };
+    same(all.split('data-block="composer"').length - 1, 1, 'the page has one composer');
+    same(tabs(all), [['note', true], ['email', true], ['text', true], ['call', true]], 'with a tab each for a note, an email, a text and a call');
+    ok(!all.includes('>Reach out<') && !all.includes('>Log a note</h2>') && !all.includes('>For the call<'), 'and the three blocks it took the place of are gone');
+    const c = composer(all);
+    for (const words of ['What happened?', 'Save note', 'write to them', 'from our number', 'rings my phone', 'Call script', 'FAQ']) {
+      ok(c.includes(words), `the composer holds "${words}"`);
+    }
+    same(c.split('role="tabpanel"').length - 1, 4, 'each tab has its panel on the page');
+    same(c.split(/role="tabpanel"[^>]* hidden=""/).length - 1, 3, 'and three of the four are hidden: one is shown at a time');
+    ok(/id="composer-tab-note"[^>]*aria-selected="true"/.test(c), 'it starts on Note where nothing has been pressed on this device');
+    // Text: a tab where the line may text, a greyed one with its reason where
+    // the line may not text yet, none where the charity has no line.
+    const textOff = page({ textsOn: false });
+    same(tabs(textOff), [['note', true], ['email', true], ['text', false], ['call', true]], 'a line whose text switch is off shows Text and it cannot be pressed');
+    ok(composer(textOff).includes('Texts start when the phone company approves') && !composer(textOff).includes('from our number'), 'with one line of why, and no text button');
+    same(composer(textOff).split('role="tabpanel"').length - 1, 3, 'and no panel');
+    same(tabs(page({ line: null })), [['note', true], ['email', true], ['call', true]], 'a charity with no line has no Text tab');
+    ok(!composer(page({ line: null })).includes('Texts start'), 'and says nothing of texts');
+    ok(!history(all).includes('btn-ghost') && c.includes('btn-ghost'), 'the call script and the FAQ are in the composer, not in History');
   }
   same(lines(all).map((l) => l.label), ['Call', 'Email', 'Text in', 'Call', 'Email', 'Note'], 'the sponsor’s page draws History: six lines, newest first');
   same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'the newest call, email and text each end in their next move, and the older ones in none');

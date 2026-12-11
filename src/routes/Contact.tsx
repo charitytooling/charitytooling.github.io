@@ -29,7 +29,8 @@ import { approachView, holderGone, holderLabel, normEin, type ApproachView } fro
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
-import { GroupLabel, MailIcon, MessageIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { MailIcon, MessageIcon, MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { Composer } from '@/routes/contact/Composer';
 import { TextComposer } from '@/routes/contact/TextComposer';
 import { useCustomerTexts, useLineTexts } from '@/state/texts';
 import { MicTestModal } from '@/components/MicTest';
@@ -254,7 +255,6 @@ export function ContactPage() {
   // It texts the number Call would ring.
   const textOffered = textsOn && !!calling.line;
   const textNumber = usNumber(callPhone);
-  const reachCount = 2 + (talkOffered ? 1 : 0) + (textOffered ? 1 : 0);
   // Hide fully-empty placeholder contacts (no name, email, phone, or note) so
   // the People card doesn't surface '(1)' / '(unnamed)' for nothing. The DB
   // rows are untouched -- this is display-only, so primaryContact() and the
@@ -503,183 +503,211 @@ export function ContactPage() {
               page goes out as {charityName}.
             </p>
           )}
-          <div className="space-y-1.5">
-            <GroupLabel>Reach out</GroupLabel>
-            <div
-              className={
-                reachCount === 4
-                  ? 'grid grid-cols-2 gap-2 sm:grid-cols-4'
-                  : reachCount === 3
-                    ? 'grid grid-cols-3 gap-2'
-                    : 'grid grid-cols-2 gap-2'
-              }
-            >
-              <CallButton
-                className={REACH_BUTTON}
-                charityId={c.charity_id}
-                customerId={c.id}
-                contactId={primary?.id ?? null}
-                phone={callPhone}
-                who={callWho}
-                lockedFor={lockedFor}
-                onDialerNote={() => {
-                  // Fire-and-forget so the dialer launch is not blocked on the
-                  // round-trip. useCreateNote stamps last_contacted_at and
-                  // invalidates the notes/customer caches on success, so the
-                  // History panel updates when the user returns.
-                  createNote.mutate({
-                    charity_id: c.charity_id,
-                    customer_id: c.id,
-                    kind: 'call',
-                    body: 'Initiated call',
-                    ...(withPeople && primary ? { contact_id: primary.id } : {}),
-                  });
-                }}
-              >
-                <ReachLabel
-                  icon={<PhoneIcon />}
-                  label="Call"
-                  sub={!callPhone ? 'no phone on file' : calling.ready && usNumber(callPhone) ? 'rings my phone' : 'opens my dialer'}
-                />
-              </CallButton>
-              <TalkButton
-                className={REACH_BUTTON}
-                charityId={c.charity_id}
-                customerId={c.id}
-                contactId={primary?.id ?? null}
-                phone={callPhone}
-                who={callWho}
-                lockedFor={lockedFor}
-              >
-                <ReachLabel icon={<MicIcon />} label="Call here" sub="in this app" />
-              </TalkButton>
-              {textOffered && (
-                <button
-                  type="button"
-                  className={REACH_BUTTON}
-                  onClick={() => {
-                    setTextTo(null);
-                    setTextOpen(true);
-                  }}
-                  disabled={!textNumber}
-                  title={
-                    !callPhone
-                      ? undefined
-                      : !textNumber
-                        ? 'This number is not one the charity\u2019s line can text'
-                        : 'Sends a text from the charity\u2019s number'
-                  }
-                >
-                  <ReachLabel
-                    icon={<MessageIcon />}
-                    label="Text"
-                    sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
-                  />
-                </button>
-              )}
-              <button
-                type="button"
-                className={REACH_BUTTON}
-                onClick={() => {
-                  setComposeTo(null);
-                  setComposerOpen(true);
-                }}
-                disabled={!primaryEmail}
-              >
-                <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
-              </button>
-            </div>
-            {calling.line && callPhone && (
-              <p className="text-xs text-ink-500 dark:text-ink-400">
-                {!calling.ready ? (
-                  <>
-                    <Link to="/settings" className="text-accent hover:underline">
-                      Save your phone in Settings
-                    </Link>{' '}
-                    and Call will ring it, then connect the call from {charityName}'s number,{' '}
-                    {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
-                    own dialer.
-                  </>
-                ) : usNumber(callPhone) ? (
-                  <>
-                    Call rings your phone, then connects {callWho} from{' '}
-                    {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
-                    recorded.
-                  </>
-                ) : (
-                  <>This number is not one the charity's line can call, so Call opens your own dialer.</>
-                )}
-                {talkOffered && (
-                  <>
-                    {' '}
-                    Call here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
-                    side.{' '}
-                    <button type="button" className="text-accent hover:underline" onClick={() => setMicTestOpen(true)}>
-                      Test my microphone
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <GroupLabel>For the call</GroupLabel>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className="btn-ghost" onClick={() => setScriptOpen(true)}>
-                Call script
-              </button>
-              <button type="button" className="btn-ghost" onClick={() => setFaqOpen(true)}>
-                FAQ
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <GroupLabel>Record</GroupLabel>
-            <button
-              type="button"
-              className="btn w-full border border-ink-300 text-ink-800 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-100 dark:hover:bg-ink-800"
-              onClick={() => setDonationOpen(true)}
-            >
-              <span aria-hidden="true">+</span> Record a donation
-            </button>
-          </div>
-
         </>
       )}
 
+      {/* One place to act from (card #23, carriage 3): what were the Reach
+          out, For the call and Log a note blocks, a tab each. The buttons and
+          the note form are the same ones; only where they sit has changed. */}
       {!isArchived && (
-        <section className="card space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Log a note</h2>
-            {!showFollowUpsCard && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNewFollowUpWith(primary?.id ?? null);
-                  setNewFollowUpOpen(true);
-                }}
-                className="text-accent text-sm"
-              >
-                + Follow-up
-              </button>
-            )}
-          </div>
-          <NoteForm
-            // A different sponsor starts the form again, on its own people.
-            key={c.id}
-            customerId={c.id}
-            charityId={c.charity_id}
-            people={allContacts}
-            primaryId={primary?.id ?? null}
-            followUps={followUpList}
-            withPeople={withPeople}
-            ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
-            lockedFor={lockedFor}
-            heldBy={heldBy}
-          />
-        </section>
+        <Composer
+          // A different sponsor starts the note form again, on its own people.
+          key={c.id}
+          tabs={[
+            {
+              id: 'note',
+              label: 'Note',
+              icon: <NoteIcon />,
+              panel: (
+                <div className="space-y-3">
+                  {!showFollowUpsCard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewFollowUpWith(primary?.id ?? null);
+                        setNewFollowUpOpen(true);
+                      }}
+                      className="ml-auto block text-accent text-sm"
+                    >
+                      + Follow-up
+                    </button>
+                  )}
+                  <NoteForm
+                    // A different sponsor starts the form again, on its own people.
+                    key={c.id}
+                    customerId={c.id}
+                    charityId={c.charity_id}
+                    people={allContacts}
+                    primaryId={primary?.id ?? null}
+                    followUps={followUpList}
+                    withPeople={withPeople}
+                    ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
+                    lockedFor={lockedFor}
+                    heldBy={heldBy}
+                  />
+                </div>
+              ),
+            },
+            {
+              id: 'email',
+              label: 'Email',
+              icon: <MailIcon />,
+              panel: (
+                <div className="grid">
+                  <button
+                    type="button"
+                    className={REACH_BUTTON}
+                    onClick={() => {
+                      setComposeTo(null);
+                      setComposerOpen(true);
+                    }}
+                    disabled={!primaryEmail}
+                  >
+                    <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
+                  </button>
+                </div>
+              ),
+            },
+            // Text: a tab where the line may text; a greyed tab with the reason
+            // where the charity has a line that may not text yet; no tab at
+            // all where it has no line.
+            ...(textOffered
+              ? [
+                  {
+                    id: 'text' as const,
+                    label: 'Text',
+                    icon: <MessageIcon />,
+                    panel: (
+                      <div className="grid">
+                        <button
+                          type="button"
+                          className={REACH_BUTTON}
+                          onClick={() => {
+                            setTextTo(null);
+                            setTextOpen(true);
+                          }}
+                          disabled={!textNumber}
+                          title={
+                            !callPhone
+                              ? undefined
+                              : !textNumber
+                                ? 'This number is not one the charity\u2019s line can text'
+                                : 'Sends a text from the charity\u2019s number'
+                          }
+                        >
+                          <ReachLabel
+                            icon={<MessageIcon />}
+                            label="Text"
+                            sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
+                          />
+                        </button>
+                      </div>
+                    ),
+                  },
+                ]
+              : calling.line
+                ? [
+                    {
+                      id: 'text' as const,
+                      label: 'Text',
+                      icon: <MessageIcon />,
+                      panel: null,
+                      off: 'Texts start when the phone company approves the charity’s number.',
+                    },
+                  ]
+                : []),
+            {
+              id: 'call',
+              label: 'Call',
+              icon: <PhoneIcon />,
+              panel: (
+                <div className="space-y-3">
+                  <div className={talkOffered ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
+                    <CallButton
+                      className={REACH_BUTTON}
+                      charityId={c.charity_id}
+                      customerId={c.id}
+                      contactId={primary?.id ?? null}
+                      phone={callPhone}
+                      who={callWho}
+                      lockedFor={lockedFor}
+                      onDialerNote={() => {
+                        // Fire-and-forget so the dialer launch is not blocked on the
+                        // round-trip. useCreateNote stamps last_contacted_at and
+                        // invalidates the notes/customer caches on success, so the
+                        // History panel updates when the user returns.
+                        createNote.mutate({
+                          charity_id: c.charity_id,
+                          customer_id: c.id,
+                          kind: 'call',
+                          body: 'Initiated call',
+                          ...(withPeople && primary ? { contact_id: primary.id } : {}),
+                        });
+                      }}
+                    >
+                      <ReachLabel
+                        icon={<PhoneIcon />}
+                        label="Call"
+                        sub={!callPhone ? 'no phone on file' : calling.ready && usNumber(callPhone) ? 'rings my phone' : 'opens my dialer'}
+                      />
+                    </CallButton>
+                    <TalkButton
+                      className={REACH_BUTTON}
+                      charityId={c.charity_id}
+                      customerId={c.id}
+                      contactId={primary?.id ?? null}
+                      phone={callPhone}
+                      who={callWho}
+                      lockedFor={lockedFor}
+                    >
+                      <ReachLabel icon={<MicIcon />} label="Call here" sub="in this app" />
+                    </TalkButton>
+                  </div>
+                  {calling.line && callPhone && (
+                    <p className="text-xs text-ink-500 dark:text-ink-400">
+                      {!calling.ready ? (
+                        <>
+                          <Link to="/settings" className="text-accent hover:underline">
+                            Save your phone in Settings
+                          </Link>{' '}
+                          and Call will ring it, then connect the call from {charityName}'s number,{' '}
+                          {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
+                          own dialer.
+                        </>
+                      ) : usNumber(callPhone) ? (
+                        <>
+                          Call rings your phone, then connects {callWho} from{' '}
+                          {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
+                          recorded.
+                        </>
+                      ) : (
+                        <>This number is not one the charity's line can call, so Call opens your own dialer.</>
+                      )}
+                      {talkOffered && (
+                        <>
+                          {' '}
+                          Call here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
+                          side.{' '}
+                          <button type="button" className="text-accent hover:underline" onClick={() => setMicTestOpen(true)}>
+                            Test my microphone
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" className="btn-ghost" onClick={() => setScriptOpen(true)}>
+                      Call script
+                    </button>
+                    <button type="button" className="btn-ghost" onClick={() => setFaqOpen(true)}>
+                      FAQ
+                    </button>
+                  </div>
+                </div>
+              ),
+            },
+          ]}
+        />
       )}
 
       {/* History sits right under the ways to reach the sponsor and the note
@@ -761,6 +789,16 @@ export function ContactPage() {
         </>
       )}
 
+      {/* Record a donation sits with the donations it adds to. */}
+      {!isArchived && (
+        <button
+          type="button"
+          className="btn w-full border border-ink-300 text-ink-800 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-100 dark:hover:bg-ink-800"
+          onClick={() => setDonationOpen(true)}
+        >
+          <span aria-hidden="true">+</span> Record a donation
+        </button>
+      )}
       <DonationsSection customer={c} />
 
       {hasApproaches && <ApproachHistory approaches={approaches.data ?? []} myId={myId} teammates={team} />}

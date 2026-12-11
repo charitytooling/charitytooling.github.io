@@ -49,6 +49,15 @@ export function PhoneIcon() {
   );
 }
 
+export function NoteIcon() {
+  return (
+    <svg {...STROKE}>
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  );
+}
+
 export function MicIcon() {
   return (
     <svg {...STROKE}>
