@@ -41,8 +41,32 @@ and tick each here with its number.
   list under carriage 5. To make it the default once the look is good, change what
   `useFootFirst` answers in `src/lib/footFirst.ts`, and the checks that say "with the switch
   off".
-- Each carriage that moves things on the screen wants a walker's look once it is live. None has
-  had one yet.
+- Each carriage that moves things on the screen wants a walker's look once it is live.
+  **Carriages 1 to 4 and 6 had one on 2026-12-11, 20:01 to 20:05 UTC,** by the browser walker,
+  as the owner, in the first sandbox charity, read-only, on the build `index-DY6ckfDi.js`, at
+  375 by 812 as a touch device and at 1050 wide, light and dark. Nothing fails.
+  - **Seen, on two test sponsors:** History right under the composer; each line under its day
+    ("Yesterday") with a mark for its channel; the charity's calls and emails on the right, a
+    note as a quiet band across; the rep's initials beside a line a rep made. A line no rep made
+    (a call the rep did not pick up, a receipt the app sent) has no initials, which is the rule.
+  - **The composer:** Note, Email and Call each show their own panel; Text is switched off, with
+    the line about the phone company under it. Two words typed in the note box were still there
+    after Email, Call and back, the page asked the backend for nothing, and the box was cleared;
+    nothing was saved. The tab last pressed is kept (`ct.composer.tab`). "+ Follow-up" opens the
+    form in the details (on a phone it switches to Details first) and Cancel puts it away.
+  - **Widths:** at 1050 the conversation is on the left and the details on the right, with no
+    switch; at 375 the Conversation / Details switch, and Details opens with "About this
+    sponsor": Last tried, Last answered, then the overview. Nothing runs off at either width.
+  - **Inside a card:** a transcript opens in its card, speaker and time on each line, and hides
+    again; "View the email" opens in its card and hides again (an old receipt, so the words that
+    the app kept no copy).
+  - **Activity:** `?days=30` and `&outcome=unanswered` still narrow it, the chips count what is
+    listed (26, then 6), and a pressed chip narrows the list.
+  - **Not seen, for want of a row:** a sponsor's own line on the left (no test sponsor has one);
+    the "By" picker (one person's lines only); an archived sponsor (the sandbox charity has
+    none); a text or a saved Google Mail conversation on Activity (none exists there). **Not
+    pressed:** "Play the recording", which fetches a file and waits on the owner's typed word in
+    the walker's thread; the two Call buttons; Save. Carriage 5's switch was left off.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
   whole page as HTML. With the site's stylesheet beside them
   (`npx tailwindcss -i src/index.css -o <folder>/site.css`) they can be looked at in a browser at
