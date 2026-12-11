@@ -74,8 +74,10 @@ build the basis of a timeline in the app for all communication?"
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
-- **Seen on the live site:** the chip counts adding up, by the walker on 2026-12-11. Nothing else
-  on this card has been confirmed there by the session that built it.
+- **Seen on the live site** by the browser walker on 2026-12-11, as the owner, in a sandbox
+  charity: item 4 whole (ticked), and items 3, 5 and 6 in part. What is left of each is written
+  under it, and the six faults it found are under "Found by the browser walker". Items 1, 2 and
+  7 are with the owner as questions; 8 and 9 are other threads'.
 
 **The rules that hold.** No real person's or organization's name, address or number goes in the
 repo. The mail service's signing secret is a function secret the owner set; it is never asked
@@ -98,21 +100,40 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
 - [ ] **3. A receipt's email can be read.** Record a test donation and send its receipt. The
   receipt's line in History offers "View the email" and opens the receipt as it was sent.
   Receipts sent before 2026-12-11 have no words kept and offer nothing.
-- [ ] **4. History reads right.** On a sponsor with calls, an email and notes: one list, newest
+  Seen in part 2026-12-11 17:45 UTC by the browser walker, 1050 wide, light: the four receipts
+  already there, the newest sent at 06:43 UTC that day, each do offer "View the email", and it
+  opens to "The app kept no copy of this email's words, only that it was sent." So "offer
+  nothing" above is not what the page does: the page or this line wants changing. The new
+  receipt itself is not made: it is a row and a send, and waits on the owner's typed word.
+- [x] **4. History reads right.** On a sponsor with calls, an email and notes: one list, newest
   first; an app call's own note is not a second line; the chips add up to All and each one
   filters; "Last tried" and "Last answered" name the right lines; times are to the minute; a
   rep's own note can be edited for a day and deleted; a call's or an email's line cannot be
   deleted, only a rep's words on it.
+  Seen 2026-12-11 17:42 to 17:46 UTC by the browser walker, as the owner, first sandbox charity,
+  on two test sponsors (18 calls; 3 emails and a note), at 1050 and 375 wide, light and dark:
+  all of it holds. Edit and Delete on a note were seen and not pressed. At 375 nothing runs off
+  and the bottom bar clears the last line (in a browser, not on an iPhone: item 9 stands).
 - [ ] **5. A line's next move.** A sponsor whose newest app call was not answered shows "Call
   again" under that line and under no older one, and it behaves as the Call button at the top
   does. "Write again" under the newest app email opens the email window on that same person.
   After an answered call or a meeting, "Call again" is gone. An archived sponsor offers none.
   Look only: open a window and close it, place no call.
+  Seen in part 2026-12-11 17:46 UTC by the browser walker, 1050 and 375 wide: "Write again" is
+  under the newest app email only, opens the email window with To filled and Send greyed, and
+  Cancel closes it; after an answered newest call there is no "Call again". Not seen, for want
+  of a row in either sandbox charity: "Call again" under an unanswered newest call, and an
+  archived sponsor. Each needs a test row made, which waits on the owner's typed word.
 - [ ] **6. The Activity page.** From My activity, "The charity's activity" opens `#/activity`.
   7, 30 and 90 days; Everyone and Me for a rep, plus each teammate for an admin; the outcome
   picker; day headings; each line links to its sponsor. On a computer the range chips and both
   pickers share one row. "Write again" lands on the sponsor with the email window open; "Open to
   call again" is on a row of its own under the sponsor's name and opens the sponsor.
+  Seen in part 2026-12-11 17:46 to 17:49 UTC by the browser walker, as the owner, 1050 and 375
+  wide, light and dark, on the build before pull request 292: everything named here holds but
+  "Open to call again", which no row in a sandbox charity shows (the newest calls are answered).
+  At 375 the chips and pickers stack and nothing runs off. Four faults came of it: see "Found by
+  the browser walker" below.
 - [ ] **7. A call back and a reply go to the number that rang.** With a voicemail or a text in
   from a number that is on file for that person, "Call back" or "Reply" shows. Change the
   person's number on file to another one: it is no longer offered.
@@ -125,6 +146,40 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   word at the time. Over one charity, each name under "People contacted" opens Activity for
   that rep, last 7 days; over several, the names are plain and one "Open Activity" line has a
   link for each charity, which moves the top bar to that charity first.
+
+## Found by the browser walker, 2026-12-11
+
+Looked at only, nothing mended by the walker. Each is small. Where each stands is under "The
+walker's faults, 2026-12-11" below: 1, 2, 4, 5 and 6 were mended the same day (pull requests
+297, 298 and 300) and 3 on the owner's answer (pull request 301), and each mend was seen by
+the walker that evening.
+
+1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
+   then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
+   the newest email of a test sponsor whose only email was a receipt sent to a typed address.
+   Expected: no "Write again" there (the sponsor's own History offers none), or a window, or
+   words saying why not. Came: the sponsor's page with nothing opened. Then, without leaving the
+   Contact page, another sponsor's address typed in the address bar: that sponsor's email window
+   opened by itself with To filled. Twice. Through the Ledger it does not happen. In
+   `src/routes/Contact.tsx` the `compose` word in the address sets the window open before it is
+   known that there is an address to write to, and it stays set while the page stays mounted.
+2. **The "Whose activity" picker names a teammate with no saved name twice**: the first part of
+   the address, then the same in brackets (`src/routes/Activity.tsx`, where the option is drawn).
+3. **With an outcome picked on the Activity page, the chips still count every line** ("All 26"
+   over a list of 10). With a teammate picked they follow. It may be meant; it reads as a fault.
+4. **At 375 wide, in History, "Last answered" breaks over two lines** beside a one-line "Last
+   tried", and its value wraps.
+
+5. **A rep's id in the Activity page's address that is nobody in the charity stays in the
+   address** while the page shows Everyone, also after another filter is pressed, so the address
+   no longer says what is on screen (pull request 292).
+6. **The "Activity" link on a member's row is 44 by 24 px at phone width,** with no wider press
+   area around it (pull request 295). The other small links of the app take 44.
+
+Faults 2 and 3 were still there on the build of 18:09 UTC.
+
+Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
+address; History's chips are 26 px tall at phone width.
 
 ## The twelve picks, kept by the owner
 
@@ -206,6 +261,13 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
   `activityQuery` and `activityAddress` in `src/lib/timeline.ts`; a link to a filtered view is
   made with `activityAddress`. `timeline-check` tries the rules and draws the page at five
   addresses (23 checks).
+  Seen on the live site 2026-12-11 18:11 to 18:13 UTC by the browser walker, as the owner, first
+  sandbox charity, 1050 wide light and 375 wide dark: pressing 30 days, then Me, then "Calls not
+  answered" writes `?days=30`, `&rep=me`, `&outcome=unanswered` in turn; a sponsor opened and
+  Back returns to the same view, and Back again leaves the page; a pasted address with a
+  teammate's id and `days=90` opens on that teammate and 90 days; a made-up id shows Everyone;
+  each filter put back to where the page starts leaves the address; the plain address is
+  unchanged. Small: a made-up id stays in the address while the page shows Everyone (fault 5).
 - [x] **2. A "By" picker on a sponsor's History (S).** Built 2026-12-11 (pull request 294) by
   the thread for card #22. Everyone, Me, and for an admin each teammate, by the Activity page's own rule for who
   may pick out a teammate (pick 9): both pages now ask the one function, `pickedRep` in
@@ -221,6 +283,12 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     address, so nothing links to "this rep on this sponsor" yet (`startBy` is the way in).
   `timeline-check` tries the rule and draws History for a rep, an admin, a teammate and a rep
   with no line here (23 checks).
+  Seen in part 2026-12-11 18:13 UTC by the browser walker, as the owner, 1050 wide, light, on
+  the build that holds it: on the three test sponsors of the first sandbox charity there is no
+  picker and History reads as before, which is right, since every line on them is the reader's
+  own. Not seen: the picker itself, where it sits beside the chips at either width, and the
+  chips adding up for someone picked. No sponsor in a sandbox charity has a line by anybody
+  else; one note on a test sponsor from a test account would show it, and that is a write.
 - **3. Links into Activity from where people are named (S).** In two halves:
   - [x] **Each member's row on the charity's admin page.** Built 2026-12-11 (pull request 295)
     by the thread for card #22. For an admin of the charity, each member's row in Members has an "Activity" link
@@ -232,6 +300,13 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     charity where the reader has it (not during a call, when it says so instead) and then
     drops the name from the address. `timeline-check` draws the Members list and reads the
     links (10 checks).
+    Seen on the live site 2026-12-11 18:14 UTC by the browser walker, as the owner, 1050 wide
+    light and 375 wide dark, from the second sandbox charity's admin page with the first in the
+    top bar: the two current members' rows have the link and the deactivated one has none;
+    pressed, it opens Activity on that member, the top bar moves to the second sandbox charity,
+    and the address drops the charity's name; the first sandbox charity then picked in the top
+    bar stays. The pane was left on the first sandbox charity. Small: the link is a 24 px press
+    at phone width (fault 6).
   - [x] **The super admin's activity digest email.** Built 2026-12-11 (pull request 302) by
     the thread for card #22. `activity-digest` was deployed from `main` at 6c2edf6 on
     2026-12-11, twice over: the owner said yes in two threads within two minutes, so the main
@@ -265,30 +340,48 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   same mark could open the window unasked when an archived sponsor was restored; that is gone
   with it. A drawing to text cannot move from one sponsor to the next, so the check tries the
   rule only; the walker's same two presses prove the rest.
+  Seen mended 2026-12-11 18:27 UTC by the browser walker, 1050 wide, light: the same press
+  lands on the sponsor's page with "There is no email address on file for (the sponsor), so
+  there is nobody to write to. Add one under People, then press Email." above Reach out and no
+  window; the next sponsor typed in the address opens with no window; "Write again" for a
+  sponsor with an address still opens the window with To filled, and it is put away when the
+  sponsor in the address changes.
 - [x] **2. Activity's "Whose activity" picker named a teammate with no saved name twice**
   ("rep.two (rep.two)"). Mended 2026-12-11; History's "By" picker had the same fault and is
   mended with it. Both ask `teammatePickerName` in `src/lib/relationships.ts`. The drawn check
   had drawn the fault and passed it; it now asks for the name once.
+  Seen mended 2026-12-11 18:27 UTC by the browser walker on the Activity page: both teammates
+  are named once. History's picker is not seen (see the foot of this list).
 - [x] **3. With an outcome picked, Activity's chips still counted every line** ("All 26" over
   10 shown). It was as first built (pull request 242), and nothing said it was meant, so it
   was put to the owner. Their answer on 2026-12-11, to the main session's sheet where "count
   what is listed" was the marked pick: take the picks. Mended the same day: the chips count
   the picked rep's lines of the picked outcome, and add up to All for what is listed. The drawn
   check had asserted the old count; it now asks for the new one, under two outcomes.
+  Seen mended 2026-12-11 18:30 UTC by the browser walker, 1050 wide, light, on the build with
+  pull request 301: with Answered picked, "All 10" over 10 lines (Calls 10); with "Calls not
+  answered" over 30 days, "All 6" over 6 lines; with no outcome, "All 26" as before.
 - [x] **4. At 375 wide, History's "Last answered" broke over two lines** beside a one-line
   "Last tried". Mended 2026-12-11: each label keeps to one line and a long answer wraps under
   itself. A drawing to text cannot show a width, so the check only reads that both labels
   carry the rule; it wants the walker's look again.
+  Seen mended 2026-12-11 18:26 UTC by the browser walker at 375 wide, light: both labels on
+  one line, and the long answer beside "Last answered" wraps under itself.
 - [x] **5. A rep id in the address that is nobody in the charity stayed in the address** while
   the page showed Everyone (from pull request 292). Mended 2026-12-11: once the page knows who
   is in the charity and whether the reader is an admin, an id it will not honour comes out of
   the address. The rule is `standingChoice` in `src/lib/timeline.ts`, tried by the check; the
   rewrite itself happens in a browser and wants a look.
+  Seen mended 2026-12-11 18:27 UTC by the browser walker: a pasted address with a made-up id
+  and `days=30` becomes `#/activity?days=30` once the page has loaded, on Everyone.
 - [x] **6. The "Activity" link on a member's row was a 44 by 24 px press** at a phone's width
   (from pull request 295); the app's rule elsewhere is 44 px each way. Mended 2026-12-11: the
   link is 32 px tall of its own and has an unseen 12 px more below it, over the row's empty
   foot, as the row's "More" has its unseen part; and it is never narrower than 44 px. Each row
   is 8 px taller for it. The check reads the link's rules; the size wants the walker's ruler.
+  Seen mended 2026-12-11 18:28 UTC by the browser walker at 375 wide, light, on the build with
+  pull request 300: the link is 44 by 32 with a 44 by 44 press area, and a press 42 px below
+  its top still lands on it.
 
 Not yet seen by anyone: the "By" picker of pull request 294, because no sandbox sponsor has a
 line by a second person. A walker looks once a test account has logged a note.

@@ -35,7 +35,7 @@ made and each piece under "Not built" is built or dropped.
   request 290 merged, and the live API, asked for `sponsor_mail_off` with the site's public key,
   says "not in the schema cache" until the migration has run.
 - **Next for a session:** nothing to build. Items 14, 15 and 17 wait on the first real look.
-  Looks 13a and 16a are new and not made.
+  Look 13a is seen in part (the box and its hint, not the refusal); 16a is not made.
 
 - **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
   `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261 (the
@@ -82,18 +82,27 @@ Each is built and live and has never been seen working with real mail.
 - [ ] **8. Two charities, two mailboxes.** With a mailbox on each charity's domain, switching
   charity switches which mailbox is read. On a computer the charity menu shows "Mail: (address)"
   under each charity, or "Connect a mailbox on (domain)" (pull request 266).
-- [ ] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
+- [x] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
   its part, every card still there, Google mailboxes second under Your account. On a phone too.
   Seen in part 2026-12-11 by a session, as the owner on a computer: the three jumps, the three
   headings, and Google mailboxes under Your account. Not yet: pressing each jump, and a phone.
+  Seen 2026-12-11 17:49 UTC by the browser walker, as the owner, on the build before pull
+  request 290: at 1050 wide, light, each of the three jumps lands its heading 80 px down, 23 px
+  under the top bar; at 375 wide, light and dark, the jumps wrap to two rows and each lands its
+  heading at 80 to 82. Every card is there for this sign-in but "Your charities" and "Calendar
+  feed", which have nothing to show it. A browser at phone width, not an iPhone. Small: the
+  Password card still says "magic-link email" where the sign-in page has said "sign-in link"
+  since pull request 208.
 - [ ] **10. Unfiled mail** on the Calls page (pull request 261): mail from an address that is on
   no sponsor can be filed under one or set aside.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
   line.
 - [ ] **11a. One wording for the link that signs a person in.** Found 2026-12-11 by a walker, as
   the owner on the live site: Settings' Password card said "magic-link email" where the sign-in
-  page says "sign-in link". Mended the same day, not yet looked at: Settings and the "set a
-  password" card both say "sign-in link" now.
+  page says "sign-in link". Mended the same day: Settings and the "set a
+  password" card both say "sign-in link" now. Seen 2026-12-11 18:25 UTC by the browser walker,
+  1050 wide, light: Settings' Password card reads "sign-in link" twice and "magic" is nowhere
+  on the page. The "set a password" card shows only after an invite or a reset and is not seen.
 
 - [ ] **16a. A rep's own switch** (pull request 290), once its migration is run and
   `sponsor-mail` deployed. On Settings, Google mailboxes shows "Read my Google Mail with
@@ -109,16 +118,32 @@ Each is built and live and has never been seen working with real mail.
   write that cannot be undone from the app, so the full look (a charity made with a domain
   typed opens with that domain on its Mail domains card) waits until the owner next adds a real
   charity, or says to make a sandbox one for it.
-  Seen in part 2026-12-11 by a walker, as the owner on the live site: the box is there. The walk
-  found two faults, both mended the same day in pull request 296 and not
-  yet looked at: a click on a label of the form did not put the cursor in its box (every label
-  of the form now does), and a mail domain that is not one got no word until "Create charity"
-  was pressed (it is now said on leaving the box, and goes as soon as it is put right).
+  Seen in part 2026-12-11 18:11 UTC by the browser walker, as the owner, 1050 wide light and
+  375 wide dark: the box is the last on the form, under the receipt disclaimer, 50 px tall,
+  with "example.org" in it and its hint under it; nothing runs off at 375. With "not a domain"
+  typed, nothing is said while typing or on leaving the box: the reason comes only from
+  "Create charity", which was not pressed, so the refusal is not seen. The words were deleted
+  and nothing was made. Small: a click on this form's labels, this one included, does not put
+  the cursor in the box.
+  Both faults were mended the same day in pull request 296: every label of the form now puts
+  the cursor in its box, and a mail domain that is not one is now said on leaving the box, and
+  goes as soon as it is put right. Seen 2026-12-11 18:26 UTC by the browser walker, 1050 wide,
+  light: all twelve labels hold their boxes, and a click on four of them (Name, Resend 'from'
+  name, Receipt disclaimer, Mail domain) put the cursor in its box; "not a domain" typed and
+  the box left: "That is not a domain. Type what comes after the @ in an address, like
+  example.org." in red under the hint; "example.org" typed over it: the words go at once. The
+  box was emptied and "Create charity" was not pressed: the owner's answer on 2026-12-11 is
+  that the walker makes no charity for this look, so the last half waits on the owner's next
+  real charity.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
 four parts (274), the Mail domains card with a domain added, and Settings' Google mailboxes
 section before any connect.
+All four were still there on 2026-12-11 at 17:50 UTC, at 1050 wide, light, seen by the browser
+walker; on a charity's page the "Number and mail" jump lands its part 80 px down. The charity
+menu's line under each charity (pull request 266) reads "Connect a mailbox on (domain)" for all
+three of this sign-in's charities, which has no mailbox connected.
 
 ## To look into
 

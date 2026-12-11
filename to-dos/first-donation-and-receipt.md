@@ -34,7 +34,7 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 4. **Look at the mends of the faults the walks found** ("Found on the walks", below, and "What to look at for pull request 217" under it). Faults 1 to 7 are mended in pull request 217, with no function or migration in it. It was checked by lint, the build and the replay, and by nobody's eyes: the three iPhone faults were mended from how iOS lays these things out, so they want a look on a simulator or a phone before they are called done. Fault 8 is left as found.
 5. **Ask whether to delete the test data** listed under "On the live site".
 
-**A ninth fault, found 2026-12-11 by a walker as the owner on the live site at 375 wide, mended the same day and not yet looked at.** On a sponsor's page, under "Log a note", the row of kinds (Call, Email, Meeting, Research, Other) scrolled sideways and "Other" was cut by about 10 px. The row now fits at 375 wide and wraps on anything narrower or with larger text; it no longer scrolls. The site alone, in pull request 296. To look at: the five kinds on one row on a phone, none cut.
+**A ninth fault, found 2026-12-11 by a walker as the owner on the live site at 375 wide, mended the same day, and seen mended at 18:26 UTC by the browser walker in a browser at 375 wide (the five kinds on one row, from 33 to 335 of a row that ends at 342, none cut, no sideways scroll; not an iPhone).** On a sponsor's page, under "Log a note", the row of kinds (Call, Email, Meeting, Research, Other) scrolled sideways and "Other" was cut by about 10 px. The row now fits at 375 wide and wraps on anything narrower or with larger text; it no longer scrolls. The site alone, in pull request 296. To look at: the five kinds on one row on a phone, none cut.
 
 **The walks of 2026-12-11,** by a walker session, in the first sandbox charity, as the owner in the browser pane and as the first test account on an iOS 26.4 simulator made for the walk.
 
@@ -82,6 +82,15 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **The labels (fault 6). A computer.** On the review, "Edit this receipt": a click on each of the five labels puts the cursor in its box. The same for the form's four.
 - **The title and the refusal (faults 4 and 5). A computer.** These show only when the mail service refuses a send, which it does for any example.com address. On "Test sponsor, card 17, no email", the $5 gift: "Send receipt", "Review receipt", an example.com address typed under "Send to", "Show my changes", read the To line, "Save & send receipt". Expect, in red: "The gift is saved as #(a new number). Its receipt was not emailed: the mail service would not send to that address. Check the address, or type another under "Send to" on the review, then send the receipt again."; under it a small "Details" that opens to the service's own sentence, with no braces; and the title reading "Edit donation #" and that same new number. No email goes. It leaves the $5 gift with a new number, "edited", and the typed address kept as its "Send to".
 - **A sponsor you may not open (fault 7). A computer or iPhone.** As a test account, open `/#/contact/` followed by the id of a sponsor in a charity that account is not a member of (a made-up id does the same): the plain words and "Go to the Ledger", after a few seconds of "Loading...". No "Cannot coerce".
+
+**Seen on a computer, 2026-12-11 17:54 to 17:58 UTC,** by the browser walker, as the owner, in the first sandbox charity, 1050 wide, light. Nothing was saved or sent.
+
+- **Fault 1, on a computer: passes.** The review shows the whole page in its frame (612 wide, drawn at 0.68), the ruled border on all four sides, the charity's name and "$3.00" whole. "Back" and Cancel: the sponsor's Donations still read as before. The iPhone half is not this look.
+- **Fault 6: passes.** A click on each of the review's five labels and on each of the form's four puts the cursor in its own box.
+- **Fault 7, as the owner with a made-up id: passes.** "There is no sponsor here that you can open…" and "Go to the Ledger"; the Update page says the same and adds "Next in the queue". Not seen as a test account.
+- **Faults 2 and 3 and pull requests 222 and 228, in a browser only:** on a computer the Amount and Date boxes are 204 by 50 each and the date ends where Reference ends; a follow-up's date box fills its row and its time box sits beside "No time", each 50 tall like the text boxes. At 375 wide the three long gift lines wrap and read to their ends beside their buttons. None of this is the iPhone look.
+- **Faults 4 and 5: not made.** The look saves a gift, so it waits on the owner's typed word.
+- **Small, at 375 wide:** on "Log a note" the row of kinds scrolls sideways and "Other" is cut by about 10 px at the right edge.
 
 **Also looked at on 2026-12-11, for pull request 177: the install card.**
 
