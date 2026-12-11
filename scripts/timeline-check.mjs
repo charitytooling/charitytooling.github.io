@@ -794,6 +794,12 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
       ok(q.get('charity') === 'ch' && ['me', OTHER_REP].includes(tl.activityFilters(q).rep), 'each link is an address the Activity page reads');
     }
     ok(!/<button[^>]*>(?:(?!<\/button>).)*<a /s.test(asAdminOf), 'no link sits inside the row’s own button');
+    {
+      // A press 44px each way at any width: 16px of words, 8px above and below, and 12px unseen under it.
+      const looks = [...asAdminOf.matchAll(/<a [^>]*class="([^"]*)"[^>]*>Activity<\/a>/g)].map((m) => m[1].split(' '));
+      ok(looks.length === 2 && looks.every((c) => ['relative', 'inline-block', 'min-w-[44px]', 'py-2', 'text-xs', 'after:absolute', 'after:inset-x-0', 'after:top-0', 'after:-bottom-3'].every((x) => c.includes(x))), 'each "Activity" link is a press 44px wide and 44px tall, most of it its own and the rest unseen below it');
+      ok(asAdminOf.includes('<li class="py-3 '), 'and the row keeps the 12px foot that the unseen part lies over');
+    }
     same(links(drawMembers({ charityId: 'ch', canAdmin: false, isSuper: false }, [[['members', 'ch'], roster]])), [], 'a member who is no admin is offered no such link: they could not pick out a teammate there');
   }
 }
