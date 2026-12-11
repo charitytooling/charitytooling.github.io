@@ -54,6 +54,67 @@ export function useSetLineTexts() {
   });
 }
 
+// The name a line's public texting pages show: the organization as it is
+// registered with the phone company. `known` is false where the text_terms
+// migration has not run, and then the card shows no box for it.
+export function useLineTextsBrand(lineId: string | null | undefined): { known: boolean; name: string | null } {
+  const q = useQuery({
+    queryKey: ['phone_line_texts_brand', lineId],
+    enabled: !!lineId,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<{ known: boolean; name: string | null }> => {
+      const { data, error } = await supabase.from('phone_lines').select('texts_brand_name').eq('id', lineId!).maybeSingle();
+      if (error || !data) return { known: false, name: null };
+      const name = (data as unknown as { texts_brand_name: string | null }).texts_brand_name;
+      return { known: true, name: name ?? null };
+    },
+  });
+  return q.data ?? { known: false, name: null };
+}
+
+// Sets or clears that name. The database lets only a super admin.
+export function useSetLineTextsBrand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { lineId: string; name: string }): Promise<string | null> => {
+      const { data, error } = await supabase.rpc('set_line_texts_brand', { p_line_id: vars.lineId, p_name: vars.name });
+      if (error) throw error;
+      return typeof data === 'string' && data ? data : null;
+    },
+    onSuccess: (name, vars) => {
+      qc.setQueryData(['phone_line_texts_brand', vars.lineId], { known: true, name });
+      qc.invalidateQueries({ queryKey: ['text_terms', vars.lineId] });
+    },
+  });
+}
+
+// What a line's three public pages show: the name typed for them and the
+// line's number. Read signed out. Null for an address that names no line, a
+// line that is not active, a line with no name typed, and a database where
+// the text_terms migration has not run: the pages say "not set up" for all
+// four alike.
+export type TextTerms = { brand_name: string; phone_number: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function useTextTerms(lineId: string | null | undefined) {
+  const id = lineId && UUID.test(lineId) ? lineId : null;
+  return useQuery({
+    queryKey: ['text_terms', id],
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<TextTerms | null> => {
+      const { data, error } = await supabase.rpc('text_terms', { p_line_id: id! });
+      if (error) return null;
+      const row = (Array.isArray(data) ? data[0] : data) as Partial<TextTerms> | null | undefined;
+      if (!row || typeof row.brand_name !== 'string' || !row.brand_name || typeof row.phone_number !== 'string') return null;
+      return { brand_name: row.brand_name, phone_number: row.phone_number };
+    },
+  });
+}
+
 // A sponsor's texts, newest first, for History. Null where the table does
 // not exist. Read again every few seconds while one is still on its way, and
 // now and then while texts are on, so a reply shows without a reload.

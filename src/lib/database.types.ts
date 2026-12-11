@@ -1171,6 +1171,16 @@ export interface Database {
           moved_to_charity_name: string | null;
         }[];
       };
+      // The text_terms migration: a super admin sets the name a line's
+      // public texting pages show, and those pages read it signed out.
+      set_line_texts_brand: {
+        Args: { p_line_id: string; p_name: string };
+        Returns: string | null;
+      };
+      text_terms: {
+        Args: { p_line_id: string };
+        Returns: { brand_name: string; phone_number: string }[];
+      };
       file_text: {
         Args: { p_text_id: string; p_customer_id: string; p_contact_id: string | null };
         Returns: string;
