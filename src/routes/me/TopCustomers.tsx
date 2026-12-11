@@ -20,7 +20,7 @@ export function TopCustomers({ rows }: Props) {
   return (
     <section className="card space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Top customers by time</h2>
+        <h2 className="text-sm font-semibold">Top sponsors by time</h2>
         <span className="text-xs text-ink-500 dark:text-ink-400">
           {rows.length} contact{rows.length === 1 ? '' : 's'}
         </span>

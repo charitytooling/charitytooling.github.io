@@ -60,16 +60,22 @@ export function UpdatePage() {
   const activeId = explicitId ?? sticky ?? fallbackId;
   const customer = useCustomer(activeId ?? undefined);
 
+  // Remember a sponsor only once it has loaded, as the Contact page does. An
+  // id that will not load (a sponsor deleted since, or one in another charity)
+  // must not be written back as the remembered one, or the Update and Contact
+  // tabs keep pointing at it. A failed load can leave an older copy in
+  // `customer.data`, so the error is read first.
+  const loadedId = customer.error ? null : customer.data?.id ?? null;
   useEffect(() => {
-    if (activeId) setSticky(activeId);
-  }, [activeId, setSticky]);
+    if (loadedId) setSticky(loadedId);
+  }, [loadedId, setSticky]);
 
-  // If we landed on a customer purely via sticky and they turn out to be
-  // archived or gone (deleted), drop the sticky so the queue picks a fresh
+  // A sponsor that did not load is dropped from memory, however the page was
+  // reached, so the tabs stop pointing at it. One reached by memory alone that
+  // turns out to be archived is dropped too, and the queue picks a fresh
   // candidate on the next render instead of looping on a dead id.
   useEffect(() => {
-    if (explicitId) return;
-    if (customer.data?.archived_at || customer.error) {
+    if (customer.error || (!explicitId && customer.data?.archived_at)) {
       setSticky(null);
     }
   }, [explicitId, customer.data?.archived_at, customer.error, setSticky]);
@@ -100,10 +106,45 @@ export function UpdatePage() {
     return (
       <div className="mx-auto max-w-2xl px-4 py-6 space-y-4">
         <h1 className="text-xl font-semibold">All caught up</h1>
-        <p className="text-ink-500 dark:text-ink-400 text-sm">Every customer has a 100% completeness score.</p>
+        <p className="text-ink-500 dark:text-ink-400 text-sm">Every sponsor has a 100% completeness score.</p>
         <button type="button" className="btn-primary w-full" onClick={() => navigate('/ledger')}>
           Go to Ledger
         </button>
+      </div>
+    );
+  }
+
+  if (customer.error) {
+    // The same words as the Contact page, and for the same reasons: no row
+    // comes back for a sponsor that was deleted or is in a charity the reader
+    // is not a member of (PGRST116), and an address that is not an id at all
+    // is refused as one (22P02). Anything else is a load that failed, and can
+    // be tried again. Before this the page stayed on "Loading..." for good.
+    const code = (customer.error as { code?: string } | null)?.code;
+    const notThere = code === 'PGRST116' || code === '22P02';
+    const another = queue.data.some((c) => c.id !== activeId);
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-6 space-y-3">
+        <p className="text-sm text-ink-700 dark:text-ink-200">
+          {notThere
+            ? 'There is no sponsor here that you can open. It may belong to a charity you are not a member of, or it may have been deleted.'
+            : 'This sponsor did not load. Check your connection, then try again.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {!notThere && (
+            <button type="button" className="btn-ghost" onClick={() => customer.refetch()}>
+              Try again
+            </button>
+          )}
+          {another && (
+            <button type="button" className="btn-ghost" onClick={nextCustomer}>
+              Next in the queue
+            </button>
+          )}
+          <Link to="/ledger" className="btn-ghost">
+            Go to the Ledger
+          </Link>
+        </div>
       </div>
     );
   }
@@ -953,7 +994,7 @@ function CustomFieldsSection({ customer }: { customer: CustomerRow }) {
           Custom fields ({defs.length})
         </summary>
         <p className="text-xs text-ink-500 dark:text-ink-400 mt-1">
-          Charity-wide. Any member can add a field; every other member sees it on every customer.
+          Charity-wide. Any member can add a field; every other member sees it on every sponsor.
         </p>
 
         <div className="mt-3 flex justify-end">

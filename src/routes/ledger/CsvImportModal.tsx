@@ -174,7 +174,7 @@ export function CsvImportModal({ charityId, onClose }: { charityId: string; onCl
   if (importMut.isSuccess) {
     return (
       <Modal title="Import CSV" onClose={onClose}>
-        <p>Imported {importMut.data.inserted} customer{importMut.data.inserted === 1 ? '' : 's'}.</p>
+        <p>Imported {importMut.data.inserted} sponsor{importMut.data.inserted === 1 ? '' : 's'}.</p>
         {importMut.data.skipped > 0 && (
           <p className="text-ink-500 dark:text-ink-400 text-sm mt-1">
             Skipped {importMut.data.skipped} row{importMut.data.skipped === 1 ? '' : 's'} that matched existing emails.

@@ -138,7 +138,7 @@ function FeedRow({ event }: { event: RecentEvent }) {
             </Link>
           ) : (
             <span className="text-sm text-ink-500 dark:text-ink-400">
-              {event.source === 'email' ? event.toEmail : '(no customer)'}
+              {event.source === 'email' ? event.toEmail : '(no sponsor)'}
             </span>
           )}
           <span className="ml-auto text-[11px] text-ink-400 dark:text-ink-500 whitespace-nowrap">
