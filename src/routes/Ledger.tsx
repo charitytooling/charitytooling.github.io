@@ -295,8 +295,14 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
   useLayoutEffect(() => {
     if (byAddress) scrollAppToTop();
   }, [byAddress]);
+  // The list itself must be told so too. Given no place to start from, it
+  // reads the page's scroll as it is first drawn, which is still the scroll of
+  // the page being left, and puts that back as it attaches, after the send to
+  // the top above: so the Ledger by a typed address stood 574 down, from a
+  // sponsor's page scrolled that far (seen on an iPhone on 2026-12-11, after
+  // pull request 248). Given 0 it starts at the top and moves the page there.
   const [startAt] = useState<number | undefined>(() =>
-    cameBack && filtered.length > 0 ? keptScroll.get(entryKey) : undefined,
+    byAddress ? 0 : cameBack && filtered.length > 0 ? keptScroll.get(entryKey) : undefined,
   );
   const rowVirtualizer = useWindowVirtualizer({
     count: filtered.length,
