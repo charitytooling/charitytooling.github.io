@@ -12,7 +12,9 @@ import { CallDetails } from './contact/CallDetails';
 //
 // Two lists. "Calls to return": a sponsor called, and nobody has been in
 // touch with them since. "Calls to file": the number matched no one sponsor,
-// so a member says whose it was, or that it was no sponsor's.
+// so a member says whose it was, or that it was no sponsor's. A third, at the
+// foot, holds the calls a member said were no sponsor's, so that a wrong
+// press can be taken back.
 //
 // Nothing is here until the phone_calls_in migration has run and a line
 // takes calls: before that the question behind this page is refused or
@@ -20,10 +22,15 @@ import { CallDetails } from './contact/CallDetails';
 
 type Sponsor = { id: string; display_name: string | null; last_contacted_at?: string | null };
 
-// The two lists, worked out from the calls and the charity's sponsors.
-export function sortCallsIn(calls: CallIn[], sponsors: Sponsor[]): { toReturn: CallIn[]; toFile: CallIn[] } {
+// The lists, worked out from the calls and the charity's sponsors.
+export function sortCallsIn(
+  calls: CallIn[],
+  sponsors: Sponsor[],
+): { toReturn: CallIn[]; toFile: CallIn[]; setAside: CallIn[] } {
   const byId = new Map(sponsors.map((s) => [s.id, s]));
   const toFile = calls.filter((c) => !c.customer_id && !c.set_aside_at);
+  // Said to be no sponsor's. Kept in sight so it can be put back.
+  const setAside = calls.filter((c) => !c.customer_id && !!c.set_aside_at);
   // One line for each sponsor, its newest call, and only while nobody has
   // been in touch since.
   const seen = new Set<string>();
@@ -34,7 +41,7 @@ export function sortCallsIn(calls: CallIn[], sponsors: Sponsor[]): { toReturn: C
     const last = byId.get(c.customer_id)?.last_contacted_at;
     if (!last || new Date(last).getTime() < new Date(c.started_at).getTime()) toReturn.push(c);
   }
-  return { toReturn, toFile };
+  return { toReturn, toFile, setAside };
 }
 
 export function useCallsInLists(charityId: string | null | undefined) {
@@ -69,7 +76,7 @@ export function CallsInBanner({ charityId }: { charityId: string | null | undefi
 
 export function CallsPage() {
   const { activeCharityId } = useActiveCharity();
-  const { toReturn, toFile, loading, sponsors } = useCallsInLists(activeCharityId);
+  const { toReturn, toFile, setAside, loading, sponsors } = useCallsInLists(activeCharityId);
   const nameOf = (id: string | null) => {
     const s = sponsors.find((x) => x.id === id);
     return s ? displayName(s) : 'A sponsor';
@@ -134,7 +141,47 @@ export function CallsPage() {
           </ul>
         </section>
       )}
+
+      {setAside.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Not from a sponsor ({setAside.length})</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Calls someone here said were not from a sponsor. Put one back if that was a mistake, and it
+            returns to the calls to file.
+          </p>
+          <ul className="space-y-2">
+            {setAside.map((call) => (
+              <SetAside key={call.id} call={call} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
+  );
+}
+
+// A call set aside, and the way back.
+function SetAside({ call }: { call: CallIn }) {
+  const back = useSetCallAside();
+  return (
+    <li className="card space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{call.other_number ? prettyNumber(call.other_number) : 'Number withheld'}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(call.started_at).toLocaleString()}</span>
+      </div>
+      <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
+      <div>
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={back.isPending}
+          onClick={() => back.mutate({ callId: call.id, aside: false })}
+        >
+          Put it back
+        </button>
+      </div>
+      {back.error && <p className="text-sm text-red-600">Could not put it back. Try again.</p>}
+    </li>
   );
 }
 

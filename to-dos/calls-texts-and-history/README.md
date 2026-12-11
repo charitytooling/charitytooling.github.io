@@ -498,8 +498,9 @@ What happens to a call coming in, once a line takes calls:
 
 On the site:
 
-- **A sponsor's page** shows its missed calls and voicemails at the top of History, each with the same two folds a call has.
+- **A sponsor's page** shows its missed calls and voicemails in History. As first built they sat in a block of their own at the top; since pull request 234 (the one timeline, 2026-12-11) they are items in the timeline, worded "Missed: nobody took it" and "Voicemail, N sec", and the block is gone.
 - **Calls that came in**, at `/calls`: "Calls to return", one line for each sponsor who called and has not been in touch with since, and "Calls to file", with **File it under a sponsor** (pick the sponsor, then the person if wanted, and whether to save the number on that person) and **Not a sponsor**. The Calendar shows one line that leads there, only while there is something on either list.
+- **A call set aside can be put back.** Asked for by the owner on 2026-12-11, after it was noticed that **Not a sponsor** had no way back. A third list at the foot of `/calls`, "Not from a sponsor", holds the calls of the last thirty days that someone set aside, each with **Put it back**, which returns it to "Calls to file". The list shows only while it has a call, and the Calendar's line does not count it. It took no change to the database: `set_call_aside` already took a call back, and the page already read these rows.
 - All of it shows nothing until a call has come in, which cannot happen before the migration and the switch.
 
 The pieces:
@@ -542,7 +543,7 @@ To look at the screens before any real call, once the migration has run: in the 
 
 - **The migration ran once in the SQL editor**, the editor's text checked against the file on `main` before Run, and answered "Success. No rows returned". The read-back answered 5, 1, 2, true, 0, as expected. No line's switch was turned on.
 - **The Calls page passed with one made-up row**, as the owner, in a sandbox charity, at computer width. The Calendar showed "Calls that came in · 1 to file" with "Open". `/calls` listed it under "Calls to file" with "File it under a sponsor" and "Not a sponsor". Filing it under a test sponsor moved it to "Calls to return" and to the top of that sponsor's History as a missed call. The row was then deleted and counted gone.
-- **Not looked at:** "Not a sponsor" (so `set_call_aside` has never run on a database), a voicemail's row, and phone width.
+- **Not looked at:** "Not a sponsor" (so `set_call_aside` has never run on a database), a voicemail's row, and phone width. A second look at all three was asked for on the owner's yes the same morning, with "Put it back" added to it; its steps are in the run's hand-over notes, and its result is not in this card yet.
 - **Still true:** no real call has come in. Everything about Twilio in step 2 is checked by replay only.
 
 **What other work on these tables must keep**
