@@ -121,3 +121,65 @@ export function useSendText() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['texts'] }),
   });
 }
+
+// --- Texts from a number no one sponsor has ----------------------------------------
+
+// The texts that came in to a charity's line and could not be put on one
+// sponsor, newest first: the last thirty days of them, those set aside left
+// out. Null where the table does not exist; then nothing is shown.
+export function useTextsToFile(charityId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['texts', 'to-file', charityId],
+    enabled: !!charityId,
+    staleTime: 30_000,
+    // Refused once, it is not asked again until the page is loaded again.
+    refetchInterval: (query) => (query.state.data === null ? false : 2 * 60_000),
+    retry: false,
+    queryFn: async (): Promise<TextMessage[] | null> => {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
+      const { data, error } = await supabase
+        .from('text_messages')
+        .select(TEXT_COLUMNS)
+        .eq('charity_id', charityId!)
+        .eq('direction', 'inbound')
+        .is('customer_id', null)
+        .is('set_aside_at', null)
+        .gte('created_at', since)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) return null;
+      return (data ?? []) as unknown as TextMessage[];
+    },
+  });
+}
+
+// Files a text that matched no one sponsor, and the others from its number,
+// under a sponsor and optionally one of its people. The database lets any
+// member of the charity.
+export function useFileText() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { textId: string; customerId: string; contactId: string | null }) => {
+      const { error } = await supabase.rpc('file_text', {
+        p_text_id: args.textId,
+        p_customer_id: args.customerId,
+        p_contact_id: args.contactId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['texts'] }),
+  });
+}
+
+// Says a text that came in, and the others from its number, were not from a
+// sponsor. They leave "Texts to file" and stay on record.
+export function useSetTextAside() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { textId: string; aside: boolean }) => {
+      const { error } = await supabase.rpc('set_text_aside', { p_text_id: args.textId, p_aside: args.aside });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['texts'] }),
+  });
+}
