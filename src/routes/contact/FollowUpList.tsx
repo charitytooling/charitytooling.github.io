@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FollowUpForm, LaterBox, type PersonChoice } from '@/components/FollowUpParts';
 import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { dueLabel, ownerLabel, personName, shortDate, toYmd, type Teammate } from '@/lib/relationships';
@@ -43,8 +43,22 @@ export function FollowUpList({
 
   const create = useCreateFollowUp();
 
+  // "+ Follow-up" beside Log a note, and a person's own Follow-up button,
+  // open this card's form from elsewhere on the page. Since History moved up
+  // (card #23) this card can be a long way under the button that was pressed,
+  // so the form is brought into view. Pressing the card's own "+ Add" moves
+  // nothing: the card is already on screen.
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!showNew) return;
+    const el = card.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [showNew]);
+
   return (
-    <section className="card space-y-3">
+    <section ref={card} className="card space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Follow-ups</h2>
         <button type="button" onClick={() => onShowNewChange(!showNew)} className="text-accent text-sm">

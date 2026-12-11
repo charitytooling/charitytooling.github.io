@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · nothing is built
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriage 1 of the train is built
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,9 +10,9 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: The owner picks a look and answers the calls under "The calls to make". Then this card's thread builds the train, first carriage first.
+next: This card's thread builds carriages 2 to 5 in order (Look 2), then carriage 6. Each wants a walker's look once it is live.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
-blocker: The owner's picks. Nothing else: carriages 1 to 7 need no migration and no deploy.
+blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
 
 # A sponsor's conversation (#23)
@@ -23,10 +23,19 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
-Written 2026-12-11 by the thread for card #23. Nothing in the app has changed. The card and the
-mock-up are the whole of the work so far. The next step is the owner's: a look, and the calls
-under "The calls to make", each of which has a pick marked. When they are answered, build "The
-train" in order, one pull request a carriage, and tick each here with its number.
+Written 2026-12-11 by the thread for card #23. **The owner answered the same day: "Yes, marked
+picks".** So all eight calls under "The calls to make" stand as marked: Look 2, built as
+carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are live or route A is
+built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
+and tick each here with its number.
+
+- Carriage 1 is built. See its tick under "The train".
+- Each carriage that moves things on the screen wants a walker's look once it is live. None has
+  had one yet.
+- `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
+  whole page as HTML. With the site's stylesheet beside them
+  (`npx tailwindcss -i src/index.css -o <folder>/site.css`) they can be looked at in a browser at
+  any width, with made-up rows and no backend. Nothing in them can be pressed.
 
 ## The ask, in the owner's words
 
@@ -198,12 +207,17 @@ the next moves among them), and adds its own checks to it. A drawing to text sho
 written and inside what. It cannot show where a thing lands on a screen, so the carriages that
 move things also name a look.
 
-- [ ] **1. History first, with days and marks (S).** `Contact.tsx`: History, with Log a note
-  above it, moves up under Reach out. `Timeline.tsx`: day dividers from `dayHeading`, the time
-  without the date, a mark for each channel, initials, a "From them" tag.
-  *Checked by* `timeline-check`, in its drawing of the whole page: History's heading comes
-  before People's and Donations'; each day's heading is drawn once and in order; every line
-  carries the mark of its own channel; the chips still add up.
+- [x] **1. History first, with days and marks (S).** Built 2026-12-11. `Contact.tsx`: History,
+  with Log a note above it, moves up under Reach out, and People, Follow-ups, Donations,
+  Approach history and My email follow it. `Timeline.tsx`: day dividers from `dayHeading` (a day
+  in another year now names the year), the time without the date, a mark for each channel,
+  the rep's initials down the right edge with "by" and their name in words, a "From them" tag.
+  *Checked by* `timeline-check`, 18 checks added (396 in all): History's heading comes before
+  People's and Donations', once; an archived sponsor keeps its History; each day's heading is
+  drawn once and in order; every line carries the mark of its own channel and the marks count
+  what the chips count; "From them" is on the lines the sponsor began and no other.
+  *Looked at* as drawn by the check with the site's stylesheet, at 375 and 1280 wide, light and
+  dark, in headless Chrome: made-up rows, nothing pressed. *Not looked at:* the live site.
 - [ ] **2. Sides, bubbles and cards (M).** One rule added to `timeline.ts`: the side an item
   sits on. `Timeline.tsx` draws by it: a text as a bubble, a call and an email as cards, a note
   and a follow-up as quiet lines. Still newest first. Edit and Delete on a note stay where the

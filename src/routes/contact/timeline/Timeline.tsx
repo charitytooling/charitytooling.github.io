@@ -4,16 +4,19 @@ import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
 import {
   agoWords,
+  byDay,
   chipsFor,
   coreTimeline,
   emailNoteWords,
   followOns,
   forRep,
   inChip,
+  initialsOf,
   inWords,
   isMachineCallNote,
   lastAnswered,
   lastTried,
+  markOf,
   mergeTimeline,
   pickedRep,
   standingChoice,
@@ -24,6 +27,7 @@ import {
   type NoteDetail,
   type TimelineChip,
   type TimelineItem,
+  type TimelineMark,
   type TimelineScope,
   type TimelineTone,
 } from '@/lib/timeline';
@@ -31,6 +35,7 @@ import type { Call } from '@/lib/phone';
 import { useDeleteNote, useUpdateNote, type FollowUpRow, type NoteRow } from '@/state/notes';
 import { useCustomerEmails, useEmailBody } from '@/state/timeline';
 import { CallDetails } from '../CallDetails';
+import { MailIcon, MessageIcon, PhoneIcon } from '../ReachOut';
 import type { TimelineCtx } from './source';
 import { MORE_SOURCES } from './sources';
 
@@ -203,20 +208,28 @@ export function SponsorTimeline({
       ) : filtered.length === 0 ? (
         <p className="text-sm text-ink-500 dark:text-ink-400">Nothing under this yet.</p>
       ) : (
-        <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-          {visible.map((item) => (
-            <li key={item.key} className="py-3">
-              <Line
-                item={item}
-                ctx={ctx}
-                customerId={customerId}
-                editing={editingKey === item.key}
-                onEdit={(on) => setEditingKey(on ? item.key : null)}
-                followOn={renderFollowOn && next.has(item.key) ? renderFollowOn(next.get(item.key)!) : null}
-              />
-            </li>
-          ))}
-        </ul>
+        // Under a heading for each day, so a line gives only its time.
+        byDay(visible).map((group) => (
+          <div key={group.day}>
+            <h3 className="flex items-center gap-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400 before:h-px before:flex-1 before:bg-ink-200 after:h-px after:flex-1 after:bg-ink-200 dark:before:bg-ink-800 dark:after:bg-ink-800">
+              {group.day}
+            </h3>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.key} className="py-2.5">
+                  <Line
+                    item={item}
+                    ctx={ctx}
+                    customerId={customerId}
+                    editing={editingKey === item.key}
+                    onEdit={(on) => setEditingKey(on ? item.key : null)}
+                    followOn={renderFollowOn && next.has(item.key) ? renderFollowOn(next.get(item.key)!) : null}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
       )}
       {filtered.length > visible.length && (
         <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
@@ -227,8 +240,11 @@ export function SponsorTimeline({
   );
 }
 
-// When a line happened, to the minute. The seconds History used to show pushed
-// the time onto a row of its own on a phone and told nobody anything.
+// When a line happened: its time, to the minute. Its day is the heading it
+// sits under. The whole date and time is the title, for a pointer held over it.
+function timeWords(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
 function whenWords(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     year: 'numeric',
@@ -237,6 +253,54 @@ function whenWords(iso: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+// The mark a line starts with, so the channel is seen before a word is read.
+// A picture only: the line's first word still names the channel.
+const MARK_STROKE = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const;
+function MarkPicture({ mark }: { mark: TimelineMark }) {
+  switch (mark) {
+    case 'call':
+      return <PhoneIcon />;
+    case 'email':
+    case 'gmail':
+      return <MailIcon />;
+    case 'text':
+      return <MessageIcon />;
+    case 'follow-up':
+      return (
+        <svg {...MARK_STROKE}>
+          <rect x="4" y="5" width="16" height="15" rx="2" />
+          <path d="M4 10h16M9 3v4M15 3v4" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...MARK_STROKE}>
+          <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+          <path d="m13.5 6.5 4 4" />
+        </svg>
+      );
+  }
+}
+function Mark({ item }: { item: TimelineItem }) {
+  const mark = markOf(item);
+  return (
+    <span
+      aria-hidden="true"
+      data-mark={mark}
+      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-100 text-ink-500 dark:bg-ink-800 dark:text-ink-400 [&>svg]:h-3.5 [&>svg]:w-3.5"
+    >
+      <MarkPicture mark={mark} />
+    </span>
+  );
 }
 
 const TONE: Record<TimelineTone, string> = {
@@ -311,13 +375,21 @@ function Line({
 
   const facts = item.source === 'calls' ? (item.detail as CallDetail).facts : null;
 
+  // Who it was with, and who did it, on one quiet row.
+  const whoWords = [withWords, who ? `by ${who}` : null].filter(Boolean).join(' · ');
+
   return (
-    <>
+    <div className="flex gap-3">
+      <Mark item={item} />
+      <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-500 dark:text-ink-400 mb-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-medium uppercase tracking-wide">{item.label}</span>
-          {who && (
-            <span className="rounded-full bg-ink-100 dark:bg-ink-800 px-2 py-0.5 text-[11px] normal-case">{who}</span>
+          <span className="text-[13px] font-semibold text-ink-900 dark:text-ink-100">{item.label}</span>
+          {item.direction === 'in' && (
+            // The sponsor called or wrote: the one thing a rep looks for first.
+            <span className="rounded-full bg-ink-200 px-2 py-0.5 text-[11px] font-semibold text-ink-800 dark:bg-ink-700 dark:text-ink-100">
+              From them
+            </span>
           )}
           {item.outcome && (
             <span className={`font-medium ${TONE[item.tone]}`}>
@@ -326,8 +398,11 @@ function Line({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          <span>{whenWords(item.at)}</span>
+        {/* Kept to the right when a long outcome pushes it onto a row of its own. */}
+        <div className="ml-auto flex items-center gap-3">
+          <time dateTime={item.at} title={whenWords(item.at)}>
+            {timeWords(item.at)}
+          </time>
           {!editing && canEdit && (
             <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
               {ownNote ? 'Edit' : 'Edit note'}
@@ -354,7 +429,7 @@ function Line({
         <NoteEditor noteId={note.id} customerId={customerId} initialBody={note.body} onDone={() => onEdit(false)} />
       ) : (
         <>
-          {withWords && <p className="text-xs text-ink-500 dark:text-ink-400">{withWords}</p>}
+          {whoWords && <p className="text-xs text-ink-500 dark:text-ink-400 break-words">{whoWords}</p>}
           {item.text && <p className="text-sm whitespace-pre-wrap break-words">{item.text}</p>}
         </>
       )}
@@ -375,7 +450,20 @@ function Line({
         s.source === item.source && s.Fold ? <s.Fold key={s.source} item={item} ctx={ctx} /> : null,
       )}
       {followOn && <div className="mt-1.5 text-sm">{followOn}</div>}
-    </>
+      </div>
+      {/* Whose line it is, at a glance down the right edge. The row under the
+          line's first one says the same in words. A line that is nobody's on
+          the charity's side keeps the column, empty, so the times line up. */}
+      <span
+        aria-hidden="true"
+        title={who ?? undefined}
+        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+          who ? 'bg-accent/10 text-accent dark:bg-accent/20 dark:text-blue-300' : ''
+        }`}
+      >
+        {who ? initialsOf(who) : ''}
+      </span>
+    </div>
   );
 }
 
