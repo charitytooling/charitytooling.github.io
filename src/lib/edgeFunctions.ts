@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { MailList, MailOpened } from './sponsorMail';
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>(name, { body });
@@ -259,6 +260,31 @@ export const edgeFunctions = {
     rep_message_md?: string;
   }) {
     return invoke<{ ok: true; resend_id: string | null }>('send-payment-instructions', args);
+  },
+  // The rep's own Google Mail with a sponsor. `sponsorMailStatus` says whether
+  // their mailbox can be read at all; nothing is shown while it cannot. The
+  // function reads only the caller's own mailbox: none of these names one.
+  sponsorMailStatus() {
+    // `sign_in_with_google`: the mailbox could be read, but this session was
+    // not made by signing in with Google, so it is not.
+    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean }>('sponsor-mail', { action: 'status' });
+  },
+  sponsorMailList(args: { charity_id: string; customer_id: string; page_token?: string }) {
+    return invoke<MailList>('sponsor-mail', { action: 'list', ...args });
+  },
+  sponsorMailOpen(args: { charity_id: string; customer_id: string; thread_id: string }) {
+    return invoke<MailOpened>('sponsor-mail', { action: 'open', ...args });
+  },
+  // Keeps the conversation on the sponsor, for the whole charity to read.
+  sponsorMailSave(args: { charity_id: string; customer_id: string; thread_id: string }) {
+    return invoke<{ ok: true; saved_id: string; mail: number; added: number; left_out: number }>('sponsor-mail', {
+      action: 'save',
+      ...args,
+    });
+  },
+  // Takes a saved conversation off: the saved copy is deleted.
+  sponsorMailUntag(args: { saved_id: string }) {
+    return invoke<{ ok: true; removed: number }>('sponsor-mail', { action: 'untag', ...args });
   },
   sendCardInstructions(args: {
     charity_id: string;

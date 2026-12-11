@@ -38,6 +38,7 @@ import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
 import { SponsorTimeline } from './contact/timeline/Timeline';
+import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
 import { DonationModal } from './contact/DonationModal';
@@ -599,6 +600,10 @@ export function ContactPage() {
       )}
 
       {hasApproaches && <ApproachHistory approaches={approaches.data ?? []} myId={myId} teammates={team} />}
+
+      {/* The rep's own Google Mail with this sponsor. Draws nothing unless
+          their organization's Workspace has been set up for it. */}
+      {!isArchived && <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null} />}
 
       <section className="card space-y-3">
         <h2 className="font-semibold">History</h2>

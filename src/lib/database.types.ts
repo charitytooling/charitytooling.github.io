@@ -429,6 +429,54 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['materials']['Row']>;
         Relationships: [];
       };
+      // Google Mail conversations a rep saved on a sponsor from their own
+      // mailbox. Written only by the sponsor-mail function; members read.
+      sponsor_mail_threads: {
+        Row: {
+          id: string;
+          charity_id: string;
+          customer_id: string;
+          contact_id: string | null;
+          user_id: string | null;
+          gmail_thread_id: string;
+          subject: string | null;
+          mail_count: number;
+          in_count: number;
+          first_mail_at: string | null;
+          last_mail_at: string | null;
+          last_direction: 'in' | 'out' | null;
+          saved_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      sponsor_mail_messages: {
+        Row: {
+          id: string;
+          thread_id: string;
+          charity_id: string;
+          customer_id: string;
+          gmail_message_id: string;
+          rfc_message_id: string | null;
+          sent_at: string | null;
+          direction: 'in' | 'out';
+          from_sponsor: boolean;
+          from_name: string | null;
+          from_email: string | null;
+          to_emails: string[];
+          cc_emails: string[];
+          subject: string | null;
+          snippet: string | null;
+          body_text: string | null;
+          attachments: unknown;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       // Calls from the app (card #7). Written only by the phone functions.
       // Twilio's own ids, and the code a rep is proving a phone with, are not
       // granted to anyone signed in, so they are not listed here and every
