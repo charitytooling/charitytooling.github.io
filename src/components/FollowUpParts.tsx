@@ -119,6 +119,36 @@ export function WhenPicker({
   );
 }
 
+// A time box. On an iPhone an empty one is a blank white box: the system's own
+// look is off for date and time boxes (index.css, so they keep to their
+// column), and without it iOS draws nothing until a time is picked. So the
+// box says "Pick a time" while it is empty, there alone: the words show only
+// where the browser knows `-webkit-touch-callout`, which is iOS. Every other
+// browser draws its own "--:--" in an empty time box, and words over that
+// would be two things in one place. `wrap` is the box's place in its row.
+export function TimeBox({
+  wrap = '',
+  value,
+  ...rest
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'className' | 'value'> & {
+  wrap?: string;
+  value: string;
+}) {
+  return (
+    <span className={`relative block ${wrap}`}>
+      <input type="time" className="field" value={value} {...rest} />
+      {!value && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-[17px] hidden items-center text-base text-ink-400 dark:text-ink-500 supports-[-webkit-touch-callout:none]:flex"
+        >
+          Pick a time
+        </span>
+      )}
+    </span>
+  );
+}
+
 // A time of day, which most follow-ups do not have (card #4, question 6). It
 // is one chip until the rep asks for it, so a form is no longer for the many
 // follow-ups that are for the day as a whole. `value` is 'HH:MM' or null.
@@ -143,9 +173,8 @@ export function TimePicker({
   }
   return (
     <div className="flex items-center gap-2">
-      <input
-        type="time"
-        className="field !w-auto min-w-0 flex-1"
+      <TimeBox
+        wrap="min-w-0 flex-1"
         aria-label="Time"
         value={value ?? ''}
         disabled={disabled}
@@ -393,9 +422,8 @@ export function LaterBox({
           <GroupLabel>Time</GroupLabel>
           {/* On a narrow phone "No time" drops to a line of its own. */}
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="time"
-              className="field !w-auto min-w-[9rem] flex-1"
+            <TimeBox
+              wrap="min-w-[9rem] flex-1"
               aria-label="Time"
               value={time}
               disabled={busy}

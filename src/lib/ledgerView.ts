@@ -59,8 +59,8 @@ export const DEFAULT_SORT: LedgerSort = 'name';
 // width.
 export const LEDGER_SORTS: { value: LedgerSort; label: string; short: string }[] = [
   { value: 'name', label: 'Name, A to Z', short: 'Name' },
-  { value: 'revenue_high', label: 'Revenue, highest first', short: 'Highest' },
-  { value: 'revenue_low', label: 'Revenue, lowest first', short: 'Lowest' },
+  { value: 'revenue_high', label: 'Revenue, highest first', short: 'Rev high' },
+  { value: 'revenue_low', label: 'Revenue, lowest first', short: 'Rev low' },
   { value: 'ratio_high', label: 'Assets to revenue, highest first', short: 'Ratio' },
   { value: 'contact_oldest', label: 'Last contacted, oldest first', short: 'Oldest' },
   { value: 'contact_newest', label: 'Last contacted, newest first', short: 'Newest' },
