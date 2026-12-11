@@ -71,6 +71,8 @@ Each is built and live and has never been seen working with real mail.
   under each charity, or "Connect a mailbox on (domain)" (pull request 266).
 - [ ] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
   its part, every card still there, Google mailboxes second under Your account. On a phone too.
+  Seen in part 2026-12-11 by a session, as the owner on a computer: the three jumps, the three
+  headings, and Google mailboxes under Your account. Not yet: pressing each jump, and a phone.
 - [ ] **10. Unfiled mail** on the Calls page (pull request 261): mail from an address that is on
   no sponsor can be filed under one or set aside.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
@@ -83,11 +85,11 @@ section before any connect.
 
 ## To look into
 
-- [ ] **12. One charity in view, three domains named.** As the owner with one charity in view,
-  Settings said that charity reads mail on all three domains, though each charity's card holds
-  one. Either the cards were added to, or the function's `connect` answer is wider than the
-  charity's own list. Read `ownMailbox` in `supabase/functions/sponsor-mail/index.ts` and the
-  three cards.
+- [x] **12. One charity in view, three domains named.** Answered 2026-12-11 by a session, as the
+  owner on the live site: the Admin list's routing line shows that the charity in view has all
+  three domains on its own Mail domains card, and the other two charities one each. The function
+  filters by charity (`charityDomains`), so Settings said what the card holds. Nothing to mend.
+  If that charity should read one domain only, take the other two off on its card.
 
 ## Not built
 
