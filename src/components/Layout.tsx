@@ -7,11 +7,14 @@ import { ActiveCallBar } from './ActiveCallBar';
 import { VisitTimerProvider } from '@/state/visitTimerProvider';
 import { SessionTracker } from '@/state/sessionTracker';
 import { useTutorialStep } from '@/state/tutorial';
+import { useTopOnNewPage } from '@/lib/scrollToTop';
 
 export function Layout() {
   // Every member passes this shell whichever way they came in (approval, an
   // invite, a code, the "You're in" email), so the tutorial is shown from here.
   const touring = useTutorialStep() !== null;
+  // A page opened by a link starts at its top, whatever page was left.
+  useTopOnNewPage();
   return (
     <VisitTimerProvider>
       <SessionTracker />

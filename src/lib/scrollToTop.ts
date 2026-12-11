@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 
 // Scroll the app back to the top.
 //
@@ -27,6 +27,36 @@ export function useScrollToTopAfterDraw(): () => void {
   return useCallback(() => {
     pending.current = true;
   }, []);
+}
+
+// For the shell (Layout.tsx): every page of the app reached by a link, or by
+// an address typed over the app's own, starts at its top.
+//
+// The router changes the page without loading anything, so the browser keeps
+// the scroll of the page that was left, as far as the new page is long enough
+// to hold it. My activity, opened from a sponsor's page scrolled well down,
+// was seen to open 347px down with its heading above the screen. So when the
+// page's path changes the app goes to the top, before the new page is painted.
+// A change to what follows the "?" alone is the same page and is left be.
+//
+// Not on Back or Forward: there the browser puts the page where it was (and
+// the Ledger puts itself there, see Ledger.tsx). The router calls a typed
+// address a POP as well, but it numbers every entry it has seen (`idx` in the
+// entry's state) and a typed address has no state, which tells the two apart.
+// The app's first page has a number by the time this runs, so a reload is
+// left to the browser too.
+export function useTopOnNewPage(): void {
+  const { pathname } = useLocation();
+  // Read through a ref: how the page was reached matters only as it stands
+  // when the path changes.
+  const how = useNavigationType();
+  const reachedBy = useRef(how);
+  reachedBy.current = how;
+  useLayoutEffect(() => {
+    const seenEntry = (window.history.state as { idx?: number } | null)?.idx != null;
+    if (reachedBy.current === 'POP' && seenEntry) return;
+    scrollAppToTop();
+  }, [pathname]);
 }
 
 // How long a page opened by a link is held at its top (see below).
