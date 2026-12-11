@@ -174,9 +174,30 @@ export function ContactPage() {
     return <div className="mx-auto max-w-3xl px-4 py-6 text-ink-400 dark:text-ink-500">Loading...</div>;
   }
   if (customer.error || !customer.data) {
+    // The database's own words stay off the page. A sponsor in a charity the
+    // reader is not a member of looks, from here, like one that is not there:
+    // no row comes back (PGRST116). An address that is not an id at all is
+    // refused as one (22P02). Anything else is a load that failed, and can be
+    // tried again.
+    const code = (customer.error as { code?: string } | null)?.code;
+    const notThere = !customer.error || code === 'PGRST116' || code === '22P02';
     return (
-      <div className="mx-auto max-w-3xl px-4 py-6 text-red-600">
-        {(customer.error as Error)?.message ?? 'Customer not found.'}
+      <div className="mx-auto max-w-3xl px-4 py-6 space-y-3">
+        <p className="text-sm text-ink-700 dark:text-ink-200">
+          {notThere
+            ? 'There is no sponsor here that you can open. It may belong to a charity you are not a member of, or it may have been deleted.'
+            : 'This sponsor did not load. Check your connection, then try again.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {!notThere && (
+            <button type="button" className="btn-ghost" onClick={() => customer.refetch()}>
+              Try again
+            </button>
+          )}
+          <Link to="/ledger" className="btn-ghost">
+            Go to the Ledger
+          </Link>
+        </div>
       </div>
     );
   }

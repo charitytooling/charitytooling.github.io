@@ -56,7 +56,7 @@ export function DonationsSection({ customer }: { customer: CustomerRow }) {
           <li key={d.id} className="py-3 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="font-medium">{formatCents(d.amount_cents, d.currency)}</div>
-              <div className="text-xs text-ink-500 dark:text-ink-400 truncate">
+              <div className="text-xs text-ink-500 dark:text-ink-400 break-words">
                 {d.received_date} - {d.method}
                 {d.receipt_number && ` - #${d.receipt_number}`}
                 {d.edited_at && ' - edited'}

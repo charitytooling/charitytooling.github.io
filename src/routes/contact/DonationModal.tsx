@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
@@ -354,7 +354,7 @@ function RecordForm({
           qc.invalidateQueries({ queryKey: ['notes', customer.id] });
         }
         const words = receiptRefusalWords(refusal);
-        if (words) throw new Error(words);
+        if (words) throw new ReceiptProblem(words.message, words.details);
         throw e;
       }
     },
@@ -370,6 +370,12 @@ function RecordForm({
   });
 
   const methodLabel = METHODS.find((m) => m.value === method)?.label ?? method;
+  // Each label is tied to its box by an id, so a screen reader names the box.
+  const formId = useId();
+  // A save that did not send still gives the gift a new number. The title
+  // follows it, so it does not name a number the gift no longer has.
+  const shownTitle = existing && saved?.number ? `Edit donation #${saved.number}` : title;
+  const problem = look.error ?? send.error;
   const sendLabel = unsent ? 'Save & send receipt' : existing ? 'Save & resend' : saved ? 'Send receipt again' : 'Save & send receipt';
 
   if (review) {
@@ -394,7 +400,7 @@ function RecordForm({
   }
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={shownTitle} onClose={onClose}>
       <div className="space-y-3">
         <div className="flex items-center justify-between border-b border-ink-100 dark:border-ink-800 pb-3">
           <div>
@@ -413,9 +419,10 @@ function RecordForm({
           )}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="label">Amount (USD)</label>
+          <div className="min-w-0">
+            <label className="label" htmlFor={`${formId}-amount`}>Amount (USD)</label>
             <input
+              id={`${formId}-amount`}
               type="number"
               inputMode="decimal"
               step="0.01"
@@ -426,26 +433,35 @@ function RecordForm({
               autoFocus
             />
           </div>
-          <div>
-            <label className="label">Date received</label>
+          <div className="min-w-0">
+            <label className="label" htmlFor={`${formId}-date`}>Date received</label>
             <input
+              id={`${formId}-date`}
               type="date"
-              className="field"
+              className="field field-date"
               value={receivedDate}
               onChange={(e) => setReceivedDate(e.target.value)}
             />
           </div>
         </div>
         <div>
-          <label className="label">Reference (check # / wire id)</label>
-          <input className="field" value={reference} onChange={(e) => setReference(e.target.value)} />
+          <label className="label" htmlFor={`${formId}-reference`}>Reference (check # / wire id)</label>
+          <input id={`${formId}-reference`} className="field" value={reference} onChange={(e) => setReference(e.target.value)} />
         </div>
         <div>
-          <label className="label">Notes</label>
-          <textarea className="field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label className="label" htmlFor={`${formId}-notes`}>Notes</label>
+          <textarea id={`${formId}-notes`} className="field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {(look.error ?? send.error) && (
-          <p className="text-red-600 text-sm">{((look.error ?? send.error) as Error).message}</p>
+        {problem && (
+          <div className="text-red-600 text-sm" role="alert">
+            <p>{(problem as Error).message}</p>
+            {problem instanceof ReceiptProblem && problem.details && (
+              <details className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+                <summary className="cursor-pointer">Details</summary>
+                <p className="mt-1 break-words">What the mail service answered: {problem.details}</p>
+              </details>
+            )}
+          </div>
         )}
         {noPreview && (
           <p className="text-xs text-ink-500 dark:text-ink-400">
@@ -547,7 +563,10 @@ function ReceiptReview({
   // What is typed is not what the receipt above shows. It is shown first,
   // and only then sent: nothing goes that was not seen.
   const unseen = canEdit && inOrder(typed()) !== inOrder(made);
+  // Each label is tied to its box by an id, so a screen reader names the box.
+  const boxId = useId();
   const box = (key: keyof typeof boxes) => ({
+    id: `${boxId}-${key}`,
     className: 'field',
     value: boxes[key],
     disabled: sending || updating,
@@ -565,19 +584,19 @@ function ReceiptReview({
             changed with Back.
           </p>
           <div>
-            <label className="label">Donor&rsquo;s name, as printed</label>
+            <label className="label" htmlFor={`${boxId}-donor_name`}>Donor&rsquo;s name, as printed</label>
             <input {...box('donor_name')} />
           </div>
           <div>
-            <label className="label">Donor&rsquo;s address, as printed</label>
+            <label className="label" htmlFor={`${boxId}-donor_address`}>Donor&rsquo;s address, as printed</label>
             <input {...box('donor_address')} />
           </div>
           <div>
-            <label className="label">Send to</label>
+            <label className="label" htmlFor={`${boxId}-to_email`}>Send to</label>
             <input type="email" {...box('to_email')} />
           </div>
           <div>
-            <label className="label">Subject</label>
+            <label className="label" htmlFor={`${boxId}-email_subject`}>Subject</label>
             <input {...box('email_subject')} />
             {boxes.email_subject.includes(NUMBER_STAND_IN) && (
               <p className="text-xs text-ink-500 dark:text-ink-400 mt-1">
@@ -586,7 +605,7 @@ function ReceiptReview({
             )}
           </div>
           <div>
-            <label className="label">A note above the message (optional)</label>
+            <label className="label" htmlFor={`${boxId}-email_note`}>A note above the message (optional)</label>
             <textarea rows={3} {...box('email_note')} />
           </div>
           {updateError && <p className="text-red-600 text-sm">{updateError}</p>}
@@ -642,14 +661,7 @@ function ReceiptReview({
       <p className="text-xs text-ink-500 dark:text-ink-400">
         This is the receipt as it will be sent. Nothing is saved yet. Its number is given when it is sent.
       </p>
-      {pdfUrl && showsPdfInPage && (
-        <iframe
-          title="The receipt"
-          src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
-          className="w-full rounded-lg border border-ink-200 dark:border-ink-700 bg-white"
-          style={{ aspectRatio: '8.5 / 11' }}
-        />
-      )}
+      {pdfUrl && showsPdfInPage && <ReceiptFrame url={pdfUrl} />}
       {pdfUrl && (
         <a href={pdfUrl} target="_blank" rel="noreferrer" className="text-accent text-sm inline-block">
           Open the receipt in its own tab
@@ -700,6 +712,47 @@ function ReceiptReview({
   );
 }
 
+// The receipt's page is US Letter: 612 by 792 points, as `_shared/pdf.ts`
+// makes it.
+const PAGE_WIDTH = 612;
+const PAGE_HEIGHT = 792;
+
+// The PDF inside the review. An iPhone draws a PDF in a frame at the page's
+// own size, a point to a pixel, whatever the frame's width, so a frame as
+// narrow as the form showed only the page's top left quarter. So the frame is
+// laid out at the page's size and then scaled, whole, to the width there is.
+// A browser that fits the page to its frame draws the same page either way.
+function ReceiptFrame({ url }: { url: string }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    const fit = () => setScale(el.clientWidth / PAGE_WIDTH);
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, []);
+  return (
+    <div
+      ref={holder}
+      className="relative w-full overflow-hidden rounded-lg border border-ink-200 dark:border-ink-700 bg-white"
+      style={{ aspectRatio: `${PAGE_WIDTH} / ${PAGE_HEIGHT}` }}
+    >
+      {scale !== null && (
+        <iframe
+          title="The receipt"
+          src={`${url}#toolbar=0&navpanes=0&view=FitH`}
+          className="absolute left-0 top-0 max-w-none origin-top-left border-0 bg-white"
+          style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: `scale(${scale})` }}
+        />
+      )}
+    </div>
+  );
+}
+
 // What send-receipt said when it would not show a receipt. Nothing is saved
 // by asking, so these say so where it helps.
 function previewRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
@@ -720,36 +773,102 @@ function previewRefusalWords(refusal: { error: string; [k: string]: unknown } | 
   }
 }
 
+// What went wrong with a save or a send, in words for the person at the form.
+// `details` is what the mail service itself answered, kept for whoever is
+// asked to help; the form shows it only when "Details" is opened.
+class ReceiptProblem extends Error {
+  details?: string;
+  constructor(message: string, details?: string) {
+    super(message);
+    this.name = 'ReceiptProblem';
+    this.details = details;
+  }
+}
+
+// Why a saved gift's receipt was not emailed, from the reason send-receipt
+// passes on. The mail service's refusal arrives as `resend-failed: ` and then
+// its own JSON; a rep can do nothing with that, so it is read here and said
+// plainly, with what to do next.
+function notEmailedWords(reason: string): { why: string; details?: string } {
+  const later = 'Try again in a little while. If it keeps happening, tell an admin.';
+  if (reason.startsWith('resend-not-configured')) {
+    return { why: 'the mail service is not set up. Tell an admin.' };
+  }
+  if (!reason.startsWith('resend-failed')) {
+    // The PDF could not be made or stored, or something else failed first.
+    return { why: `something went wrong before it could be sent. ${later}`, details: reason || undefined };
+  }
+  const raw = reason.replace(/^resend-failed:?\s*/, '');
+  let status = 0;
+  let name = '';
+  let said = raw;
+  try {
+    const parsed = JSON.parse(raw) as { statusCode?: unknown; name?: unknown; message?: unknown };
+    if (typeof parsed.statusCode === 'number') status = parsed.statusCode;
+    if (typeof parsed.name === 'string') name = parsed.name;
+    if (typeof parsed.message === 'string' && parsed.message) said = parsed.message;
+  } catch {
+    // Not JSON: it is kept as it came, under Details.
+  }
+  const details = said || undefined;
+  // The address itself was turned away.
+  if (name === 'validation_error' && status === 422 && /\bto\b/i.test(said)) {
+    return {
+      why: 'the mail service would not send to that address. Check the address, or type another under "Send to" on the review, then send the receipt again.',
+      details,
+    };
+  }
+  if (status === 429 || /rate_limit|quota/i.test(name)) {
+    return { why: 'the mail service is taking no more mail just now. Wait a few minutes, then send the receipt again.', details };
+  }
+  if (status >= 500) {
+    return { why: 'the mail service had a fault of its own. Wait a few minutes, then send the receipt again.', details };
+  }
+  if (status === 401 || status === 403) {
+    return {
+      why: 'the mail service would not take mail from this charity’s sending address. Tell an admin: it may need setting up in Admin.',
+      details,
+    };
+  }
+  return { why: `the mail service would not send it. ${later}`, details };
+}
+
 // What send-receipt said when it refused, in words for the person at the
 // form. Null when the failure carried nothing to read.
-function receiptRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
+function receiptRefusalWords(
+  refusal: { error: string; [k: string]: unknown } | null,
+): { message: string; details?: string } | null {
   if (!refusal) return null;
   switch (refusal.error) {
     case 'receipt-not-sent': {
       const number = typeof refusal.receipt_number === 'string' && refusal.receipt_number ? ` as #${refusal.receipt_number}` : '';
       // Nowhere to send it: the gift is saved and its receipt waits.
       if (refusal.cause === 'no-email') {
-        return `The gift is saved${number}. Its receipt has not been sent, because the primary person on this sponsor has no email address. Add one, then open the gift under Donations and send the receipt.`;
+        return {
+          message: `The gift is saved${number}. Its receipt has not been sent, because the primary person on this sponsor has no email address. Add one, then open the gift under Donations and send the receipt.`,
+        };
       }
-      const reason = typeof refusal.reason === 'string' && refusal.reason ? ` What came back: ${refusal.reason}` : '';
-      return `The gift is saved${number}, but its receipt was not emailed.${reason}`;
+      const { why, details } = notEmailedWords(typeof refusal.reason === 'string' ? refusal.reason : '');
+      return { message: `The gift is saved${number}. Its receipt was not emailed: ${why}`, details };
     }
     // From a copy of the function older than the one that saves such a gift.
     case 'customer-missing-primary-email':
-      return 'The primary person on this sponsor has no email address, so there is nowhere to send the receipt. Add one, then record the gift.';
+      return {
+        message: 'The primary person on this sponsor has no email address, so there is nowhere to send the receipt. Add one, then record the gift.',
+      };
     case 'customer-not-found':
-      return 'This sponsor is not in this charity. Reload the page and try again.';
+      return { message: 'This sponsor is not in this charity. Reload the page and try again.' };
     case 'donation-not-found':
-      return 'This donation is no longer there. Close this and reload the page.';
+      return { message: 'This donation is no longer there. Close this and reload the page.' };
     case 'unauthorized':
-      return 'Your sign-in has ended. Sign in again, then record the gift.';
+      return { message: 'Your sign-in has ended. Sign in again, then record the gift.' };
     case 'forbidden':
-      return 'You are not a member of this charity.';
+      return { message: 'You are not a member of this charity.' };
     default:
       // The function's own words beat "Edge Function returned a non-2xx status
       // code". Whether the gift was saved is not known here, so it says where
       // to look.
-      return `This did not go through: ${refusal.error}. Look under Donations before you try again.`;
+      return { message: `This did not go through: ${refusal.error}. Look under Donations before you try again.` };
   }
 }
 
