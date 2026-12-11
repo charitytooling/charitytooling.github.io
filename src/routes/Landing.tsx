@@ -50,7 +50,10 @@ function Hero() {
   return (
     <section className="mx-auto max-w-5xl px-4 sm:px-6 pt-10 pb-14 sm:pt-20 sm:pb-20">
       <div className="grid gap-10 md:grid-cols-2 md:items-center md:gap-12">
-        <div className="text-center md:order-2 md:text-left">
+        <div className="flex justify-center md:justify-start">
+          <ReceiptIllustration />
+        </div>
+        <div className="text-center md:text-left">
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
             If your receipt to a charity came from us, you can trust where your money went.
           </h1>
@@ -69,60 +72,86 @@ function Hero() {
             </button>
           </p>
         </div>
-        <div className="flex justify-center md:order-1 md:justify-start">
-          <ReceiptEmail />
-        </div>
       </div>
     </section>
   );
 }
 
-// The email a donor gets with a receipt, with the line that names us ringed.
-// The wording of that line is the footer the server adds to an email
-// (supabase/functions/_shared/footer.ts); keep the two the same.
-function ReceiptEmail() {
+function ReceiptIllustration() {
   return (
-    <div className="w-full max-w-sm -rotate-1 rounded-2xl border border-ink-200 bg-white p-4 text-left shadow-md dark:border-ink-700 dark:bg-ink-900">
-      <div className="flex items-center gap-3">
-        <div
-          aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-100 text-sm font-semibold text-ink-600 dark:bg-ink-800 dark:text-ink-300"
-        >
-          S
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">Sample Charity</div>
-          <div className="truncate text-xs text-ink-500 dark:text-ink-400">
-            Donation receipt #1042
-          </div>
-        </div>
-        <SampleTag />
-      </div>
-      <p className="mt-4 text-sm text-ink-700 dark:text-ink-200">
-        Your receipt #1042 for $250.00 is attached.
-      </p>
-      <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-ink-200 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:border-ink-700 dark:text-ink-300">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-4 w-4 text-accent"
-          aria-hidden="true"
-        >
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
-          <path d="M14 3v5h5" />
-        </svg>
-        receipt-1042.pdf
-      </div>
-      <p className="mt-4 rounded-xl bg-accent/5 p-3 text-xs leading-relaxed text-ink-600 ring-2 ring-accent dark:bg-accent/10 dark:text-ink-300">
-        Sent via <span className="font-medium text-accent">CharityTooling</span> - we only
-        work with charities that spend 95%+ of revenue on charitable programs...{' '}
-        <span className="font-medium text-accent">Learn how we verify.</span>
-      </p>
-    </div>
+    <svg
+      viewBox="0 0 240 320"
+      className="w-full max-w-[220px] sm:max-w-[260px] md:max-w-[320px] -rotate-3 drop-shadow-md"
+      aria-hidden="true"
+    >
+      <path
+        d="M20 20 L220 20 L220 280 L210 290 L200 280 L190 290 L180 280 L170 290 L160 280 L150 290 L140 280 L130 290 L120 280 L110 290 L100 280 L90 290 L80 280 L70 290 L60 280 L50 290 L40 280 L30 290 L20 280 Z"
+        className="fill-white stroke-ink-200 dark:fill-ink-800 dark:stroke-ink-600"
+        strokeWidth="2"
+      />
+      <text
+        x="120"
+        y="55"
+        textAnchor="middle"
+        fontSize="14"
+        fontWeight="700"
+        letterSpacing="2"
+        className="fill-ink-700 dark:fill-ink-50"
+      >
+        DONATION RECEIPT
+      </text>
+      <line
+        x1="35"
+        y1="75"
+        x2="205"
+        y2="75"
+        strokeWidth="1.5"
+        strokeDasharray="3 3"
+        className="stroke-ink-300 dark:stroke-ink-500"
+      />
+      <rect x="35" y="92" width="90" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="155" y="92" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="35" y="108" width="70" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="155" y="108" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="35" y="124" width="100" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <rect x="155" y="124" width="50" height="6" rx="2" className="fill-ink-200 dark:fill-ink-600" />
+      <line
+        x1="35"
+        y1="145"
+        x2="205"
+        y2="145"
+        strokeWidth="1.5"
+        strokeDasharray="3 3"
+        className="stroke-ink-300 dark:stroke-ink-500"
+      />
+      <path
+        d="M120 230 s-36 -15 -36 -50 a23 23 0 0 1 36 -19 a23 23 0 0 1 36 19 c0 28 -36 50 -36 50 z"
+        fill="none"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-accent"
+      />
+      <circle cx="120" cy="192" r="9" className="fill-accent" />
+      <path
+        d="M55 248 q10 -12 25 0 t25 0 t25 0 t25 0 t25 0"
+        fill="none"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        className="stroke-ink-700 dark:stroke-ink-200"
+      />
+      <text
+        x="120"
+        y="272"
+        textAnchor="middle"
+        fontSize="9"
+        fontWeight="600"
+        letterSpacing="1.5"
+        className="fill-ink-500 dark:fill-ink-300"
+      >
+        CharityTooling.com
+      </text>
+    </svg>
   );
 }
 
