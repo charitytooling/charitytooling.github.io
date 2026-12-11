@@ -17,6 +17,7 @@ import {
   type FaqRow,
 } from '@/state/faq';
 import { askConfirm } from '@/components/ConfirmDialog';
+import { thisDevice } from '@/lib/phone';
 
 export function FaqModal({
   charityId,
@@ -25,10 +26,20 @@ export function FaqModal({
   charityId: string;
   onClose: () => void;
 }) {
+  // The search box takes the focus on a computer only, where typing is the
+  // quickest way to an answer. On a phone or a tablet the focus brings the
+  // keyboard up, and the keyboard moves the rows: read on an iPhone on
+  // 2026-12-11, Safari pushed the screen up 337px to show the box, the list
+  // then drew and the dialog grew upward, and its top, the box with it, stood
+  // 302px above the screen. A tap on a question takes the focus off the box,
+  // the keyboard drops, and every row comes 337px back down under the finger.
+  // It was reported as: press one thing, and the thing below it opens.
+  // There the box is one tap away, as it is on the call screen.
+  const typeFirst = thisDevice() === 'computer';
   return (
     <Modal title="FAQ" onClose={onClose}>
       <div className="space-y-3">
-        <Faq charityId={charityId} autoFocus />
+        <Faq charityId={charityId} autoFocus={typeFirst} />
         <div className="pt-1">
           <button type="button" className="btn-ghost w-full" onClick={onClose}>
             Close
@@ -41,7 +52,8 @@ export function FaqModal({
 
 // The questions themselves, with no frame: the modal above shows them, and so
 // does the call screen while a call is going on (card #7). There the search
-// box does not take the focus, so a phone's keyboard stays down.
+// box does not take the focus, so a phone's keyboard stays down; in the modal
+// it takes it on a computer only (see above).
 export function Faq({ charityId, autoFocus = false }: { charityId: string; autoFocus?: boolean }) {
   const entries = useFaqEntries(charityId);
   const [q, setQ] = useState('');

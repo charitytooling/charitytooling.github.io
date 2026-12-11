@@ -18,6 +18,10 @@
 //   LEDGER=3000          the made-up charity starts with that many sponsors in its ledger, for the Ledger page (/standin?to=/ledger)
 //   BEAT=1               the page calls home once a second, so a page that died shows in /standin/stats
 //   /standin?robot=1     the page then uses Search by itself (types, scrolls, swipes a row) and says how far it got
+//   /standin?to=/me&faq=14   the made-up charity has that many FAQ questions (14 unless told; 0 to 20), for the FAQ dialog on My activity or on a sponsor's page
+//   /standin?role=admin  the made-up rep is an admin of the charity (the FAQ then offers Reorder, Edit and Delete); role=rep puts it back
+//   /standin?hold=1      in Safari the page stays put, to be added to the Home Screen; opened from there it signs the installed app in, which keeps its own storage
+//   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it)
 //   /standin/stress      a page with none of the app's code: thirty seconds of busy plain JavaScript (?m=dom for rows)
 //   /standin/stats       counts: calls to search_bmf, rows added to the ledger, heartbeats, finished robot passes
 //
@@ -234,6 +238,77 @@ function applyFilters(rows, params) {
   return out;
 }
 
+// Made-up questions for the FAQ dialog, numbered so that a look at the screen
+// says which row opened. The answers to the second and the fourth name a fact
+// the made-up charity has not filled in, so those rows carry the "needs a
+// fact" tag.
+const FAQ_QUESTIONS = ['Who is this for?', 'Can you give an example?', 'What is your tax number?', 'How big is the made-up budget?', 'Who runs it?', 'What do you need from us?', 'Is there a receipt?', 'Do you report back?', 'What does the made-up charity do?', 'How much goes to the work?', 'What are you asking for?', 'Our donors decide. We do not pick.', 'How did you get this number?', 'Please do not call again.', 'Where are you based?', 'How old is the charity?', 'Can we visit?', 'Do you take stock?', 'Is there a newsletter?', 'Who do I write to?'];
+function setFaq(n) {
+  tables.faq_entries = FAQ_QUESTIONS.slice(0, Math.max(0, Math.min(n, FAQ_QUESTIONS.length))).map((q, i) => ({
+    id: `00000000-0000-4000-8000-0000000fa${String(i + 1).padStart(3, '0')}`,
+    charity_id: CHARITY_ID,
+    question: `Q${String(i + 1).padStart(2, '0')} ${q}`,
+    answer: `Made-up answer ${i + 1}, first line.\nIts second line${i === 1 ? ', with {{charity.ein}}' : i === 3 ? ', with {{charity.story_1}}' : ''}.\nAnd a third, so an open row is plainly taller than a shut one.`,
+    sort_order: (i + 1) * 10,
+    created_by: USER_ID,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  }));
+}
+setFaq(Number(process.env.FAQ ?? 14));
+
+// With /standin?probe=1 the page says what each touch did: where the finger
+// was, what lay under it, what the tap was counted on, what took or lost the
+// focus, and every move of the screen (the page's scroll and the part of it
+// in view, which an iPhone's keyboard changes). Each line goes to this log
+// and to /standin/probe/log, and a line at the top of the page shows the
+// same numbers for a screenshot. Test help only; it lives in the stand-in.
+const probeLines = [];
+const PROBE = `<script>(() => {
+  if (localStorage.getItem('standin.probe') !== '1') return;
+  const t0 = performance.now();
+  const vv = window.visualViewport;
+  const r = (n) => Math.round(n * 10) / 10;
+  const dialog = () => document.querySelector('[role=dialog]');
+  const state = () => 'sy=' + r(scrollY) + ' ih=' + innerHeight + ' vvh=' + r(vv.height) + ' off=' + r(vv.offsetTop) + ' pt=' + r(vv.pageTop) + (dialog() ? ' dlgTop=' + r(dialog().getBoundingClientRect().top) + ' dlgScroll=' + r(dialog().scrollTop) : '') + ' focus=' + (document.activeElement ? document.activeElement.tagName : '-');
+  const name = (el) => {
+    if (!el || !el.closest) return '-';
+    const b = el.closest('button, a, input, textarea, li, h2') || el;
+    return b.tagName + ':' + ((b.getAttribute('aria-label') || b.placeholder || b.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 26) || '(none)');
+  };
+  let n = 0;
+  const say = (s) => fetch('/standin/probe?m=' + encodeURIComponent(String(++n).padStart(3, '0') + ' +' + Math.round(performance.now() - t0) + 'ms ' + s)).catch(() => {});
+  const under = (x, y) => name(document.elementFromPoint(x, y));
+  const touch = (e) => {
+    const t = e.changedTouches[0];
+    say(e.type + ' y=' + r(t.clientY) + ' pageY=' + r(t.pageY) + ' screenY=' + r(t.screenY) + ' on=' + name(e.target) + ' under=' + under(t.clientX, t.clientY) + ' | ' + state());
+  };
+  addEventListener('touchstart', touch, { capture: true, passive: true });
+  addEventListener('touchend', touch, { capture: true, passive: true });
+  addEventListener('click', (e) => {
+    const b = (e.target.closest && e.target.closest('button, a, input, textarea, li')) || e.target;
+    const box = b.getBoundingClientRect();
+    say('CLICK y=' + r(e.clientY) + ' on=' + name(e.target) + ' its box ' + r(box.top) + '-' + r(box.bottom) + ' under=' + under(e.clientX, e.clientY) + ' | ' + state());
+  }, true);
+  addEventListener('focusin', (e) => say('focusin ' + name(e.target) + ' | ' + state()), true);
+  addEventListener('focusout', (e) => say('focusout ' + name(e.target) + ' | ' + state()), true);
+  let last = '';
+  let due = false;
+  const moved = (why) => () => {
+    if (due) return;
+    due = true;
+    requestAnimationFrame(() => { due = false; const s = state(); if (s !== last) { last = s; say(why + ' | ' + s); } });
+  };
+  vv.addEventListener('resize', moved('view resized'));
+  vv.addEventListener('scroll', moved('view moved'));
+  addEventListener('scroll', moved('page scrolled'), { passive: true });
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;top:env(safe-area-inset-top);left:0;z-index:2147483647;pointer-events:none;font:10px/12px ui-monospace,monospace;background:#fde047;color:#000;padding:0 3px;opacity:.85';
+  const draw = () => { bar.textContent = state(); if (!bar.isConnected && document.body) document.body.appendChild(bar); };
+  setInterval(draw, 250);
+  say('probe on ' + (navigator.standalone ? 'installed app' : 'browser') + ' ' + screen.width + 'x' + screen.height + ' | ' + state());
+})();</script>`;
+
 const rpc = {
   search_bmf: (p) => searchBmf(p),
   charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
@@ -289,8 +364,9 @@ const ROBOT = `<script>(async () => {
 // The charity in view is left unremembered, as it is for anyone who has not
 // picked one in the top bar. Until 2026-12-10 this page stored it, and that hid
 // a fault the live site had: Back from a sponsor landed at the top of the Ledger.
-const SIGN_IN_PAGE = (to, robot) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stand-in sign-in</title><body style="font: 16px system-ui; padding: 2rem">
+const SIGN_IN_PAGE = (to, robot, probe, hold) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>Stand-in</title><body style="font: 16px system-ui; padding: 2rem">
 <p id="s">Signing the made-up rep in…</p>
 <script>
   const session = ${JSON.stringify(makeSession())};
@@ -299,7 +375,9 @@ const SIGN_IN_PAGE = (to, robot) => `<!doctype html><meta charset="utf-8"><meta 
   localStorage.setItem('ct.access.${USER_ID}', 'member');
   localStorage.removeItem('ct.activeCharityId');
   ${robot ? "localStorage.setItem('standin.robot', '1');" : "localStorage.removeItem('standin.robot');"}
-  location.replace('/#${to}');
+  ${probe === '1' ? "localStorage.setItem('standin.probe', '1');" : probe === '0' ? "localStorage.removeItem('standin.probe');" : ''}
+  if (${hold ? 'true' : 'false'} && !navigator.standalone) document.getElementById('s').textContent = 'Add this page to the Home Screen, and open it from there.';
+  else location.replace('/#${to}');
 </script>`;
 
 function send(res, status, body, headers = {}) {
@@ -333,7 +411,20 @@ const server = http.createServer(async (req, res) => {
   if (!QUIET && p !== '/standin/beat' && !/\.(js|css|png|svg|ico|map|webmanifest)$/.test(p)) console.log(new Date().toISOString().slice(11, 23), req.method, p + (p.endsWith('search_bmf') ? ` #${searchCalls + 1}` : ''));
   if (req.method === 'OPTIONS') return send(res, 204);
 
-  if (p === '/standin' || p === '/standin/') return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1'), { 'content-type': TYPES['.html'] });
+  if (p === '/standin' || p === '/standin/') {
+    const faq = url.searchParams.get('faq');
+    if (faq !== null && Number.isFinite(Number(faq))) setFaq(Number(faq));
+    const role = url.searchParams.get('role');
+    if (role === 'admin' || role === 'rep') tables.charity_members[0].role = role;
+    return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1', url.searchParams.get('probe'), url.searchParams.get('hold') === '1'), { 'content-type': TYPES['.html'] });
+  }
+  if (p === '/standin/probe') {
+    const line = `${new Date().toISOString().slice(11, 23)} ${url.searchParams.get('m') ?? ''}`;
+    probeLines.push(line);
+    console.log('PROBE', line);
+    return send(res, 204);
+  }
+  if (p === '/standin/probe/log') return send(res, 200, probeLines.join('\n') + '\n', { 'content-type': TYPES['.txt'] });
   if (p === '/standin/stress') {
     const page = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'standin-stress.html'));
     return send(res, 200, page, { 'content-type': TYPES['.html'] });
@@ -401,6 +492,7 @@ const server = http.createServer(async (req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'not found');
     if (BEAT && file.endsWith('.html')) data = Buffer.from(data.toString('utf8').replace('</head>', `<script>setInterval(() => fetch('/standin/beat').catch(() => {}), 1000)</script>${ROBOT}</head>`));
+    if (file.endsWith('.html')) data = Buffer.from(data.toString('utf8').replace('</head>', `${PROBE}</head>`));
     send(res, 200, data, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
   });
 });
@@ -408,4 +500,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Stand-in backend with ${orgs.length.toLocaleString()} made-up organizations, serving ${DIST}`);
   console.log(`Open http://localhost:${PORT}/standin to be signed in as the made-up rep and land on Search.`);
+  if (tables.customers[0]) console.log(`A sponsor's page: http://localhost:${PORT}/standin?to=/contact/${tables.customers[0].id}`);
 });
