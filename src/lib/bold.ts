@@ -104,3 +104,83 @@ export function withoutBold(pieces: FilledPiece[]): string {
     .map((p) => p.text)
     .join('');
 }
+
+// What the Bold button does to a box's wording. `start` and `end` are the
+// selection; the answer is the new wording and where the selection goes.
+//
+// - Words selected: they are wrapped in a pair. Spaces at either end of the
+//   selection stay outside the pair. A selection that runs over a blank line
+//   gets a pair for each paragraph, since a pair does not cross one.
+// - A marker that touches the selection is taken out in place of a second
+//   one being put beside it, since four stars in a row are not a pair. So
+//   pressed again on the same words the pair comes off, bold words beside
+//   the selection are joined with it, and words selected at one end of a
+//   bold run come out of it.
+// - Markers inside the selection go: the whole selection is one bold run.
+//   A selection that is exactly one pair and its words loses the pair.
+// - Nothing selected: four stars go in at the cursor, which is left between
+//   them. Pressed again there, with nothing typed, they come out.
+export interface BoxEdit {
+  value: string;
+  start: number;
+  end: number;
+}
+
+const PARAGRAPHS = /(\n[ \t\r]*\n)/;
+
+function withoutMarkers(text: string): string {
+  return text.replace(STARS, (run) => (run.length === 2 ? '' : run));
+}
+
+export function toggleBold(value: string, start: number, end: number): BoxEdit {
+  const a = Math.max(0, Math.min(start, end, value.length));
+  const b = Math.min(value.length, Math.max(start, end, 0));
+  const lead = value.slice(a, b).length - value.slice(a, b).trimStart().length;
+  const s = a + lead;
+  const e = a + value.slice(a, b).trimEnd().length;
+
+  // Nothing selected, or spaces only.
+  if (e <= s) {
+    const at = b;
+    if (value.slice(at - 2, at) === '**' && value.slice(at, at + 2) === '**') {
+      return { value: value.slice(0, at - 2) + value.slice(at + 2), start: at - 2, end: at - 2 };
+    }
+    return { value: `${value.slice(0, at)}****${value.slice(at)}`, start: at + 2, end: at + 2 };
+  }
+
+  const words = value.slice(s, e);
+  // Exactly one pair and its words.
+  const inner = words.slice(2, -2);
+  if (words.length > 4 && words.startsWith('**') && words.endsWith('**') && !inner.includes('**')) {
+    return { value: value.slice(0, s) + inner + value.slice(e), start: s, end: s + inner.length };
+  }
+
+  let before = value.slice(0, s);
+  let after = value.slice(e);
+  const touchesBefore = /(^|[^*])\*\*$/.test(before);
+  const touchesAfter = /^\*\*([^*]|$)/.test(after);
+  if (touchesBefore) before = before.slice(0, -2);
+  if (touchesAfter) after = after.slice(2);
+
+  const parts = withoutMarkers(words).split(PARAGRAPHS);
+  const texts = parts.flatMap((part, i) => (i % 2 === 0 && part.trim() ? [i] : []));
+  const first = texts[0];
+  const last = texts[texts.length - 1];
+  const middle = parts
+    .map((part, i) => {
+      if (!texts.includes(i)) return part;
+      const [, front, text, back] = /^(\s*)([\s\S]*?)(\s*)$/.exec(part)!;
+      const open = i === first && touchesBefore ? '' : '**';
+      const close = i === last && touchesAfter ? '' : '**';
+      return `${front}${open}${text}${close}${back}`;
+    })
+    .join('');
+  const next = before + middle + after;
+  // One run: the selection stays on the words, so a second press undoes the
+  // first. Several paragraphs: it covers them all.
+  if (parts.length === 1 && texts.length === 1) {
+    const at = before.length + (touchesBefore ? 0 : 2);
+    return { value: next, start: at, end: at + parts[0].length };
+  }
+  return { value: next, start: before.length, end: before.length + middle.length };
+}
