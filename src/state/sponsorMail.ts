@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
+import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import type { UserIdentity } from '@supabase/supabase-js';
 import {
@@ -246,4 +247,39 @@ export function useDisconnectMailbox(userId: string | null | undefined) {
       qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
     },
   });
+}
+
+// For the charity menu: a line for each charity that has mail domains of its
+// own. "Mail: name@domain" when one of the person's Google mailboxes is on
+// one of them (the same choice the function makes: the account's own address
+// first, then the others in order), or which domain to connect a mailbox on.
+// A charity with no list has no line, so for most people the map is empty.
+// Never an error: no table yet, or a read that failed, is an empty map.
+export function useCharityMail(charityIds: string[]): Map<string, string> {
+  const { user } = useAuth();
+  const ids = [...charityIds].sort();
+  const lists = useQuery({
+    queryKey: ['sponsor_mail_domains', 'mine', user?.id, ids.join(',')],
+    enabled: !!user && ids.length > 1,
+    staleTime: 10 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<{ charity_id: string; domain: string }[]> => {
+      const { data, error } = await supabase.from('sponsor_mail_domains').select('charity_id, domain').in('charity_id', ids).order('domain');
+      return error ? [] : (data ?? []);
+    },
+  });
+  const rows = lists.data ?? [];
+  const boxes = useGoogleMailboxes(rows.length > 0 ? user?.id : null);
+  const out = new Map<string, string>();
+  if (rows.length === 0 || boxes.isLoading) return out;
+  const signIn = (user?.email ?? '').trim().toLowerCase();
+  const mine = (boxes.data?.mailboxes ?? []).map((m) => m.address);
+  const inOrder = [...mine.filter((a) => a === signIn), ...mine.filter((a) => a !== signIn).sort()];
+  for (const id of ids) {
+    const domains = rows.filter((r) => r.charity_id === id).map((r) => r.domain);
+    if (domains.length === 0) continue;
+    const address = inOrder.find((a) => domains.includes(a.slice(a.lastIndexOf('@') + 1)));
+    out.set(id, address ? `Mail: ${address}` : `Connect a mailbox on ${domains.join(' or ')}`);
+  }
+  return out;
 }

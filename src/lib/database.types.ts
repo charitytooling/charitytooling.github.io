@@ -452,6 +452,20 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      // A charity's own list of mail domains. Members read it; only the
+      // sponsor-mail function writes it, for a super admin.
+      sponsor_mail_domains: {
+        Row: {
+          id: string;
+          charity_id: string;
+          domain: string;
+          added_by: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       sponsor_mail_messages: {
         Row: {
           id: string;

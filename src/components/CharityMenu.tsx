@@ -15,8 +15,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 // itself closes it.
 
 // `tag` is a short word shown beside the name in the list: "Sandbox" for a
-// charity kept for testing.
-export type CharityMenuItem = { id: string; name: string; tag?: string };
+// charity kept for testing. `note` is a line under the name: which of the
+// person's mailboxes the charity reads, or that one can be connected.
+export type CharityMenuItem = { id: string; name: string; tag?: string; note?: string };
 
 // How long typed letters keep adding to the same word.
 const TYPING_PAUSE_MS = 600;
@@ -228,8 +229,15 @@ export function CharityMenu({
                 ].join(' ')}
               >
                 <CheckIcon className={['h-4 w-4 shrink-0 text-accent', isCurrent ? '' : 'invisible'].join(' ')} />
-                <span className="min-w-0 flex-1 truncate" title={c.name}>
-                  {c.name}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate" title={c.name}>
+                    {c.name}
+                  </span>
+                  {c.note && (
+                    <span className="block truncate text-xs font-normal text-ink-500 dark:text-ink-400" title={c.note}>
+                      {c.note}
+                    </span>
+                  )}
                 </span>
                 {c.tag && (
                   <span className="shrink-0 rounded-full border border-ink-300 px-2 py-0.5 text-[11px] font-medium text-ink-500 dark:border-ink-600 dark:text-ink-400">
