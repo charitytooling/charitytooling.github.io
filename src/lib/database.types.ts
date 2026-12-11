@@ -477,7 +477,9 @@ export interface Database {
             | 'busy'
             | 'failed'
             | 'rep_missed'
-            | 'canceled';
+            | 'canceled'
+            | 'missed'
+            | 'voicemail';
           other_number: string | null;
           started_at: string;
           answered_at: string | null;
@@ -984,6 +986,16 @@ export interface Database {
       // admin of the line's charity. Returns the new setting.
       set_recording_notice: {
         Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
+      };
+      // phone_calls_in migration (card #7, step 2). A member files a call
+      // that came in and matched no one sponsor, or says it was no sponsor.
+      file_call: {
+        Args: { p_call_id: string; p_customer_id: string; p_contact_id: string | null };
+        Returns: string;
+      };
+      set_call_aside: {
+        Args: { p_call_id: string; p_aside: boolean };
         Returns: boolean;
       };
       close_approach: {

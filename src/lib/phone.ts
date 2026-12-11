@@ -11,7 +11,10 @@ export type CallStatus =
   | 'busy'
   | 'failed'
   | 'rep_missed'
-  | 'canceled';
+  | 'canceled'
+  // A call that came in and nobody took (step 2): with no message, or with one.
+  | 'missed'
+  | 'voicemail';
 
 export type RecordingStatus = 'pending' | 'stored' | 'failed' | 'none' | 'expired';
 export type TranscriptStatus = 'pending' | 'ready' | 'failed' | 'none';
@@ -166,10 +169,25 @@ export function callFacts(call: Call): string {
   else if (call.status === 'busy') parts.push('busy');
   else if (call.status === 'canceled') parts.push('hung up before an answer');
   else if (call.status === 'failed') parts.push('did not go through');
+  else if (call.status === 'missed') parts.push('nobody took it');
+  else if (call.status === 'voicemail') {
+    parts.push(call.recording_seconds != null ? `voicemail, ${call.recording_seconds} sec` : 'voicemail');
+  }
+  if (call.status === 'voicemail') return parts.join(' · ');
   if (call.recording_status === 'stored') parts.push('recorded');
   else if (call.recording_status === 'expired') parts.push('audio deleted after a year');
   return parts.join(' · ');
 }
+
+// A call that came in and nobody took, with or without a message.
+export function isMissedIn(call: Pick<Call, 'direction' | 'status'>): boolean {
+  return call.direction === 'inbound' && (call.status === 'missed' || call.status === 'voicemail');
+}
+
+// What a call that came in adds to a call's row (the phone_calls_in
+// migration). Read only where that migration has run.
+export type CallIn = Call & { filed_at: string | null; set_aside_at: string | null };
+export const CALL_IN_COLUMNS = `${CALL_COLUMNS}, filed_at, set_aside_at`;
 
 // 9 -> "0:09", 75 -> "1:15".
 export function clock(seconds: number): string {

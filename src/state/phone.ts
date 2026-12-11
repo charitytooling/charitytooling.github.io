@@ -4,10 +4,12 @@ import { edgeFunctions } from '@/lib/edgeFunctions';
 import { supabase } from '@/lib/supabase';
 import {
   CALL_COLUMNS,
+  CALL_IN_COLUMNS,
   LINE_COLUMNS,
   REP_PHONE_COLUMNS,
   isLive,
   type Call,
+  type CallIn,
   type CallVia,
   type PhoneLine,
   type RepPhone,
@@ -117,6 +119,67 @@ export function useLineTalks(lineId: string | null | undefined) {
 export function useLineTalkSwitch(lineId: string | null | undefined): { known: boolean; on: boolean } {
   const on = useLineTalkAnswer(lineId);
   return { known: on !== null, on: on === true };
+}
+
+// --- Calls coming in (step 2) ---------------------------------------------------
+
+// The calls that came in to a charity's line and nobody took, newest first:
+// the last thirty days of them. Asked with the columns the phone_calls_in
+// migration adds, so on a database without them the question is refused, and
+// then there is nothing to show and nothing is shown. No call can come in
+// before that migration has run and the line's switch is on.
+export function useCallsIn(charityId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['calls', 'in', charityId],
+    enabled: !!charityId,
+    staleTime: 30_000,
+    // Refused once, it is not asked again until the page is loaded again.
+    refetchInterval: (query) => (query.state.data === null ? false : 2 * 60_000),
+    retry: false,
+    queryFn: async (): Promise<CallIn[] | null> => {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
+      const { data, error } = await supabase
+        .from('calls')
+        .select(CALL_IN_COLUMNS)
+        .eq('charity_id', charityId!)
+        .eq('direction', 'inbound')
+        .in('status', ['missed', 'voicemail'])
+        .gte('started_at', since)
+        .order('started_at', { ascending: false })
+        .limit(200);
+      if (error) return null;
+      return (data ?? []) as unknown as CallIn[];
+    },
+  });
+}
+
+// Files a call that matched no one sponsor under a sponsor, and optionally
+// under one of its people. The database lets any member of the charity.
+export function useFileCall() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { callId: string; customerId: string; contactId: string | null }) => {
+      const { error } = await supabase.rpc('file_call', {
+        p_call_id: args.callId,
+        p_customer_id: args.customerId,
+        p_contact_id: args.contactId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['calls'] }),
+  });
+}
+
+// Says a call that came in was not from a sponsor. It leaves "Calls to file".
+export function useSetCallAside() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { callId: string; aside: boolean }) => {
+      const { error } = await supabase.rpc('set_call_aside', { p_call_id: args.callId, p_aside: args.aside });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['calls'] }),
+  });
 }
 
 // Whether a line says its recording notice (the phone_notice_switch

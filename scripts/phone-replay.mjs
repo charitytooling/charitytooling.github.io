@@ -84,6 +84,12 @@ class Query {
   // SQL's rules: a comparison with an empty value is never true.
   eq(c, v) { this.filters.push((r) => r[c] != null && r[c] === v); return this; }
   neq(c, v) { this.filters.push((r) => r[c] != null && r[c] !== v); return this; }
+  // Postgres's ILIKE: % is anything, and case does not count.
+  ilike(c, pattern) {
+    const re = new RegExp('^' + pattern.split('%').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i');
+    this.filters.push((r) => r[c] != null && re.test(String(r[c])));
+    return this;
+  }
   in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
   is(c, v) { assert.equal(v, null); this.filters.push((r) => r[c] == null); return this; }
   not(c, op, v) { assert.equal(op, 'is'); assert.equal(v, null); this.filters.push((r) => r[c] != null); return this; }
@@ -231,6 +237,14 @@ const env = {
   TWILIO_ACCOUNT_SID: MAIN.sid,
   TWILIO_AUTH_TOKEN: MAIN.token,
   [`TWILIO_VOICE_KEY_${SUB.sid}`]: `${KEY.sid}:${KEY.secret}`,
+  VAPID_PUBLIC_KEY: 'vapid-public-made-up',
+  VAPID_PRIVATE_KEY: 'vapid-private-made-up',
+};
+// Push messages, kept here and sent nowhere.
+const pushes = [];
+globalThis.__fakeWebPush = {
+  setVapidDetails: () => {},
+  sendNotification: async (sub, payload) => { pushes.push({ to: sub.endpoint, ...JSON.parse(payload) }); },
 };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handlers[loading] = h; } };
 const background = [];
@@ -255,6 +269,10 @@ for (const name of ['phone-call', 'phone-webhook']) {
         b.onLoad({ filter: /.*/, namespace: 'fake' }, () => ({
           contents: 'export const createClient = (...a) => globalThis.__fakeSupabase.createClient(...a);',
         }));
+        b.onResolve({ filter: /^npm:web-push/ }, () => ({ path: 'push', namespace: 'fake-push' }));
+        b.onLoad({ filter: /.*/, namespace: 'fake-push' }, () => ({
+          contents: 'export default { setVapidDetails: (...a) => globalThis.__fakeWebPush.setVapidDetails(...a), sendNotification: (...a) => globalThis.__fakeWebPush.sendNotification(...a) };',
+        }));
       },
     }],
   });
@@ -277,9 +295,9 @@ function sign(token, url, fields) {
 
 // A message from Twilio about a call. It arrives at an inside address; the
 // signature is over the public one.
-async function hook(step, callId, fields, { token = SUB.token, account = SUB.sid, signature } = {}) {
+async function hook(step, callId, fields, { token = SUB.token, account = SUB.sid, signature, rep } = {}) {
   const all = { AccountSid: account, ...fields };
-  const query = `?call=${callId}&step=${step}`;
+  const query = `?call=${callId}&step=${step}${rep ? `&rep=${rep}` : ''}`;
   const res = await handlers['phone-webhook'](new Request(`http://inside.local/phone-webhook${query}`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': signature ?? sign(token, HOOK + query, all) },
@@ -349,7 +367,8 @@ const theCall = (id) => table('calls').find((c) => c.id === id);
 const notesFor = () => table('notes').filter((n) => n.customer_id === CUSTOMER);
 const requestsTo = (part) => twilio.requests.filter((r) => r.url.includes(part));
 
-function reset({ lineAccount = SUB.sid, talk = false } = {}) {
+function reset({ lineAccount = SUB.sid, talk = false, inbound = false } = {}) {
+  pushes.length = 0;
   db.tables = {};
   db.files = new Map();
   db.signals = [];
@@ -364,8 +383,9 @@ function reset({ lineAccount = SUB.sid, talk = false } = {}) {
   table('charities').push({ id: CHARITY, name: 'Brightside Fund' });
   table('charity_members').push({ charity_id: CHARITY, user_id: REP, role: 'rep' });
   table('customers').push({ id: CUSTOMER, charity_id: CHARITY, display_name: 'Harlow Community Foundation', ein: '12-3456789', archived_at: null, website_phone: null, filing_phone: null });
-  table('customer_contacts').push({ id: CONTACT, customer_id: CUSTOMER, phone: '(555) 301-0177', is_primary: true });
-  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null, talk_enabled: talk, twilio_app_sid: null });
+  // The database fills a person's charity in from their sponsor.
+  table('customer_contacts').push({ id: CONTACT, customer_id: CUSTOMER, charity_id: CHARITY, phone: '(555) 301-0177', is_primary: true });
+  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null, talk_enabled: talk, twilio_app_sid: null, inbound_enabled: inbound, notice_enabled: true });
   table('rep_phones').push({ user_id: REP, phone_number: REP_NUMBER, verified_at: new Date().toISOString() });
 }
 
@@ -1034,6 +1054,266 @@ await check('Talk here: the browser never connects, or the rep hangs up while it
   // A connection we never heard of ending is nothing to us.
   assert.equal((await talkHook('talk-status', { CallSid: CA('6'), CallStatus: 'completed' })).status, 204);
   assert.equal(notesFor().length, 1);
+});
+
+// --- Calls coming in (step 2) -------------------------------------------------------
+
+const ADMIN = randomUUID();
+const ADMIN_TWO = randomUUID();
+const ADMIN_NUMBER = '+15552010155';
+const ADMIN_TWO_NUMBER = '+15552010166';
+// A charity that takes calls: two admins with proved phones, and a way to push to everyone.
+function resetIn({ lockedIn = true, ...rest } = {}) {
+  reset({ inbound: true, ...rest });
+  table('charity_members').push({ charity_id: CHARITY, user_id: ADMIN, role: 'admin' }, { charity_id: CHARITY, user_id: ADMIN_TWO, role: 'admin' });
+  table('rep_phones').push({ user_id: ADMIN, phone_number: ADMIN_NUMBER, verified_at: new Date().toISOString() }, { user_id: ADMIN_TWO, phone_number: ADMIN_TWO_NUMBER, verified_at: new Date().toISOString() });
+  for (const u of [REP, ADMIN, ADMIN_TWO]) table('push_subscriptions').push({ user_id: u, endpoint: `push:${u}`, p256dh: 'x', auth: 'y' });
+  if (lockedIn) table('approaches').push({ id: randomUUID(), charity_id: CHARITY, customer_id: CUSTOMER, rep_id: REP, opened_at: new Date().toISOString(), closed_at: null });
+}
+const callIn = (sid, from = SPONSOR_NUMBER, more = {}) => talkHook('incoming', { From: from, To: LINE_NUMBER, CallSid: sid, CallStatus: 'ringing', Direction: 'inbound' }, more);
+const cameIn = () => table('calls').filter((c) => c.direction === 'inbound');
+const rung = (text) => [...text.matchAll(/<Number [^>]*>([^<]+)<\/Number>/g)].map((m) => m[1]);
+
+await check('a call coming in is turned away until the line takes calls, and is never answered unsigned', async () => {
+  reset();
+  let r = await callIn(CA('1'));
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<Response><Reject\/><\/Response>/, 'the switch is off: not answered, so not billed');
+  assert.equal(cameIn().length, 0);
+
+  resetIn();
+  assert.equal((await callIn(CA('1'), SPONSOR_NUMBER, { signature: 'nonsense' })).status, 403);
+  assert.equal((await callIn(CA('1'), SPONSOR_NUMBER, { token: 'someone-else' })).status, 403);
+  r = await talkHook('incoming', { From: SPONSOR_NUMBER, To: '+15550100999', CallSid: CA('1') });
+  assert.match(r.text, /<Reject\/>/, 'a number that is no line of ours');
+  // A line whose switch cannot be read, as before the migration, takes no calls.
+  delete table('phone_lines')[0].inbound_enabled;
+  assert.match((await callIn(CA('1'))).text, /<Reject\/>/);
+  assert.equal(cameIn().length, 0);
+});
+
+await check('a sponsor calls: the rep who is locked in is rung, presses 1, and the call is filed like any other', async () => {
+  resetIn();
+  let r = await callIn(CA('1'));
+  assert.equal(r.status, 200);
+  assert.match(r.text, /^<\?xml[^>]*><Response><Say>This call to Brightside Fund is recorded\.<\/Say><Dial /, 'the caller hears the notice before anything rings');
+  assert.deepEqual(rung(r.text), [REP_NUMBER], 'only the rep who is locked in');
+  assert.ok(r.text.includes(`callerId="${LINE_NUMBER}"`), "the rep's phone shows the charity's number");
+  assert.ok(r.text.includes('timeout="20"') && r.text.includes('record="record-from-answer-dual"'));
+  let [c] = cameIn();
+  assert.equal(c.status, 'ringing_rep');
+  assert.equal(c.customer_id, CUSTOMER);
+  assert.equal(c.contact_id, CONTACT, 'the one person who has that number');
+  assert.equal(c.other_number, SPONSOR_NUMBER);
+  assert.equal(c.rep_id, null, 'nobody has taken it yet');
+  assert.deepEqual(c.rang_user_ids, [REP]);
+  assert.ok(c.notice_played_at);
+
+  // Twilio asking again gets the same answer and makes no second call.
+  assert.equal((await callIn(CA('1'))).text, r.text);
+  assert.equal(cameIn().length, 1);
+
+  // The rep's phone picks up. A person or a voicemail: nothing is joined yet.
+  r = await hook('in-screen', c.id, { CallSid: CA('2') }, { rep: REP });
+  assert.match(r.text, /<Gather numDigits="1"[^>]*step=in-take&amp;rep=/);
+  assert.ok(r.text.includes('Call for Brightside Fund, from Harlow Community Foundation. Press 1 to take it.'));
+  assert.equal(theCall(c.id).status, 'ringing_rep');
+  // Someone whose phone was not rung cannot take it, and nor can a wrong key.
+  assert.match((await hook('in-take', c.id, { Digits: '1', CallSid: CA('3') }, { rep: ADMIN })).text, /<Response><Hangup\/>/);
+  assert.match((await hook('in-take', c.id, { Digits: '5', CallSid: CA('2') }, { rep: REP })).text, /<Response><Hangup\/>/);
+  assert.equal((await hook('in-take', c.id, { Digits: '1', CallSid: CA('2') }, { rep: REP, signature: 'nonsense' })).status, 403);
+  assert.equal(theCall(c.id).status, 'ringing_rep');
+
+  r = await hook('in-take', c.id, { Digits: '1', CallSid: CA('2') }, { rep: REP });
+  assert.match(r.text, /<Response><\/Response>/, 'nothing more is said: the two are joined');
+  c = theCall(c.id);
+  assert.equal(c.status, 'answered');
+  assert.equal(c.rep_id, REP);
+  assert.ok(c.answered_at);
+  assert.match((await hook('in-take', c.id, { Digits: '1', CallSid: CA('2') }, { rep: REP })).text, /Someone else has taken this call/, 'a second press joins nobody');
+
+  // They talk, and it ends.
+  r = await hook('in-after', c.id, { DialCallStatus: 'completed', DialCallDuration: '185', DialCallSid: CA('2') });
+  assert.match(r.text, /<Response><Hangup\/>/);
+  c = theCall(c.id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.duration_seconds, 185);
+  assert.equal(notesFor().length, 1);
+  assert.equal(notesFor()[0].body, 'Took a call through the app, 3 min. Recorded.');
+  assert.equal(notesFor()[0].created_by, REP, 'the note is the rep who took it');
+  assert.equal(notesFor()[0].contact_id, CONTACT);
+  assert.deepEqual(pushes, [], 'a call that was taken sends no push');
+
+  // The recording and the transcript: the caller is the first channel of a call that came in.
+  const RE = 'RE' + 'd'.repeat(32);
+  await hook('recording', c.id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '185', CallSid: CA('1') });
+  await settle();
+  c = theCall(c.id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.recording_status, 'stored');
+  assert.deepEqual(requestsTo('/v3/Transcriptions')[0].body.participants, [{ audioChannelIndex: 1, type: 'CUSTOMER' }, { audioChannelIndex: 2, type: 'HUMAN_AGENT' }]);
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, sentences: [
+    { audioChannelIndex: 1, startTimeSeconds: 1, text: 'Hello, is this Brightside?' },
+    { audioChannelIndex: 2, startTimeSeconds: 4, text: 'It is.' },
+  ] }), 204);
+  assert.deepEqual(theCall(c.id).transcript, [{ who: 'other', at: 1, text: 'Hello, is this Brightside?' }, { who: 'rep', at: 4, text: 'It is.' }]);
+});
+
+await check('a sponsor calls and nobody is locked in: every admin with a proved phone rings at once, and the first to press 1 has it', async () => {
+  resetIn({ lockedIn: false });
+  // A third admin has no proved phone, and a plain rep is not rung at all.
+  const unproved = randomUUID();
+  table('charity_members').push({ charity_id: CHARITY, user_id: unproved, role: 'admin' });
+  let r = await callIn(CA('1'));
+  assert.deepEqual(rung(r.text).sort(), [ADMIN_NUMBER, ADMIN_TWO_NUMBER]);
+  const [c] = cameIn();
+  assert.deepEqual([...c.rang_user_ids].sort(), [ADMIN, ADMIN_TWO].sort());
+  await hook('in-screen', c.id, { CallSid: CA('2') }, { rep: ADMIN });
+  await hook('in-screen', c.id, { CallSid: CA('3') }, { rep: ADMIN_TWO });
+  assert.match((await hook('in-take', c.id, { Digits: '1', CallSid: CA('3') }, { rep: ADMIN_TWO })).text, /<Response><\/Response>/);
+  assert.match((await hook('in-take', c.id, { Digits: '1', CallSid: CA('2') }, { rep: ADMIN })).text, /Someone else has taken this call/);
+  assert.match((await hook('in-screen', c.id, { CallSid: CA('2') }, { rep: ADMIN })).text, /taken, or has ended/);
+  assert.equal(theCall(c.id).rep_id, ADMIN_TWO);
+
+  // The rep who is locked in has no proved phone: the admins ring instead.
+  resetIn();
+  table('rep_phones')[0].verified_at = null;
+  assert.deepEqual(rung((await callIn(CA('1'))).text).sort(), [ADMIN_NUMBER, ADMIN_TWO_NUMBER]);
+
+  // An admin calling the line from their own proved phone does not ring themself.
+  resetIn({ lockedIn: false });
+  table('customer_contacts')[0].phone = '555.201.0155';
+  assert.deepEqual(rung((await callIn(CA('1'), ADMIN_NUMBER)).text), [ADMIN_TWO_NUMBER]);
+});
+
+await check('nobody takes it: the line takes a message, the missed call and the voicemail are on record, and no note is written', async () => {
+  resetIn();
+  await callIn(CA('1'));
+  let [c] = cameIn();
+  // The rep's own voicemail picks up and presses nothing; the ringing runs out.
+  await hook('in-screen', c.id, { CallSid: CA('2') }, { rep: REP });
+  let r = await hook('in-after', c.id, { DialCallStatus: 'no-answer', DialCallSid: CA('2') });
+  assert.match(r.text, /<Say>You have reached Brightside Fund\. Nobody can take your call right now\. Please leave a message after the tone\.<\/Say><Record maxLength="120"/);
+  assert.ok(r.text.includes('step=in-voicemail') && r.text.includes('step=recording'));
+  await settle();
+  c = theCall(c.id);
+  assert.equal(c.status, 'missed');
+  assert.ok(c.ended_at);
+  assert.equal(c.rep_id, null);
+  assert.deepEqual(pushes, [{ to: `push:${REP}`, title: 'Missed call', body: 'Harlow Community Foundation called and nobody could take it.', url: `/contact/${CUSTOMER}` }], 'one push, to the rep who is locked in, with no number in it');
+  // Told twice, by the dial and by the call ending: still one push.
+  await hook('in-after', c.id, { DialCallStatus: 'no-answer', DialCallSid: CA('2') });
+  assert.equal((await talkHook('in-status', { CallSid: CA('1'), CallStatus: 'completed' })).status, 204);
+  await settle();
+  assert.equal(pushes.length, 1);
+  assert.match((await hook('in-take', c.id, { Digits: '1', CallSid: CA('2') }, { rep: REP })).text, /Someone else has taken this call/, 'too late to take it');
+
+  // The caller leaves a message.
+  assert.match((await hook('in-voicemail', c.id, { RecordingDuration: '42', Digits: 'hangup' })).text, /Thank you\. Goodbye\./);
+  const RE = 'RE' + 'd'.repeat(32);
+  await hook('recording', c.id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '42', CallSid: CA('1') });
+  await settle();
+  c = theCall(c.id);
+  assert.equal(c.status, 'voicemail');
+  assert.equal(c.recording_status, 'stored');
+  assert.equal(c.transcript_status, 'pending');
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, sentences: [{ audioChannelIndex: 1, startTimeSeconds: 1, text: 'The committee moved the date up a week.' }] }), 204);
+  assert.deepEqual(theCall(c.id).transcript, [{ who: 'other', at: 1, text: 'The committee moved the date up a week.' }]);
+  assert.equal(notesFor().length, 0, 'no note, so no approach opens and it is no contact');
+  assert.equal(table('customers')[0].last_contacted_at ?? null, null);
+
+  // A caller who hangs up at the tone leaves no voicemail, and Twilio's copy goes.
+  resetIn();
+  await callIn(CA('1'));
+  [c] = cameIn();
+  await hook('in-after', c.id, { DialCallStatus: 'no-answer' });
+  const before = requestsTo('/Recordings/').length;
+  await hook('recording', c.id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '1', CallSid: CA('1') });
+  await settle();
+  c = theCall(c.id);
+  assert.equal(c.status, 'missed');
+  assert.equal(c.recording_status, 'none');
+  assert.deepEqual(requestsTo('/Recordings/').slice(before).map((q) => q.method), ['DELETE']);
+  assert.equal(db.files.size, 0);
+
+  // The caller hangs up while it rings, and only the call ending says so.
+  resetIn();
+  await callIn(CA('1'));
+  [c] = cameIn();
+  assert.equal((await talkHook('in-status', { CallSid: CA('1'), CallStatus: 'completed' }, { signature: 'nonsense' })).status, 403);
+  assert.equal((await talkHook('in-status', { CallSid: CA('1'), CallStatus: 'completed' })).status, 204);
+  await settle();
+  assert.equal(theCall(c.id).status, 'missed');
+  assert.equal(pushes.length, 1);
+});
+
+await check('a number the app cannot match rings nobody and waits to be filed, and the admins are told without the number', async () => {
+  // No sponsor has it.
+  resetIn();
+  let r = await callIn(CA('1'), '+15554010188');
+  assert.equal(rung(r.text).length, 0, 'nobody is rung');
+  assert.match(r.text, /<Say>This call to Brightside Fund is recorded\.<\/Say><Say>You have reached Brightside Fund\./);
+  assert.ok(!r.text.includes('<Dial'));
+  await settle();
+  let [c] = cameIn();
+  assert.equal(c.customer_id, null);
+  assert.equal(c.status, 'missed');
+  assert.equal(c.other_number, '+15554010188');
+  assert.deepEqual(c.rang_user_ids, []);
+  assert.deepEqual(pushes.map((x) => x.to).sort(), [`push:${ADMIN}`, `push:${ADMIN_TWO}`].sort());
+  assert.ok(pushes.every((x) => x.title === 'A call to file' && x.url === '/calls' && !/\d{4}/.test(x.body)));
+  await hook('recording', c.id, { RecordingStatus: 'completed', RecordingSid: 'RE' + 'd'.repeat(32), RecordingDuration: '30', CallSid: CA('1') });
+  await settle();
+  assert.equal(theCall(c.id).status, 'voicemail');
+
+  // Two sponsors share it: nothing is guessed.
+  resetIn();
+  const second = randomUUID();
+  table('customers').push({ id: second, charity_id: CHARITY, display_name: 'Second Foundation', archived_at: null, website_phone: '555-301-0177 ext. 4', filing_phone: null });
+  r = await callIn(CA('1'));
+  assert.equal(rung(r.text).length, 0);
+  assert.equal(cameIn()[0].customer_id, null);
+  // The second one archived, it is the first sponsor's again.
+  resetIn();
+  table('customers').push({ id: second, charity_id: CHARITY, display_name: 'Second Foundation', archived_at: new Date().toISOString(), website_phone: '(555) 301-0177', filing_phone: null });
+  await callIn(CA('1'));
+  assert.equal(cameIn()[0].customer_id, CUSTOMER);
+  // The same number on another charity's sponsor is nothing to this one.
+  resetIn();
+  table('customer_contacts')[0].phone = null;
+  table('customers').push({ id: second, charity_id: OTHER_CHARITY, display_name: 'Elsewhere', archived_at: null, website_phone: '(555) 301-0177', filing_phone: null });
+  await callIn(CA('1'));
+  assert.equal(cameIn()[0].customer_id, null);
+  // A sponsor known only by the number on its filing.
+  resetIn();
+  table('customer_contacts')[0].phone = null;
+  table('customers')[0].filing_phone = '1 (555) 301-0177';
+  await callIn(CA('1'));
+  assert.equal(cameIn()[0].customer_id, CUSTOMER);
+  assert.equal(cameIn()[0].contact_id, null);
+
+  // A withheld number is kept as no number at all.
+  resetIn();
+  r = await callIn(CA('1'), 'anonymous');
+  assert.equal(rung(r.text).length, 0);
+  assert.equal(cameIn()[0].other_number, null);
+});
+
+await check('a line with its recording notice switched off says nothing to a caller, and still records', async () => {
+  resetIn();
+  table('phone_lines')[0].notice_enabled = false;
+  let r = await callIn(CA('1'));
+  assert.match(r.text, /^<\?xml[^>]*><Response><Dial /, 'nothing is said before it rings');
+  assert.ok(r.text.includes('record="record-from-answer-dual"'));
+  let [c] = cameIn();
+  assert.equal(c.notice_off, true);
+  assert.equal(c.notice_played_at ?? null, null);
+  r = await hook('in-after', c.id, { DialCallStatus: 'no-answer' });
+  assert.match(r.text, /^<\?xml[^>]*><Response><Say>You have reached Brightside Fund\./, 'the greeting is still said');
+  // The line's own wording, when it is on.
+  resetIn();
+  table('phone_lines')[0].recording_notice = 'Calls are recorded for our records.';
+  assert.match((await callIn(CA('1'))).text, /<Response><Say>Calls are recorded for our records\.<\/Say><Dial /);
 });
 
 console.log(`\n${passed} checks passed.`);

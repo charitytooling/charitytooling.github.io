@@ -28,6 +28,7 @@ import { useMyCharities } from '@/state/charities';
 import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
+import { CallsIn } from './contact/CallsIn';
 import { prettyNumber, usNumber, type Call, thisDevice } from '@/lib/phone';
 import { GroupLabel, MailIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { MicTestModal } from '@/components/MicTest';
@@ -561,6 +562,8 @@ export function ContactPage() {
             </span>
           </p>
         ) : (
+          <>
+          <CallsIn calls={calls.data ?? []} otherLabel="the caller" />
           <NoteList
             notes={notes.data ?? []}
             loading={notes.isLoading}
@@ -570,6 +573,7 @@ export function ContactPage() {
             people={allContacts}
             callsByNote={callsByNote}
           />
+          </>
         )}
       </section>
 

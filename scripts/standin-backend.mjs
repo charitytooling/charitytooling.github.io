@@ -186,6 +186,8 @@ const newId = () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0'
 
 // LEDGER sponsors already in the ledger, in the order the Ledger asks for: by name.
 // One in three has a person with an email and a phone, so the rows differ in height.
+// Three in four were last contacted some days ago, up to two years, so the
+// Ledger's sorts and its Last contact filter have something to show.
 for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
   const id = newId();
   tables.customers.push({
@@ -201,9 +203,9 @@ for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
     fit_note: null,
     filing_revenue: o.revenue,
     filing_assets: o.assets,
-    last_contacted_at: null,
+    last_contacted_at: i % 4 === 0 ? null : new Date(Date.now() - ((i * 37) % 730) * 86_400_000).toISOString(),
     archived_at: null,
-    created_at: '2026-01-01T00:00:00Z',
+    created_at: new Date(Date.parse('2026-01-01T00:00:00Z') + i * 60_000).toISOString(),
     customer_contacts:
       i % 3 === 0
         ? [{ id: newId(), customer_id: id, first_name: 'Made', last_name: `Up ${i}`, title: null, email: `person${i}@standin.test`, phone: `555-01${String(i % 100).padStart(2, '0')}`, note: null, is_primary: true, created_at: '2026-01-01T00:00:00Z' }]
@@ -251,7 +253,7 @@ const ROBOT = `<script>(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const say = (s) => fetch('/standin/beat?stage=' + encodeURIComponent(s)).catch(() => {});
   const rows = () => [...document.querySelectorAll('[data-index]')];
-  const count = () => [...document.querySelectorAll('span')].map((s) => s.textContent).find((t) => /shown$/.test(t)) || '?';
+  const count = () => [...document.querySelectorAll('span')].map((s) => s.textContent).find((t) => /shown( ·|$)/.test(t)) || '?';
   const until = async (f, ms = 20000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await sleep(100); } };
   try {
     await until(() => location.hash.startsWith('#/search') && rows().length > 0);
@@ -270,7 +272,7 @@ const ROBOT = `<script>(async () => {
     say('scrolled ' + count() + ' y=' + Math.round(scrollY) + ' drawn=' + rows().length);
     window.scrollTo(0, 0);
     await sleep(1000);
-    const row = rows().find((r) => !r.textContent.includes('In ledger'));
+    const row = rows().find((r) => !r.querySelector('[data-in-ledger]'));
     const el = row.querySelector('[style*="pan-y"]');
     const b = el.getBoundingClientRect();
     const x = b.left + 60, y = b.top + b.height / 2;
@@ -279,7 +281,7 @@ const ROBOT = `<script>(async () => {
     for (let i = 1; i <= 12; i++) { pe('pointermove', i * 12); await sleep(16); }
     pe('pointerup', 144);
     await sleep(1500);
-    say('swiped inLedger=' + row.textContent.includes('In ledger'));
+    say('swiped inLedger=' + !!row.querySelector('[data-in-ledger]'));
     say('done');
   } catch (e) { say('error ' + e.message); }
 })();</script>`;

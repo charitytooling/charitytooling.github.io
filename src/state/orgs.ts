@@ -173,7 +173,8 @@ export function useOrgsInLedger(charityId: string | null, eins: string[]) {
 }
 
 // All EINs already in the active charity's ledger, fetched once (a charity's
-// customer count is small). Drives the "In ledger ✓" badges across Search.
+// customer count is small). Drives the green in-ledger rows and the In ledger
+// switch on Search.
 export function useLedgerEinSet(charityId: string | null) {
   return useQuery({
     queryKey: ['ledger_ein_set', charityId],
