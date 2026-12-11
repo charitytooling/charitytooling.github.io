@@ -72,6 +72,8 @@ Where card #17 stood on 2026-12-11 at 06:30 UTC. Every step marked merged below 
 
 **Also looked at on 2026-12-11, for pull request 177: the install card.**
 
+This look, at 06:13 UTC, was of the build before a change merged at 06:28 UTC the same day ("Phone fixes: … and the install card"). That change makes the card on a computer a row under the top bar, in the page's own flow, for the very overlap found below. The new build has not been looked at.
+
 - **The browser pane never shows it by itself.** The pane's browser cannot register the site's service worker ("Failed to register a ServiceWorker … An unknown error occurred when fetching the script", though `sw.js` is served), so it never offers an install. In Chrome or Edge on a computer it shows when the browser offers one.
 - **Drawn in the pane with a made-up browser event, 1440 wide, signed in, on the Ledger:** a card 352 pixels wide in the bottom right corner, 16 from the right edge, above the tabs, with the app's icon, "Install CharityTooling", "Faster launch and offline access.", "Not now" and a blue "Install" with a download glyph. "Not now" hid it at once and it stayed hidden. "Install" was not pressed: a made-up event has no install to offer.
 - **At 1440 wide it still covers the right 32 pixels of the list,** which is where the dollar figures are, on the bottom two rows. The list ends at 1,104 and the card starts at 1,072. It is clear of the list only from about 1,504 wide, not from 1,400 as the pull request said.
