@@ -64,6 +64,10 @@ export function useTopOnNewPage(): void {
   useLayoutEffect(() => {
     const seenEntry = (window.history.state as { idx?: number } | null)?.idx != null;
     if (reachedBy.current === 'POP' && seenEntry) return;
+    // A sponsor's conversation that opens at its foot (useStartAtFoot) has
+    // been sent there already, in this same draw, where the sponsor was
+    // loaded before: a page's own effects run before the shell's.
+    if (footPins) return;
     scrollAppToTop();
     if (IOS) return holdAtTop();
   }, [pathname]);
@@ -133,6 +137,9 @@ export function useStartAtTop(key: string | null): void {
 
 // Holds under way, so that the app's own scroll can end them (below).
 const holds = new Set<() => void>();
+// Conversations being kept at their foot (useStartAtFoot). While one is,
+// nothing sends the page to its top or holds it there.
+let footPins = 0;
 
 // End every hold at the top that is under way. For a scroll the app itself
 // makes on arriving at a page (the Update page going to the field a link
@@ -145,6 +152,7 @@ export function releaseTopHold(): void {
 // the nudges on iOS. What it is for is said above useStartAtTop. The page has
 // already been sent to the top. Returns what ends the hold early.
 function holdAtTop(): () => void {
+  if (footPins) return () => {};
   const back = () => {
     if (!nudging && window.scrollY !== 0) window.scrollTo({ top: 0, left: 0 });
   };
@@ -187,9 +195,14 @@ function holdAtTop(): () => void {
   return end;
 }
 
-// How long a conversation opened by a link is kept at its foot while the lines
-// above it are still arriving (see below).
+// How long a conversation is kept at its foot while its lines are still
+// arriving (see below): this long from when the sponsor loaded, and for the
+// second time after each arrival, up to the third in all.
 const FOOT_SETTLE_MS = 4000;
+const FOOT_QUIET_MS = 1500;
+const FOOT_LONGEST_MS = 12000;
+// The least room left between the newest line and a composer stuck over it.
+const FOOT_CLEAR_PX = 8;
 
 // For a page that opens at its foot: a sponsor's conversation with its newest
 // line last (card #23, carriage 5). Each time `key` changes to something (the
@@ -202,8 +215,23 @@ const FOOT_SETTLE_MS = 4000;
 // seconds the page is sent to the foot again whenever it grows. A touch, the
 // wheel, a key or a click ends that at once, so nobody is ever pulled back.
 //
-// Any hold at the top is ended first (useStartAtTop, and the shell's own on
-// iOS): it would take this for a stray scroll and undo it.
+// Any hold at the top is ended each time (useStartAtTop, and the shell's own
+// on iOS): it would take this for a stray scroll and undo it. And while the
+// page is being kept at its foot no hold at the top starts, nor does the
+// shell send the page to its top. A sponsor loaded before, opened by a tap
+// inside the app, was seen on an iPhone to rest at its top: it is drawn
+// whole at once, so this ran first and the shell's send to the top after it.
+//
+// What sits just above the mark may be stuck to the foot of the screen (the
+// composer), and where that is against the mark differs from one browser to
+// the next: on an iPhone it was seen to rest over a third of the newest
+// line. So if it has come to rest over what is above it, the page goes down
+// by as much as it covers.
+//
+// The browser is told not to put this page back where it was on Back or
+// Forward. It would do so a moment after this had sent the page to its foot,
+// and on an iPhone that left the page at its top with the bars that stay on
+// screen not drawn until it was touched.
 //
 // However the page was reached, Back and a typed address included: a browser
 // cannot put a page back where it was while its lines are still arriving, and
@@ -211,12 +239,35 @@ const FOOT_SETTLE_MS = 4000;
 export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     if (!key) return;
-    releaseTopHold();
-    const go = () => foot.current?.scrollIntoView({ block: 'end' });
+    footPins += 1;
+    try {
+      window.history.scrollRestoration = 'manual';
+    } catch {
+      // A browser that will not be told: it is left to put the page back.
+    }
+    const go = () => {
+      const mark = foot.current;
+      if (!mark) return;
+      releaseTopHold();
+      mark.scrollIntoView({ block: 'end' });
+      const stuck = mark.previousElementSibling;
+      const above = stuck?.previousElementSibling;
+      if (!stuck || !above || getComputedStyle(stuck).position !== 'sticky') return;
+      const covered = above.getBoundingClientRect().bottom + FOOT_CLEAR_PX - stuck.getBoundingClientRect().top;
+      if (covered > 0) window.scrollBy({ top: covered, left: 0 });
+    };
     go();
     let over = false;
+    const started = Date.now();
+    let timer = window.setTimeout(() => end(), FOOT_SETTLE_MS);
     const again = () => {
-      if (!over) go();
+      if (over) return;
+      go();
+      // Lines are still arriving: keep the page at its foot a little longer.
+      const left = started + FOOT_LONGEST_MS - Date.now();
+      const wanted = Math.max(started + FOOT_SETTLE_MS - Date.now(), FOOT_QUIET_MS);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => end(), Math.max(0, Math.min(left, wanted)));
     };
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again);
     // Lines arriving are also watched for directly. A change of size is only
@@ -226,21 +277,28 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
     const end = () => {
       if (over) return;
       over = true;
+      footPins -= 1;
       window.clearTimeout(timer);
       watch?.disconnect();
       arrivals?.disconnect();
       for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
     };
-    const timer = window.setTimeout(end, FOOT_SETTLE_MS);
-    // What is watched is the shell's <main>, which is there from the start
-    // and grows with the page. Not the body: the shell holds it to the
-    // screen's height (index.css), so it never changes however long the page
-    // gets. And not the mark's own box: the mark may not be drawn yet when
-    // the sponsor arrives, and is looked for afresh each time the page grows.
+    // The size watched is that of the shell's <main>, which grows with the
+    // page. Not the body: the shell holds it to the screen's height
+    // (index.css), so it never changes however long the page gets. The
+    // arrivals watched are those of the conversation the mark ends, so that
+    // a clock ticking elsewhere on the page is not taken for one.
     const page = document.querySelector('main') ?? document.body;
     watch?.observe(page);
-    arrivals?.observe(page, { childList: true, subtree: true });
+    arrivals?.observe(foot.current?.parentElement ?? page, { childList: true, subtree: true });
     for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
-    return end;
+    return () => {
+      end();
+      try {
+        window.history.scrollRestoration = 'auto';
+      } catch {
+        // As above.
+      }
+    };
   }, [key, foot]);
 }

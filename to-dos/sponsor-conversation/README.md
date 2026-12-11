@@ -364,6 +364,28 @@ move things also name a look.
   points above the screen's bottom, seven openings of seven; and the composer sits right above
   the tab bar at the foot, a third of the way down and at the top. The drawings of the check
   could not have shown either fault: they are not in the shell, and nothing in them scrolls.
+  **Second iPhone look, 2026-12-11: (B) passed; (A) passed only for a sponsor not loaded
+  before.** A sponsor loaded earlier in the visit and opened by a tap inside the app (a Ledger
+  row, a name on Activity) still rested at its top. On Forward it rested at its top with the
+  app's top bar and the composer not drawn until the page was touched. And at rest the composer
+  lay over about a third of the newest line. No sideways scroll; the Ledger and Activity
+  scrolled as before after a sponsor. The keyboard was again not seen.
+  **Mended the same day (pull request 325), and wanting a third iPhone look.** A sponsor
+  loaded before is drawn whole at once, so the page was sent to its foot first and the shell's
+  own send to the top, with its hold there on iOS, came after it in the same draw. Now, while a
+  conversation is being kept at its foot, the shell does not send the page to its top and no
+  hold at the top starts (`footPins` in `src/lib/scrollToTop.ts`). The browser is told not to
+  put a sponsor's page back where it was on Back or Forward (`history.scrollRestoration`, which
+  is kept per page of the history, so the Ledger is still put back). If the composer has come
+  to rest over the end of History, the page goes down by as much as it covers. And the page is
+  kept at its foot a little longer after each arrival, up to twelve seconds, for a slow phone.
+  Seen in headless Chrome in the app's own shell on the stand-in, 390 by 760, with the iOS
+  holds turned on: before this change a sponsor loaded before and tapped from the Ledger rested
+  at its top, the fault as the walker saw it; after it, the long and the short sponsor rest at
+  their foot by address, by a tap loaded before or not, and on Forward; the Ledger is at its
+  top after a sponsor and where it was on Back; and with the composer raised 71 points, as an
+  iPhone's bars raise it, History ends 8 points above it. The missing bars on Forward could not
+  be made to happen in Chrome, so that one is mended by reasoning alone until it is looked at.
 - [x] **6. Activity reads every channel (S).** Built 2026-12-11. `textSource` and `gmailSource`
   answer the charity-wide scope as well as a sponsor's: the charity's texts since the day asked
   for (`useCharityTexts`) and the mail saved on any of its sponsors since then
