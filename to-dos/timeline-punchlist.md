@@ -47,8 +47,8 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   outcome, which the owner answered). Each mend wants the walker's look.
 - The owner answered the digest email's links the same day: rep names where a digest covers
   one charity, one link per charity where it covers several. It is built and merged, and
-  `activity-digest` was deployed from `main` on the owner's yes the same day (version 12,
-  18:50:52 UTC). No digest has been sent to look at since. See tie-in 3.
+  `activity-digest` was deployed from `main` on the owner's yes the same day. No digest has
+  been sent since, so look 10 is still to make. See tie-in 3.
 - Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
   a second person has a line on a sandbox sponsor; and route A for email replies, after card
   #21's look 1.
@@ -120,6 +120,11 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   text in show in History under a Texts chip, and the newest text in offers "Reply".
 - [ ] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
   phone width, with the bottom bar not covering the last line.
+- [ ] **10. The digest email's links.** On the Digests page, "Send test now" sends the activity
+  digest to the super admin's own inbox. It is a send to a real inbox, so it is the owner's
+  word at the time. Over one charity, each name under "People contacted" opens Activity for
+  that rep, last 7 days; over several, the names are plain and one "Open Activity" line has a
+  link for each charity, which moves the top bar to that charity first.
 
 ## The twelve picks, kept by the owner
 
@@ -228,10 +233,12 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     drops the name from the address. `timeline-check` draws the Members list and reads the
     links (10 checks).
   - [x] **The super admin's activity digest email.** Built 2026-12-11 (pull request 302) by
-    the thread for card #22. `activity-digest` was deployed from `main` at 6c2edf6 on the
-    owner's yes, 2026-12-11 18:50:52 UTC (version 12), and its live files read back the same
-    as `main`'s. Nobody has seen the links in a real email yet: "Send test now" on the Digests
-    page would show them, and a real send needs the owner's word. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
+    the thread for card #22. `activity-digest` was deployed from `main` at 6c2edf6 on
+    2026-12-11, twice over: the owner said yes in two threads within two minutes, so the main
+    session made version 11 at 18:49:26 UTC and the thread for card #22 made version 12 at
+    18:50:52 UTC. Both were from the same commit, and each was downloaded and read back the
+    same as `main`'s, file for file. Nobody has seen the links in a real email yet: that is
+    look 10. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
     email has no day headings, only a row for each user under trailing windows. So it was put
     to the owner, who took the marked pick the same day: where a digest covers one charity,
     each name under "People contacted" opens Activity for that rep, last 7 days; where it
