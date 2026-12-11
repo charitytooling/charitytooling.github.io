@@ -2,7 +2,7 @@
 name: "My email with a sponsor: the looks nobody has made yet, and what is left to build"
 number: 21
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289, 290) · no real mailbox has been read
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289, 290, 296) · no real mailbox has been read
 summary: >
   A rep can see their own Google Mail with a sponsor on the sponsor's page, and save a
   conversation onto that sponsor's History. The function, its tables, the screens, the charity
@@ -28,18 +28,28 @@ made and each piece under "Not built" is built or dropped.
 - **2026-12-11, later the same day.** The owner picked items 13 and 16 from "Not built" and chose
   to wait on 14, 15 and 17 until the first real look. Item 13 is built and merged (pull request
   289, the site alone: no migration, no deploy). Item 16, a rep's own switch for mail reading,
-  is built and merged (pull request 290). It owes the migration
-  `20261211200000_sponsor_mail_off.sql` and a deploy of `sponsor-mail`; until both are done the
-  app works as before and Settings shows no switch. Neither was done when this was written. To
-  find out: `supabase functions list` shows whether `sponsor-mail` was deployed after pull
-  request 290 merged, and the live API, asked for `sponsor_mail_off` with the site's public key,
-  says "not in the schema cache" until the migration has run.
-- **Next for a session:** nothing to build. Items 14, 15 and 17 wait on the first real look.
-  Look 13a is seen in part (the box and its hint, not the refusal); 16a is not made.
+  is built and merged (pull request 290). It owed the migration
+  `20261211200000_sponsor_mail_off.sql` and a deploy of `sponsor-mail`, and both are done:
+  - **The deploy is done.** `sponsor-mail` is version 8, deployed 2026-12-11 18:49:23 UTC by the
+    session managing that day's run, on the owner's typed word, from a copy of `main` at 6c2edf6.
+    Downloaded back, its five files are the same as `main`'s, file for file. (A thread's own
+    try at 17:51 UTC was refused by its permission check before it ran.)
+  - **The migration is run.** `20261211200000_sponsor_mail_off.sql`, at about 18:55 UTC the same
+    day, in the SQL editor, by the session managing the run, once the owner had signed the
+    dashboard in and said to. The editor's text was set from the file and its SHA-256 matched
+    the file's before Run; the editor answered "Success. No rows returned". Read back with the
+    query at the foot of the file and one more column: turned_off 0, rls_on true, policies 0,
+    members_can_read false, anon_can_read false. Asked without signing in at 18:55:07 UTC, the
+    live API answers "permission denied" for `sponsor_mail_off`, where before it said the table
+    was not in the schema cache.
+  - So Settings can now show the switch, and nothing is owed for item 16 but look 16a.
+- **Next for a session:** nothing to build or switch on. Items 14, 15 and 17 wait on the first
+  real look. Look 13a is seen in part (the box, its hint and the word on leaving the box, not a
+  charity made with a domain); 16a is not made.
 
-- **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
-  `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261 (the
-  switch's table, `sponsor_mail_off`, is in the note of 2026-12-11 above), both
+- **Live:** the function `sponsor-mail` (version 8 on 2026-12-11), the tables `sponsor_mail_threads`,
+  `sponsor_mail_messages`, `sponsor_mail_domains`, the set-aside table of pull request 261 and the
+  switch's table `sponsor_mail_off` of pull request 290, both
   function secrets, and every screen below.
 - **Google:** one Workspace has let the app read mail (a service account with domain-wide
   delegation, the read-only Gmail scope alone). No other organization's Workspace has been set up.
@@ -104,8 +114,8 @@ Each is built and live and has never been seen working with real mail.
   1050 wide, light: Settings' Password card reads "sign-in link" twice and "magic" is nowhere
   on the page. The "set a password" card shows only after an invite or a reset and is not seen.
 
-- [ ] **16a. A rep's own switch** (pull request 290), once its migration is run and
-  `sponsor-mail` deployed. On Settings, Google mailboxes shows "Read my Google Mail with
+- [ ] **16a. A rep's own switch** (pull request 290; its migration is run and `sponsor-mail`
+  deployed, both 2026-12-11). On Settings, Google mailboxes shows "Read my Google Mail with
   sponsors", ticked. Unticked: a sponsor's page has no "My email with this sponsor", the Calls
   page no "My mail to file", the charity menu no "Mail:" line; Settings still shows the card,
   and a conversation saved before stays in History. Ticked again: all of it comes back. The
