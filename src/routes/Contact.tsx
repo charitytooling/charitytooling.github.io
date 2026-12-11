@@ -834,9 +834,14 @@ export function ContactPage() {
         <div
           data-region="details"
           // Beside a conversation that opens at its foot, the panel stays in
-          // view and scrolls on its own.
+          // view and scrolls on its own. It rests under the app's top bar,
+          // which sticks to the top of the window too (TopBar.tsx keeps
+          // --top-bar-height), with the gap a page's first line has under the
+          // bar, and ends clear of the tab bar.
           className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}${
-            footFirst ? ' lg:sticky lg:top-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto' : ''
+            footFirst
+              ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)] lg:overflow-y-auto'
+              : ''
           }`}
         >
           {/* What the app knows of the sponsor apart from the conversation.
