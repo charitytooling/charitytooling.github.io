@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
-import { teammateLabel } from '@/lib/relationships';
+import { teammatePickerName } from '@/lib/relationships';
 import {
   ACTIVITY_RANGES,
   OUTCOME_LABEL,
@@ -16,6 +16,7 @@ import {
   inChip,
   mergeTimeline,
   pickedRep,
+  standingChoice,
   type ActivityFilters,
   type ActivityOutcome,
   type NoteDetail,
@@ -28,7 +29,7 @@ import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useMyCharities } from '@/state/charities';
 import type { NoteRow } from '@/state/notes';
 import { useActiveCall, usePhoneTables } from '@/state/phone';
-import { useIsCharityAdmin } from '@/state/profile';
+import { useIsCharityAdmin, useMyMemberships, useProfile } from '@/state/profile';
 import { useTeammates } from '@/state/relationships';
 import { ACTIVITY_LIMIT, useCharityActivity } from '@/state/timeline';
 import { MORE_SOURCES } from './contact/timeline/sources';
@@ -178,7 +179,21 @@ export function ActivityList({ charityId }: { charityId: string }) {
 
   const team = teammates.data ?? [];
   // A teammate picked before the list of them changed falls back to everyone.
-  const repId = pickedRep(rep, { userId: user?.id ?? null, isAdmin, mates: team.map((t) => t.user_id) });
+  const whose = { userId: user?.id ?? null, isAdmin, mates: team.map((t) => t.user_id) };
+  const repId = pickedRep(rep, whose);
+  // What the picker shows: the address's choice where it stands, else Everyone.
+  const standing = standingChoice(rep, whose);
+  // An id in the address that picks out nobody (a rep who has left, a link an
+  // admin made and a rep followed) comes out of it, so the address does not
+  // name one person over a list of everyone's lines. Not before the page
+  // knows who is in the charity and whether the reader is an admin of it.
+  const profile = useProfile();
+  const memberships = useMyMemberships();
+  const known = teammates.isSuccess && profile.isSuccess && memberships.isSuccess;
+  useEffect(() => {
+    if (!known || standing === rep) return;
+    setParams(new URLSearchParams(activityQuery({ rep: standing, days, outcome }, params)), { replace: true });
+  }, [known, standing, rep, days, outcome, params, setParams]);
   const mine = forRep(all, repId);
   const chips = chipsFor(mine);
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
@@ -227,7 +242,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
           <select
             id="activity-rep"
             className="field sm:w-auto sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm"
-            value={rep === 'all' || rep === 'me' || repId === rep ? rep : 'all'}
+            value={standing}
             onChange={(e) => filter({ rep: e.target.value })}
           >
             <option value="all">Everyone</option>
@@ -237,8 +252,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
                 .filter((t) => t.user_id !== user?.id)
                 .map((t) => (
                   <option key={t.user_id} value={t.user_id}>
-                    {t.full_name?.trim() || teammateLabel(t)}
-                    {t.email ? ` (${t.email.split('@')[0]})` : ''}
+                    {teammatePickerName(t)}
                   </option>
                 ))}
           </select>
