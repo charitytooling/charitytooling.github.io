@@ -2,12 +2,14 @@
 //
 // We avoid pulling in @react-pdf/renderer (which has heavy deps in Deno) and
 // write the file ourselves. It uses only what every PDF reader has built in:
-// Times in three faces, straight rules and filled colour. Nothing is embedded.
+// Times in three faces, straight rules and filled colour. Nothing is embedded
+// but the charity's logo, when it has one.
 //
 // The look is the one the owner chose from three mock-ups on 2026-12-10
 // (to-dos/first-donation-and-receipt/mock-up.html, "Classic"): everything
 // centred inside a ruled border, like a certificate. Top to bottom:
 //
+//   the charity's logo, when it has uploaded one under Settings
 //   the charity's name, its address, then its phone, website and EIN
 //   OFFICIAL DONATION RECEIPT, the receipt's number, and on an edited
 //     receipt the sentence naming the one it replaces
@@ -22,6 +24,10 @@
 //
 // A line is left out whole when the charity or the sponsor has nothing for
 // it. Wording too long for the page runs on to a second one.
+//
+// A charity with no logo gets the page it got before there were logos, byte
+// for byte. A logo that cannot be used (see `readLogo`) is left out, and the
+// receipt is that same page: a logo never holds a receipt up.
 //
 // `node scripts/receipt-replay.mjs` renders receipts from made-up records and
 // reads them back; run it after any change here.
@@ -44,6 +50,9 @@ interface RenderArgs {
   // What to print for the donor on this one receipt, in place of the
   // sponsor's own name and address. Empty or absent leaves the record's.
   donor?: { name?: string | null; address?: string | null };
+  // The charity's logo: the bytes of the file in the receipt-logos bucket.
+  // Absent, empty or not a picture this page can carry: no logo is drawn.
+  logo?: Uint8Array | null;
 }
 
 // The donor's name and address as a receipt prints them from the records,
@@ -56,11 +65,96 @@ export function donorAsPrinted(customer: Record<string, unknown>): { name: strin
 }
 
 export async function renderReceiptPdf(args: RenderArgs): Promise<Uint8Array> {
-  const pdf = buildPdf(drawReceipt(args));
+  const logo = readLogo(args.logo);
+  if (logo) {
+    try {
+      // The logo's own bytes sit in the file as they are, each one written
+      // as the character with that number. So one character is still one
+      // byte, and the lengths and offsets counted on the string are the
+      // file's.
+      const pdf = buildPdf(drawReceipt(args, logo), logo);
+      const bytes = new Uint8Array(pdf.length);
+      for (let i = 0; i < pdf.length; i += 1) bytes[i] = pdf.charCodeAt(i);
+      return bytes;
+    } catch (err) {
+      // Never a reason to send no receipt: it goes without the logo.
+      console.error('receipt logo: left out,', err instanceof Error ? err.message : err);
+    }
+  }
+  const pdf = buildPdf(drawReceipt(args, null), null);
   // Every character in the file is plain ASCII: a letter outside it is
   // written as an escape (see `pdfString`). So one character is one byte, and
   // the lengths and offsets counted on the string are the file's.
   return new TextEncoder().encode(pdf);
+}
+
+// --- The logo ----------------------------------------------------------------------
+
+// The largest file a logo may be: the receipt-logos bucket's own limit.
+export const LOGO_MAX_BYTES = 524288;
+// The most dots a logo may have each way. The app's upload box makes one of
+// at most 800 by 240; this is wider so a file put there another way can
+// still be used.
+const LOGO_MAX_DOTS = 2000;
+// The logo is drawn inside a box this large, in points, centred, with its
+// top edge at LOGO_TOP: at most 2.8 inches wide and 0.83 inches high.
+const LOGO_WIDTH = 200;
+const LOGO_HEIGHT = 60;
+const LOGO_TOP = 738;
+
+interface Logo {
+  bytes: Uint8Array;
+  // In dots.
+  width: number;
+  height: number;
+  gray: boolean;
+}
+
+// A logo this page can carry, or null. It is a JPEG, since a PDF holds a
+// JPEG's own bytes with nothing to unpack: of ordinary make (baseline or
+// progressive, eight bits, grey or three colours), whole from its first
+// marker to its last, no larger than the bucket allows and no more than
+// LOGO_MAX_DOTS each way. Anything else is no logo: a PNG, a JPEG cut short,
+// a four-colour (CMYK) one, a file that is not a picture at all.
+export function readLogo(bytes: Uint8Array | null | undefined): Logo | null {
+  try {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 16 || bytes.length > LOGO_MAX_BYTES) return null;
+    const end = bytes.length;
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    if (bytes[end - 2] !== 0xff || bytes[end - 1] !== 0xd9) return null;
+    // Marker by marker, to the one that says how large the picture is.
+    let i = 2;
+    while (i + 3 < end) {
+      if (bytes[i] !== 0xff) return null;
+      const marker = bytes[i + 1];
+      if (marker === 0xff) {
+        i += 1;
+        continue;
+      }
+      // The picture's own data, or the end, before any size was given; or a
+      // marker that has no place here.
+      if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xda)) return null;
+      const length = (bytes[i + 2] << 8) | bytes[i + 3];
+      if (length < 2) return null;
+      const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+      if (!isFrame) {
+        i += 2 + length;
+        continue;
+      }
+      // Baseline, extended and progressive: what every PDF reader draws.
+      if (marker > 0xc2 || i + 9 >= end) return null;
+      const bits = bytes[i + 4];
+      const height = (bytes[i + 5] << 8) | bytes[i + 6];
+      const width = (bytes[i + 7] << 8) | bytes[i + 8];
+      const colours = bytes[i + 9];
+      if (bits !== 8 || (colours !== 1 && colours !== 3)) return null;
+      if (width < 1 || height < 1 || width > LOGO_MAX_DOTS || height > LOGO_MAX_DOTS) return null;
+      return { bytes, width, height, gray: colours === 1 };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -235,6 +329,17 @@ class Sheet {
   ruleAt(width: number, y: number): void {
     this.page.push('0.75 w', `${pt(MIDDLE - width / 2)} ${pt(y)} m`, `${pt(MIDDLE + width / 2)} ${pt(y)} l`, 'S');
   }
+
+  // The logo at the head of the first page, centred, as large as its box
+  // allows and never larger than one dot to the point, so a small picture is
+  // not blown up into a blur. What follows starts under it.
+  logo(logo: Logo): void {
+    const scale = Math.min(1, LOGO_WIDTH / logo.width, LOGO_HEIGHT / logo.height);
+    const width = logo.width * scale;
+    const height = logo.height * scale;
+    this.page.push('q', `${pt(width)} 0 0 ${pt(height)} ${pt(MIDDLE - width / 2)} ${pt(LOGO_TOP - height)} cm`, '/Im1 Do', 'Q');
+    this.y = Math.round((LOGO_TOP - height) * 100) / 100 - 3;
+  }
 }
 
 const NAME: Style = { face: 'bold', size: 22.5 };
@@ -249,7 +354,7 @@ const LABEL: Style = { face: 'roman', size: 7.5, ink: FAINT, tracking: 0.16 };
 const SMALL: Style = { face: 'roman', size: 8.6, ink: SOFT };
 const SMALL_ASIDE: Style = { face: 'italic', size: 8.25, ink: FAINT };
 
-function drawReceipt(args: RenderArgs): string[][] {
+function drawReceipt(args: RenderArgs, logo: Logo | null): string[][] {
   const c = args.charity;
   const d = args.donation;
   const cu = args.customer;
@@ -271,7 +376,8 @@ function drawReceipt(args: RenderArgs): string[][] {
 
   const sheet = new Sheet();
 
-  // The charity.
+  // The charity: its logo when it has one, then its name.
+  if (logo) sheet.logo(logo);
   sheet.centred(str(c.name), NAME, 27, 26);
   let lead = 20.3;
   for (const line of [addressLine(c), reachAt].filter(Boolean)) {
@@ -480,9 +586,18 @@ function wrap(text: string, style: Style, max: number): string[] {
 
 // --- The file ----------------------------------------------------------------------
 
-function buildPdf(pages: string[][]): string {
+// A file's bytes as text, one character to the byte.
+function bytesAsText(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return out;
+}
+
+function buildPdf(pages: string[][], logo: Logo | null): string {
   // Objects 1 to 5 are the catalog, the page list and the three fonts; then
-  // each page takes two, itself and what is drawn on it.
+  // each page takes two, itself and what is drawn on it. The logo, when there
+  // is one, is the last object, so every other one keeps its number.
+  const logoObject = 6 + pages.length * 2;
   const pageObject = (i: number) => 6 + i * 2;
   const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`;
   const objects: string[] = [];
@@ -493,14 +608,26 @@ function buildPdf(pages: string[][]): string {
   objects.push(font('Times-Roman'), font('Times-Bold'), font('Times-Italic'));
   pages.forEach((commands, i) => {
     const content = commands.join('\n');
+    // Only the first page draws the logo, so only it names it.
+    const pictures = logo && i === 0 ? ` /XObject << /Im1 ${logoObject} 0 R >>` : '';
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
-        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${pageObject(i) + 1} 0 R >>`,
+        `/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${pictures} >> /Contents ${pageObject(i) + 1} 0 R >>`,
     );
     objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
   });
+  if (logo) {
+    // The JPEG as it is: a PDF reader unpacks it itself (DCTDecode).
+    objects.push(
+      `<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} ` +
+        `/ColorSpace /${logo.gray ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode ` +
+        `/Length ${logo.bytes.length} >>\nstream\n${bytesAsText(logo.bytes)}\nendstream`,
+    );
+  }
 
-  const header = '%PDF-1.4\n';
+  // A file that carries a picture says so on its second line, with four
+  // bytes no text has, so nothing that handles it takes it for text.
+  const header = logo ? '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n' : '%PDF-1.4\n';
   const offsets: number[] = [];
   let body = '';
   let cursor = header.length;

@@ -11,6 +11,8 @@
 // service's address itself, and then records gifts the way the app does: one
 // by check, two in one minute, an edit, a send that fails, a sponsor with no
 // email whose receipt waits, and the people who must be refused. Every name, address and number in here is made up.
+// So is the logo: scripts/receipt-replay/made-up-logo.jpg is a sun over two
+// hills, drawn by scripts/receipt-replay/make-logo.mjs and no organization's mark.
 // An edited receipt names the one it replaces; the checks follow that too.
 //
 // It writes each receipt a donor would be sent as a PDF and prints where, so
@@ -22,7 +24,7 @@
 
 import { build } from 'esbuild';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,9 +57,15 @@ const LONG_DISCLAIMER =
   'and write to us if any line of it is wrong.\n' +
   'Gifts are put to work where the need is greatest unless you tell us otherwise.';
 
+// The made-up logo: a JPEG of 600 by 240 dots, as the app's upload box would
+// make one.
+const LOGO = new Uint8Array(readFileSync(join(root, 'scripts/receipt-replay/made-up-logo.jpg')));
+
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, files: new Map(), uploads: [], numbersAsked: 0, clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false, noEditsColumn: false };
+// `logoStore` is how the bucket of logos answers: 'ok', 'throws' (the request
+// fails outright) or 'hangs' (it never answers).
+const db = { tables: {}, files: new Map(), uploads: [], numbersAsked: 0, clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false, noEditsColumn: false, logoStore: 'ok', logosAsked: [] };
 const table = (name) => (db.tables[name] ??= []);
 
 // The function reads the time for the day a receipt is issued. Here "now" is
@@ -212,6 +220,15 @@ function fakeClient(_url, _key, opts) {
           db.uploads.push({ key, bytes });
           return { data: { path }, error: null };
         },
+        download: async (path) => {
+          const key = `${bucket}/${path}`;
+          db.logosAsked.push(key);
+          if (db.logoStore === 'throws') throw new Error('storage is not answering');
+          if (db.logoStore === 'hangs') return new Promise(() => {});
+          const bytes = db.files.get(key);
+          if (!bytes) return { data: null, error: { message: 'Object not found' } };
+          return { data: new Blob([bytes]), error: null };
+        },
       }),
     },
   };
@@ -308,6 +325,41 @@ const everything = () =>
   ]);
 const pdfOf = (answer) => new Uint8Array(Buffer.from(answer.pdf_base64, 'base64'));
 
+// Gives a charity a logo the way the app does: the file in the bucket, in
+// the charity's own folder, and its path on the charity's row.
+function giveLogo(bytes = LOGO, { charity = CHARITY, folder = charity, file = true } = {}) {
+  const path = `${folder}/logo-made-up.jpg`;
+  if (file) db.files.set(`receipt-logos/${path}`, bytes);
+  table('charities').find((c) => c.id === charity).receipt_logo_path = path;
+  return path;
+}
+
+// The logo as a PDF carries it: where it is drawn on the page, and the
+// picture itself. Null when the file has none.
+function logoIn(pdf) {
+  const drawn = [...pdf.raw.matchAll(/\nq\n([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm\n\/Im1 Do\nQ\n/g)];
+  const named = [...pdf.raw.matchAll(/\/XObject << \/Im1 (\d+) 0 R >>/g)];
+  if (!drawn.length && !named.length) return null;
+  assert.equal(drawn.length, 1, 'the logo is drawn once');
+  assert.equal(named.length, 1, 'and one page names it');
+  const [width, height, x, y] = drawn[0].slice(1).map(Number);
+  const at = pdf.raw.indexOf(`\n${named[0][1]} 0 obj\n`);
+  assert.ok(at > -1, 'the picture is an object of the file');
+  const head = /^\n\d+ 0 obj\n<< \/Type \/XObject \/Subtype \/Image \/Width (\d+) \/Height (\d+) \/ColorSpace \/(\w+) \/BitsPerComponent 8 \/Filter \/DCTDecode \/Length (\d+) >>\nstream\n/.exec(pdf.raw.slice(at, at + 300));
+  assert.ok(head, 'the picture says what it is');
+  const start = at + head[0].length;
+  const length = Number(head[4]);
+  assert.ok(pdf.raw.slice(start + length).startsWith('\nendstream\nendobj\n'), 'the picture is as long as the file says');
+  // The page that draws it is the first.
+  assert.ok(pdf.raw.indexOf('/Im1 Do') < (pdf.raw.indexOf('\n8 0 obj\n') > -1 && pdf.pages > 1 ? pdf.raw.indexOf('\n8 0 obj\n') : Infinity), 'the first page draws it');
+  return {
+    width, height, x, y,
+    dots: [Number(head[1]), Number(head[2])],
+    colours: head[3],
+    bytes: Buffer.from(pdf.raw.slice(start, start + length), 'latin1'),
+  };
+}
+
 function reset() {
   db.tables = {};
   db.files = new Map();
@@ -316,6 +368,8 @@ function reset() {
   db.noEditsColumn = false;
   db.raceOnce = null;
   db.refuseNotes = false;
+  db.logoStore = 'ok';
+  db.logosAsked = [];
   db.clock = new Date('2026-12-10T16:05:30Z'); // 10:05 in the morning in Texas
   mail.sent = [];
   mail.fail = false;
@@ -1216,6 +1270,166 @@ await check('a database from before edits: a preview says they cannot be made, a
   assert.equal(b.status, 200, JSON.stringify(b.body));
   assert.equal(mail.sent.length, 2);
   assert.ok(!('receipt_overrides' in gifts()[0]));
+});
+
+// --- The charity's logo -----------------------------------------------------------
+
+// What a receipt says, whatever is drawn above it: the lines, and how each is set.
+const said = (pdf) => pdf.lines.map((l) => [l.text, l.font, l.size, l.tracking, l.x, l.page]);
+
+await check('a charity with a logo: it is drawn above the charity’s name, and the receipt says what it said', async () => {
+  const charity = table('charities').find((c) => c.id === CHARITY);
+  Object.assign(charity, { phone: '(555) 010-0100', website: 'brightside.example', receipt_tax_exempt_line: 'Brightside Fund is a 501(c)(3) tax-exempt organization.' });
+  const plain = readPdf(pdfOf((await preview(gift())).body));
+  assert.equal(logoIn(plain), null, 'no logo, no picture');
+  giveLogo();
+  const before = everything();
+  const p = await preview(gift());
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(everything(), before, 'a preview with a logo writes nothing either');
+  const pdf = readPdf(pdfOf(p.body));
+  keep('receipt-with-logo.pdf', pdfOf(p.body));
+
+  // What matters is word for word what it was: the charity's details, the
+  // donor, the amount, the days, the method, the disclaimer, the tax-exempt
+  // line and the signatory, each in the same face, size and place across.
+  assert.deepEqual(said(pdf), said(plain));
+  for (const t of ['Brightside Fund', '(555) 010-0100 · brightside.example · EIN 12-3456789', '$250.00', 'Check no. 1042', STANDARD_DISCLAIMER, 'Brightside Fund is a 501(c)(3) tax-exempt organization.', 'Jordan Sample, Treasurer']) {
+    assert.ok(pdf.text.includes(t), `"${t}" is on it`);
+  }
+  assert.equal(pdf.pages, 1);
+
+  // The picture: the logo's own bytes, whole, at 150 by 60 points (a quarter
+  // of a point to the dot), centred, under the border and clear of the name.
+  const logo = logoIn(pdf);
+  assert.deepEqual([logo.dots, logo.colours], [[600, 240], 'DeviceRGB']);
+  assert.deepEqual(logo.bytes, Buffer.from(LOGO), 'the picture in the file is the logo, byte for byte');
+  assert.deepEqual([logo.width, logo.height, logo.x, logo.y], [150, 60, 231, 678]);
+  assert.equal(logo.x + logo.width / 2, 306, 'it is centred');
+  assert.ok(logo.y + logo.height <= 754.5 - 12, 'it is clear of the border');
+  const name = pdf.lines[0];
+  assert.equal(name.text, 'Brightside Fund');
+  assert.ok(logo.y - (name.y + name.size * 0.7) >= 10, 'and of the name under it');
+
+  // Everything from the name to the wording moves down by the same 47
+  // points; the signatory stays at the foot of the page, where it was.
+  const moved = pdf.lines.map((l, i) => Math.round((plain.lines[i].y - l.y) * 100) / 100);
+  assert.deepEqual(moved, [...Array(pdf.lines.length - 2).fill(47), 0, 0]);
+  assert.ok(pdf.lines.every((l) => l.y >= 58 && l.y <= 720));
+  assert.equal((pdf.raw.match(/ re\nS\n/g) ?? []).length, 2, 'the border is as it was');
+  assert.equal((pdf.raw.match(/ l\nS\n/g) ?? []).length, 4, 'and the four rules');
+
+  // Saved and sent: the receipt in storage and in the email carries it too.
+  const r = await save(gift());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sent = stored(CHARITY, r.body.donation_id);
+  assert.deepEqual(Buffer.from(mail.sent[0].attachments[0].content, 'base64'), Buffer.from(sent), 'the PDF in the email is the PDF in storage');
+  assert.deepEqual(logoIn(readPdf(sent)).bytes, Buffer.from(LOGO));
+  assert.deepEqual(readPdf(sent).text, pdf.text.map((t) => t.replaceAll('(given when sent)', r.body.receipt_number)));
+});
+
+await check('a charity with no logo, and a database from before logos: the receipt is the one it was, byte for byte', async () => {
+  // The charity's row as it is before the migration: no such column.
+  const charity = table('charities').find((c) => c.id === CHARITY);
+  assert.ok(!('receipt_logo_path' in charity));
+  const was = pdfOf((await preview(gift())).body);
+  assert.deepEqual(db.logosAsked, [], 'no file is asked for');
+  // After it, with the column empty.
+  for (const empty of [null, '', '   ']) {
+    charity.receipt_logo_path = empty;
+    assert.deepEqual(pdfOf((await preview(gift())).body), was, `with ${JSON.stringify(empty)} in the column`);
+  }
+  assert.deepEqual(db.logosAsked, [], 'and still none is asked for');
+  // A file with no picture in it is plain text from end to end, as it was.
+  assert.ok(was.every((b) => b < 0x80), 'every byte is plain ASCII');
+  assert.ok(Buffer.from(was).toString('latin1').startsWith('%PDF-1.4\n1 0 obj'));
+});
+
+await check('a logo that cannot be used never holds a receipt up: the receipt goes as it would with none', async () => {
+  const was = pdfOf((await preview(gift())).body);
+  const frame = Buffer.from(LOGO).indexOf(Buffer.from([0xff, 0xc0]));
+  assert.ok(frame > -1);
+  // A comment of 65,533 bytes, nine times over: a sound JPEG of more than 512 KB.
+  const comment = Buffer.concat([Buffer.from([0xff, 0xfe, 0xff, 0xff]), Buffer.alloc(65533, 0x20)]);
+  const cases = {
+    'the file is gone': () => giveLogo(LOGO, { file: false }),
+    'the file is a PNG': () => giveLogo(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...LOGO.slice(8)])),
+    'the file is a JPEG cut short': () => giveLogo(LOGO.slice(0, LOGO.length - 200)),
+    'the file is a JPEG of more than 512 KB': () => giveLogo(new Uint8Array(Buffer.concat([Buffer.from(LOGO.slice(0, 2)), ...Array(9).fill(comment), Buffer.from(LOGO.slice(2))]))),
+    'the file is a four-colour JPEG': () => giveLogo(Uint8Array.from(LOGO, (b, i) => (i === frame + 9 ? 4 : b))),
+    'the file is a JPEG of 4,000 dots across': () => giveLogo(Uint8Array.from(LOGO, (b, i) => (i === frame + 7 ? 0x0f : i === frame + 8 ? 0xa0 : b))),
+    'the file is empty': () => giveLogo(new Uint8Array(0)),
+    'the path is in another charity’s folder': () => giveLogo(LOGO, { folder: OTHER_CHARITY }),
+    'the path is no folder at all': () => { giveLogo(); table('charities').find((c) => c.id === CHARITY).receipt_logo_path = 'logo-made-up.jpg'; },
+    'storage does not answer': () => { giveLogo(); db.logoStore = 'throws'; },
+    'storage never answers': () => { giveLogo(); db.logoStore = 'hangs'; },
+  };
+  // The four seconds a receipt waits for its logo pass at once here.
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => realTimeout(fn, ms >= 1000 ? 5 : ms, ...rest);
+  try {
+    for (const [name, arrange] of Object.entries(cases)) {
+      reset();
+      arrange();
+      const p = await preview(gift());
+      assert.equal(p.status, 200, `${name}: ${JSON.stringify(p.body).slice(0, 200)}`);
+      assert.deepEqual(pdfOf(p.body), was, `${name}: the receipt is the one with no logo, byte for byte`);
+      const r = await save(gift());
+      assert.equal(r.status, 200, `${name}: ${JSON.stringify(r.body)}`);
+      assert.equal(mail.sent.length, 1, `${name}: the receipt is sent`);
+      assert.equal(logoIn(readPdf(stored(CHARITY, r.body.donation_id))), null, `${name}: with no picture`);
+    }
+  } finally {
+    globalThis.setTimeout = realTimeout;
+  }
+  // The folder that is not the charity's own is never asked for.
+  reset();
+  giveLogo(LOGO, { folder: OTHER_CHARITY });
+  await preview(gift());
+  assert.deepEqual(db.logosAsked, []);
+});
+
+await check('a logo on a receipt with long wording, and on one of two pages: drawn once, on the first, and no line lost', async () => {
+  giveLogo(LOGO, { charity: HARD_CHARITY });
+  const hard = gift({ charity_id: HARD_CHARITY, customer_id: HARD_SPONSOR });
+  const long = readPdf(pdfOf((await preview(hard)).body));
+  assert.equal(long.pages, 1);
+  assert.ok(logoIn(long));
+  keep('receipt-with-logo-long-wording.pdf', Buffer.from(long.raw, 'latin1'));
+  table('charities').find((c) => c.id === HARD_CHARITY).receipt_logo_path = null;
+  assert.deepEqual(said(long), said(readPdf(pdfOf((await preview(hard)).body))));
+
+  const paragraphs = Array.from({ length: 14 }, (_, i) => `Paragraph ${i + 1}. ${LONG_DISCLAIMER.split('\n')[0]}`);
+  table('charities').find((c) => c.id === CHARITY).receipt_disclaimer = paragraphs.join('\n');
+  const without = readPdf(pdfOf((await preview(gift())).body));
+  giveLogo();
+  const bytes = pdfOf((await preview(gift())).body);
+  const pdf = readPdf(bytes);
+  keep('receipt-with-logo-two-pages.pdf', bytes);
+  assert.equal(pdf.pages, 2);
+  assert.ok(logoIn(pdf));
+  assert.deepEqual(pdf.text.join(' '), without.text.join(' '), 'word for word what it says with no logo');
+  for (const l of pdf.lines) {
+    const right = l.x + widthOf(l.text, l.font, l.size, l.tracking);
+    assert.ok(l.x >= 67 && right <= 545 && l.y >= 58 && l.y <= 720, `"${l.text.slice(0, 40)}..." is inside the border`);
+  }
+  const last = pdf.lines[pdf.lines.length - 1];
+  assert.deepEqual([last.text, last.page], ['Acknowledged for Brightside Fund', 2]);
+});
+
+await check('a small logo is drawn at its own size, not blown up, and a tall one fits its box', async () => {
+  // The same picture, said to be 100 by 40 dots, then 240 by 600: only the
+  // size written in the file changes, which is all the page reads.
+  const frame = Buffer.from(LOGO).indexOf(Buffer.from([0xff, 0xc0]));
+  const sized = (w, h) => Uint8Array.from(LOGO, (b, i) => (
+    i === frame + 5 ? h >> 8 : i === frame + 6 ? h & 0xff : i === frame + 7 ? w >> 8 : i === frame + 8 ? w & 0xff : b
+  ));
+  giveLogo(sized(100, 40));
+  const small = logoIn(readPdf(pdfOf((await preview(gift())).body)));
+  assert.deepEqual([small.width, small.height, small.x, small.y], [100, 40, 256, 698]);
+  giveLogo(sized(240, 600));
+  const tall = logoIn(readPdf(pdfOf((await preview(gift())).body)));
+  assert.deepEqual([tall.width, tall.height, tall.x, tall.y], [24, 60, 294, 678]);
 });
 
 console.log(`\n${passed} passed, ${failed.length} failed`);
