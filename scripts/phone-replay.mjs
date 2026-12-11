@@ -207,6 +207,9 @@ globalThis.fetch = async (input, init = {}) => {
     // This address takes the owning account's own credentials.
     if (auth !== basicOf(SUB) && auth !== basicOf(MAIN)) return jsonAnswer(401, { code: 20003 });
     if (url.endsWith('/v2/Configurations/Transcription')) return jsonAnswer(201, { id: 'voice_transcriptionconfiguration_madeup' });
+    if (url.endsWith('/v3/Transcriptions') && twilio.refuseTranscripts === 'addendum') {
+      return jsonAnswer(403, { code: 46009, message: 'Account must accept the addendum' });
+    }
     if (url.endsWith('/v3/Transcriptions') && twilio.refuseTranscripts) {
       return jsonAnswer(400, { code: 1308, message: 'Malformed request body', httpStatusCode: 400, userError: true, params: { field: 'participants', sourceId: 'RE' + 'd'.repeat(32), to: '+15553010177' } });
     }
@@ -532,7 +535,8 @@ await check('an answered call, start to finish', async () => {
   assert.deepEqual(requestsTo('/v3/Transcriptions').at(-1).body.participants, [
     { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
     { audioChannelIndex: 2, type: 'CUSTOMER' },
-  ], 'who is on which channel is said, as in the example on the page');
+  ], "who is on which channel is said, as in Twilio's own example");
+  assert.ok(!('inputSource' in requestsTo('/v3/Transcriptions').at(-1).body), "and no inputSource, which the example does not have");
   assert.equal(table('phone_lines')[0].twilio_transcription_config, 'voice_transcriptionconfiguration_madeup');
   assert.equal(requestsTo(`/Recordings/${RE}.json`).length, 0, "Twilio's copy stays until the transcript is in");
 
@@ -661,8 +665,25 @@ await check("a transcript Twilio refuses keeps all of Twilio's reasons, with no 
   await settle();
   const c = theCall(id);
   assert.equal(c.transcript_status, 'failed');
-  assert.equal(c.last_error, 'transcript: request 400 1308 Malformed request body {"params":{"field":"participants","sourceId":"(id)","to":"(number)"}}');
+  const why = '400 1308 Malformed request body {"params":{"field":"participants","sourceId":"(id)","to":"(number)"}}';
+  assert.equal(c.last_error, `transcript: request as the example: ${why}; the two fields alone: ${why}`);
+  // A body called malformed is sent a second way, with the two required fields alone.
+  const sent = requestsTo('/v3/Transcriptions').map((x) => Object.keys(x.body).sort().join(','));
+  assert.deepEqual(sent, ['participants,sourceId,transcriptionConfigurationId', 'sourceId,transcriptionConfigurationId']);
   assert.equal(c.recording_status, 'stored', 'the audio is kept all the same');
+
+  // Any other refusal is not a matter of how the request is written: asked once.
+  reset();
+  twilio.refuseTranscripts = 'addendum';
+  const other = await startCall();
+  await hook('answer', other, { CallSid: 'CAx' });
+  await hook('go', other, { Digits: '1' });
+  await hook('whisper', other, { CallSid: 'CAchild' });
+  await hook('after', other, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  await hook('recording', other, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  assert.equal(requestsTo('/v3/Transcriptions').length, 1);
+  assert.equal(theCall(other).last_error, 'transcript: request as the example: 403 46009 Account must accept the addendum');
 });
 
 await check("the rep hangs up while it rings, and only the rep's side is ever reported", async () => {
