@@ -277,7 +277,12 @@ export function SignIn() {
 // link itself, so it takes no room and moves nothing. The upper link's reaches
 // 18 px above its words and 10 below; the lower one's 9 above and 21 below.
 // With the words 16 and 14 px tall, each comes to 44 px.
-const PRESS = "relative after:absolute after:-inset-x-4 after:content-['']";
+//
+// The browser's own focus ring is drawn round a link and everything inside it,
+// the unseen layer included, so it came out as a 44 px box round nothing. The
+// links take the app's ring instead, a shadow that follows the words alone.
+const PRESS =
+  "relative after:absolute after:-inset-x-4 after:content-[''] rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
 const PRESS_UPPER = `${PRESS} after:-top-[18px] after:-bottom-[10px]`;
 const PRESS_LOWER = `${PRESS} after:-top-[9px] after:-bottom-[21px]`;
 
