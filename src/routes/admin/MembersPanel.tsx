@@ -139,11 +139,14 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
                     {/* This member's calls, emails, texts and notes in this
                         charity: the Activity page, cut to them. For an admin,
                         who alone may pick out a teammate there, and not for a
-                        deactivated member, whom that page no longer lists. */}
+                        deactivated member, whom that page no longer lists.
+                        The words are small; the press is 44px each way: 32px of
+                        the link's own and an unseen 12px more below it, over the
+                        row's empty foot, where nothing else is pressed. */}
                     {canAdmin && !inactive && (
                       <Link
                         to={activityAddress({ rep: isMe ? 'me' : m.user_id }, charityId)}
-                        className="inline-block py-1 text-xs font-medium text-accent hover:underline"
+                        className="relative inline-block min-w-[44px] py-2 text-xs font-medium text-accent hover:underline after:absolute after:inset-x-0 after:top-0 after:-bottom-3 after:content-['']"
                         aria-label={`Activity of ${m.full_name ?? m.email ?? 'this member'}`}
                       >
                         Activity

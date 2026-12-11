@@ -383,6 +383,15 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   ok(!tl.mayFollowOn(reply, on({ phone: '(555) 301-0199' })), 'not to another number than the one that texted');
   ok(!tl.mayFollowOn(reply, on({ phone: null })), 'and not with no number on file');
 
+  // Where "Write again" on the Activity page lands: the sponsor's page, asked for the email window.
+  const lands = (param, over = {}) => tl.composeFromAddress(param, { primaryEmail: 'dana@example.com', archived: false, ...over });
+  same(lands('primary'), { open: true, to: null }, '"Write again" opens the email window on the primary person');
+  same(lands(PERSON), { open: true, to: PERSON }, 'or on the person the email was to');
+  same(lands('primary', { primaryEmail: null }), { open: false, noAddress: true }, 'with no address on file it opens nothing, and the page says why');
+  same(lands('primary', { primaryEmail: '  ' }), { open: false, noAddress: true }, 'a blank address is no address');
+  same(lands('primary', { archived: true }), { open: false, noAddress: false }, 'an archived sponsor is not written to');
+  same(lands(null), { open: false, noAddress: false }, 'and a page that was asked for nothing opens nothing');
+
   // On the made-up sponsor: the newest call is one nobody answered, but a
   // meeting came after it, so only the newest email offers a move.
   const real = tl.followOns(items);
@@ -785,6 +794,12 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
       ok(q.get('charity') === 'ch' && ['me', OTHER_REP].includes(tl.activityFilters(q).rep), 'each link is an address the Activity page reads');
     }
     ok(!/<button[^>]*>(?:(?!<\/button>).)*<a /s.test(asAdminOf), 'no link sits inside the row’s own button');
+    {
+      // A press 44px each way at any width: 16px of words, 8px above and below, and 12px unseen under it.
+      const looks = [...asAdminOf.matchAll(/<a [^>]*class="([^"]*)"[^>]*>Activity<\/a>/g)].map((m) => m[1].split(' '));
+      ok(looks.length === 2 && looks.every((c) => ['relative', 'inline-block', 'min-w-[44px]', 'py-2', 'text-xs', 'after:absolute', 'after:inset-x-0', 'after:top-0', 'after:-bottom-3'].every((x) => c.includes(x))), 'each "Activity" link is a press 44px wide and 44px tall, most of it its own and the rest unseen below it');
+      ok(asAdminOf.includes('<li class="py-3 '), 'and the row keeps the 12px foot that the unseen part lies over');
+    }
     same(links(drawMembers({ charityId: 'ch', canAdmin: false, isSuper: false }, [[['members', 'ch'], roster]])), [], 'a member who is no admin is offered no such link: they could not pick out a teammate there');
   }
 }

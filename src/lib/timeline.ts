@@ -685,3 +685,21 @@ export function mayFollowOn(
   if (next.kind === 'text') return on.mayText && !!usNumber(phone);
   return true;
 }
+
+// What a sponsor's page does with `?compose=` in its address: the word a
+// Calendar row's Email and the Activity page's "Write again" send it.
+// 'primary' stands for the sponsor's primary person; anything else is a
+// person's id. The email window opens only where the page would draw it: not
+// for an archived sponsor, and not for the primary person when they have no
+// address. In that last case the page says so, since the press that brought
+// the reader here promised a window. Opening it "in waiting" instead was the
+// fault: nothing showed, and it then showed itself on the next sponsor.
+export function composeFromAddress(
+  param: string | null,
+  on: { primaryEmail: string | null | undefined; archived: boolean },
+): { open: true; to: string | null } | { open: false; noAddress: boolean } {
+  if (!param) return { open: false, noAddress: false };
+  if (on.archived) return { open: false, noAddress: false };
+  if (param !== 'primary') return { open: true, to: param };
+  return on.primaryEmail?.trim() ? { open: true, to: null } : { open: false, noAddress: true };
+}

@@ -42,8 +42,11 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   Activity from members' rows (built) and the digest email (waits on the owner's answer).
 - The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
   it stands.
-- Next for whoever picks this up: what is unticked in the walker's list, the digest half of
-  tie-in 3 once it is answered, and then the owner's route for email replies.
+- Of the six, five are mended and merged (pull requests 297, 298 and 300) and
+  one, the chips under an outcome, is the owner's to say. Each mend wants the walker's look.
+- Next for whoever picks this up: the owner's three answers (the chips under an outcome, what
+  the digest email links, the route for email replies), and the walker's look at the "By"
+  picker once a second person has a line on a sandbox sponsor.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -62,7 +65,7 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (357 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (365 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
@@ -305,8 +308,16 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
 Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, on build
 `cb2c1d2`, and sent to the thread for card #22 by the main session.
 
-- [ ] **1. "Write again" on a sponsor with no email on file** opens nothing, then opens the
+- [x] **1. "Write again" on a sponsor with no email on file** opened nothing, then opened the
   next sponsor's email window unasked (`src/routes/Contact.tsx`, `compose` in the address).
+  Mended 2026-12-11. The page had marked the window as open, drew nothing because there was
+  nobody to write to, and kept the mark when the sponsor changed. Now the window opens only
+  where the page would draw it (`composeFromAddress` in `src/lib/timeline.ts`); with no address
+  the page says so, above Reach out, and asks for one to be added; and whatever window was open
+  or asked for is put away when the sponsor in the address changes, the text window too. The
+  same mark could open the window unasked when an archived sponsor was restored; that is gone
+  with it. A drawing to text cannot move from one sponsor to the next, so the check tries the
+  rule only; the walker's same two presses prove the rest.
 - [x] **2. Activity's "Whose activity" picker named a teammate with no saved name twice**
   ("rep.two (rep.two)"). Mended 2026-12-11; History's "By" picker had the same fault and is
   mended with it. Both ask `teammatePickerName` in `src/lib/relationships.ts`. The drawn check
@@ -325,8 +336,11 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   is in the charity and whether the reader is an admin, an id it will not honour comes out of
   the address. The rule is `standingChoice` in `src/lib/timeline.ts`, tried by the check; the
   rewrite itself happens in a browser and wants a look.
-- [ ] **6. The "Activity" link on a member's row is a 44 by 24 px press** at a phone's width
-  (from pull request 295); the app's rule elsewhere is 44 px each way.
+- [x] **6. The "Activity" link on a member's row was a 44 by 24 px press** at a phone's width
+  (from pull request 295); the app's rule elsewhere is 44 px each way. Mended 2026-12-11: the
+  link is 32 px tall of its own and has an unseen 12 px more below it, over the row's empty
+  foot, as the row's "More" has its unseen part; and it is never narrower than 44 px. Each row
+  is 8 px taller for it. The check reads the link's rules; the size wants the walker's ruler.
 
 Not yet seen by anyone: the "By" picker of pull request 294, because no sandbox sponsor has a
 line by a second person. A walker looks once a test account has logged a note.
