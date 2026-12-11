@@ -438,7 +438,7 @@ function RecordForm({
             <input
               id={`${formId}-date`}
               type="date"
-              className="field field-date"
+              className="field"
               value={receivedDate}
               onChange={(e) => setReceivedDate(e.target.value)}
             />

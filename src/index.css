@@ -79,19 +79,19 @@
            focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30
            dark:bg-ink-900 dark:border-ink-700 dark:text-ink-50 dark:placeholder-ink-500;
   }
-  /* A date box that keeps to its column on an iPhone. With the system's own
-     look, iOS gives a date box a width of its own and adds the padding on
-     top, so one told to fill half the donation form ran past the form's
-     right edge. Without that look it is sized like any other field. The
-     least height keeps an emptied box as tall as a filled one. */
-  .field-date {
+  /* Every date and time box keeps to its column on an iPhone. With the
+     system's own look, iOS gives such a box a width of its own and adds the
+     padding on top, so one told to fill half the donation form ran past the
+     form's right edge. Without that look it is sized like any other field.
+     The least height keeps an emptied box as tall as a filled one. `:where`
+     keeps this as weak as `.field` itself, so a width or a least width set
+     on one box still wins. */
+  .field:where([type='date'], [type='time']) {
     -webkit-appearance: none;
     appearance: none;
-    min-width: 0;
-    max-width: 100%;
     min-height: calc(3rem + 2px);
   }
-  .field-date::-webkit-date-and-time-value {
+  .field:where([type='date'], [type='time'])::-webkit-date-and-time-value {
     text-align: left;
   }
   .label {
