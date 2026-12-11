@@ -7,7 +7,8 @@
 //     function's two secrets are set, the person's sign-in address is on an
 //     allowed Workspace domain, and Google hands out a token for that mailbox
 //     and names it back. Always answers 200, { ok: true, available }. The page
-//     shows nothing at all while `available` is false.
+//     shows nothing at all while `available` is false, but for the one case
+//     below.
 //   list    { charity_id, customer_id, page_token? }
 //     The conversations in the caller's own mailbox to or from the sponsor's
 //     known addresses (the sponsor's people in the database, never an address
@@ -23,6 +24,13 @@
 // `as`, `email`, `user_id`) is refused before anything is read. An agent
 // connected for a person (an OAuth client's token) is refused too: only the
 // person, in the app, reads their mail.
+//
+// And only a person who signed in with Google, as that same address. An admin
+// can hand a member a sign-in link or a temporary password (admin-reset), and
+// a test account is signed in by a link (test-sign-in): a session made any of
+// those ways is in the member's account without being the member, and reads
+// no mail. `status` then answers { available: false, sign_in_with_google:
+// true } so the page can say how to get in.
 //
 // What Google is asked for: a token for the one scope gmail.readonly. The
 // function cannot send, label, move or delete mail.
@@ -62,6 +70,42 @@ const THREAD_ID = /^[0-9a-zA-Z_-]{6,64}$/;
 // A request may not say whose mailbox to read.
 const NAMES_A_MAILBOX = ['mailbox', 'as', 'email', 'user_id', 'user', 'sub', 'impersonate'];
 
+// How a session was made, as the Auth server writes it into the token (`amr`).
+// Only these may be on a session that reads mail: a Google sign-in, and what
+// keeps such a session going. A password, a sign-in link, a recovery or an
+// invite is not on the list.
+const SESSION_OK = ['oauth', 'token_refresh', 'totp'];
+
+// The platform has already checked the token's signature (verify_jwt), and
+// requireUser asks the Auth server about it again, so the claim is read as it
+// stands.
+function sessionMethods(req: Request): string[] {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const part = token.split('.')[1];
+  if (!part) return [];
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+    if (!Array.isArray(claims?.amr)) return [];
+    return claims.amr.map((m: unknown) => (typeof m === 'string' ? m : typeof (m as { method?: unknown })?.method === 'string' ? (m as { method: string }).method : '?'));
+  } catch {
+    return [];
+  }
+}
+
+type Caller = {
+  email?: string | null;
+  email_confirmed_at?: string | null;
+  identities?: { provider?: string; identity_data?: Record<string, unknown> | null }[] | null;
+};
+
+// This session was made by signing in with Google, as this very address.
+function signedInWithGoogle(req: Request, user: Caller, mailbox: string): boolean {
+  const methods = sessionMethods(req);
+  if (!methods.includes('oauth') || !methods.every((m) => SESSION_OK.includes(m))) return false;
+  return (user.identities ?? []).some((i) => i.provider === 'google' && cleanAddress(i.identity_data?.email) === mailbox);
+}
+
 const log = (line: Record<string, unknown>) => console.log(JSON.stringify({ fn: 'sponsor-mail', ...line }));
 
 class Refused extends Error {
@@ -74,9 +118,7 @@ class Refused extends Error {
 
 // The caller's own mailbox, or why it cannot be read. Never throws: `status`
 // turns every "why" into "not available" and says nothing more.
-async function ownMailbox(user: { email?: string | null; email_confirmed_at?: string | null }): Promise<
-  { mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' }
-> {
+function ownMailbox(req: Request, user: Caller): { mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' | 'sign-in' } {
   const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY') ?? '';
   const domains = allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS'));
   if (!key || domains.length === 0) return { off: 'not-set-up' };
@@ -84,6 +126,7 @@ async function ownMailbox(user: { email?: string | null; email_confirmed_at?: st
   const mailbox = user.email_confirmed_at ? cleanAddress(user.email) : null;
   if (!mailbox) return { off: 'no-address' };
   if (!domains.includes(domainOf(mailbox))) return { off: 'domain' };
+  if (!signedInWithGoogle(req, user, mailbox)) return { off: 'sign-in' };
   return { mailbox, key };
 }
 
@@ -154,12 +197,13 @@ Deno.serve(async (req) => {
 
     const supabase = userClient(req);
     const user = await requireUser(supabase);
-    const own = await ownMailbox(user);
+    const own = ownMailbox(req, user);
 
     if (action === 'status') {
       if ('off' in own) {
         log({ action, available: false, why: own.off });
-        return json({ ok: true, available: false }, {}, origin);
+        // The one thing said to a rep whose mailbox could be read: how to get in.
+        return json({ ok: true, available: false, ...(own.off === 'sign-in' ? { sign_in_with_google: true } : {}) }, {}, origin);
       }
       try {
         const token = await googleToken(own.key, own.mailbox);

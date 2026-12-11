@@ -115,7 +115,9 @@ function fakeClient(_url, _key, opts) {
     from: (name) => new Query(name),
     auth: {
       getUser: async () => {
-        const id = bearer.startsWith('Bearer user:') ? bearer.slice('Bearer user:'.length) : null;
+        // The Auth server reads who the token is for. Here: its `sub`.
+        let id = null;
+        try { id = JSON.parse(Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString('utf8')).sub ?? null; } catch { id = null; }
         const user = id ? db.users[id] : null;
         return user ? { data: { user: { id, ...user } }, error: null } : { data: { user: null }, error: { message: 'no user' } };
       },
@@ -261,10 +263,15 @@ rmSync(out, { recursive: true, force: true });
 
 // --- Helpers --------------------------------------------------------------------
 
-async function fn(body, { user = REP, bearer } = {}) {
+// A session's token as the Auth server makes it: who it is for, and how the
+// session was made (`amr`). Signed in with Google unless a check says otherwise.
+const sessionToken = (user, methods = ['oauth']) =>
+  `head.${b64(JSON.stringify({ sub: user, amr: methods.map((method) => ({ method, timestamp: 1767600000 })) }))}.sig`;
+
+async function fn(body, { user = REP, bearer, methods } = {}) {
   const res = await handler(new Request('http://inside.local/sponsor-mail', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', Authorization: bearer ?? `Bearer user:${user}` },
+    headers: { 'content-type': 'application/json', Authorization: bearer ?? `Bearer ${sessionToken(user, methods)}` },
     body: JSON.stringify(body),
   }));
   return { status: res.status, body: await res.json() };
@@ -292,6 +299,8 @@ function reset({ setUp = true } = {}) {
     [UNPROVED_REP]: { email: `not.proved@${WORKSPACE}`, email_confirmed_at: null },
     [OTHER_CHARITY_REP]: { email: `other@${WORKSPACE}`, email_confirmed_at: proved },
   };
+  // Each has signed in with Google as their own address at some time.
+  for (const u of Object.values(db.users)) u.identities = [{ provider: 'email', identity_data: { email: u.email } }, { provider: 'google', identity_data: { email: u.email } }];
   for (const id of Object.keys(db.users)) table('profiles').push({ id, is_super_admin: false });
   for (const id of [REP, REP_TWO, OUTSIDE_REP, UNPROVED_REP]) table('charity_members').push({ charity_id: CHARITY, user_id: id, role: 'rep', deactivated_at: null });
   table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OTHER_CHARITY_REP, role: 'admin', deactivated_at: null });
@@ -384,6 +393,33 @@ await check('an allowed rep: Google is asked for a read-only token for their own
   assert.equal(c.aud, 'https://oauth2.googleapis.com/token');
   assert.ok(c.exp - c.iat <= 3600);
   assert.ok(!google.requests.some((r) => r.url.includes('elsewhere.example')), 'the key file’s own token address is not used');
+});
+
+await check('a session an admin opened (a sign-in link, a temporary password) reads no mail: only a Google sign-in does', async () => {
+  for (const methods of [['password'], ['otp'], ['magiclink'], ['recovery'], ['invite'], ['oauth', 'password'], ['sso/saml'], []]) {
+    const s = await fn({ action: 'status' }, { methods });
+    assert.deepEqual([s.status, s.body], [200, { ok: true, available: false, sign_in_with_google: true }], methods.join('+'));
+    for (const action of ['list', 'open']) {
+      const r = await fn({ action, charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' }, { methods });
+      assert.deepEqual([r.status, r.body], [403, { error: 'not-available' }], `${action} by ${methods.join('+')}`);
+    }
+  }
+  assert.equal(google.requests.length, 0);
+  const kept = await fn({ action: 'status' }, { methods: ['oauth', 'token_refresh'] });
+  assert.deepEqual(kept.body, { ok: true, available: true }, 'a Google sign-in that has been kept going still counts');
+});
+
+await check('a Google sign-in as some other address, or none on the account, reads no mail', async () => {
+  db.users[REP].identities = [{ provider: 'email', identity_data: { email: REP_MAIL } }];
+  const none = await fn({ action: 'status' });
+  assert.deepEqual(none.body, { ok: true, available: false, sign_in_with_google: true });
+  db.users[REP].identities = [{ provider: 'google', identity_data: { email: OUTSIDE_MAIL } }];
+  const other = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([other.status, other.body], [403, { error: 'not-available' }]);
+  assert.equal(google.requests.length, 0);
+  // How to get in is said only to a rep whose mailbox could be read.
+  const outside = await fn({ action: 'status' }, { user: OUTSIDE_REP, methods: ['password'] });
+  assert.deepEqual(outside.body, { ok: true, available: false });
 });
 
 await check('a token Google refuses: status says not available and shows no error', async () => {
@@ -507,7 +543,7 @@ await check('a member switched off in the charity is refused', async () => {
 await check('nobody signed in, and an agent connected for a person, are refused', async () => {
   const none = await fn({ action: 'status' }, { bearer: '' });
   assert.equal(none.status, 401);
-  const agentToken = `head.${b64(JSON.stringify({ sub: REP, client_id: 'an-agent' }))}.sig`;
+  const agentToken = `head.${b64(JSON.stringify({ sub: REP, client_id: 'an-agent', amr: [{ method: 'oauth' }] }))}.sig`;
   const agent = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { bearer: `Bearer ${agentToken}` });
   assert.deepEqual([agent.status, agent.body], [403, { error: 'forbidden' }]);
   assert.equal(google.requests.length, 0);
