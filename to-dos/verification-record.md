@@ -2,7 +2,7 @@
 name: "A verification record behind the 95% promise: each charity's Form 990 check, when it was made, and when the next is due"
 number: 16
 group: gated
-status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration was run on the owner's word the same day and read back · `activity-digest` was deployed the same day, on the owner's word · the owner answered the four questions the same day, each with the recommended answer · no check is recorded, and nobody has looked at the live screens signed in
+status: found 2026-12-09 by a review of the site against the repo · asked for as a card 2026-12-10 by the owner · designed the same day, and all three steps built and merged on the recommended answers (pull requests 128, 129 and 133) · the migration was run on the owner's word the same day and read back · `activity-digest` was deployed the same day, on the owner's word · the owner answered the four questions the same day, each with the recommended answer · the card and the marks were seen on the live site the same day, as a super admin and as a sandbox charity's own admin, and the form was tried on a sandbox charity with a made-up check · no real check is recorded
 summary: >
   The home page says every charity is verified against its Form 990, that a new charity shows
   its books and signs an attestation, and that each is checked again every year. Nothing in the
@@ -10,40 +10,44 @@ summary: >
   itself: a program percent, a filing year and a link. This card gives each charity a record of
   the check that was made, and shows a super admin which checks are due. The record, its
   screens and the digest's line are built and merged, and the table exists on the live project
-  since 2026-12-10. A super admin now sees the card and the marks; no check has been recorded,
-  and the digest's line is deployed but reaches nobody until a super admin is a digest recipient.
-next: The owner signs in and looks at the card and the marks, tries the form on a sandbox charity, and enters the first real record. A super admin's account is added as a digest recipient if the digest's block is wanted.
+  since 2026-12-10. A session read the card and the marks on the live site the same day, as a
+  super admin and as a sandbox charity's own admin. One made-up check sits on a sandbox charity
+  as a test of the form. No real check has been recorded, and the digest's line is deployed but
+  reaches nobody until a super admin is a digest recipient.
+next: The owner enters the first real record, and says whether a super admin's account becomes a digest recipient. If the block is to be seen once in a real email, the test digest goes out before the first record: "What is left", below.
 size: M as a train of three (M · S · S)
-blocker: The first real record is the owner's to enter. The live screens need a super admin's sign-in to be looked at.
+blocker: The first real record is the owner's to enter, and the digest recipient is the owner's choice.
 ---
 
 # The verification record (#16)
 
 ## Pick up here
 
-Saved 2026-12-10, when the session that built this card was archived. Everything is on `main`; no branch or pull request for this card is open.
+Saved 2026-12-10, when the session that built this card was archived, and brought up to date the same evening by the session that made the live look, when it wound down. Everything that is built is on `main`.
 
 **Where it stands.**
 
 - **Built, merged and live:** the table `charity_verifications` on the live project (the migration was run and read back), the Verification card on each charity's admin page, and a mark under each charity on Admin and on Admin, Charities. All of these are for a super admin; a charity's own admin sees the card only once a check exists.
 - **Deployed:** `activity-digest`, version 7, with a Verification block for a recipient who is a super admin.
 - **Answered:** the four questions, each as recommended and as built.
-- **Not yet true:** no check is recorded; nobody has looked at the card or the marks on the live site, signed in; no digest recipient is a super admin, so the block reaches nobody.
+- **Seen on the live site, 2026-12-10:** the card and the marks, signed in as a super admin; the form, with one made-up check recorded on a sandbox charity; and that charity's card as its own admin, a test account in the iPhone simulator. "Seen on the live site" below has what was read.
+- **Not yet true:** no real check is recorded; no digest recipient is a super admin, so the block reaches nobody.
 
 **What is left, in order.** None of it is a session's to do alone: each needs the owner's sign-in or word.
 
-1. The owner signs in as a super admin, reloads twice, and looks: a Verification card on each charity's admin page; "Sandbox" on the two sandboxes and "Never checked" on the third, on both lists.
-2. A try of the form on a sandbox charity, with made-up figures and a note that says it is a test. A sandbox is never due, so the test row does no harm; it can only be removed in the SQL editor.
-3. The owner enters the first real record from the charity's filing (Form 990, Part IX, line 25, columns B and A), with the link.
-4. If the digest's block is wanted, a super admin's account is added as a recipient on Admin, Activity digests. "Send test now" sends a real email: a session asks first.
+1. Done 2026-12-10. Signed in as a super admin, after two reloads: a Verification card on each charity's admin page; "Sandbox" on the two sandboxes and "Never checked" on the third, on both lists.
+2. Done 2026-12-10. The form was tried on a sandbox charity, the one without a phone line, with made-up figures and a note that says it is a test. That row stays: a sandbox is never due, so it does no harm, and it can only be removed in the SQL editor. The same charity was then opened as a test account that was its admin for the look: no form, and "by CharityTooling". Both test accounts are reps in both sandboxes again.
+3. The owner enters the first real record from the charity's filing (Form 990, Part IX, line 25, columns B and A), with the link: that charity's admin page, Verification, "Record a check". A session then reads it back after a reload, as a super admin: on both lists the charity's mark turns from "Never checked" to "Verified until" the next check's day, or to "Below 95%" in red, and its card shows the check with the checker's name. From then on the charity's own admins see the card too, read-only. No real charity's name or figures go in this card.
+4. If the digest's block is wanted, a super admin's account is added as a recipient on Admin, Activity digests. A recipient gets the digest by email, daily or weekly as ticked there (weekly unless changed), and "Send test now" sends one at once: a real email, so a session asks first. Mind the order. The block has a line only for a charity whose check is never made, below 95%, overdue or due within 30 days, and with no line there is no block. Once the third charity has a passing check, every charity is verified or a sandbox, so a test digest shows no Verification block at all. To see the block once in a real email, send the test before item 3, while that charity still reads "Never checked". The order is the owner's to choose.
 
 When all four are done, the card can be retired.
 
 **For a session that picks this up.**
 
 - Read "The design as built" and "What waits on the owner" below before changing anything.
-- `bash scripts/verification-rules-check.sh` re-tries the table's 74 rules on a throwaway Postgres it starts and removes itself. It touches nothing live. It needs Postgres 15 or later installed; set `PG_BIN` if its tools are not on the path.
+- `bash scripts/verification-rules-check.sh` re-tries the table's 74 rules on a throwaway Postgres it starts and removes itself. It touches nothing live. It needs Postgres 15 or later installed; set `PG_BIN` if its tools are not on the path. An `initdb` from a client-only install can be on the path with no `postgres` beside it; it stops with "initdb failed", and `PG_BIN` pointed at the full install's `bin` folder mends it.
 - `node scripts/verification-digest-replay.mjs` re-tries the digest's block with stand-ins. It sends nothing.
+- Nothing of this card lives outside the repo and the live project. A look as a charity's own admin needs a test account that is an admin of a sandbox. Both test accounts are reps, so one is made an admin on Admin, Users, Change, on the owner's word, and put back afterwards; "Test accounts" in `to-dos/README.md` says how to sign one in on a simulator.
 - A change to the table is a new migration, run in the SQL editor with the owner's OK, never `supabase db push`. A row is never edited: a wrong check is answered by a new one.
 
 ## The ask
@@ -64,7 +68,7 @@ There is no ask in the owner's own words for this piece. A session reviewing the
 - **No record of a check:** who made it, when, from which filing, with which two figures.
 - **Nothing that comes due.** No date, no list, no reminder.
 - **Nothing that turns access off** for a ratio. A member's access is turned off by hand, account by account.
-- **Three charities exist.** Two are sandboxes for testing (card #12).
+- **Three charities exist.** Two are sandboxes for testing ("Test accounts" in `to-dos/README.md`).
 
 ## The decision
 
@@ -110,7 +114,7 @@ Built on the recommended answers, which the owner confirmed on 2026-12-10.
 
 **The mark** (`verificationStatus` in `src/lib/verification.ts`). One for each charity, the first of these that is true:
 
-1. **Sandbox**: the charity is a sandbox (card #12). Never due, whatever checks it holds.
+1. **Sandbox**: the charity is a sandbox ("Test accounts" in `to-dos/README.md`). Never due, whatever checks it holds.
 2. **Never checked**: no check on record.
 3. **Below 95%**: the latest check came out under the line. Red.
 4. **Overdue since a day**: the next check's day has passed. Red.
@@ -151,8 +155,8 @@ Choices a session made that the owner may want otherwise:
 
 ## What waits on the owner
 
-1. **A look, signed in.** No session has seen the card or the marks on the live site: that needs a super admin's sign-in. Reload twice. Each charity's admin page has a Verification card, and Admin and Admin, Charities carry a mark under each charity: "Sandbox" on the two sandboxes, "Never checked" on the third.
-2. **A try of the form on a sandbox charity**, with made-up figures and a note that says it is a test. Then the same charity opened as a test account that is its admin (card #12): no form, and "by CharityTooling".
+1. **A look, signed in.** Done 2026-12-10, by a session in the owner's sign-in: "Seen on the live site", below.
+2. **A try of the form on a sandbox charity.** Done 2026-12-10, each write on the owner's yes: the form, then the same charity opened as a test account that is its admin ("Test accounts" in `to-dos/README.md`): no form, and "by CharityTooling".
 3. **The first real record.** The owner reads the two figures from the charity's filing and enters them on the charity's admin page, with the link. A session does not enter a real charity's check.
 4. **A super admin's account as a digest recipient**, on Admin, Activity digests, if the digest's block is wanted. "Send test now" then shows it at once; it sends a real email, so a session does not press it without the owner's word.
 5. **The four questions are answered**, above, each as recommended and as built. Nothing waits here.
@@ -178,14 +182,39 @@ What step 1's pull request checked, on 2026-12-10:
 - **After:** fifteen columns, two of them worked out; eight rules on the figures; two triggers; row security on, with one rule for reading and one for adding; the signed-in role may read and add and nothing else; the signed-out role may do nothing. No rows.
 - **The rules were tried on the live table inside one block that ends by undoing itself**, so nothing was kept: a signed-in person in no charity reads nothing and cannot add or edit; a signed-out visitor is refused; 95 of 100 meets the standard and 949,999 of 1,000,000 does not; an edit is refused even to the SQL editor; a zero total and program expenses above the total are refused by name.
 - **Asked without a sign-in, the live API now answers "permission denied"** for the table, where before it answered that there was no such table.
-- **Not seen:** the card and the marks on the live site, signed in. The live project is Postgres 17; the throwaway database was 15.
+- **Not seen then:** the card and the marks on the live site, signed in; they were read later the same day, below. The live project is Postgres 17; the throwaway database was 15.
+
+**Seen on the live site, 2026-12-10**, by a session in the browser pane, in the owner's sign-in as a super admin, after two reloads. The first pass only read:
+
+- **Admin** and **Admin, Charities:** one mark under each charity. "Sandbox" on the two sandboxes, "Never checked" on the third.
+- **Each charity's admin page:** a Verification card under Charity facts, with the mark, "No check is on record for this charity." and "Record a check". A sandbox's card adds that a check there is never due.
+- **The form**, opened and cancelled with nothing typed: it offers last year as the tax year, today as the day of the check and one year on as the next.
+
+Then one write, on the owner's yes, after the owner was told the row cannot be edited or taken back through the app. On the sandbox without a phone line: a Form 990 check for tax year 2025, program services expenses of $96,000 of a total of $100,000, a link at `example.org`, checked 2026-12-10, next due 2027-12-10, and a note that says it is a test with made-up figures.
+
+- **As the figures were typed** the form read "96.00%" and "Meets the 95% standard."
+- **Record** brought up the app's own question, "Record this check at 96.00%? A check is never edited afterwards. A mistake is answered by recording a new check.", and Record there wrote it.
+- **Read back after a reload:** the card shows the ratio, the basis and year, both figures, the link by its host, the day and who checked, the next day due and the note, with "Record a check" still under it. The link opens in a new tab.
+- **The marks did not move:** that sandbox still reads "Sandbox" on both lists, the other sandbox's card still has no check, and the third charity still reads "Never checked".
+- **The write goes to the charity whose page is open**, not to the charity in the top bar, which named the other sandbox throughout.
+- **No fault was found.** The pane's console shows only the service worker failing to register, which is the pane's: the site serves the file.
+
+Then the same sandbox as its own admin, on the owner's yes. Both test accounts are reps, so the second one was made an Admin of that sandbox on Admin, Users, Change. A new iPhone simulator on iOS 26.4, made for this card, asked to sign in from Test device, and the label it showed was approved on Admin, Test sign-ins, with nothing typed ("Test accounts" in `to-dos/README.md`). In its Safari, at phone width:
+
+- **The card is there, with no form:** the mark "Sandbox", the ratio, the basis and year, both figures, the link, the next day due and the note. There is no "Record a check".
+- **"Checked" reads the day and "by CharityTooling"**, where the super admin's card names the account.
+- **The words at the top are the admin's own:** that CharityTooling checks each charity against its 95% standard, that this is the latest check on record, and that only CharityTooling records one.
+- **Admin, Charities carries no mark** for this account, under either sandbox.
+- **Put back and read back:** the account is a Rep in both sandboxes again, seen on Admin, Users after a reload. On the simulator, after a reload, the same address then read "You do not have admin access to any charity." and the Admin tab was gone: a rep reaches no card. The simulator, named `card-16`, is still signed in as that test account.
+- **What the look left on the live site:** the role change and its undo each wrote a row to the audit log, as every change to a membership does; the sign-in left one collected ask in `test_sign_ins`, which the function clears on a later ask, an hour after it runs out; and the test account's app time grew by the minutes it was signed in. Nothing was written outside the two sandboxes, apart from the owner's own app time.
+- **Not seen:** an earlier check opened from the history, which needs a second check; a check under 95% or on books on the live site; the super admin's card at phone width on the live site; a digest with the block.
 
 The steps, for the record and for what is left:
 
 1. Done 2026-12-10. Paste the whole file into the SQL editor. It will warn about what the file drops: two triggers and two rules, all on the new table.
 2. Done 2026-12-10. Read it back without signing in: ask the live API for `charity_verifications` with the site's public key. "Permission denied" means it ran: the signed-out role may not read the table at all. "Could not find the table" means it did not.
-3. Reload the site twice. A super admin now has a Verification card on every charity's admin page, and a mark under each charity on Admin and on Admin, Charities: "Sandbox" on the two sandboxes, "Never checked" on the rest. Nobody else sees anything yet.
-4. The first write is a real one. Use a sandbox charity first, with made-up figures, and say in the note that it is a test. Then open the same charity as a test account that is its admin (card #12) and read the card: no form, "by CharityTooling".
+3. Done 2026-12-10. Reload the site twice. A super admin now has a Verification card on every charity's admin page, and a mark under each charity on Admin and on Admin, Charities: "Sandbox" on the two sandboxes, "Never checked" on the rest. Nobody else sees anything yet.
+4. Done 2026-12-10: the write, on a sandbox charity, with made-up figures and a note that says it is a test; then the same charity opened as a test account that is its admin ("Test accounts" in `to-dos/README.md`): no form, "by CharityTooling".
 5. The first real record is the owner's to enter.
 6. Done 2026-12-10. Deploy `activity-digest` from an up-to-date `main`. The next digest to a recipient who is a super admin, at 8am in its time zone, carries the Verification block if any check is due. No recipient is one yet.
 
