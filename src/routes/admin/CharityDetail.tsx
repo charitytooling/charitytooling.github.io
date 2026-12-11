@@ -113,8 +113,15 @@ export function CharityDetail() {
           admin sees it only once a check is on record. */}
       <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
       {/* Card #7. For a super admin: the charity's number, or what is left to
-          do at Twilio before it has one. Hidden until the phone tables exist. */}
-      {isSuper && <PhoneLineCard charityId={charityId} isSandbox={charity.data.is_sandbox === true} />}
+          do at Twilio before it has one, and where its line is added, moved
+          or retired. Hidden until the phone tables exist. */}
+      {isSuper && (
+        <PhoneLineCard
+          charityId={charityId}
+          charityName={charity.data.name}
+          isSandbox={charity.data.is_sandbox === true}
+        />
+      )}
       {/* For a super admin: the domains this charity's reps may read their own
           Google Mail on. Hidden until its table exists. */}
       {isSuper && <MailDomainsCard charityId={charityId} />}

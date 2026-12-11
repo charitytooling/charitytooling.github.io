@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { prettyNumber } from '@/lib/phone';
 import { useLineTalkSwitch, usePhoneLine, usePhoneTables } from '@/state/phone';
+import { useAllLines } from '@/state/phoneLines';
 import { useLineTextsSwitch, useSetLineTexts } from '@/state/texts';
+import { AddLineForm, EarlierLines, LineRecord, LineSwitchButton, MoveOrRetire } from './PhoneLineAdmin';
 
 // Twilio's console, at the compliance profiles of whichever account was open
 // last. The address names no account, so it is the same for every charity.
@@ -25,22 +27,46 @@ const TWILIO_SHAKEN_GUIDE =
 // their own steps at Twilio.
 //
 // Hidden until the phone tables exist. A sandbox charity stands for no legal
-// body, so it is not asked for a profile: it shows a line only if it has one.
-export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isSandbox: boolean }) {
+// body, so it is not asked for a profile.
+//
+// Where the phone_line_admin migration has run, the card is also where the
+// line is kept: "Add this charity's line" for a charity with none, a sandbox
+// too; for a charity with one, buttons for Call here and calls coming in,
+// "Move this line to another charity" and "Retire this line"; and the
+// charity's earlier lines. Where it has not run, list_phone_lines() is
+// refused, `lines` is null, and the card is as it was: a sandbox with no line
+// shows nothing.
+export function PhoneLineCard({
+  charityId,
+  charityName,
+  isSandbox,
+}: {
+  charityId: string;
+  charityName: string;
+  isSandbox: boolean;
+}) {
   const hasPhone = usePhoneTables();
   const line = usePhoneLine(charityId, hasPhone);
   const talk = useLineTalkSwitch(line.data?.id);
   const texts = useLineTextsSwitch(line.data?.id);
+  const all = useAllLines(hasPhone);
+  const lines = all.data ?? null;
 
   if (!hasPhone || line.isLoading || line.error) return null;
 
+  const earlier = (lines ?? []).filter((l) => l.charity_id === charityId && !l.active);
+
   if (line.data) {
+    // The same line as the list has it, with the switches and the record
+    // only a super admin reads. Missing for a moment after a change.
+    const row = (lines ?? []).find((l) => l.id === line.data!.id) ?? null;
     return (
       <section className="card space-y-2">
         <h2 className="font-semibold">Phone line</h2>
         <p className="text-sm">
           Calls from the app go out from {prettyNumber(line.data.phone_number)}.
         </p>
+        {row && lines && <LineRecord line={row} lines={lines} />}
         {talk.known && talk.on && (
           <p className="text-sm">Call here is on for this line: a rep can talk through the app, with no phone of their own ringing.</p>
         )}
@@ -52,6 +78,18 @@ export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isS
             <CallHereSteps />
           </div>
         )}
+        {talk.known && lines && <LineSwitchButton lineId={line.data.id} which="talk" on={talk.on} />}
+        {row && typeof row.inbound_enabled === 'boolean' && (
+          <div className="space-y-2 border-t border-ink-100 pt-2 dark:border-ink-800">
+            <p className="text-sm">
+              {row.inbound_enabled
+                ? 'Calls coming in are on for this line: a call to the number rings the charity’s people, and one nobody takes is on the Calls page.'
+                : 'Calls coming in are off for this line, so every call to the number is turned away. Before turning them on:'}
+            </p>
+            {!row.inbound_enabled && <CallsInSteps />}
+            <LineSwitchButton lineId={line.data.id} which="inbound" on={row.inbound_enabled} />
+          </div>
+        )}
         {texts.known && <TextsSwitch lineId={line.data.id} on={texts.on} />}
         {!isSandbox && (
           <p className="text-xs text-ink-500 dark:text-ink-400">
@@ -60,11 +98,29 @@ export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isS
             <TwilioLink />
           </p>
         )}
+        {row && lines && <MoveOrRetire line={row} lines={lines} />}
+        <EarlierLines rows={earlier} />
       </section>
     );
   }
 
-  if (isSandbox) return null;
+  if (isSandbox) {
+    // A sandbox is asked for nothing at Twilio. It can still be given a line,
+    // to try the screens with.
+    if (!lines) return null;
+    return (
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">Phone line: none</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            This sandbox has no number, so Call opens each rep’s own dialer and nothing is recorded.
+          </p>
+        </div>
+        <AddLineForm charityId={charityId} charityName={charityName} />
+        <EarlierLines rows={earlier} />
+      </section>
+    );
+  }
 
   return (
     <section className="card space-y-3 border-amber-600/40">
@@ -78,12 +134,14 @@ export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isS
       </div>
       <PhoneSetupSteps />
       <TwilioLink />
+      {lines && <AddLineForm charityId={charityId} charityName={charityName} />}
       <div className="space-y-2">
         <p className="text-sm">
           Then, for Call here, where a rep talks through the app and no phone of their own rings:
         </p>
         <CallHereSteps />
       </div>
+      <EarlierLines rows={earlier} />
     </section>
   );
 }
@@ -91,6 +149,8 @@ export function PhoneLineCard({ charityId, isSandbox }: { charityId: string; isS
 // What a new charity needs at Twilio, in order. Also shown on the New charity
 // page, so it is read before the charity is made.
 export function PhoneSetupSteps() {
+  // Whether this database has the screen for adding a line.
+  const canAdd = !!useAllLines(true).data;
   return (
     <ol className="list-decimal space-y-1 pl-5 text-sm">
       <li>Make a sub-account for the charity, named for it.</li>
@@ -107,7 +167,11 @@ export function PhoneSetupSteps() {
           Twilio's guide
         </a>
       </li>
-      <li>Have the number added here as the charity's line. There is no screen for that yet.</li>
+      <li>
+        {canAdd
+          ? 'Add the number here as the charity’s line: on the charity’s admin page, under Phone line, “Add this charity’s line”. It asks for the number and the sub-account’s id.'
+          : 'Have the number added here as the charity’s line.'}
+      </li>
     </ol>
   );
 }
@@ -116,6 +180,7 @@ export function PhoneSetupSteps() {
 // "Talk here as built"). The key belongs to the account that holds the
 // charity's number: Twilio refuses a main account's key a sub-account's calls.
 export function CallHereSteps() {
+  const canTurn = !!useAllLines(true).data;
   return (
     <ol className="list-decimal space-y-1 pl-5 text-sm">
       <li>
@@ -129,8 +194,40 @@ export function CallHereSteps() {
         value is the key's id, a colon, then the key's secret. Neither is written anywhere else.
       </li>
       <li>
-        Have Call here switched on for the line. There is no screen for that yet. The button then shows
-        after a reload, and the first press sets up the rest at Twilio by itself.
+        {canTurn
+          ? 'Turn Call here on for the line, with the button on the charity’s Phone line card.'
+          : 'Have Call here switched on for the line.'}{' '}
+        The Call here button then shows for its reps after a reload, and the first press sets up the rest at
+        Twilio by itself.
+      </li>
+    </ol>
+  );
+}
+
+// Where Twilio asks about a call that comes in to a line, and where it says
+// how that call went: this project's phone-webhook function. Built from the
+// address the app itself uses, as the texts' address below is.
+function callsInAddress(step: 'incoming' | 'in-status'): string {
+  const base = String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
+  return `${base}/functions/v1/phone-webhook?step=${step}`;
+}
+
+// What a line needs at Twilio before calls coming in are worth turning on
+// (card #7, step 2). Only the owner does these.
+export function CallsInSteps() {
+  return (
+    <ol className="list-decimal space-y-1 pl-5 text-sm">
+      <li>
+        At Twilio, on the number itself, under its voice settings, set "A call comes in" to this address, as
+        a webhook, HTTP POST: <code className="break-all text-xs">{callsInAddress('incoming')}</code>
+      </li>
+      <li>
+        On the same page set "Call status changes" to this address, HTTP POST:{' '}
+        <code className="break-all text-xs">{callsInAddress('in-status')}</code>
+      </li>
+      <li>
+        Turn calls coming in on with the button below. An admin who should be rung needs a proved phone, in
+        their own Settings.
       </li>
     </ol>
   );

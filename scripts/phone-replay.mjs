@@ -1316,4 +1316,53 @@ await check('a line with its recording notice switched off says nothing to a cal
   assert.match((await callIn(CA('1'))).text, /<Response><Say>Calls are recorded for our records\.<\/Say><Dial /);
 });
 
+// What move_phone_line() does to the rows (scripts/phone-line-admin-check.sh
+// tries the function itself): the old row is retired and kept, and a new row
+// for the same number is made on the other charity with every switch off.
+await check('after the line is moved to another charity, calls follow the number and what was filed stays', async () => {
+  resetIn();
+  const before = await startCall();
+  const NEW_CHARITY = randomUUID(), NEW_LINE = randomUUID(), NEW_REP = randomUUID(), NEW_SPONSOR = randomUUID();
+  const NEW_REP_NUMBER = '+15556010123';
+  table('profiles').push({ id: NEW_REP, is_super_admin: false });
+  table('charities').push({ id: NEW_CHARITY, name: 'Larkspur Relief' });
+  table('charity_members').push({ charity_id: NEW_CHARITY, user_id: NEW_REP, role: 'admin' });
+  table('customers').push({ id: NEW_SPONSOR, charity_id: NEW_CHARITY, display_name: 'Harlow Community Foundation', ein: '12-3456789', archived_at: null, website_phone: null, filing_phone: null });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: NEW_SPONSOR, charity_id: NEW_CHARITY, phone: '(555) 301-0177', is_primary: true });
+  table('rep_phones').push({ user_id: NEW_REP, phone_number: NEW_REP_NUMBER, verified_at: new Date().toISOString() });
+  const old = table('phone_lines')[0];
+  Object.assign(old, { active: false, retired_at: new Date().toISOString() });
+  table('phone_lines').push({ id: NEW_LINE, charity_id: NEW_CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: SUB.sid, active: true, recording_notice: null, talk_enabled: false, twilio_app_sid: null, inbound_enabled: false, notice_enabled: true, moved_from: LINE });
+
+  // phone-webhook: the switch came back off, so a call to the number is turned away.
+  assert.match((await callIn(CA('7'))).text, /<Reject\/>/);
+  assert.equal(cameIn().length, 0);
+  // Turned on there, the call is the new charity's, on its own sponsor, and rings its own people.
+  table('phone_lines')[1].inbound_enabled = true;
+  const r = await callIn(CA('7'));
+  assert.match(r.text, /<Say>This call to Larkspur Relief is recorded\.<\/Say>/, 'the notice is on again, in the new charity\'s name');
+  assert.deepEqual(rung(r.text), [NEW_REP_NUMBER], 'nobody at the old charity is rung');
+  const [c] = cameIn();
+  assert.equal(c.charity_id, NEW_CHARITY);
+  assert.equal(c.line_id, NEW_LINE);
+  assert.equal(c.customer_id, NEW_SPONSOR);
+
+  // phone-call: the charity it left has no line; the one it went to calls from the number.
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-line');
+  assert.equal((await fn({ action: 'talk-start', charity_id: NEW_CHARITY, customer_id: NEW_SPONSOR }, { user: NEW_REP })).body.error, 'talk-not-ready', 'Call here came back off');
+  const placed = await fn({ action: 'start', charity_id: NEW_CHARITY, customer_id: NEW_SPONSOR }, { user: NEW_REP });
+  assert.equal(placed.status, 200, JSON.stringify(placed.body));
+  assert.equal(theCall(placed.body.call_id).charity_id, NEW_CHARITY);
+  assert.equal(theCall(placed.body.call_id).line_id, NEW_LINE);
+  assert.equal(requestsTo('/Calls.json').at(-1).body.From, LINE_NUMBER);
+
+  // The old charity's call is where it was, and a message that lands late for it still finds its line by id.
+  const kept = theCall(before);
+  assert.equal(kept.charity_id, CHARITY);
+  assert.equal(kept.line_id, LINE);
+  const late = await hook('go', before, { Digits: '1' });
+  assert.equal(late.status, 200);
+  assert.ok(late.text.includes(`callerId="${LINE_NUMBER}"`), 'the call that was going on is still joined from the number');
+});
+
 console.log(`\n${passed} checks passed.`);

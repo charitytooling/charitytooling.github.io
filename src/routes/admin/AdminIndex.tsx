@@ -11,6 +11,8 @@ import { UsersOverview } from './UsersOverview';
 import { useAllMemberships } from '@/state/usersOverview';
 import { JumpAction, JumpRow } from './JumpRow';
 import { TestSignInsCard } from './TestSignInsCard';
+import { usePhoneTables } from '@/state/phone';
+import { useAllLines } from '@/state/phoneLines';
 
 export function AdminIndex() {
   const isSuper = useIsSuperAdmin();
@@ -29,6 +31,11 @@ export function AdminIndex() {
   const [addingUser, setAddingUser] = useState(false);
   const { data: memberships } = useAllMemberships();
   const canAddUser = isSuper && !!memberships && !!charities;
+  // Every phone line and its charity (to-do card #7). The row shows only
+  // where the list answers: a super admin, on a database that has it.
+  const hasPhone = usePhoneTables();
+  const lines = useAllLines(isSuper && hasPhone).data ?? null;
+  const linesInUse = (lines ?? []).filter((l) => l.active).length;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
@@ -74,6 +81,20 @@ export function AdminIndex() {
             )}
             <span className="text-ink-400 dark:text-ink-500">›</span>
           </span>
+        </Link>
+      )}
+
+      {isSuper && lines && (
+        <Link to="/admin/lines" className="card flex items-center justify-between hover:border-accent/40 transition">
+          <div>
+            <div className="font-semibold">Phone lines</div>
+            <div className="text-xs text-ink-500 dark:text-ink-400">
+              {linesInUse === 0
+                ? 'No charity has a line yet'
+                : `${linesInUse} ${linesInUse === 1 ? 'number' : 'numbers'} in use: see which charity each belongs to`}
+            </div>
+          </div>
+          <span className="text-ink-400 dark:text-ink-500">›</span>
         </Link>
       )}
 
