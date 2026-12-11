@@ -205,6 +205,13 @@ A session later on 2026-12-10, one of nine the owner started that day with a car
   - **Checked.** `npm run lint`, `npm run build` and the phone replay (22 checks, one new: with the switch off nothing is spoken, the row says so and the call is still recorded; switched back on, the next call hears it). On the local stand-in: an admin saw the switch, turned it off and saw the amber lines; a made-up call then read "Recorded without a notice" in History with its transcript; a rep saw no switch; an admin on a database without the column saw no switch.
   - **Not checked:** the migration itself, which has run nowhere, and so the rule that only an admin may turn the switch; a real call with the switch off.
   - **To switch it on for use, each on the owner's yes:** merge; run the migration in the SQL editor; deploy `phone-webhook` from an up-to-date `main`. Then an admin turns the switch in Settings, and one call proves it.
+- **The owner said yes to all three, and all three are done** (2026-12-11, about 01:33 UTC).
+  - **Pull request 193 was merged.** The site deploy finished with success, and the live site's script carries the switch's words.
+  - **The migration was run in the SQL editor,** put in whole and checked against the file on `main` by its SHA-256 before Run. The editor asked nothing and answered "Success. No rows returned". Read back: `phone_lines.notice_enabled` exists and is true on the one line; `calls.notice_off` exists and is false on all sixteen calls; a member may read both; `set_recording_notice` is `security definer` with an empty search path, and a signed-in member may run it where a visitor may not.
+  - **`phone-webhook` was deployed** from `main` as fetched, version 8 to 9, with no sign-in check. No call was in progress. Asked once with made-up values: 404 for a call that does not exist, 403 for an unsigned Call here step.
+  - **Nothing a caller hears has changed yet:** the line's switch is on, as it starts.
+  - **Still not proven:** that the function refuses a member who is not an admin, since nobody but an admin is shown the switch and nobody has tried; and a real call with the switch off.
+  - **The owner's next:** in the sandbox charity, Settings, "Recording notice", turn the switch off, then make one call. The other side should hear nothing before being joined, and History should read "Recorded without a notice".
 
 ### What is done at Twilio
 
