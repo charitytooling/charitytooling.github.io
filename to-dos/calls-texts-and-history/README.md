@@ -55,7 +55,7 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 4. **Move the line to the first charity**, on the owner's yes, as step 3 of the older hand-over says. The line takes its switches with it: Call here on, and the recording notice as it is then. An admin of the first charity should look at "Recording notice" in Settings before its first real call. Then the owner proves a phone there and makes one call.
 5. **Step 2, calls coming in, is built and hidden** (pull request 213, 2026-12-11): "Step 2 as built". What is left, in order: its migration in the SQL editor; then, each on the owner's yes, the two addresses on the number at Twilio, the line's switch, and one real call in from a second phone.
 6. **Live transcription** is researched and not built: "To research next: live transcription", which since 2026-12-11 ends in "The way recommended", with its cost and what is still unknown. Build nothing for it before the owner decides.
-7. **Step 5, texts**, waits on the texting registration, which waits on the ticket's answer.
+7. **Step 5, texts, is built and hidden** (pull requests 229, 235 and 236, 2026-12-11): "Step 5, texts, as built". Sending still waits on the texting registration at Twilio, which only the owner can make. All three are merged and the two functions are deployed. What is left, in order: the migration in the SQL editor; then, each the owner's, the registration, the number's address for incoming texts, the line's switch, and one real text.
 8. **Steps 3 and 4**: one real use and one test email each, on the owner's yes. "What closes this card" has them.
 
 **Noticed and not done**
@@ -500,7 +500,7 @@ On the site:
 
 - **A sponsor's page** shows its missed calls and voicemails in History. As first built they sat in a block of their own at the top; since pull request 234 (the one timeline, 2026-12-11) they are items in the timeline, worded "Missed: nobody took it" and "Voicemail, N sec", and the block is gone.
 - **Calls that came in**, at `/calls`: "Calls to return", one line for each sponsor who called and has not been in touch with since, and "Calls to file", with **File it under a sponsor** (pick the sponsor, then the person if wanted, and whether to save the number on that person) and **Not a sponsor**. The Calendar shows one line that leads there, only while there is something on either list.
-- **A call set aside can be put back.** Asked for by the owner on 2026-12-11, after it was noticed that **Not a sponsor** had no way back. A third list at the foot of `/calls`, "Not from a sponsor", holds the calls of the last thirty days that someone set aside, each with **Put it back**, which returns it to "Calls to file". The list shows only while it has a call, and the Calendar's line does not count it. It took no change to the database: `set_call_aside` already took a call back, and the page already read these rows.
+- **A call set aside can be put back.** Asked for by the owner on 2026-12-11, after it was noticed that **Not a sponsor** had no way back. A list at the foot of `/calls`, "Calls not from a sponsor", holds the calls of the last thirty days that someone set aside, each with **Put it back**, which returns it to "Calls to file". The list shows only while it has a call, and the Calendar's line does not count it. It took no change to the database: `set_call_aside` already took a call back, and the page already read these rows.
 - All of it shows nothing until a call has come in, which cannot happen before the migration and the switch.
 
 The pieces:
@@ -559,6 +559,49 @@ Written for the sessions building texts and the timeline on top of `calls`.
 - **`phone-webhook` changes nothing until it has checked Twilio's signature on the message.** `incoming`, `in-status` and the transcript step check it before any read. The steps that carry a call id read that one call first, to know whose token to check with, and write nothing until it passes. A new step, for texts say, keeps that rule, and `node scripts/phone-replay.mjs` (29 checks) must still pass.
 - **The step names are in use at Twilio's end of a live call:** `incoming`, `in-screen`, `in-take`, `in-after`, `in-voicemail`, `in-status`. Do not rename one.
 
+### Step 5, texts, as built
+
+Pull requests 229 (the database and the two functions), 235 (the screen) and 236 (texts to file), 2026-12-11. The owner asked for texts "right away" that morning, so this was built ahead of the registration and hidden behind a switch on the line that starts off. **Where it stood at 07:36 UTC:** all three were merged on the owner's own yes, 229 at 07:29 UTC, 235 at 07:33 UTC and 236 at 07:34 UTC. The two new functions were deployed from `main` at 229's merge: `phone-text` version 1 at 07:30:02 UTC and `text-webhook` version 1 at 07:30:12 UTC, read back with `supabase functions list` (`phone-call` still 5, `phone-webhook` still 11). Asked once each with made-up values: `text-webhook` answered 405 to a GET, 403 to an unsigned message and 400 to an unknown step, and `phone-text` 401 with no sign-in. The migration had not run, so the site showed nothing about texts; no line's switch was on, and no text had been sent or received. Read each pull request's state on GitHub before believing any of that is still so.
+
+What it is made of:
+
+- **Migration `supabase/migrations/20261211100000_text_messages.sql`**: `phone_lines.texts_enabled` (the switch, off; a super admin turns it with `set_line_texts()`), `text_messages` (one row for each text sent or received, read by the charity's members as call rows are, Twilio's ids not granted), `text_numbers` (for one charity and one number: that the person agreed to be texted, and whether they have said STOP), and `file_text()` and `set_text_aside()` for a text from a number no one sponsor has. It drops nothing and is safe to run twice. After it, this should answer 26, 7, 2, 3, 0, 0, true, false: the query in pull request 229's description.
+- **`phone-text`**, a new function, sign-in required. A member sends one text. In order it checks: a person and not an agent's token; a member of the charity; a line whose switch is on; words, 480 characters at most; the sponsor's US number, the person's own first, as Call picks it; that the number has not said STOP (if it has, a row is kept as "refused" and Twilio is not asked); a rep's tick that the person agreed, asked once for each number; ten seconds since the last text to that number; 250 texts a day for the line. The first text to a number ends with the charity's name and "Reply STOP to opt out." Then the row is made, Twilio is asked, and the row takes Twilio's answer.
+- **`text-webhook`**, a new function, no sign-in. Twilio's signature is checked before anything is read or written, as `phone-webhook` checks a call's. `?step=incoming` keeps a text that came in and files it on the sponsor the charity last texted at that number, else on the one sponsor that has the number, else on nobody; it remembers STOP and START; it answers Twilio with empty TwiML, so the app says nothing back. `?step=status&text=<row>` takes a delivery report only when it is further along than the row, so reports out of order or twice change nothing. A reply sends a push to the rep who texted, naming the sponsor and never the number or the words.
+- **`_shared/texts.ts`** holds every pick as a constant, and is imported by those two functions only. `phone-call` and `phone-webhook` were not changed.
+- **The screen**: a Text button on the sponsor's page where the line's switch is on, a small composer, the switch and the steps at Twilio on the super admin's Phone line card, and "Texts to file" on the Calls page.
+- **History**: texts join the sponsor's timeline (pull request 234, another session's) through the one file that work left for them, `src/routes/contact/timeline/textSource.tsx`. Each text is an item under a Texts chip, with how it ended ("Delivered", "Sent", "Not delivered", "Not sent", "Asked to stop") and, in the fold under it, the number and why one did not go. The texts work edits no other History file.
+
+Picked by the building session, shown to the owner, and not answered when this was written. Each is one line to change:
+
+- Any member of the charity may send, and the whole charity reads, as with calls and notes.
+- A text does **not** count as contact: it writes no note and opens no approach. "The plan", below, said it should count the way a call does. The timeline counts one all the same in its "Last tried / last answered" line: a text sent is a try, a text that came in is an answer, and one that never left is neither.
+- A text coming in is kept whether or not the line's switch is on. The switch says whether the app may send.
+- A reply from a number nobody knows pings nobody.
+- No pictures are sent. One that comes in is counted and not kept.
+- Texts are kept as long as the sponsor's record is.
+
+What the owner does at Twilio, in the charity's sub-account. Every send fails until the first is approved:
+
+1. Register the charity for texting: Messaging, Regulatory Compliance, A2P 10DLC. A brand (for a charity with an EIN that sends little, "Low-Volume Standard") and a campaign (Twilio lists a "Charity" use case for 501(c)(3)s, and "Low Volume Mixed"). The campaign form asks what the texts are for, how people agree to get them, and for two to five sample texts that name the charity. Twilio's pages on 2026-12-11 gave "72 hours or more" for the customer profile, minutes to "seven business days or more" for the brand, and "up to 5 business days" for an ordinary campaign, longer for a special one. The page of fees did not load that day; "What it costs", below, has the figures read on 2026-12-06.
+2. Put the number in the campaign's Messaging Service, and have the service defer to the number's own address for incoming texts.
+3. On the number, under Messaging, set "A message comes in" to the address the Phone line card shows, which ends `/functions/v1/text-webhook?step=incoming`, as a webhook, HTTP POST. Delivery reports need no setting: each text names where its own report goes.
+4. Turn texts on for the line, on the Phone line card, and send one text to the owner's own phone.
+
+STOP: Twilio acts on STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE and OPTOUT by itself, refusing later texts to that person from the number (its error 21610) until they send START or UNSTOP, and it answers HELP. It still passes the word on. The app records it for the charity and the number, shows it in History, and refuses a send without asking Twilio.
+
+Checked: `node scripts/text-replay.mjs`, 23 checks with made-up Twilio requests (a send taken, a send refused, each delivery report in order, out of order and twice, a reply from a known number and from an unknown one, STOP then a send, START, and requests with a bad, missing or foreign signature, refused before the database is asked); `node scripts/phone-replay.mjs`, 29 checks, unchanged; `npm run lint`; `npm run build`. `node scripts/timeline-check.mjs`, the timeline's own checks, still passes. The Phone line card, and the nine kinds of text item with their folds, were rendered to text in Node with made-up rows.
+
+Not proved: anything a real text would show. That Twilio takes a send that names the number and not the Messaging Service once the campaign is approved; which account's token signs a text's messages; the real fields of a delivery report; Twilio's own STOP reply. And nothing has been seen in a browser, the composer least of all.
+
+What other work must keep:
+
+- **`text_messages` and `text_numbers` use grants by column**, as `calls` does. A new column needs its own `grant select`.
+- **A text that came in can have no sponsor, no person and no rep.** Do not join in a way that drops such rows.
+- **`text_messages.status` is held by one check, `text_messages_status`.** A new status is added by swapping that check in one statement.
+- **The step names `incoming` and `status` are in use at Twilio's end** once the number points here. Do not rename one.
+- **`text-webhook` changes nothing until it has checked Twilio's signature.**
+
 ### What a session may not do here
 
 - **It never types a password, a sign-in code, a card number or an ID.** Those are the owner's.
@@ -575,7 +618,7 @@ Written 2026-12-07, when the owner asked what is left. The card closes when all 
 | 2. Calls coming in | Built and hidden, pull request 213, 2026-12-11: "Step 2 as built" | Its migration, the number's two addresses at Twilio, the line's switch, and one real call in |
 | 3. Materials | Live | One real link and one real file sent in an email, and the History note read |
 | 4. A meeting link | Switched on 2026-12-07, never used | The owner saves a link in Settings, then one email sent with it on the live site. See "Step 4 as built" |
-| 5. Texts | Not built | Twilio's texting registration for the charity, then a build |
+| 5. Texts | Built and hidden, pull requests 229, 235 and 236, 2026-12-11: "Step 5, texts, as built" | The migration; then Twilio's texting registration for the charity, the number's address for incoming texts, the line's switch, and one real text out and one back |
 
 - **Switching step 1 on is the blocker for steps 2 and 5, and it is the owner's.** The order is under "Step 1 as built".
 - **Do not build step 2 before step 1 has made a real call.** Step 2 leans on the same two untested parts: the transcript request, and which token signs.

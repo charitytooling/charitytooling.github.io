@@ -6,30 +6,35 @@ import { useActiveCharity } from '@/state/activeCharity';
 import { useContacts, useUpdateContact } from '@/state/contacts';
 import { displayName, useCustomers } from '@/state/customers';
 import { useCallsIn, useFileCall, useSetCallAside } from '@/state/phone';
+import { byNumber, keywordLine, type TextsFromNumber } from '@/lib/texts';
+import { useFileText, useSetTextAside, useTextsToFile } from '@/state/texts';
 import { CallDetails } from './contact/CallDetails';
 
 // Calls that came in to the charity's line and nobody took (card #7, step 2).
 //
 // Two lists. "Calls to return": a sponsor called, and nobody has been in
 // touch with them since. "Calls to file": the number matched no one sponsor,
-// so a member says whose it was, or that it was no sponsor's. A third, at the
-// foot, holds the calls a member said were no sponsor's, so that a wrong
-// press can be taken back.
+// so a member says whose it was, or that it was no sponsor's.
+//
+// A third list since step 5, "Texts to file": texts from a number no one
+// sponsor has, one entry for each number.
 //
 // Nothing is here until the phone_calls_in migration has run and a line
-// takes calls: before that the question behind this page is refused or
+// takes calls (for texts, the text_messages migration and a number pointed
+// at the app): before that the question behind this page is refused or
 // answers nothing, and the page says there is nothing to do.
 
 type Sponsor = { id: string; display_name: string | null; last_contacted_at?: string | null };
 
-// The lists, worked out from the calls and the charity's sponsors.
+// The calls' lists, worked out from the calls and the charity's sponsors.
+// `setAside` is the calls a member said were no sponsor's: they are kept in
+// sight, at the foot of the page, so that a wrong press can be taken back.
 export function sortCallsIn(
   calls: CallIn[],
   sponsors: Sponsor[],
 ): { toReturn: CallIn[]; toFile: CallIn[]; setAside: CallIn[] } {
   const byId = new Map(sponsors.map((s) => [s.id, s]));
   const toFile = calls.filter((c) => !c.customer_id && !c.set_aside_at);
-  // Said to be no sponsor's. Kept in sight so it can be put back.
   const setAside = calls.filter((c) => !c.customer_id && !!c.set_aside_at);
   // One line for each sponsor, its newest call, and only while nobody has
   // been in touch since.
@@ -56,17 +61,27 @@ export function useCallsInLists(charityId: string | null | undefined) {
   return { ...lists, loading: calls.isLoading || (any && sponsors.isLoading), sponsors: sponsors.data ?? [] };
 }
 
+// The numbers whose texts are waiting to be filed.
+function useTextNumbersToFile(charityId: string | null | undefined): { groups: TextsFromNumber[]; loading: boolean } {
+  const texts = useTextsToFile(charityId);
+  const groups = useMemo(() => byNumber(texts.data ?? []), [texts.data]);
+  return { groups, loading: texts.isLoading };
+}
+
 // One line at the top of the Calendar, only when there is something to do.
 export function CallsInBanner({ charityId }: { charityId: string | null | undefined }) {
   const { toReturn, toFile } = useCallsInLists(charityId);
-  if (toReturn.length === 0 && toFile.length === 0) return null;
+  const { groups: textsToFile } = useTextNumbersToFile(charityId);
+  if (toReturn.length === 0 && toFile.length === 0 && textsToFile.length === 0) return null;
   const parts: string[] = [];
   if (toReturn.length > 0) parts.push(`${toReturn.length} to return`);
   if (toFile.length > 0) parts.push(`${toFile.length} to file`);
+  if (textsToFile.length > 0) parts.push(textsToFile.length === 1 ? '1 text to file' : `${textsToFile.length} texts to file`);
+  const onlyTexts = toReturn.length === 0 && toFile.length === 0;
   return (
     <Link to="/calls" className="card flex items-center justify-between text-sm hover:border-accent">
       <span>
-        <span className="font-semibold">Calls that came in</span>
+        <span className="font-semibold">{onlyTexts ? 'Texts that came in' : 'Calls that came in'}</span>
         <span className="text-ink-500 dark:text-ink-400"> · {parts.join(' · ')}</span>
       </span>
       <span className="text-accent">Open</span>
@@ -76,7 +91,12 @@ export function CallsInBanner({ charityId }: { charityId: string | null | undefi
 
 export function CallsPage() {
   const { activeCharityId } = useActiveCharity();
-  const { toReturn, toFile, setAside, loading, sponsors } = useCallsInLists(activeCharityId);
+  const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = useCallsInLists(activeCharityId);
+  const { groups: textsToFile, loading: textsLoading } = useTextNumbersToFile(activeCharityId);
+  // The sponsors are read for a text to file even when no call came in.
+  const textSponsors = useCustomers(textsToFile.length > 0 ? (activeCharityId ?? null) : null);
+  const sponsors = callSponsors.length > 0 ? callSponsors : (textSponsors.data ?? []);
+  const loading = callsLoading || textsLoading;
   const nameOf = (id: string | null) => {
     const s = sponsors.find((x) => x.id === id);
     return s ? displayName(s) : 'A sponsor';
@@ -93,7 +113,7 @@ export function CallsPage() {
 
       {loading ? (
         <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
-      ) : toReturn.length === 0 && toFile.length === 0 ? (
+      ) : toReturn.length === 0 && toFile.length === 0 && textsToFile.length === 0 ? (
         <p className="text-sm text-ink-500 dark:text-ink-400">No calls to return and none to file.</p>
       ) : null}
 
@@ -142,9 +162,25 @@ export function CallsPage() {
         </section>
       )}
 
+      {textsToFile.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Texts to file ({textsToFile.length})</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Texts to the charity&rsquo;s number from a number no sponsor has, or more than one does, from the
+            last thirty days. Filing one files every text from that number, and can save the number on a
+            person, so the next one files itself.
+          </p>
+          <ul className="space-y-2">
+            {textsToFile.map((group) => (
+              <TextToFile key={group.key} group={group} sponsors={sponsors as unknown as Sponsor[]} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {setAside.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-semibold">Not from a sponsor ({setAside.length})</h2>
+          <h2 className="font-semibold">Calls not from a sponsor ({setAside.length})</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
             Calls someone here said were not from a sponsor. Put one back if that was a mistake, and it
             returns to the calls to file.
@@ -185,9 +221,80 @@ function SetAside({ call }: { call: CallIn }) {
   );
 }
 
+// How many of a number's texts show before "Show all".
+const TEXTS_SHOWN = 3;
+
+// One number's texts that nobody could put on a sponsor.
+function TextToFile({ group, sponsors }: { group: TextsFromNumber; sponsors: Sponsor[] }) {
+  const [filing, setFiling] = useState(false);
+  const [all, setAll] = useState(false);
+  const aside = useSetTextAside();
+  const file = useFileText();
+  const newest = group.texts[0];
+  const shown = all ? group.texts : group.texts.slice(0, TEXTS_SHOWN);
+  return (
+    <li className="card space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{group.number ? prettyNumber(group.number) : 'Number withheld'}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(newest.created_at).toLocaleString()}</span>
+      </div>
+      <ul className="space-y-2">
+        {shown.map((t) => (
+          <li key={t.id} className="rounded-lg bg-ink-50 px-3 py-2 text-sm dark:bg-ink-800">
+            <p className="whitespace-pre-wrap break-words">{t.body || (t.media_count > 0 ? '' : '(no words)')}</p>
+            {t.media_count > 0 && (
+              <p className="text-ink-500 dark:text-ink-400">
+                ({t.media_count === 1 ? '1 picture or file came with it' : `${t.media_count} pictures or files came with it`}. They are
+                not kept.)
+              </p>
+            )}
+            {t.keyword && <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">{keywordLine(t.keyword)}</p>}
+            {group.texts.length > 1 && (
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{new Date(t.created_at).toLocaleString()}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {group.texts.length > TEXTS_SHOWN && (
+        <button type="button" className="min-h-[44px] text-sm text-accent hover:underline" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show the newest only' : `Show all ${group.texts.length} texts from this number`}
+        </button>
+      )}
+      {filing ? (
+        <FileIt
+          id={newest.id}
+          number={group.number}
+          what="text"
+          pending={file.isPending}
+          failed={!!file.error}
+          onFile={(customerId, contactId) => file.mutateAsync({ textId: newest.id, customerId, contactId })}
+          sponsors={sponsors}
+          onClose={() => setFiling(false)}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary" onClick={() => setFiling(true)}>
+            File it under a sponsor
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={aside.isPending}
+            onClick={() => aside.mutate({ textId: newest.id, aside: true })}
+          >
+            Not a sponsor
+          </button>
+        </div>
+      )}
+      {aside.error && <p className="text-sm text-red-600">Could not set it aside. Try again.</p>}
+    </li>
+  );
+}
+
 function ToFile({ call, sponsors }: { call: CallIn; sponsors: Sponsor[] }) {
   const [filing, setFiling] = useState(false);
   const aside = useSetCallAside();
+  const file = useFileCall();
   return (
     <li className="card space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -196,7 +303,16 @@ function ToFile({ call, sponsors }: { call: CallIn; sponsors: Sponsor[] }) {
       </div>
       <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
       {filing ? (
-        <FileIt call={call} sponsors={sponsors} onClose={() => setFiling(false)} />
+        <FileIt
+          id={call.id}
+          number={call.other_number}
+          what="call"
+          pending={file.isPending}
+          failed={!!file.error}
+          onFile={(customerId, contactId) => file.mutateAsync({ callId: call.id, customerId, contactId })}
+          sponsors={sponsors}
+          onClose={() => setFiling(false)}
+        />
       ) : (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary" onClick={() => setFiling(true)}>
@@ -218,14 +334,32 @@ function ToFile({ call, sponsors }: { call: CallIn; sponsors: Sponsor[] }) {
 }
 
 // Pick the sponsor, then, if wanted, the person, and whether to keep the
-// number on them.
-function FileIt({ call, sponsors, onClose }: { call: CallIn; sponsors: Sponsor[]; onClose: () => void }) {
+// number on them. For a call that came in, or for a number's texts.
+function FileIt({
+  id,
+  number,
+  what,
+  pending,
+  failed,
+  onFile,
+  sponsors,
+  onClose,
+}: {
+  // The call's or the text's id: it only keeps this form's fields apart.
+  id: string;
+  number: string | null;
+  what: 'call' | 'text';
+  pending: boolean;
+  failed: boolean;
+  onFile: (customerId: string, contactId: string | null) => Promise<unknown>;
+  sponsors: Sponsor[];
+  onClose: () => void;
+}) {
   const [text, setText] = useState('');
   const [sponsorId, setSponsorId] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
   const [keep, setKeep] = useState(true);
   const people = useContacts(sponsorId ?? undefined);
-  const file = useFileCall();
   const savePhone = useUpdateContact();
 
   const found = useMemo(() => {
@@ -234,13 +368,17 @@ function FileIt({ call, sponsors, onClose }: { call: CallIn; sponsors: Sponsor[]
     return sponsors.filter((s) => (s.display_name ?? '').toLowerCase().includes(q)).slice(0, 8);
   }, [text, sponsors]);
   const sponsor = sponsors.find((s) => s.id === sponsorId) ?? null;
-  const number = call.other_number;
 
   async function go() {
     if (!sponsorId) return;
-    await file.mutateAsync({ callId: call.id, customerId: sponsorId, contactId: personId });
+    try {
+      await onFile(sponsorId, personId);
+    } catch {
+      // The line under the buttons says it did not file.
+      return;
+    }
     if (personId && number && keep) {
-      // Best effort: the call is filed whether or not the number saves.
+      // Best effort: it is filed whether or not the number saves.
       await savePhone
         .mutateAsync({ id: personId, customer_id: sponsorId, patch: { phone: prettyNumber(number) } })
         .catch(() => undefined);
@@ -252,11 +390,11 @@ function FileIt({ call, sponsors, onClose }: { call: CallIn; sponsors: Sponsor[]
     <div className="space-y-2 rounded-lg border border-ink-100 dark:border-ink-800 p-3">
       {!sponsor ? (
         <>
-          <label className="block text-sm font-medium" htmlFor={`file-${call.id}`}>
+          <label className="block text-sm font-medium" htmlFor={`file-${id}`}>
             Which sponsor was it?
           </label>
           <input
-            id={`file-${call.id}`}
+            id={`file-${id}`}
             className="field w-full"
             placeholder="Type part of the sponsor's name"
             value={text}
@@ -292,14 +430,14 @@ function FileIt({ call, sponsors, onClose }: { call: CallIn; sponsors: Sponsor[]
             </button>
           </p>
           <fieldset className="space-y-1">
-            <legend className="text-sm font-medium">Who called?</legend>
+            <legend className="text-sm font-medium">{what === 'text' ? 'Who texted?' : 'Who called?'}</legend>
             <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name={`who-${call.id}`} checked={personId === null} onChange={() => setPersonId(null)} />
+              <input type="radio" name={`who-${id}`} checked={personId === null} onChange={() => setPersonId(null)} />
               Nobody in particular
             </label>
             {(people.data ?? []).map((p) => (
               <label key={p.id} className="flex items-center gap-2 text-sm">
-                <input type="radio" name={`who-${call.id}`} checked={personId === p.id} onChange={() => setPersonId(p.id)} />
+                <input type="radio" name={`who-${id}`} checked={personId === p.id} onChange={() => setPersonId(p.id)} />
                 {personName(p)}
                 {p.phone ? <span className="text-xs text-ink-500 dark:text-ink-400">has {p.phone}</span> : null}
               </label>
@@ -309,7 +447,7 @@ function FileIt({ call, sponsors, onClose }: { call: CallIn; sponsors: Sponsor[]
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
               <span>
-                Save {prettyNumber(number)} as this person&rsquo;s phone, so their next call files itself.
+                Save {prettyNumber(number)} as this person&rsquo;s phone, so their next {what} files itself.
                 {(people.data ?? []).find((p) => p.id === personId)?.phone ? ' It replaces the number they have.' : ''}
               </span>
             </label>
@@ -317,14 +455,14 @@ function FileIt({ call, sponsors, onClose }: { call: CallIn; sponsors: Sponsor[]
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-primary" disabled={!sponsorId || file.isPending} onClick={() => void go()}>
-          {file.isPending ? 'Filing...' : 'File it'}
+        <button type="button" className="btn-primary" disabled={!sponsorId || pending} onClick={() => void go()}>
+          {pending ? 'Filing...' : 'File it'}
         </button>
         <button type="button" className="btn-ghost" onClick={onClose}>
           Cancel
         </button>
       </div>
-      {file.error && <p className="text-sm text-red-600">Could not file it. Try again.</p>}
+      {failed && <p className="text-sm text-red-600">Could not file it. Try again.</p>}
     </div>
   );
 }
