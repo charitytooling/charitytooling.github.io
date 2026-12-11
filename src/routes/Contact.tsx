@@ -151,7 +151,7 @@ export function ContactPage() {
   // The composer sticks to the foot of the screen, and `position: sticky`
   // holds to the nearest box that scrolls. The shell's <main> is written as
   // one (Layout.tsx), though it is the page that scrolls, so inside it nothing
-  // ever sticks. While this page is open with the switch on, <main> is told
+  // ever sticks. While this page is open with its composer at the foot, <main> is told
   // it does not scroll; it is put back when the page is left.
   useEffect(() => {
     if (!footFirst) return;
@@ -803,10 +803,11 @@ export function ContactPage() {
       {/* From a computer's width the two sides sit beside each other. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
         <div data-region="conversation" className={`min-w-0 space-y-4 ${showDetails ? 'hidden lg:block' : ''}`}>
-          {/* History and the one place to act from (card #23). The composer
-              is first and History newest first; or, with the device's switch
-              on (carriage 5), History runs down to its newest line and the
-              composer rests at the foot of the screen, over the tab bar. A
+          {/* History and the one place to act from (card #23). History runs
+              down to its newest line and the composer rests at the foot of
+              the screen, over the tab bar (carriage 5); or, on a device that
+              asked for the page as it was (`?foot=0`, see footFirst.ts), the
+              composer is first and History newest first. A
               call's own bar sits there too, so while one is going the composer
               keeps its place at the foot of the list. */}
           {footFirst ? (

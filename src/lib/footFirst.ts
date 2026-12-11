@@ -3,18 +3,19 @@ import { useEffect, useState } from 'react';
 // Card #23, carriage 5: a sponsor's conversation with its newest line at the
 // foot and the composer resting there, as in a messaging app.
 //
-// It is the carriage an iPhone may fight (the keyboard, the call bar, where
-// the page opens), so it is built behind a switch kept on the device and off
-// for everyone until it has been looked at on an iPhone. `?foot=1` in a
-// sponsor's address turns it on for that device, `?foot=0` off again. When
-// the look is good, the last step is to make `true` what is answered here.
+// It is how the page is for everyone, at the owner's word on 2026-12-11,
+// after three looks on an iPhone simulator. It was built behind a switch
+// kept on the device, and the switch stays as the way back: `?foot=0` in a
+// sponsor's address gives that device the page as it was (the composer
+// first, History newest first), and `?foot=1` puts it back.
 const KEY = 'ct.conversation.foot';
 
+// What the device has kept: off only where it was asked for.
 function kept(): boolean {
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(KEY) === '1';
+    return typeof localStorage === 'undefined' || localStorage.getItem(KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -25,8 +26,8 @@ export function useFootFirst(asked: string | null): boolean {
   useEffect(() => {
     if (said === null) return;
     try {
-      if (said) localStorage.setItem(KEY, '1');
-      else localStorage.removeItem(KEY);
+      if (said) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, '0');
     } catch {
       // A browser that keeps nothing still shows what the address asked for.
     }

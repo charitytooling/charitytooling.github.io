@@ -1066,7 +1066,7 @@ same(
 
   globalThis.__signedIn = REP;
   const warnings = [];
-  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [], query = '' } = {}) => {
+  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [], query = '?foot=0' } = {}) => {
     const read = [...ns]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((n) => ({ ...n, charity_id: 'ch', author: { id: n.created_by, email: 'rep.one@example.com' } }));
@@ -1176,13 +1176,16 @@ same(
     ok(!composer(page({ line: null })).includes('Texts start'), 'and says nothing of texts');
     ok(!history(all).includes('btn-ghost') && c.includes('btn-ghost'), 'the call script and the FAQ are in the composer, not in History');
 
-    // Carriage 5, behind the device's switch (`?foot=1`): History runs down to
-    // its newest line and the composer rests at the foot.
+    // Carriage 5, the page as it is for everyone: History runs down to its
+    // newest line and the composer rests at the foot. The pages drawn above
+    // and below ask for the page as it was (`?foot=0`), which a device may
+    // still have, so both are checked.
     {
-      const foot = page({ query: '?foot=1' });
+      const foot = page({ query: '' });
+      same(page({ query: '?foot=1' }), foot, 'a sponsor’s page with nothing asked in its address is the page `?foot=1` asks for');
       keep('sponsor-page-foot.html', foot);
       const f = (words) => foot.indexOf(words);
-      ok(f('>History</h2>') > f('data-region="conversation"') && f('data-block="composer"') > f('>History</h2>') && f('data-block="composer"') < f('data-region="details"'), 'with the switch on, the composer comes after History, in the conversation');
+      ok(f('>History</h2>') > f('data-region="conversation"') && f('data-block="composer"') > f('>History</h2>') && f('data-block="composer"') < f('data-region="details"'), 'for everyone, the composer comes after History, in the conversation');
       same(foot.split('data-block="composer"').length - 1, 1, 'and is still drawn once');
       ok(/data-part="foot-composer" class="[^"]*sticky above-tabs/.test(foot), 'it sticks to the foot of the screen, over the tab bar');
       ok(f('data-part="foot"') > f('data-block="composer"') && f('data-part="foot"') < f('data-region="details"'), 'and the mark the page opens at is under it');
@@ -1191,10 +1194,10 @@ same(
       const times = [...history(foot).matchAll(/<time dateTime="([^"]*)"/g)].map((m) => m[1]);
       ok(times.length > 2 && times.every((t, i) => i === 0 || times[i - 1] <= t), 'History is oldest first, its newest line at the foot');
       ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block lg:sticky/.test(foot), 'beside it, on a computer, the details stay in view');
-      ok(!all.includes('data-part="foot-composer"') && !all.includes('data-part="fold"') && !all.includes('data-part="title"') && !all.includes('lg:sticky'), 'with the switch off, none of this is on the page');
+      ok(!all.includes('data-part="foot-composer"') && !all.includes('data-part="fold"') && !all.includes('data-part="title"') && !all.includes('lg:sticky'), 'where `?foot=0` is asked, none of this is on the page');
       const offAgain = page({ query: '?foot=0' });
-      ok(!offAgain.includes('data-part="foot-composer"'), '`?foot=0` asks for the page as it is for everyone');
-      const archivedFoot = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }), query: '?foot=1' });
+      ok(!offAgain.includes('data-part="foot-composer"'), '`?foot=0` asks for the page as it was');
+      const archivedFoot = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }), query: '' });
       ok(!archivedFoot.includes('data-block="composer"') && archivedFoot.includes('data-part="foot"') && archivedFoot.includes('>History</h2>'), 'an archived sponsor has its History and the mark, and no composer');
     }
 
