@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 is built behind a switch, off for everyone, and waits on an iPhone's look
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 is built behind a switch, off for everyone, passed its third iPhone look on the simulator on 2026-12-11, and waits on the owner's word to become the default
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: The phone walker looks at carriage 5 on an iPhone with the switch on (`?foot=1` on a sponsor's address); if it behaves, one small pull request makes it the default. The browser walker looks at carriages 1 to 4 and 6 on the live site. Carriage 7 (the inbox) waits for texts to be live or route A.
+next: Carriage 5 passed on the iPhone simulator with the switch on (`?foot=1` on a sponsor's address), all but the boxes with the keyboard up, which the simulator would not show; making it the default is one small pull request and the owner's call. The browser walker looks at carriages 1 to 4 and 6 on the live site. Carriage 7 (the inbox) waits for texts to be live or route A.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -37,8 +37,9 @@ and tick each here with its number.
   320). Nothing changes for a rep until the switch's default is turned. To try it on one
   device, open any sponsor with `?foot=1` on the end of the address
   (`…/#/contact/<id>?foot=1`); that device then keeps it for every sponsor. `?foot=0` puts
-  the device back. It waits on an iPhone's look, which this thread could not give: see the
-  list under carriage 5. To make it the default once the look is good, change what
+  the device back. It passed its third iPhone look on the simulator (see the list under
+  carriage 5 for the three looks and the two things left). To make it the default, on the
+  owner's word, change what
   `useFootFirst` answers in `src/lib/footFirst.ts`, and the checks that say "with the switch
   off".
 - **The owner's first look, 2026-12-11, in their words:** "I like the idea of what you've
@@ -386,6 +387,22 @@ move things also name a look.
   top after a sponsor and where it was on Back; and with the composer raised 71 points, as an
   iPhone's bars raise it, History ends 8 points above it. The missing bars on Forward could not
   be made to happen in Chrome, so that one is mended by reasoning alone until it is looked at.
+  **Third iPhone look, 2026-12-11: passed.** The long and the short sponsor rest at their
+  foot by address, by a tap from the Ledger or from Activity whether loaded before or not, and
+  on Forward, within a second and the same eight seconds on. On Forward the app's top bar and
+  the composer are drawn with no touch. The newest line is whole, with its Edit and Delete,
+  30 to 38 points clear of the composer. A scroll by hand is not pulled back in sixteen
+  seconds. Back puts the Ledger where it was; the Ledger and Activity open at their top after
+  a sponsor, bars in place. **Two things left.** (1) The note box and the text box with the
+  keyboard up were not seen in any of the three looks: the simulator showed no on-screen
+  keyboard. That wants a real iPhone, and is the thing to try first on one. (2) A small
+  looseness, left as it is: a sponsor loaded before rests about 28 points further down than
+  one seen for the first time, so the composer sits that far above the tab bar with an empty
+  band under it. Nothing is cut or hidden. If it is to be mended, the likely way is to send
+  the page to its foot once more a moment after it is first drawn, as the lines arriving do
+  for a sponsor seen for the first time; it would want an iPhone's look again. The walker's
+  three notes are `walker-phone-card23-results.md`, `-second-look.md` and `-third-look.md`
+  in the run's shared notes folder, which is outside this repository.
 - [x] **6. Activity reads every channel (S).** Built 2026-12-11. `textSource` and `gmailSource`
   answer the charity-wide scope as well as a sponsor's: the charity's texts since the day asked
   for (`useCharityTexts`) and the mail saved on any of its sponsors since then
