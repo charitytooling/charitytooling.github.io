@@ -108,14 +108,16 @@ export function NoteForm({
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-1 overflow-x-auto no-scrollbar -mx-1 px-1">
+      {/* All five fit on one row at a phone's width. On anything narrower, or
+          with larger text, the row wraps: it never scrolls a kind out of sight. */}
+      <div className="flex flex-wrap gap-1">
         {KINDS.map((k) => (
           <button
             key={k.value}
             type="button"
             onClick={() => setKind(k.value)}
             className={[
-              'px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap',
+              'px-2.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap',
               kind === k.value ? 'bg-accent text-white' : 'bg-ink-100 dark:bg-ink-800 text-ink-700 dark:text-ink-200',
             ].join(' ')}
           >

@@ -171,7 +171,7 @@ export function CallsPage() {
                     {nameOf(call.customer_id)}
                   </Link>
                   <span className="text-xs text-ink-500 dark:text-ink-400">
-                    {new Date(call.started_at).toLocaleString()}
+                    {whenWords(call.started_at)}
                   </span>
                 </div>
                 <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
@@ -252,6 +252,12 @@ export function CallsPage() {
   );
 }
 
+// When a call or a text came, to the minute, as History writes it. The
+// seconds told nobody anything.
+function whenWords(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 // A call set aside, and the way back.
 function SetAside({ call }: { call: CallIn }) {
   const back = useSetCallAside();
@@ -259,7 +265,7 @@ function SetAside({ call }: { call: CallIn }) {
     <li className="card space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{call.other_number ? prettyNumber(call.other_number) : 'Number withheld'}</span>
-        <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(call.started_at).toLocaleString()}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{whenWords(call.started_at)}</span>
       </div>
       <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
       <div>
@@ -299,7 +305,7 @@ function TextsOfNumber({ group }: { group: TextsFromNumber }) {
     <>
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{group.number ? prettyNumber(group.number) : 'Number withheld'}</span>
-        <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(newest.created_at).toLocaleString()}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{whenWords(newest.created_at)}</span>
       </div>
       <ul className="space-y-2">
         {shown.map((t) => (
@@ -313,7 +319,7 @@ function TextsOfNumber({ group }: { group: TextsFromNumber }) {
             )}
             {t.keyword && <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">{keywordLine(t.keyword)}</p>}
             {group.texts.length > 1 && (
-              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{new Date(t.created_at).toLocaleString()}</p>
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{whenWords(t.created_at)}</p>
             )}
           </li>
         ))}
@@ -397,7 +403,7 @@ function ToFile({ call, sponsors }: { call: CallIn; sponsors: Sponsor[] }) {
     <li className="card space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{call.other_number ? prettyNumber(call.other_number) : 'Number withheld'}</span>
-        <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(call.started_at).toLocaleString()}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{whenWords(call.started_at)}</span>
       </div>
       <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
       {filing ? (
