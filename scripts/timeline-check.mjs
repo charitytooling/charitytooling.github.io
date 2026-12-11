@@ -1121,6 +1121,15 @@ same(
         same(inConversation, name === 'composer' || name === 'History', `${name} is in the ${name === 'composer' || name === 'History' ? 'conversation' : 'details'} region`);
       }
       ok(at2(all, '>Follow-ups</h2>') < at2(all, '>People ('), 'what is due comes first in the details: Follow-ups, then People');
+      // The facts that are not the conversation head the details panel, and
+      // the header is the sponsor's name and how to reach them, no more.
+      same(all.split('>Last tried<').length - 1, 1, '"Last tried" is said once on the page');
+      ok(at2(all, '>Last tried<') > det && at2(all, '>Last answered<') > det, 'and it and "Last answered" are in the details panel');
+      ok(at2(all, 'data-block="overview"') > det && at2(all, 'data-block="overview"') < at2(all, '>Follow-ups</h2>'), 'the panel starts with what the app knows of the sponsor');
+      const header = all.slice(at2(all, '<header'), at2(all, '</header>'));
+      ok(header.includes('Harlow Example Foundation') && header.includes('dana@example.com'), 'the header names the sponsor and how to reach them');
+      ok(!header.includes('Giving to date') && !header.includes('Archive') && at2(all, 'Giving to date') > det && at2(all, 'Archive &amp; leave note') > det, 'and what they have given, and Archive, are in the panel');
+      ok(!history(all).includes('>Last tried<') && history(all).includes('>All '), 'History keeps its chips and no longer repeats the two facts');
       // Narrow screens show one side at a time, the conversation first.
       const sw = all.slice(at2(all, 'data-block="switch"'), conv);
       same([...sw.matchAll(/data-side-button="(\w+)" aria-pressed="(\w+)"/g)].map((m) => [m[1], m[2]]), [['conversation', 'true'], ['details', 'false']], 'a switch offers Conversation and Details, and starts on Conversation');

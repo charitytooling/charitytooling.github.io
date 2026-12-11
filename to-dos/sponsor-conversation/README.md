@@ -29,8 +29,8 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
-- Carriages 1 to 4 are built (pull requests 314, 315, 316 and the one after). See their ticks
-  under "The train".
+- Carriages 1 to 4 are built (pull requests 314 to 317, and 318 for the rest of 4). See their
+  ticks under "The train".
 - Each carriage that moves things on the screen wants a walker's look once it is live. None has
   had one yet.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
@@ -256,12 +256,16 @@ move things also name a look.
   Conversation first, and its Details button says how many follow-ups are open. Both sides stay
   on the page, so a note half typed is kept. "+ Follow-up" in the Note tab shows the Details
   side, where the follow-up form is. The next sponsor opens on its conversation.
-  *Two things left where they were, on purpose:* Last tried and Last answered stay at the head
-  of History, since a phone's Conversation side would lose them otherwise; and the sponsor's
-  overview stays in the header card across the top, since it is the page's title.
-  *Checked by* `timeline-check`, 21 more checks (443 in all): two regions and no other; each
+  *The rest of it, the same day (pull request 318):* pull request 317 left Last tried, Last
+  answered and the sponsor's overview where they were. Pick 3 and the mock-up put them in the
+  panel, so they are there now: the panel starts with a card, "About this sponsor", holding the
+  two facts (`LastReached`, which reads the lines History reads), what the header card's lower
+  half held (phone on their website, giving to date, fit, last contacted) and Archive. The
+  header is the sponsor's name and how to reach them, so the conversation starts higher.
+  *Checked by* `timeline-check`, 27 more checks (449 in all): two regions and no other; each
   block drawn once and in its region; Follow-ups before People; the switch and what it starts
-  on; an archived sponsor keeps both regions.
+  on; an archived sponsor keeps both regions; the two facts said once, in the panel; the
+  header slim.
   *Looked at* as drawn by the check, at 375, 768, 1024 and 1280 wide, light, and 1280 dark, and
   the Details side at 375. *Not looked at:* the live site; a press on the switch.
 - [ ] **5. Newest at the foot, with the composer fixed there (M).** The order flips to oldest

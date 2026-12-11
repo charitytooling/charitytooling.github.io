@@ -49,6 +49,53 @@ const PAGE = 100;
 //
 // What each rep may read is decided where it always was, by the database:
 // this only merges what the signed-in rep's own reads brought back.
+// A sponsor's lines from every source, newest first: what History lists and
+// what "Last tried" and "Last answered" are read from.
+type SponsorData = { customerId: string; charityId: string; notes: NoteRow[]; calls: Call[]; followUps: FollowUpRow[] };
+function useSponsorItems({ customerId, charityId, notes, calls, followUps }: SponsorData) {
+  const emails = useCustomerEmails(customerId, notes[0]?.id ?? '');
+  const scope = useMemo<TimelineScope>(() => ({ kind: 'sponsor', charityId, customerId }), [charityId, customerId]);
+  // A fixed list, so the hooks run in the same order on every draw.
+  const more = MORE_SOURCES.map((s) => s.useItems(scope));
+  const moreItems = more.map((m) => m.items);
+
+  const items = useMemo(
+    () => mergeTimeline(coreTimeline({ notes, calls, emails: emails.data ?? [], followUps }), ...moreItems),
+    // MORE_SOURCES never changes length, so neither does this list.
+    [notes, calls, emails.data, followUps, ...moreItems],
+  );
+  return { items, waiting: emails.isLoading };
+}
+
+// When anyone last tried the sponsor, and when the sponsor last answered.
+function LastFacts({ items, stacked = false }: { items: TimelineItem[]; stacked?: boolean }) {
+  const tried = lastTried(items);
+  const answered = lastAnswered(items);
+  return (
+    // Each label keeps to one line. At a phone's width a long answer used to
+    // squeeze "Last answered" onto two lines beside a one-line "Last tried";
+    // now the answer is what wraps, under itself.
+    <dl className={`flex flex-col gap-x-6 gap-y-0.5 text-xs ${stacked ? '' : 'sm:flex-row sm:flex-wrap'}`}>
+      <div className="flex gap-1.5">
+        <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last tried</dt>
+        <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'never'}</dd>
+      </div>
+      <div className="flex gap-1.5">
+        <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last answered</dt>
+        <dd className="font-medium">{answered ? `${agoWords(answered.at)} (${inWords(answered)})` : 'nothing on record'}</dd>
+      </div>
+    </dl>
+  );
+}
+
+// The same two facts on their own, for the details panel of a sponsor's page
+// (card #23). They read the lines History reads, so the two cannot disagree.
+export function LastReached({ loading, ...data }: SponsorData & { loading: boolean }) {
+  const { items, waiting } = useSponsorItems(data);
+  if (loading || waiting) return null;
+  return <LastFacts items={items} stacked />;
+}
+
 export function SponsorTimeline({
   customerId,
   charityId,
@@ -62,6 +109,7 @@ export function SponsorTimeline({
   teammates,
   renderFollowOn,
   startBy = 'all',
+  facts = true,
 }: {
   customerId: string;
   charityId: string;
@@ -80,6 +128,9 @@ export function SponsorTimeline({
   renderFollowOn?: (next: FollowOn) => ReactNode;
   // Whose lines the list starts on: 'all', 'me', or a teammate's id.
   startBy?: string;
+  // Whether "Last tried" and "Last answered" are drawn over the list. A
+  // sponsor's page draws them in its details panel instead (LastReached).
+  facts?: boolean;
 }) {
   const [chip, setChip] = useState<TimelineChip>('all');
   // Whose lines are listed: 'all', 'me', or a teammate's id (admins only).
@@ -87,17 +138,7 @@ export function SponsorTimeline({
   const [shown, setShown] = useState(PAGE);
   const [editingKey, setEditingKey] = useState<string | null>(null);
 
-  const emails = useCustomerEmails(customerId, notes[0]?.id ?? '');
-  const scope = useMemo<TimelineScope>(() => ({ kind: 'sponsor', charityId, customerId }), [charityId, customerId]);
-  // A fixed list, so the hooks run in the same order on every draw.
-  const more = MORE_SOURCES.map((s) => s.useItems(scope));
-  const moreItems = more.map((m) => m.items);
-
-  const items = useMemo(
-    () => mergeTimeline(coreTimeline({ notes, calls, emails: emails.data ?? [], followUps }), ...moreItems),
-    // MORE_SOURCES never changes length, so neither does this list.
-    [notes, calls, emails.data, followUps, ...moreItems],
-  );
+  const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps });
 
   const next = useMemo(() => followOns(items), [items]);
 
@@ -105,7 +146,7 @@ export function SponsorTimeline({
 
   // The emails are waited for the first time, so an email's note is not drawn
   // as a line of its own for a moment and then folded away.
-  if (loading || emails.isLoading) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
+  if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
   if (items.length === 0) return <p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>;
 
   // The "By" picker: everyone's lines, the reader's own, or, for an admin,
@@ -127,27 +168,11 @@ export function SponsorTimeline({
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
   const filtered = theirs.filter((i) => inChip(i, active));
   const visible = filtered.slice(0, shown);
-  // Said of the sponsor, whoever is picked: when anyone last tried them.
-  const tried = lastTried(items);
-  const answered = lastAnswered(items);
 
   return (
     <div className="space-y-3">
-      {/* Each label keeps to one line. At a phone's width a long answer used
-          to squeeze "Last answered" onto two lines beside a one-line "Last
-          tried"; now the answer is what wraps, under itself. */}
-      <dl className="flex flex-col gap-x-6 gap-y-0.5 text-xs sm:flex-row sm:flex-wrap">
-        <div className="flex gap-1.5">
-          <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last tried</dt>
-          <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'never'}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last answered</dt>
-          <dd className="font-medium">
-            {answered ? `${agoWords(answered.at)} (${inWords(answered)})` : 'nothing on record'}
-          </dd>
-        </div>
-      </dl>
+      {/* Said of the sponsor, whoever is picked. */}
+      {facts && <LastFacts items={items} />}
 
       {/* On a phone the picker is a row of its own, full width and a thumb
           high; from a tablet up it is as small as the chips and shares their
