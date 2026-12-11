@@ -199,11 +199,11 @@ export function refusalWords(error: string | null | undefined): string {
     case 'twilio-failed':
       return 'The phone service did not take the call. Try again in a minute.';
     case 'talk-not-ready':
-      return 'Talk here is not switched on for this charity yet.';
+      return 'Call here is not switched on for this charity yet.';
     case 'no-microphone':
       return 'This browser was not allowed to use the microphone. Allow it for this site, then try again.';
     case 'silent-microphone':
-      return 'Your microphone is giving no sound, so the other side would not hear you. No call was placed. Check which microphone this browser uses and that it is switched on, then try again.';
+      return 'Your microphone is giving no sound, so the other side would not hear you. No call was placed. "Test my microphone", under the buttons, shows which one works.';
     case 'no-connection':
       return `This ${thisDevice()} could not reach the phone service. Check the connection, then try again.`;
     case 'too-soon':

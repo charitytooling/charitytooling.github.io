@@ -123,8 +123,18 @@ export function useTalkHere(charityId: string | null | undefined): boolean {
 // `connected` once the browser is through to the phone service. Whether the
 // sponsor has answered is on the call's row, not here. `mic` is the name of
 // the microphone the call uses. `quiet` once Twilio's code says the
-// microphone has stopped giving any sound mid-call.
-export type Talk = { callId: string; connected: boolean; muted: boolean; mic: string | null; quiet: boolean };
+// microphone has stopped giving any sound mid-call. `volume` is how loud the
+// other side is played, as a percentage; `volumeStuck` once this browser has
+// refused to let the page change it.
+export type Talk = {
+  callId: string;
+  connected: boolean;
+  muted: boolean;
+  mic: string | null;
+  quiet: boolean;
+  volume: number;
+  volumeStuck: boolean;
+};
 
 let talk: Talk | null = null;
 let device: VoiceDevice | null = null;
@@ -166,7 +176,200 @@ function over(callId: string, reason: string) {
   } catch {
     // Already gone.
   }
+  quietDown();
   void edgeFunctions.phoneTalkEnd({ call_id: callId, reason: hungUp ? 'hung-up' : reason }).catch(() => undefined);
+}
+
+// --- How loud the other side is ----------------------------------------------------
+//
+// A sponsor on a faint line is hard to hear, and the computer's own volume
+// only goes so far (the owner's test calls, 2026-12-10). Twilio's code lets a
+// page pass the other side's sound through its own steps before it is played,
+// so it is passed through a volume control: up to five times as loud, with
+// the loudest peaks rounded off so a voice that is suddenly near does not
+// crackle. This changes only what the rep hears. The recording is made at
+// Twilio and is not touched.
+//
+// At exactly 100% nothing is added and the sound is played as Twilio's code
+// plays it. Moving the slider back there is the way out if a browser ever
+// handles the rest badly.
+
+const VOLUME_KEY = 'ct.talk.volume';
+export const VOLUME_MIN = 50;
+// Three times as loud at first; five since 2026-12-11, on the owner's word
+// after trying it on a call. Past about 300% a voice at an ordinary level is
+// rounded off hard and sounds rough: the top of the range is for faint lines.
+export const VOLUME_MAX = 500;
+
+function keptVolume(): number {
+  try {
+    const kept = localStorage.getItem(VOLUME_KEY);
+    const n = kept === null ? 100 : Number(kept);
+    return Number.isFinite(n) && n >= VOLUME_MIN && n <= VOLUME_MAX ? Math.round(n) : 100;
+  } catch {
+    return 100;
+  }
+}
+
+const AudioCtx = (): typeof AudioContext | undefined =>
+  typeof window === 'undefined'
+    ? undefined
+    : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
+
+// Whether this browser has what the volume control is built from.
+export function canSetVolume(): boolean {
+  const Ctx = AudioCtx();
+  return !!Ctx && typeof Ctx.prototype.createMediaStreamDestination === 'function' && typeof Ctx.prototype.createWaveShaper === 'function';
+}
+
+type Graph = { out: MediaStream; gain: GainNode; nodes: AudioNode[]; keep: HTMLAudioElement };
+let soundCtx: AudioContext | null = null;
+const graphs = new Set<Graph>();
+// Whether Twilio's code has been handed the volume control for this call.
+let louderOn = false;
+
+function soundContext(): AudioContext | null {
+  if (soundCtx && soundCtx.state !== 'closed') return soundCtx;
+  const Ctx = AudioCtx();
+  if (!Ctx) return null;
+  try {
+    soundCtx = new Ctx();
+  } catch {
+    soundCtx = null;
+  }
+  return soundCtx;
+}
+
+// Sound comes in already multiplied by the volume, so as much as five times
+// full strength. It is brought back into range and shaped: unchanged up to
+// seven tenths of full strength, then eased toward full, never past it.
+const CEILING = VOLUME_MAX / 100;
+const KNEE = 0.7;
+let curve: Float32Array<ArrayBuffer> | null = null;
+function softCurve(): Float32Array<ArrayBuffer> {
+  if (curve) return curve;
+  const n = 8193;
+  const made = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) {
+    const x = ((i / (n - 1)) * 2 - 1) * CEILING;
+    const size = Math.abs(x);
+    const eased = size <= KNEE ? size : KNEE + (1 - KNEE) * Math.tanh((size - KNEE) / (1 - KNEE));
+    made[i] = Math.sign(x) * eased;
+  }
+  curve = made;
+  return made;
+}
+
+function dropGraph(g: Graph) {
+  graphs.delete(g);
+  for (const node of g.nodes) {
+    try {
+      node.disconnect();
+    } catch {
+      // Already apart.
+    }
+  }
+  g.keep.srcObject = null;
+}
+
+// What Twilio's code calls with the other side's sound, and plays the answer.
+const louder = {
+  async createProcessedStream(stream: MediaStream): Promise<MediaStream> {
+    try {
+      const ctx = soundContext();
+      if (!ctx) throw new Error('no audio context');
+      // A phone's browser can hold this until a touch. Not for long: the
+      // rep is waiting to hear the other side.
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
+      }
+      if (ctx.state !== 'running') throw new Error('audio context not running');
+      // Chrome hands a page no sound from a call's stream unless something
+      // is also playing that stream, so a silent player holds it.
+      const keep = new Audio();
+      keep.muted = true;
+      keep.srcObject = stream;
+      void keep.play().catch(() => undefined);
+
+      const source = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      gain.gain.value = (current()?.volume ?? keptVolume()) / 100;
+      const intoRange = ctx.createGain();
+      intoRange.gain.value = 1 / CEILING;
+      const soft = ctx.createWaveShaper();
+      soft.curve = softCurve();
+      soft.oversample = '2x';
+      const out = ctx.createMediaStreamDestination();
+      source.connect(gain);
+      gain.connect(intoRange);
+      intoRange.connect(soft);
+      soft.connect(out);
+      graphs.add({ out: out.stream, gain, nodes: [source, gain, intoRange, soft], keep });
+      const t = current();
+      if (t?.volumeStuck) setTalk({ ...t, volumeStuck: false });
+      return out.stream;
+    } catch {
+      // The sound must still be played. A copy, because Twilio's code stops
+      // what it is handed when it is done with it.
+      const t = current();
+      if (t && !t.volumeStuck) setTalk({ ...t, volumeStuck: true });
+      return stream.clone();
+    }
+  },
+  async destroyProcessedStream(stream: MediaStream): Promise<void> {
+    for (const g of [...graphs]) if (g.out === stream) dropGraph(g);
+  },
+};
+
+// Hands Twilio's code the volume control when the volume is not 100%, and
+// takes it back at 100%, where the sound is played untouched.
+function routeVolume(volume: number) {
+  const audio = device?.audio;
+  if (!audio || !canSetVolume()) return;
+  try {
+    if (volume !== 100 && !louderOn) {
+      // Made here, inside the press that moved the slider, which is when a
+      // browser is most willing to let a page make sound.
+      soundContext();
+      louderOn = true;
+      void audio.addProcessor(louder, true).catch(() => {
+        louderOn = false;
+      });
+    } else if (volume === 100 && louderOn) {
+      louderOn = false;
+      void audio.removeProcessor(louder, true).catch(() => undefined);
+      for (const g of [...graphs]) dropGraph(g);
+      const t = current();
+      if (t?.volumeStuck) setTalk({ ...t, volumeStuck: false });
+    }
+  } catch {
+    louderOn = false;
+  }
+}
+
+// The slider. Kept on this computer or phone for the next call: a quiet
+// speaker or headset is quiet every time.
+export function setTalkVolume(percent: number) {
+  if (!Number.isFinite(percent)) return;
+  const volume = Math.min(VOLUME_MAX, Math.max(VOLUME_MIN, Math.round(percent)));
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume));
+  } catch {
+    // Private browsing, or storage is full: it lasts for this call.
+  }
+  if (!talk) return;
+  setTalk({ ...talk, volume });
+  for (const g of graphs) g.gain.gain.value = volume / 100;
+  routeVolume(volume);
+}
+
+// The call is over: let go of everything the volume control made.
+function quietDown() {
+  louderOn = false;
+  for (const g of [...graphs]) dropGraph(g);
+  const ctx = soundCtx;
+  soundCtx = null;
+  void ctx?.close().catch(() => undefined);
 }
 
 // --- Which microphone ------------------------------------------------------------
@@ -183,7 +386,7 @@ function over(callId: string, reason: string) {
 type Mic = { deviceId: string | null; label: string };
 
 // A microphone's name as the rep knows it, without the browser's additions.
-function micName(label: string): string {
+export function micName(label: string): string {
   return label
     .replace(/^Default - /i, '')
     .replace(/\s*\((built-in|[0-9a-f]{4}:[0-9a-f]{4})\)/gi, '')
@@ -248,9 +451,54 @@ async function tryMic(deviceId: string | null): Promise<{ mic: Mic; heard: boole
   }
 }
 
+// --- The rep's own choice ----------------------------------------------------------
+//
+// The microphone test (MicTest) lets a rep pick the microphone calls use,
+// after hearing themselves through it. The choice is kept on this computer
+// or phone only: a microphone's id means nothing anywhere else. A chosen
+// microphone is trusted and is not listened to first, so the test is also
+// the way out if the check below is ever wrong about a microphone.
+
+const MIC_KEY = 'ct.talk.microphone';
+
+export type ChosenMic = { deviceId: string; label: string };
+
+export function chosenMicrophone(): ChosenMic | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(MIC_KEY) ?? 'null') as ChosenMic | null;
+    return kept && typeof kept.deviceId === 'string' && kept.deviceId ? { deviceId: kept.deviceId, label: String(kept.label ?? '') } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function chooseMicrophone(mic: ChosenMic | null) {
+  try {
+    if (mic) localStorage.setItem(MIC_KEY, JSON.stringify(mic));
+    else localStorage.removeItem(MIC_KEY);
+  } catch {
+    // Private browsing, or storage is full: the choice lasts for nothing.
+  }
+}
+
 const MOST_MICS = 4;
 
 async function pickMicrophone(): Promise<Mic> {
+  // The rep's own choice, when they made one and it is still there.
+  const chosen = chosenMicrophone();
+  if (chosen) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: chosen.deviceId } } });
+      const label = micName(stream.getAudioTracks()[0]?.label ?? '') || chosen.label;
+      for (const t of stream.getTracks()) t.stop();
+      return { deviceId: chosen.deviceId, label };
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') throw new TalkRefused('no-microphone');
+      // Unplugged, or in use by something else: choose as if none was chosen.
+    }
+  }
+
   // The browser's own pick first. This is also where the rep is asked.
   let first: { mic: Mic; heard: boolean | null };
   try {
@@ -312,14 +560,16 @@ export async function startTalk(vars: {
       ...(vars.contactId ? { contact_id: vars.contactId } : {}),
     });
   } catch (err) {
+    // Cancel came first: whatever went wrong after it is not worth a message.
+    const givenUp = !startingNow();
     setStarting(null);
-    throw err;
+    throw givenUp ? new TalkRefused('given-up') : err;
   }
   const callId = res.call_id;
   // Cancel was pressed while the call was being made: it is not placed.
   const givenUp = !startingNow();
   hungUp = givenUp;
-  setTalk({ callId, connected: false, muted: false, mic: mic.label || null, quiet: false });
+  setTalk({ callId, connected: false, muted: false, mic: mic.label || null, quiet: false, volume: keptVolume(), volumeStuck: false });
   if (givenUp) {
     over(callId, 'hung-up');
     return;
@@ -336,6 +586,8 @@ export async function startTalk(vars: {
       logLevel: 'error',
     });
     device = d;
+    // The volume the rep left it at, in place before the other side is heard.
+    routeVolume(keptVolume());
     d.on('tokenWillExpire', () => {
       void edgeFunctions
         .phoneTalkToken({ call_id: callId })

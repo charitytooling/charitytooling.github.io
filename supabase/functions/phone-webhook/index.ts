@@ -326,9 +326,26 @@ async function onTalkStatus(svc: Service, accountSid: string, callSid: string, c
 // Asked for by Twilio when the sponsor's side picks up, and played to them
 // before the two sides are joined. The time this was asked for is kept: it is
 // what the transcript screen means by "heard the notice".
+//
+// A charity's admins can switch the notice off for their line (the
+// phone_notice_switch migration). Then nothing is said, the two sides are
+// joined at once, and the call's row says so. The call is recorded either
+// way. The switch is read on its own: where it cannot be read, for any
+// reason, the notice is played.
 async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise<Response> {
+  const now = new Date().toISOString();
+  const waiting = ['starting', 'ringing_rep', 'rep_answered', 'dialing'];
   let notice = '';
   if (call.line_id) {
+    const { data: its } = await svc.from('phone_lines').select('notice_enabled').eq('id', call.line_id).maybeSingle();
+    if ((its as { notice_enabled?: boolean | null } | null)?.notice_enabled === false) {
+      await svc
+        .from('calls')
+        .update({ status: 'answered', answered_at: now, notice_off: true, twilio_dial_sid: childSid || null })
+        .eq('id', call.id)
+        .in('status', waiting);
+      return twiml('');
+    }
     const { data } = await svc.from('phone_lines').select('recording_notice').eq('id', call.line_id).maybeSingle();
     notice = (data?.recording_notice ?? '').trim();
   }
@@ -338,12 +355,11 @@ async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise
     notice = charityName ? `This call from ${charityName} is recorded.` : 'This call is recorded.';
   }
 
-  const now = new Date().toISOString();
   await svc
     .from('calls')
     .update({ status: 'answered', answered_at: now, notice_played_at: now, twilio_dial_sid: childSid || null })
     .eq('id', call.id)
-    .in('status', ['starting', 'ringing_rep', 'rep_answered', 'dialing']);
+    .in('status', waiting);
 
   return twiml(`<Say>${xml(notice.slice(0, 300))}</Say>`);
 }
@@ -609,7 +625,24 @@ async function dropTwilioCopy(
 // deno-lint-ignore no-explicit-any
 function refusal(status: number, body: any): string {
   const said = typeof body?.message === 'string' ? body.message : typeof body?.detail === 'string' ? body.detail : '';
-  const words = said.replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)').replace(/\s+/g, ' ').trim();
+  // "Malformed request body" alone does not say which part (2026-12-10). Keep
+  // whatever else the answer carries about it, such as the field at fault.
+  let more = '';
+  if (body && typeof body === 'object') {
+    const rest: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (['message', 'detail', 'code', 'status', 'httpStatusCode', 'more_info', 'moreInfo', 'userError', 'type'].includes(k)) continue;
+      if (v == null || v === '' || (typeof v === 'object' && Object.keys(v as object).length === 0)) continue;
+      rest[k] = v;
+    }
+    if (Object.keys(rest).length > 0) more = JSON.stringify(rest);
+  }
+  const words = `${said} ${more}`
+    .replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)')
+    .replace(/\bvoice_[a-z]+_[0-9a-z]{20,}\b/g, '(id)')
+    .replace(/\+?\d{10,15}\b/g, '(number)')
+    .replace(/\s+/g, ' ')
+    .trim();
   return `${status} ${body?.code ?? ''} ${words}`.replace(/\s+/g, ' ').trim().slice(0, 240);
 }
 
@@ -665,19 +698,44 @@ async function askForTranscript(
     await svc.from('phone_lines').update({ twilio_transcription_config: configId }).eq('id', line.id);
   }
 
-  const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
-    method: 'POST',
-    headers: { Authorization: auth, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      transcriptionConfigurationId: configId,
-      inputSource: 'SOURCE_ID',
-      sourceId: recordingSid,
-    }),
-  });
-  const body = await asked.json().catch(() => null);
-  if (!asked.ok) return { ok: false, reason: `request ${refusal(asked.status, body)}` };
-  const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
-  return { ok: true, id };
+  // Twilio refused this request three times as "Malformed request body" (code
+  // 1308, which has no page), with nothing on which part: first as its
+  // documentation page gives it, then with the participants named as well
+  // (2026-12-10 and 11). It matches Twilio's published definition field for
+  // field. What the refused requests shared, and Twilio's own example in that
+  // definition does not have, is `inputSource`. So ask as the example does,
+  // and if that too is called malformed, with the two required fields alone.
+  // Each refusal is written to the log in full, with Twilio's id for the
+  // request, which is what its support would ask for.
+  const participants = [
+    { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+    { audioChannelIndex: 2, type: 'CUSTOMER' },
+  ];
+  const ways: Array<[string, Record<string, unknown>]> = [
+    ['as the example', { transcriptionConfigurationId: configId, sourceId: recordingSid, participants }],
+    ['the two fields alone', { transcriptionConfigurationId: configId, sourceId: recordingSid }],
+  ];
+  const refused: string[] = [];
+  for (const [way, payload] of ways) {
+    const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
+      method: 'POST',
+      headers: { Authorization: auth, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await asked.json().catch(() => null);
+    if (asked.ok) {
+      console.log(`transcript asked for, ${way}`);
+      const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
+      return { ok: true, id };
+    }
+    console.log(
+      `transcript refused, ${way}: ${asked.status} request ${asked.headers.get('twilio-request-id') ?? 'unknown'} ${JSON.stringify(body)}`,
+    );
+    refused.push(`${way}: ${refusal(asked.status, body)}`);
+    // Only a body called malformed is worth sending another way.
+    if (!(asked.status === 400 && body?.code === 1308)) break;
+  }
+  return { ok: false, reason: `request ${refused.join('; ')}` };
 }
 
 // The result arrives as JSON at the one address the configuration names, so
@@ -717,16 +775,30 @@ async function onTranscript(
     return refuse(403, 'forbidden');
   }
 
-  if (body.status === 'completed' && Array.isArray(body.sentences)) {
+  // Twilio writes the status in capitals, "COMPLETED", where its page shows
+  // small letters. The first transcript it ever sent us (2026-12-11) was
+  // filed as failed for that alone, so read it either way.
+  const status = String(body?.status ?? '').toLowerCase();
+  const sentences = Array.isArray(body?.sentences)
+    ? body.sentences
+    : Array.isArray(body?.transcription?.sentences)
+      ? body.transcription.sentences
+      : null;
+  if (status === 'completed' && sentences) {
     await svc
       .from('calls')
-      .update({ transcript: turnsOf(body.sentences), transcript_status: 'ready' })
+      .update({ transcript: turnsOf(sentences), transcript_status: 'ready', last_error: null })
       .eq('id', call.id);
   } else {
     const code = body?.error?.code ? ` ${body.error.code}` : '';
+    // Finished, and the words are not where they were looked for: keep the
+    // names of what did come (never the words themselves), so the shape can
+    // be read from the row.
+    const shape = status === 'completed' ? `, no sentences among: ${Object.keys(body ?? {}).sort().join(', ')}` : '';
+    console.log(`transcript not filed: ${body?.status ?? 'unknown'}${code}${shape}`);
     await svc
       .from('calls')
-      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}` })
+      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}${shape}`.slice(0, 300) })
       .eq('id', call.id)
       .neq('transcript_status', 'ready');
   }

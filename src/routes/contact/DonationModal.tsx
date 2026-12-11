@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
-import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
+import { edgeFunctions, functionRefusal, type ReceiptPreview } from '@/lib/edgeFunctions';
 import { isGateOpen } from '@/lib/donationGate';
 import {
   formishFromCharity,
@@ -275,21 +275,55 @@ function RecordForm({
   // waiting receipt is sent, so the form says "send" and not "resend".
   const unsent = !!existing && !existing.receipt_sent_at;
 
+  // The receipt as the function shows it before anything is saved. While it
+  // is set, this form is the review: the PDF, the email, "Back" and the send.
+  const [review, setReview] = useState<ReceiptPreview | null>(null);
+  // The function that answered is from before previews. The form then sends
+  // as it always has, with no review first.
+  const [noPreview, setNoPreview] = useState(false);
+
+  // The gift as typed, for a preview and for a save alike.
+  const fields = () => {
+    const amountCents = Math.round(parseFloat(amount) * 100);
+    if (!amountCents || Number.isNaN(amountCents)) throw new Error('Enter a valid amount');
+    return {
+      donation_id: existing?.id ?? saved?.id,
+      charity_id: customer.charity_id,
+      customer_id: customer.id,
+      amount_cents: amountCents,
+      method,
+      received_date: receivedDate,
+      reference: reference || undefined,
+    };
+  };
+
+  const look = useMutation({
+    mutationFn: async () => {
+      const asked = fields();
+      try {
+        const answer = await edgeFunctions.previewReceipt(asked);
+        // Anything that is not a preview is treated as none.
+        return answer?.preview === true ? answer : null;
+      } catch (e) {
+        const refusal = await functionRefusal(e);
+        // A function from before previews finds no fields where it looks.
+        if (refusal?.error === 'missing-fields') return null;
+        const words = previewRefusalWords(refusal);
+        if (words) throw new Error(words);
+        throw e;
+      }
+    },
+    onSuccess: (answer) => {
+      if (answer) setReview(answer);
+      else setNoPreview(true);
+    },
+  });
+
   const send = useMutation({
     mutationFn: async () => {
-      const amountCents = Math.round(parseFloat(amount) * 100);
-      if (!amountCents || Number.isNaN(amountCents)) throw new Error('Enter a valid amount');
+      const gift = fields();
       try {
-        return await edgeFunctions.sendReceipt({
-          donation_id: existing?.id ?? saved?.id,
-          charity_id: customer.charity_id,
-          customer_id: customer.id,
-          amount_cents: amountCents,
-          method,
-          received_date: receivedDate,
-          reference: reference || undefined,
-          notes: notes || undefined,
-        });
+        return await edgeFunctions.sendReceipt({ ...gift, notes: notes || undefined });
       } catch (e) {
         const refusal = await functionRefusal(e);
         if (refusal?.error === 'receipt-not-sent' && typeof refusal.donation_id === 'string') {
@@ -312,9 +346,27 @@ function RecordForm({
       qc.invalidateQueries({ queryKey: ['customer', customer.id] });
       onClose();
     },
+    // What went wrong is said on the form, where the gift can be changed or
+    // sent again.
+    onError: () => setReview(null),
   });
 
   const methodLabel = METHODS.find((m) => m.value === method)?.label ?? method;
+  const sendLabel = unsent ? 'Save & send receipt' : existing ? 'Save & resend' : saved ? 'Send receipt again' : 'Save & send receipt';
+
+  if (review) {
+    return (
+      <Modal title="Review the receipt" onClose={onClose}>
+        <ReceiptReview
+          review={review}
+          sending={send.isPending}
+          sendLabel={sendLabel}
+          onBack={() => setReview(null)}
+          onSend={() => send.mutate()}
+        />
+      </Modal>
+    );
+  }
 
   return (
     <Modal title={title} onClose={onClose}>
@@ -329,7 +381,7 @@ function RecordForm({
               type="button"
               onClick={onBack}
               className="text-accent text-sm"
-              disabled={send.isPending}
+              disabled={send.isPending || look.isPending}
             >
               Change
             </button>
@@ -367,7 +419,14 @@ function RecordForm({
           <label className="label">Notes</label>
           <textarea className="field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {send.error && <p className="text-red-600 text-sm">{(send.error as Error).message}</p>}
+        {(look.error ?? send.error) && (
+          <p className="text-red-600 text-sm">{((look.error ?? send.error) as Error).message}</p>
+        )}
+        {noPreview && (
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            The receipt cannot be shown before it is sent just now. It is sent as it always has been.
+          </p>
+        )}
         <p className="text-xs text-ink-500 dark:text-ink-400">
           {unsent
             ? 'The receipt for this gift has not been sent. Saving gives it a new receipt # and emails the donor the PDF.'
@@ -378,21 +437,156 @@ function RecordForm({
             : 'Saving issues receipt #YYMMDDHHMM and emails the donor a PDF acknowledgment via Resend.'}
         </p>
         <div className="flex gap-2 pt-2">
-          <button type="button" className="btn-ghost flex-1" onClick={onClose} disabled={send.isPending}>
+          <button type="button" className="btn-ghost flex-1" onClick={onClose} disabled={send.isPending || look.isPending}>
             {saved ? 'Close' : 'Cancel'}
           </button>
-          <button
-            type="button"
-            className="btn-primary flex-1"
-            disabled={!amount || send.isPending}
-            onClick={() => send.mutate()}
-          >
-            {send.isPending ? 'Sending...' : unsent ? 'Save & send receipt' : existing ? 'Save & resend' : saved ? 'Send receipt again' : 'Save & send receipt'}
-          </button>
+          {noPreview ? (
+            <button
+              type="button"
+              className="btn-primary flex-1"
+              disabled={!amount || send.isPending}
+              onClick={() => send.mutate()}
+            >
+              {send.isPending ? 'Sending...' : sendLabel}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-primary flex-1"
+              disabled={!amount || look.isPending}
+              onClick={() => {
+                send.reset();
+                look.mutate();
+              }}
+            >
+              {look.isPending ? 'Making the receipt...' : 'Review receipt'}
+            </button>
+          )}
         </div>
       </div>
     </Modal>
   );
+}
+
+// The receipt before it goes: the PDF the function made and the email it
+// would send with it. Nothing is saved until the send button here is pressed.
+function ReceiptReview({
+  review,
+  sending,
+  sendLabel,
+  onBack,
+  onSend,
+}: {
+  review: ReceiptPreview;
+  sending: boolean;
+  sendLabel: string;
+  onBack: () => void;
+  onSend: () => void;
+}) {
+  // The PDF as an address the browser can show. It is let go when the review
+  // closes.
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!review.pdf_base64) return;
+    const bytes = Uint8Array.from(atob(review.pdf_base64), (ch) => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    setPdfUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [review.pdf_base64]);
+  // Some browsers, Chrome on Android among them, show no PDF inside a page.
+  // There the receipt opens in its own tab instead.
+  const showsPdfInPage = (navigator as { pdfViewerEnabled?: boolean }).pdfViewerEnabled === true;
+
+  if (!review.would_send) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm">{review.reason ?? 'No receipt would be sent for this gift.'}</p>
+        <div className="flex gap-2 pt-2">
+          <button type="button" className="btn-ghost flex-1" onClick={onBack} disabled={sending}>
+            Back
+          </button>
+          <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={sending}>
+            {sending ? 'Saving...' : 'Save gift'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const email = review.email;
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        This is the receipt as it will be sent. Nothing is saved yet. Its number is given when it is sent.
+      </p>
+      {pdfUrl && showsPdfInPage && (
+        <iframe
+          title="The receipt"
+          src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
+          className="w-full rounded-lg border border-ink-200 dark:border-ink-700 bg-white"
+          style={{ aspectRatio: '8.5 / 11' }}
+        />
+      )}
+      {pdfUrl && (
+        <a href={pdfUrl} target="_blank" rel="noreferrer" className="text-accent text-sm inline-block">
+          Open the receipt in its own tab
+        </a>
+      )}
+      {email && (
+        <div className="space-y-2 border-t border-ink-100 dark:border-ink-800 pt-3">
+          <div className="text-sm font-medium">The email it goes with</div>
+          <dl className="text-sm grid grid-cols-[auto,1fr] gap-x-3 gap-y-1">
+            <dt className="text-ink-500 dark:text-ink-400">To</dt>
+            <dd className="break-words min-w-0">{email.to}</dd>
+            <dt className="text-ink-500 dark:text-ink-400">From</dt>
+            <dd className="break-words min-w-0">{email.from}</dd>
+            {email.reply_to && (
+              <>
+                <dt className="text-ink-500 dark:text-ink-400">Replies to</dt>
+                <dd className="break-words min-w-0">{email.reply_to}</dd>
+              </>
+            )}
+            <dt className="text-ink-500 dark:text-ink-400">Subject</dt>
+            <dd className="break-words min-w-0">{email.subject}</dd>
+          </dl>
+          {/* The body is shown as the mail will carry it, shut in a frame that
+              runs no script and can reach nothing of this page. */}
+          <iframe
+            title="The email's message"
+            sandbox=""
+            srcDoc={email.html}
+            className="w-full h-48 rounded-lg border border-ink-200 dark:border-ink-700 bg-white"
+          />
+        </div>
+      )}
+      <div className="flex gap-2 pt-2">
+        <button type="button" className="btn-ghost flex-1" onClick={onBack} disabled={sending}>
+          Back
+        </button>
+        <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={sending}>
+          {sending ? 'Sending...' : sendLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// What send-receipt said when it would not show a receipt. Nothing is saved
+// by asking, so these say so where it helps.
+function previewRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
+  if (!refusal) return null;
+  switch (refusal.error) {
+    case 'customer-not-found':
+      return 'This sponsor is not in this charity. Reload the page and try again.';
+    case 'donation-not-found':
+      return 'This donation is no longer there. Close this and reload the page.';
+    case 'unauthorized':
+      return 'Your sign-in has ended. Sign in again, then record the gift.';
+    case 'forbidden':
+      return 'You are not a member of this charity.';
+    default:
+      return `The receipt could not be shown: ${refusal.error}. Nothing was saved.`;
+  }
 }
 
 // What send-receipt said when it refused, in words for the person at the

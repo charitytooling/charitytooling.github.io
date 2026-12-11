@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { callFacts, clock, type Call } from '@/lib/phone';
-import { useCallTranscript, useRecordingUrl } from '@/state/phone';
+import { useCallNoticeOff, useCallTranscript, useRecordingUrl } from '@/state/phone';
 
 // What a call note in History carries when the call went through the app
 // (card #7): how long it was and how it ended, and two folds, the transcript
@@ -68,12 +68,19 @@ export function CallDetails({
 
 function Transcript({ call, repLabel, otherLabel }: { call: Call; repLabel: string; otherLabel: string }) {
   const turns = useCallTranscript(call.id, true);
+  // No notice on record: either the charity had it switched off, or it was missed.
+  const noticeOff = useCallNoticeOff(call.id, !call.notice_played_at);
   return (
     <div className="rounded-lg border border-ink-100 dark:border-ink-800 p-3 space-y-3">
       {call.notice_played_at ? (
         <p className="text-xs text-ink-600 dark:text-ink-300">
           <span className="font-medium">Recorded with notice.</span> The line played the recording notice to{' '}
           {otherLabel} before the call connected.
+        </p>
+      ) : noticeOff ? (
+        <p className="text-xs text-ink-600 dark:text-ink-300">
+          <span className="font-medium">Recorded without a notice.</span> The charity had its recording notice
+          switched off when this call was made.
         </p>
       ) : (
         <p className="text-xs text-red-600">There is no record that the recording notice was played on this call.</p>

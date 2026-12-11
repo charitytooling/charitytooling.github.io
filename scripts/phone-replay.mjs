@@ -170,7 +170,7 @@ function fakeClient(_url, key, opts) {
 
 // --- Twilio, answered here -----------------------------------------------------
 
-const twilio = { requests: [], failCalls: false, failApps: false };
+const twilio = { requests: [], failCalls: false, failApps: false, answeredCalls: false, refuseTranscripts: false };
 const basicOf = (a) => 'Basic ' + Buffer.from(`${a.sid}:${a.token}`).toString('base64');
 const jsonAnswer = (status, body) =>
   new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -190,6 +190,11 @@ globalThis.fetch = async (input, init = {}) => {
       if (twilio.failCalls) return jsonAnswer(400, { code: 21215, message: 'Not allowed' });
       return jsonAnswer(201, { sid: 'CA' + randomUUID().replace(/-/g, ''), status: 'queued' });
     }
+    if (method === 'POST' && /\/Calls\/CA[0-9a-zA-Z]+\.json$/.test(url)) {
+      // A call that was answered in the meantime cannot be canceled, only ended.
+      if (twilio.answeredCalls && body.Status === 'canceled') return jsonAnswer(400, { code: 21220, message: 'Call is not in-progress. Cannot redirect.' });
+      return jsonAnswer(200, { status: body.Status });
+    }
     if (method === 'POST' && url.endsWith('/Applications.json')) {
       if (twilio.failApps) return jsonAnswer(400, { code: 20001, message: 'Not allowed' });
       return jsonAnswer(201, { sid: APP, voice_url: body.VoiceUrl });
@@ -202,6 +207,12 @@ globalThis.fetch = async (input, init = {}) => {
     // This address takes the owning account's own credentials.
     if (auth !== basicOf(SUB) && auth !== basicOf(MAIN)) return jsonAnswer(401, { code: 20003 });
     if (url.endsWith('/v2/Configurations/Transcription')) return jsonAnswer(201, { id: 'voice_transcriptionconfiguration_madeup' });
+    if (url.endsWith('/v3/Transcriptions') && twilio.refuseTranscripts === 'addendum') {
+      return jsonAnswer(403, { code: 46009, message: 'Account must accept the addendum' });
+    }
+    if (url.endsWith('/v3/Transcriptions') && twilio.refuseTranscripts) {
+      return jsonAnswer(400, { code: 1308, message: 'Malformed request body', httpStatusCode: 400, userError: true, params: { field: 'participants', sourceId: 'RE' + 'd'.repeat(32), to: '+15553010177' } });
+    }
     if (url.endsWith('/v3/Transcriptions')) return jsonAnswer(202, { status: 'PENDING', transcription: { id: 'voice_transcription_madeup' } });
   }
   throw new Error(`unexpected request: ${method} ${url}`);
@@ -341,6 +352,8 @@ function reset({ lineAccount = SUB.sid, talk = false } = {}) {
   twilio.requests = [];
   twilio.failCalls = false;
   twilio.failApps = false;
+  twilio.answeredCalls = false;
+  twilio.refuseTranscripts = false;
   table('profiles').push({ id: REP, is_super_admin: false });
   table('charities').push({ id: CHARITY, name: 'Brightside Fund' });
   table('charity_members').push({ charity_id: CHARITY, user_id: REP, role: 'rep' });
@@ -519,6 +532,11 @@ await check('an answered call, start to finish', async () => {
   assert.equal(config.body.configuration.transcriptionStatusCallback.url, `${HOOK}?step=transcript`);
   assert.deepEqual(config.body.configuration.participantDefaults[0], { audioChannelIndex: 1, type: 'HUMAN_AGENT' });
   assert.equal(requestsTo('/v3/Transcriptions').at(-1).body.sourceId, RE);
+  assert.deepEqual(requestsTo('/v3/Transcriptions').at(-1).body.participants, [
+    { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+    { audioChannelIndex: 2, type: 'CUSTOMER' },
+  ], "who is on which channel is said, as in Twilio's own example");
+  assert.ok(!('inputSource' in requestsTo('/v3/Transcriptions').at(-1).body), "and no inputSource, which the example does not have");
   assert.equal(table('phone_lines')[0].twilio_transcription_config, 'voice_transcriptionconfiguration_madeup');
   assert.equal(requestsTo(`/Recordings/${RE}.json`).length, 0, "Twilio's copy stays until the transcript is in");
 
@@ -528,7 +546,8 @@ await check('an answered call, start to finish', async () => {
 
   // The transcript.
   const payload = {
-    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE,
+    // In capitals, as Twilio really sends it; its page shows small letters.
+    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE,
     sentences: [
       { audioChannelIndex: 2, startTimeSeconds: 9.2, text: 'Of course.' },
       { audioChannelIndex: 1, startTimeSeconds: 2.1, text: 'Hi, thank you for taking the call.' },
@@ -548,6 +567,42 @@ await check('an answered call, start to finish', async () => {
   assert.equal(requestsTo(`/Recordings/${RE}.json`).filter((q) => q.method === 'DELETE').length, 1, "Twilio's copy is deleted");
   assert.equal(c.twilio_recording_sid, null);
   assert.equal(await transcriptHook(payload), 204, 'a repeat finds nothing to do');
+});
+
+await check('a line with its recording notice switched off: nothing is said, and the call is still recorded', async () => {
+  reset();
+  table('phone_lines')[0].notice_enabled = false;
+  const RE = 'RE' + 'f'.repeat(32);
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  const r = await hook('whisper', id, { CallSid: 'CAchild' });
+  assert.equal(r.status, 200);
+  assert.ok(!r.text.includes('<Say>'), 'nothing is spoken to the other side');
+  assert.match(r.text, /<Response>\s*<\/Response>|<Response\/>/);
+  let c = theCall(id);
+  assert.equal(c.status, 'answered');
+  assert.ok(c.answered_at);
+  assert.equal(c.notice_off, true, 'the row says the notice was off');
+  assert.equal(c.notice_played_at ?? null, null, 'and does not say it was played');
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  c = theCall(id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.recording_status, 'stored');
+  assert.equal(notesFor().length, 1);
+
+  // Switched back on, the next call hears it.
+  reset();
+  table('phone_lines')[0].notice_enabled = true;
+  const next = await startCall();
+  await hook('answer', next, { CallSid: 'CAx' });
+  await hook('go', next, { Digits: '1' });
+  const said = await hook('whisper', next, { CallSid: 'CAchild' });
+  assert.match(said.text, /<Say>This call from Brightside Fund is recorded\.<\/Say>/);
+  assert.ok(theCall(next).notice_played_at);
+  assert.ok(!theCall(next).notice_off);
 });
 
 await check('no answer: a note, and nothing recorded', async () => {
@@ -581,6 +636,126 @@ await check('the rep never picks up, or presses nothing: nobody is called and no
   assert.equal(theCall(id).status, 'rep_missed');
   assert.equal(notesFor().length, 0);
   assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).status, 200, 'the next call is free to start');
+});
+
+await check('"My phone is not ringing": the call is stopped at once, nobody else is rung, and no note is written', async () => {
+  reset();
+  let id = await startCall();
+  const sid = theCall(id).twilio_call_sid;
+  // Someone else cannot stop it.
+  const teammate = randomUUID();
+  table('charity_members').push({ charity_id: CHARITY, user_id: teammate, role: 'rep' });
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: id }, { user: teammate })).body, { ok: true, stopped: false });
+  assert.equal(theCall(id).status, 'ringing_rep');
+  let r = await fn({ action: 'not-ringing', call_id: id });
+  assert.deepEqual(r.body, { ok: true, stopped: true });
+  let c = theCall(id);
+  assert.equal(c.status, 'rep_missed');
+  assert.ok(c.ended_at);
+  assert.equal(c.last_error, 'rep: phone not ringing');
+  assert.deepEqual(requestsTo(`/Calls/${sid}.json`).map((x) => x.body.Status), ['canceled']);
+  // Twilio's own word that it ended changes nothing, and no note is written.
+  await hook('status', id, { CallStatus: 'canceled' });
+  assert.equal(theCall(id).status, 'rep_missed');
+  assert.equal(theCall(id).last_error, 'rep: phone not ringing');
+  assert.equal(notesFor().length, 0);
+  // A second press finds nothing to stop, and the next call is free to start.
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: id })).body, { ok: true, stopped: false });
+  assert.equal(requestsTo(`/Calls/${sid}.json`).length, 1);
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).status, 200);
+
+  // The phone was picked up in the same moment: it cannot be canceled, so it is hung up.
+  reset();
+  twilio.answeredCalls = true;
+  id = await startCall();
+  r = await fn({ action: 'not-ringing', call_id: id });
+  assert.deepEqual(r.body, { ok: true, stopped: true });
+  assert.deepEqual(requestsTo(`/Calls/${theCall(id).twilio_call_sid}.json`).map((x) => x.body.Status), ['canceled', 'completed']);
+  // Its messages arrive late and place no call.
+  const late = await hook('go', id, { Digits: '1' });
+  assert.ok(!late.text.includes('<Dial'));
+
+  // Once the rep has answered, the phone rang after all: theirs is the way to stop.
+  reset();
+  id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: id })).body, { ok: true, stopped: false });
+  assert.equal(theCall(id).status, 'rep_answered');
+
+  // A call talked on through the page has no phone to ring.
+  reset({ talk: true });
+  const talk = await startTalk();
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: talk.call_id })).body, { ok: true, stopped: false });
+  assert.equal(theCall(talk.call_id).status, 'starting');
+});
+
+await check("a transcript Twilio refuses keeps all of Twilio's reasons, with no id or number in them", async () => {
+  reset();
+  twilio.refuseTranscripts = true;
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  await hook('whisper', id, { CallSid: 'CAchild' });
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  const RE = 'RE' + 'd'.repeat(32);
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  const c = theCall(id);
+  assert.equal(c.transcript_status, 'failed');
+  const why = '400 1308 Malformed request body {"params":{"field":"participants","sourceId":"(id)","to":"(number)"}}';
+  assert.equal(c.last_error, `transcript: request as the example: ${why}; the two fields alone: ${why}`);
+  // A body called malformed is sent a second way, with the two required fields alone.
+  const sent = requestsTo('/v3/Transcriptions').map((x) => Object.keys(x.body).sort().join(','));
+  assert.deepEqual(sent, ['participants,sourceId,transcriptionConfigurationId', 'sourceId,transcriptionConfigurationId']);
+  assert.equal(c.recording_status, 'stored', 'the audio is kept all the same');
+
+  // Any other refusal is not a matter of how the request is written: asked once.
+  reset();
+  twilio.refuseTranscripts = 'addendum';
+  const other = await startCall();
+  await hook('answer', other, { CallSid: 'CAx' });
+  await hook('go', other, { Digits: '1' });
+  await hook('whisper', other, { CallSid: 'CAchild' });
+  await hook('after', other, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  await hook('recording', other, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  assert.equal(requestsTo('/v3/Transcriptions').length, 1);
+  assert.equal(theCall(other).last_error, 'transcript: request as the example: 403 46009 Account must accept the addendum');
+});
+
+await check('a transcript is read whichever way its status is written, and one with no words says what did come', async () => {
+  const RE = 'RE' + 'e'.repeat(32);
+  const recorded = async () => {
+    reset();
+    const id = await startCall();
+    await hook('answer', id, { CallSid: 'CAx' });
+    await hook('go', id, { Digits: '1' });
+    await hook('whisper', id, { CallSid: 'CAchild' });
+    await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+    await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+    await settle();
+    assert.equal(theCall(id).transcript_status, 'pending');
+    return id;
+  };
+  const said = [{ audioChannelIndex: 1, startTimeSeconds: 1, text: 'Hello.' }];
+
+  // Small letters, as Twilio's page shows it.
+  let id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE, sentences: said }), 204);
+  assert.equal(theCall(id).transcript_status, 'ready');
+  assert.deepEqual(theCall(id).transcript, [{ who: 'rep', at: 1, text: 'Hello.' }]);
+
+  // Finished, with no sentences: failed, and the row names what came, never a word of it.
+  id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, duration: 65 }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(theCall(id).last_error, 'transcript: COMPLETED, no sentences among: accountId, duration, id, sourceId, status');
+
+  // Failed at Twilio: its code is kept.
+  id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'FAILED', sourceId: RE, error: { code: 17555, message: 'x', level: 'ERROR' } }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(theCall(id).last_error, 'transcript: FAILED 17555');
 });
 
 await check("the rep hangs up while it rings, and only the rep's side is ever reported", async () => {

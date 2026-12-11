@@ -11,6 +11,19 @@ function readInitial(): string | null {
   }
 }
 
+// Remembers a charity without going through a screen's own copy, for a page
+// that is about to start the app again on it. Answers whether it was kept: a
+// browser that will not store anything says no, and the caller must not start
+// again, or it would do so for ever.
+export function rememberCharity(id: string): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+    return localStorage.getItem(STORAGE_KEY) === id;
+  } catch {
+    return false;
+  }
+}
+
 export function useActiveCharity() {
   const { data: charities } = useMyCharities();
   const [chosen, setChosen] = useState<string | null>(readInitial);

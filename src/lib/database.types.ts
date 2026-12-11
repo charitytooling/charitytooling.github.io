@@ -980,6 +980,12 @@ export interface Database {
         Args: { c_id: string };
         Returns: string;
       };
+      // Turns a phone line's recording notice on or off (card #7). For an
+      // admin of the line's charity. Returns the new setting.
+      set_recording_notice: {
+        Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
+      };
       close_approach: {
         Args: { p_id: string; p_outcome: 'declined' | 'withdrawn'; p_note?: string | null };
         Returns: Database['public']['Tables']['approaches']['Row'];

@@ -57,7 +57,7 @@ const LONG_DISCLAIMER =
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, files: new Map(), uploads: [], clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false };
+const db = { tables: {}, files: new Map(), uploads: [], numbersAsked: 0, clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false };
 const table = (name) => (db.tables[name] ??= []);
 
 // The function reads the time for the day a receipt is issued. Here "now" is
@@ -178,6 +178,7 @@ function fakeClient(_url, _key, opts) {
     from: (name) => new Query(name, userId),
     rpc: async (fn, args) => {
       if (fn !== 'allocate_receipt_number') return { data: null, error: { message: 'no such function' } };
+      db.numbersAsked += 1;
       const number = allocateReceiptNumber(args.c_id);
       // Another save that was handed the same number and wrote its row first.
       if (db.raceOnce) {
@@ -282,10 +283,25 @@ const gifts = (charityId = CHARITY) => table('donations').filter((d) => d.charit
 const history = (customerId = SPONSOR) => table('notes').filter((n) => n.customer_id === customerId).map((n) => n.body);
 const stored = (charityId, donationId) => db.files.get(`receipts/${charityId}/${donationId}.pdf`);
 
+// Asks for the receipt a save would send, without saving.
+const preview = (body, opts) => save({ preview: body }, opts);
+// Everything a save or a send leaves behind, to see that a preview left nothing.
+// (A table that was only read stands here as an empty list; it is left out.)
+const everything = () =>
+  JSON.stringify([
+    Object.entries(db.tables).filter(([, rows]) => rows.length).sort(([a], [b]) => a.localeCompare(b)),
+    [...db.files.keys()],
+    db.uploads.length,
+    db.numbersAsked,
+    mail.sent.length,
+  ]);
+const pdfOf = (answer) => new Uint8Array(Buffer.from(answer.pdf_base64, 'base64'));
+
 function reset() {
   db.tables = {};
   db.files = new Map();
   db.uploads = [];
+  db.numbersAsked = 0;
   db.raceOnce = null;
   db.refuseNotes = false;
   db.clock = new Date('2026-12-10T16:05:30Z'); // 10:05 in the morning in Texas
@@ -334,29 +350,53 @@ function reset() {
 const CP1252_HIGH = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
 const cp1252 = (byte) => (byte >= 0x80 && byte <= 0x9f ? CP1252_HIGH[byte - 0x80] : String.fromCharCode(byte));
 
-// Helvetica's widths for the plain ASCII letters, in thousandths of the font
-// size, from Adobe's metrics for the font: enough to know whether a line of
-// the receipt fits between the margins.
-const HELVETICA =
-  '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 ' +
-  '1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 ' +
-  '333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584';
-const HELVETICA_BOLD =
-  '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 ' +
-  '975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 ' +
-  '333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584';
-const WIDTHS = { F1: HELVETICA.split(' ').map(Number), F2: HELVETICA_BOLD.split(' ').map(Number) };
-function widthOf(text, font, size) {
+// The widths of Times, Times Bold and Times Italic, from " " to "ÿ" in that
+// encoding, in thousandths of the font size, as Ghostscript's copies of the
+// fonts give them (its Helvetica widths are Adobe's, number for number):
+// enough to know whether a line of the receipt is centred and fits inside
+// the border.
+const TIMES =
+  '250 333 408 500 500 833 778 180 333 333 500 564 250 333 250 278 500 500 500 500 500 500 500 500 500 500 278 278 564 564 564 444 ' +
+  '921 722 667 667 722 611 556 722 722 333 389 722 611 889 722 722 556 722 667 556 611 722 722 944 722 722 611 333 278 333 469 500 ' +
+  '333 444 500 444 500 444 333 500 500 278 278 500 278 778 500 500 500 500 333 389 278 500 500 722 500 500 444 480 200 480 541 0 ' +
+  '500 0 333 500 444 1000 500 500 333 1000 556 333 889 0 611 0 0 333 333 444 444 350 500 1000 333 980 389 333 722 0 444 722 ' +
+  '250 333 500 500 500 500 200 500 333 760 276 500 564 333 760 333 400 564 300 300 333 500 453 250 333 300 310 500 750 750 750 444 ' +
+  '722 722 722 722 722 722 889 667 611 611 611 611 333 333 333 333 722 722 722 722 722 722 722 564 722 722 722 722 722 722 556 500 ' +
+  '444 444 444 444 444 444 667 444 444 444 444 444 278 278 278 278 500 500 500 500 500 500 500 564 500 500 500 500 500 500 500 500';
+const TIMES_BOLD =
+  '250 333 555 500 500 1000 833 278 333 333 500 570 250 333 250 278 500 500 500 500 500 500 500 500 500 500 333 333 570 570 570 500 ' +
+  '930 722 667 722 722 667 611 778 778 389 500 778 667 944 722 778 611 778 722 556 667 722 722 1000 722 722 667 333 278 333 581 500 ' +
+  '333 500 556 444 556 444 333 500 556 278 333 556 278 833 556 500 556 556 444 389 333 556 500 722 500 500 444 394 220 394 520 0 ' +
+  '500 0 333 500 500 1000 500 500 333 1000 556 333 1000 0 667 0 0 333 333 500 500 350 500 1000 333 1000 389 333 722 0 444 722 ' +
+  '250 333 500 500 500 500 220 500 333 747 300 500 570 333 747 333 400 570 300 300 333 556 540 250 333 300 330 500 750 750 750 500 ' +
+  '722 722 722 722 722 722 1000 722 667 667 667 667 389 389 389 389 722 722 778 778 778 778 778 570 778 722 722 722 722 722 611 556 ' +
+  '500 500 500 500 500 500 722 444 444 444 444 444 278 278 278 278 500 556 500 500 500 500 500 570 500 556 556 556 556 500 556 500';
+const TIMES_ITALIC =
+  '250 333 420 500 500 833 778 214 333 333 500 675 250 333 250 278 500 500 500 500 500 500 500 500 500 500 333 333 675 675 675 500 ' +
+  '920 611 611 667 722 611 611 722 722 333 444 667 556 833 667 722 611 722 611 500 556 722 611 833 611 556 556 389 278 389 422 500 ' +
+  '333 500 500 444 500 444 278 500 500 278 278 444 278 722 500 500 500 500 389 389 278 500 444 667 444 444 389 400 275 400 541 0 ' +
+  '500 0 333 500 556 889 500 500 333 1000 500 333 944 0 556 0 0 333 333 556 556 350 500 889 333 980 389 333 667 0 389 556 ' +
+  '250 389 500 500 500 500 275 500 333 760 276 500 675 333 760 333 400 675 300 300 333 500 523 250 333 300 310 500 750 750 750 500 ' +
+  '611 611 611 611 611 611 889 667 611 611 611 611 333 333 333 333 722 667 722 722 722 722 722 675 722 722 722 722 722 556 611 500 ' +
+  '500 500 500 500 500 500 667 444 444 444 444 444 278 278 278 278 500 500 500 500 500 500 500 675 500 500 500 500 500 444 500 444';
+const WIDTHS = { F1: TIMES.split(' ').map(Number), F2: TIMES_BOLD.split(' ').map(Number), F3: TIMES_ITALIC.split(' ').map(Number) };
+const byteOf = (ch) => {
+  const high = CP1252_HIGH.indexOf(ch);
+  return high > -1 ? 0x80 + high : ch.charCodeAt(0);
+};
+// A line's width in points. `tracking` is the extra room after each letter.
+function widthOf(text, font, size, tracking = 0) {
   let w = 0;
-  for (const ch of text.normalize('NFD').replace(/[̀-ͯ]/g, '')) {
-    const code = ch.charCodeAt(0);
-    w += code >= 32 && code <= 126 ? WIDTHS[font][code - 32] : 1000; // anything else: as wide as a letter gets
+  for (const ch of text) {
+    const code = byteOf(ch);
+    assert.ok(code >= 32 && code <= 255 && WIDTHS[font][code - 32] > 0, `"${ch}" is not a letter the font has`);
+    w += WIDTHS[font][code - 32];
   }
-  return (w * size) / 1000;
+  return (w * size) / 1000 + tracking * Math.max(0, [...text].length - 1);
 }
 
 // Checks the file's own bookkeeping byte by byte, then reads the text out of
-// it: every line as { text, font, size, x, y, page }.
+// it: every line as { text, font, size, tracking, x, y, page }.
 function readPdf(bytes) {
   const raw = Buffer.from(bytes).toString('latin1');
   assert.ok(raw.startsWith('%PDF-1.'), 'it starts as a PDF');
@@ -377,19 +417,24 @@ function readPdf(bytes) {
     assert.ok(raw.slice(start + length).startsWith('\nendstream'), `page ${page}'s text is as long as the file says`);
     let font = null;
     let size = null;
+    let tracking = 0;
     let at = null;
     for (const op of raw.slice(start, start + length).split('\n')) {
       let f;
       if ((f = /^\/(F\d) ([\d.]+) Tf$/.exec(op))) [font, size] = [f[1], Number(f[2])];
+      else if ((f = /^([\d.-]+) Tc$/.exec(op))) tracking = Number(f[1]);
       else if ((f = /^1 0 0 1 ([\d.-]+) ([\d.-]+) Tm$/.exec(op))) at = [Number(f[1]), Number(f[2])];
       else if ((f = /^\((.*)\) Tj$/.exec(op))) {
         const text = f[1].replace(/\\(\d{3}|.)/g, (_, e) => (e.length === 3 ? String.fromCharCode(parseInt(e, 8)) : e));
-        lines.push({ text: [...text].map((c) => cp1252(c.charCodeAt(0))).join(''), font, size, x: at[0], y: at[1], page });
+        lines.push({ text: [...text].map((c) => cp1252(c.charCodeAt(0))).join(''), font, size, tracking, x: at[0], y: at[1], page });
       }
     }
   }
   return { raw, lines, pages: page, text: lines.map((l) => l.text) };
 }
+
+// What is printed under one of the receipt's three small headings.
+const under = (pdf, heading) => pdf.text[pdf.text.indexOf(heading) + 1];
 
 const written = [];
 function keep(name, bytes) {
@@ -449,22 +494,41 @@ await check('the receipt reads right on every line', async () => {
   assert.deepEqual(pdf.text, [
     'Brightside Fund',
     '100 Example Street, Springfield, TX 75001',
-    'EIN: 12-3456789',
-    'Official Donation Receipt',
-    'Receipt #2612101005',
-    'Date received: December 10, 2026',
-    'Date issued: December 10, 2026',
-    'Donor',
+    'EIN 12-3456789',
+    'OFFICIAL DONATION RECEIPT',
+    'No. 2612101005',
+    'Received with thanks from',
     'Harlow Community Foundation',
     '7 Sample Avenue, Riverton, TX 75010',
-    'Email: avery@harlow.example',
-    'Amount: $250.00',
-    'Method: Check no. 1042',
+    'avery@harlow.example',
+    'the sum of',
+    '$250.00',
+    'DATE RECEIVED',
+    'December 10, 2026',
+    'DATE ISSUED',
+    'December 10, 2026',
+    'METHOD',
+    'Check no. 1042',
     STANDARD_DISCLAIMER,
-    'Acknowledged by Jordan Sample, Treasurer',
+    'Jordan Sample, Treasurer',
+    'Acknowledged for Brightside Fund',
   ]);
   assert.equal(pdf.pages, 1);
   assert.ok(!/\d\.\d{3,} Tm/.test(pdf.raw), 'positions are written to two decimals, not 636.8000000000001');
+  // The look: the charity and the donor in bold, the asides in italic, the
+  // amount the largest thing on the page, and a border and four rules drawn.
+  const line = (t) => pdf.lines.find((l) => l.text === t);
+  assert.deepEqual([line('Brightside Fund').font, line('Harlow Community Foundation').font, line('$250.00').font], ['F2', 'F2', 'F2']);
+  assert.deepEqual([line('Received with thanks from').font, line('the sum of').font, line('Acknowledged for Brightside Fund').font], ['F3', 'F3', 'F3']);
+  assert.equal(Math.max(...pdf.lines.map((l) => l.size)), line('$250.00').size);
+  assert.equal((pdf.raw.match(/ re\nS\n/g) ?? []).length, 2, 'the border is two boxes');
+  assert.equal((pdf.raw.match(/ l\nS\n/g) ?? []).length, 4, 'four rules: under the charity, either side of the columns, over the signatory');
+  for (const name of ['Times-Roman', 'Times-Bold', 'Times-Italic']) assert.ok(pdf.raw.includes(`/BaseFont /${name} `), name);
+  // Everything is centred: down the middle, or in one of the three columns.
+  for (const l of pdf.lines) {
+    const middle = l.x + widthOf(l.text, l.font, l.size, l.tracking) / 2;
+    assert.ok([306, 159.75, 452.25].some((c) => Math.abs(middle - c) < 0.02), `"${l.text}" is centred on ${middle.toFixed(2)}`);
+  }
 });
 
 await check('a charity’s phone, website and tax-exempt line print on its receipt, and a reply goes to its reply-to address', async () => {
@@ -480,21 +544,25 @@ await check('a charity’s phone, website and tax-exempt line print on its recei
   assert.deepEqual(pdf.text, [
     'Brightside Fund',
     '100 Example Street, Springfield, TX 75001',
-    '(555) 010-0100 · brightside.example',
-    'EIN: 12-3456789',
-    'Official Donation Receipt',
-    'Receipt #2612101005',
-    'Date received: December 10, 2026',
-    'Date issued: December 10, 2026',
-    'Donor',
+    '(555) 010-0100 · brightside.example · EIN 12-3456789',
+    'OFFICIAL DONATION RECEIPT',
+    'No. 2612101005',
+    'Received with thanks from',
     'Harlow Community Foundation',
     '7 Sample Avenue, Riverton, TX 75010',
-    'Email: avery@harlow.example',
-    'Amount: $250.00',
-    'Method: Check no. 1042',
+    'avery@harlow.example',
+    'the sum of',
+    '$250.00',
+    'DATE RECEIVED',
+    'December 10, 2026',
+    'DATE ISSUED',
+    'December 10, 2026',
+    'METHOD',
+    'Check no. 1042',
     STANDARD_DISCLAIMER,
     'Brightside Fund is a 501(c)(3) tax-exempt organization. Gifts are deductible as the law allows.',
-    'Acknowledged by Jordan Sample, Treasurer',
+    'Jordan Sample, Treasurer',
+    'Acknowledged for Brightside Fund',
   ]);
   assert.equal(pdf.pages, 1);
   assert.equal(mail.sent[0].reply_to, 'giving@brightside.example');
@@ -506,7 +574,7 @@ await check('a charity’s phone, website and tax-exempt line print on its recei
   Object.assign(table('charities').find((c) => c.id === CHARITY), { phone: null, website: 'brightside.example' });
   const web = await save(gift());
   const webPdf = readPdf(stored(CHARITY, web.body.donation_id));
-  assert.equal(webPdf.text[2], 'brightside.example');
+  assert.equal(webPdf.text[2], 'brightside.example · EIN 12-3456789');
 });
 
 await check('a charity that has filled in none of them: no new line on the receipt and no reply-to on the email', async () => {
@@ -537,13 +605,13 @@ await check('a reply-to that is not an address is left out, and the receipt stil
 await check('the day and the method are in plain words, whatever the method', async () => {
   const wire = await save(gift({ method: 'ach', reference: '88-A', received_date: '2026-01-05' }));
   const pdf = readPdf(stored(CHARITY, wire.body.donation_id));
-  assert.ok(pdf.text.includes('Date received: January 5, 2026'), pdf.text.join(' | '));
-  assert.ok(pdf.text.includes('Method: ACH / wire, reference 88-A'), pdf.text.join(' | '));
+  assert.equal(under(pdf, 'DATE RECEIVED'), 'January 5, 2026', pdf.text.join(' | '));
+  assert.equal(under(pdf, 'METHOD'), 'ACH / wire, reference 88-A', pdf.text.join(' | '));
   assert.match(mail.sent[0].html, /Date received: January 5, 2026<br\/>Method: ACH \/ wire, reference 88-A/);
   reset();
   const stock = await save(gift({ method: 'stock', reference: undefined, received_date: '2026-02-28' }));
   const second = readPdf(stored(CHARITY, stock.body.donation_id));
-  assert.ok(second.text.includes('Date received: February 28, 2026') && second.text.includes('Method: Stock'), second.text.join(' | '));
+  assert.deepEqual([under(second, 'DATE RECEIVED'), under(second, 'METHOD')], ['February 28, 2026', 'Stock'], second.text.join(' | '));
 });
 
 await check('the day issued is its own line: the day the receipt was made, on the charity’s own clock', async () => {
@@ -553,17 +621,16 @@ await check('the day issued is its own line: the day the receipt was made, on th
   const a = await save(gift({ received_date: '2026-12-08' }));
   assert.equal(a.body.receipt_number, '2612102130', JSON.stringify(a.body));
   const first = readPdf(stored(CHARITY, a.body.donation_id));
-  const at = first.text.indexOf('Date received: December 8, 2026');
-  assert.ok(at > -1, first.text.join(' | '));
-  assert.equal(first.text[at + 1], 'Date issued: December 10, 2026', 'the 10th where the charity is, though UTC says the 11th');
+  assert.equal(under(first, 'DATE RECEIVED'), 'December 8, 2026', first.text.join(' | '));
+  assert.equal(under(first, 'DATE ISSUED'), 'December 10, 2026', 'the 10th where the charity is, though UTC says the 11th');
   keep('receipt-issued-later.pdf', stored(CHARITY, a.body.donation_id));
   // An edit two days on makes a new receipt: its own day issued, the same day received.
   db.clock = new Date('2026-12-12T18:00:00Z');
   const b = await save(gift({ received_date: '2026-12-08', donation_id: a.body.donation_id, amount_cents: 26000 }));
   const second = readPdf(stored(CHARITY, b.body.donation_id));
-  assert.ok(second.text.includes('Date received: December 8, 2026'), second.text.join(' | '));
-  assert.ok(second.text.includes('Date issued: December 12, 2026'), second.text.join(' | '));
-  assert.equal(second.text.filter((t) => t.startsWith('Date issued:')).length, 1);
+  assert.equal(under(second, 'DATE RECEIVED'), 'December 8, 2026', second.text.join(' | '));
+  assert.equal(under(second, 'DATE ISSUED'), 'December 12, 2026', second.text.join(' | '));
+  assert.equal(second.text.filter((t) => t === 'DATE ISSUED').length, 1);
 });
 
 await check('the day issued follows the charity’s time zone, and Texas time when it has none', async () => {
@@ -571,7 +638,7 @@ await check('the day issued follows the charity’s time zone, and Texas time wh
   table('charities').find((c) => c.id === CHARITY).default_tz = 'Pacific/Auckland';
   const far = await save(gift());
   assert.equal(far.body.receipt_number, '2612110505', JSON.stringify(far.body));
-  assert.ok(readPdf(stored(CHARITY, far.body.donation_id)).text.includes('Date issued: December 11, 2026'));
+  assert.equal(under(readPdf(stored(CHARITY, far.body.donation_id)), 'DATE ISSUED'), 'December 11, 2026');
   // No zone: the database numbers the receipt on Texas time, and the day
   // issued agrees with it. (A zone the database does not know never gets this
   // far: it refuses to hand out a number.)
@@ -580,7 +647,7 @@ await check('the day issued follows the charity’s time zone, and Texas time wh
   table('charities').find((c) => c.id === CHARITY).default_tz = null;
   const none = await save(gift());
   assert.equal(none.body.receipt_number, '2612102130', JSON.stringify(none.body));
-  assert.ok(readPdf(stored(CHARITY, none.body.donation_id)).text.includes('Date issued: December 10, 2026'));
+  assert.equal(under(readPdf(stored(CHARITY, none.body.donation_id)), 'DATE ISSUED'), 'December 10, 2026');
 });
 
 await check('letters outside plain ASCII come out as themselves, and the file is still sound', async () => {
@@ -591,24 +658,46 @@ await check('letters outside plain ASCII come out as themselves, and the file is
   const pdf = readPdf(bytes);
   assert.equal(pdf.text[0], 'St. André’s Children’s Fund – North Texas');
   assert.ok(pdf.text.includes('Peña & Søren Family Office (“The Office”)'), pdf.text.join(' | '));
-  assert.ok(pdf.text.includes('Acknowledged by Renée Sample'));
-  assert.ok(pdf.text.includes('Amount: $1,234.56'));
-  assert.ok(pdf.text.includes('Method: Cash'), 'a method with no reference is its plain name');
+  assert.ok(pdf.text.includes('Renée Sample') && pdf.text.includes('Acknowledged for St. André’s Children’s Fund – North Texas'), pdf.text.join(' | '));
+  assert.ok(pdf.text.includes('$1,234.56'));
+  assert.equal(under(pdf, 'METHOD'), 'Cash', 'a method with no reference is its plain name');
 });
 
-await check('a long disclaimer wraps inside the margins, paragraph by paragraph, and loses no word', async () => {
+await check('a long disclaimer wraps inside the border, paragraph by paragraph, and loses no word', async () => {
   const r = await save(gift({ charity_id: HARD_CHARITY, customer_id: HARD_SPONSOR }));
   const pdf = readPdf(stored(HARD_CHARITY, r.body.donation_id));
+  // The border's inner rule is 37.5 points in from each edge of the page.
   for (const l of pdf.lines) {
-    const right = l.x + widthOf(l.text, l.font, l.size);
-    assert.ok(right <= 612 - 54 + 0.5, `"${l.text.slice(0, 40)}..." ends at ${right.toFixed(0)} of 612 points, past the right margin at 558`);
-    assert.ok(l.y >= 54, 'no line is below the bottom margin');
+    const right = l.x + widthOf(l.text, l.font, l.size, l.tracking);
+    assert.ok(l.x >= 67 && right <= 545, `"${l.text.slice(0, 40)}..." runs from ${l.x.toFixed(0)} to ${right.toFixed(0)} of 612 points, too near the border`);
+    assert.ok(l.y >= 58 && l.y <= 720, 'no line is above or below the border');
   }
+  assert.equal(pdf.pages, 1);
   const [first, second] = LONG_DISCLAIMER.split('\n');
   const all = pdf.text.join(' ');
   assert.ok(all.includes(first), 'the first paragraph is whole');
   assert.ok(all.includes(second), 'the second paragraph is whole');
   assert.ok(pdf.text.some((t) => t.startsWith('Gifts are put to work')), 'the second paragraph starts its own line');
+});
+
+await check('wording too long for one page runs on to a second, inside its own border, and the signatory closes it', async () => {
+  const paragraphs = Array.from({ length: 14 }, (_, i) => `Paragraph ${i + 1}. ${LONG_DISCLAIMER.split('\n')[0]}`);
+  table('charities').find((c) => c.id === CHARITY).receipt_disclaimer = paragraphs.join('\n');
+  const r = await save(gift());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const bytes = stored(CHARITY, r.body.donation_id);
+  const pdf = readPdf(bytes);
+  assert.equal(pdf.pages, 2);
+  assert.equal((pdf.raw.match(/ re\nS\n/g) ?? []).length, 4, 'each page has its border');
+  for (const l of pdf.lines) {
+    const right = l.x + widthOf(l.text, l.font, l.size, l.tracking);
+    assert.ok(l.x >= 67 && right <= 545 && l.y >= 58 && l.y <= 720, `"${l.text.slice(0, 40)}..." is inside the border`);
+  }
+  const all = pdf.text.join(' ');
+  for (const paragraph of paragraphs) assert.ok(all.includes(paragraph), `${paragraph.slice(0, 13)} is whole`);
+  const last = pdf.lines[pdf.lines.length - 1];
+  assert.deepEqual([last.text, last.page], ['Acknowledged for Brightside Fund', 2]);
+  keep('receipt-two-pages.pdf', bytes);
 });
 
 await check('a charity whose sender name was saved empty still sends under its own name', async () => {
@@ -650,10 +739,10 @@ await check('an edit keeps the gift, gives it a new number, replaces the stored 
   assert.equal(rows[0].created_by, REP, 'who recorded it does not change');
   assert.equal(rows[0].edited_by, TEAMMATE);
   const after = readPdf(stored(CHARITY, a.body.donation_id));
-  assert.ok(after.text.includes('Receipt #2612101020') && after.text.includes('Amount: $300.00'));
+  assert.ok(after.text.includes('No. 2612101020') && after.text.includes('$300.00'));
   // The new receipt names the one it replaces, in the PDF and in the email.
   // The first receipt, which replaced nothing, said no such thing.
-  assert.equal(after.text[after.text.indexOf('Receipt #2612101020') + 1], 'This replaces receipt #2612101005.', after.text.join(' | '));
+  assert.equal(after.text[after.text.indexOf('No. 2612101020') + 1], 'This replaces receipt #2612101005.', after.text.join(' | '));
   assert.match(mail.sent[1].html, /receipt #2612101020 for \$300\.00 is attached\. This replaces receipt #2612101005\.<\/p>/);
   assert.ok(!readPdf(before).text.some((t) => /replaces/i.test(t)), 'a first receipt replaces nothing');
   assert.ok(!/replaces/i.test(mail.sent[0].html));
@@ -728,7 +817,7 @@ await check('an edit whose email is refused, then goes: the donor is told it rep
   assert.equal(c.status, 200, JSON.stringify(c.body));
   assert.equal(c.body.receipt_number, '2612101025');
   const pdf = readPdf(stored(CHARITY, a.body.donation_id));
-  assert.equal(pdf.text[pdf.text.indexOf('Receipt #2612101025') + 1], 'This replaces the receipt sent earlier for this gift.', pdf.text.join(' | '));
+  assert.equal(pdf.text[pdf.text.indexOf('No. 2612101025') + 1], 'This replaces the receipt sent earlier for this gift.', pdf.text.join(' | '));
   assert.ok(!pdf.text.join(' ').includes('2612101020'), 'the number nobody was sent is not named');
   assert.equal(mail.sent.length, 2);
   assert.match(mail.sent[1].html, /is attached\. This replaces the receipt sent earlier for this gift\.<\/p>/);
@@ -801,10 +890,10 @@ await check('a receipt that waited goes once the person has an address: one gift
   const bytes = stored(CHARITY, a.body.donation_id);
   keep('receipt-that-waited.pdf', bytes);
   const pdf = readPdf(bytes);
-  assert.ok(pdf.text.includes('Receipt #2612121200'), pdf.text.join(' | '));
-  assert.ok(pdf.text.includes('Date received: December 10, 2026') && pdf.text.includes('Date issued: December 12, 2026'), 'received the day it came, issued the day the receipt went');
-  assert.ok(pdf.text.includes('Quiet Street Hardware') && pdf.text.includes('Email: sam@quietstreet.example'));
-  assert.ok(pdf.text.includes('Amount: $30.00'));
+  assert.ok(pdf.text.includes('No. 2612121200'), pdf.text.join(' | '));
+  assert.deepEqual([under(pdf, 'DATE RECEIVED'), under(pdf, 'DATE ISSUED')], ['December 10, 2026', 'December 12, 2026'], 'received the day it came, issued the day the receipt went');
+  assert.ok(pdf.text.includes('Quiet Street Hardware') && pdf.text.includes('sam@quietstreet.example'));
+  assert.ok(pdf.text.includes('$30.00'));
   assert.ok(!pdf.text.some((t) => /replaces/i.test(t)), 'no receipt went before, so none is replaced');
   assert.ok(!/replaces/i.test(mail.sent[0].html));
 });
@@ -917,6 +1006,74 @@ await check('a body with a field missing is refused before anything is read', as
   const r = await save({ charity_id: CHARITY, customer_id: SPONSOR, method: 'check', received_date: '2026-12-10' });
   assert.equal(r.status, 400);
   assert.equal(r.body.error, 'missing-fields');
+});
+
+await check('a preview hands back the receipt a save would send, and writes nothing', async () => {
+  table('charities').find((c) => c.id === CHARITY).receipt_reply_to_email = 'giving@brightside.example';
+  const before = everything();
+  const p = await preview(gift({ notes: 'Not for the receipt.' }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual([p.body.ok, p.body.preview, p.body.would_send, p.body.reason, p.body.replaces_note], [true, true, true, null, null]);
+  assert.equal(everything(), before, 'no gift, no number asked for, no file, no email, no line in History');
+  const shown = pdfOf(p.body);
+  keep('receipt-preview.pdf', shown);
+  // The same gift, saved: its receipt and its email are the preview's, but
+  // for the number, which is made when the gift is saved.
+  const r = await save(gift());
+  assert.equal(r.body.receipt_number, '2612101005', JSON.stringify(r.body));
+  const numbered = (t) => t.replaceAll('(given when sent)', '2612101005');
+  const sent = readPdf(stored(CHARITY, r.body.donation_id));
+  const seen = readPdf(shown);
+  assert.ok(seen.text.includes('No. (given when sent)'), seen.text.join(' | '));
+  assert.deepEqual(seen.text.map(numbered), sent.text);
+  assert.deepEqual(
+    seen.lines.filter((l) => !l.text.startsWith('No. ')).map((l) => [l.font, l.size, l.x, l.y]),
+    sent.lines.filter((l) => !l.text.startsWith('No. ')).map((l) => [l.font, l.size, l.x, l.y]),
+    'every other line sits where it will',
+  );
+  const email = mail.sent[0];
+  assert.deepEqual(
+    [p.body.email.from, p.body.email.to, p.body.email.reply_to, numbered(p.body.email.subject), numbered(p.body.email.html)],
+    [email.from, email.to, email.reply_to, email.subject, email.html],
+  );
+});
+
+await check('a preview of an edit says what it would replace, and leaves the gift as it was', async () => {
+  const a = await save(gift());
+  const before = everything();
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  const p = await preview(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.replaces_note, 'This replaces receipt #2612101005.');
+  const seen = readPdf(pdfOf(p.body));
+  assert.equal(seen.text[seen.text.indexOf('No. (given when sent)') + 1], 'This replaces receipt #2612101005.', seen.text.join(' | '));
+  assert.ok(seen.text.includes('$300.00'));
+  assert.match(p.body.email.html, /This replaces receipt #2612101005\./);
+  assert.equal(everything(), before, 'the gift keeps its amount and its number, and nothing more is sent');
+  assert.equal(gifts()[0].amount_cents, 25000);
+});
+
+await check('a preview for a sponsor whose person has no email says the receipt would wait, and saves nothing', async () => {
+  const before = everything();
+  const p = await preview(gift({ customer_id: NO_EMAIL_SPONSOR }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual([p.body.would_send, p.body.pdf_base64, p.body.email], [false, null, null]);
+  assert.match(p.body.reason, /no email address\. The gift will be saved, and its receipt will wait/);
+  assert.equal(everything(), before);
+});
+
+await check('a preview is refused for the reasons a save is', async () => {
+  const before = everything();
+  const outsider = await preview(gift(), { user: OUTSIDER });
+  assert.equal(outsider.status, 403, JSON.stringify(outsider.body));
+  assert.ok(!outsider.body.pdf_base64, 'a member of another charity is shown nothing');
+  const elsewhere = await preview(gift({ customer_id: OTHER_SPONSOR }));
+  assert.deepEqual([elsewhere.status, elsewhere.body.error], [404, 'customer-not-found']);
+  const gone = await preview(gift({ donation_id: randomUUID() }));
+  assert.deepEqual([gone.status, gone.body.error], [404, 'donation-not-found']);
+  const short = await preview({ charity_id: CHARITY, customer_id: SPONSOR, method: 'check', received_date: '2026-12-10' });
+  assert.deepEqual([short.status, short.body.error], [400, 'missing-fields']);
+  assert.equal(everything(), before);
 });
 
 console.log(`\n${passed} passed, ${failed.length} failed`);
