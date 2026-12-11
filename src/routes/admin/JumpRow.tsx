@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 
 // The site uses a hash router, so a plain "#users" link is read as a route
 // that does not exist and the page never moves. Scroll by hand. Each target
-// carries `scroll-mt-20`, so its heading lands under the top bar and not
+// carries `scroll-under-tall-top-bar`, so its heading lands under the top bar and not
 // behind it.
 export function jumpTo(id: string): HTMLElement | null {
   const el = document.getElementById(id);

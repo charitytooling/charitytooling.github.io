@@ -199,7 +199,7 @@ export function CalendarPage() {
 
       <div className="space-y-4">
         {agenda.overdue.length > 0 && (
-          <section id="day-overdue" className="card !p-0 overflow-hidden scroll-mt-20">
+          <section id="day-overdue" className="card !p-0 overflow-hidden scroll-under-tall-top-bar">
             <header className="flex items-baseline justify-between px-4 py-2 border-b border-ink-100 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 text-red-600">
               <h2 className="font-semibold text-sm">Overdue</h2>
               <span className="text-xs text-ink-500 dark:text-ink-400">
@@ -223,7 +223,7 @@ export function CalendarPage() {
           </section>
         )}
         {agenda.days.map((bucket) => (
-          <section key={bucket.ymd} id={`day-${bucket.ymd}`} className="card !p-0 overflow-hidden scroll-mt-20">
+          <section key={bucket.ymd} id={`day-${bucket.ymd}`} className="card !p-0 overflow-hidden scroll-under-tall-top-bar">
             <header
               className={[
                 'flex items-baseline justify-between px-4 py-2 border-b border-ink-100 dark:border-ink-800 bg-ink-50 dark:bg-ink-950',

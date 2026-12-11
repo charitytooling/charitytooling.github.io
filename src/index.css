@@ -43,6 +43,14 @@
   .scroll-under-top-bar {
     scroll-margin-top: calc(var(--top-bar-height, 0px) + 0.5rem);
   }
+  /* For a section a jump link goes to (Admin, a charity's page, a day on the
+     Calendar). These stop 5rem down, which clears the top bar in a browser.
+     In the installed app on an iPhone the bar is taller by the status bar's
+     safe area (about 110 px), and 5rem left the heading behind it. So: 5rem,
+     or just under the bar when the bar is taller than that. */
+  .scroll-under-tall-top-bar {
+    scroll-margin-top: max(5rem, calc(var(--top-bar-height, 0px) + 0.5rem));
+  }
   /* For a layer inside one tab of the tab bar that must reach the bar's bottom
      edge, through the padding .safe-bottom adds under the tabs (TutorialFog). */
   .safe-bottom-reach {

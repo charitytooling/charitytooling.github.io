@@ -103,7 +103,7 @@ export function UsersOverview({ adding, setAdding }: { adding: boolean; setAddin
     );
 
   return (
-    <section id="admin-users" className="space-y-3 scroll-mt-20">
+    <section id="admin-users" className="space-y-3 scroll-under-tall-top-bar">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
