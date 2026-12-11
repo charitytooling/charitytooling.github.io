@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMyCharities } from '@/state/charities';
 import { useActiveCharity } from '@/state/activeCharity';
+import { useCharityMail } from '@/state/sponsorMail';
 import { CharityMenu } from './CharityMenu';
 
 // A screen worked with a mouse or a trackpad, which is to say a computer. A
@@ -25,6 +26,10 @@ export function CharitySwitcher() {
   const { data: charities, isLoading } = useMyCharities();
   const { activeCharityId, setActiveCharityId } = useActiveCharity();
   const hasMouse = useHasMouse();
+  // For each charity with mail domains of its own: which of this person's
+  // Google mailboxes it reads, or that one can be connected. Empty for
+  // everyone else, and the menu then looks as it always did.
+  const mail = useCharityMail(charities?.map((c) => c.id) ?? []);
 
   // Every screen reads the active charity when it starts and keeps its own
   // copy, and the top bar, the bottom tabs and the visit timer never start
@@ -60,7 +65,7 @@ export function CharitySwitcher() {
   // system's own menu below, which a phone draws well and a thumb knows.
   // Both go through switchTo.
   if (hasMouse) {
-    const items = charities.map((c) => ({ id: c.id, name: c.name, tag: c.is_sandbox ? 'Sandbox' : undefined }));
+    const items = charities.map((c) => ({ id: c.id, name: c.name, tag: c.is_sandbox ? 'Sandbox' : undefined, note: mail.get(c.id) }));
     return <CharityMenu charities={items} activeId={activeCharityId} onPick={switchTo} />;
   }
 
