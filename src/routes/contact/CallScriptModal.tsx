@@ -326,7 +326,7 @@ function EditRow({
   }
 
   async function onDelete() {
-    if (!(await askConfirm('Delete this checklist item? Ticks on customers will also be removed.', { confirmLabel: 'Delete', danger: true }))) return;
+    if (!(await askConfirm('Delete this checklist item? Ticks on sponsors will also be removed.', { confirmLabel: 'Delete', danger: true }))) return;
     await del.mutateAsync({ id: item.id, charity_id: charityId });
   }
 

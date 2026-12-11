@@ -55,9 +55,9 @@ export function AddCustomerModal({ charityId, onClose }: { charityId: string; on
         });
       } catch (err) {
         setContactWarning(
-          `Customer saved, but the primary contact could not be created: ${
+          `Sponsor saved, but the primary contact could not be created: ${
             err instanceof Error ? err.message : String(err)
-          }. Add it from the customer's page.`,
+          }. Add it from the sponsor's page.`,
         );
         return;
       }
@@ -68,7 +68,7 @@ export function AddCustomerModal({ charityId, onClose }: { charityId: string; on
   }
 
   return (
-    <Modal title="Add customer" onClose={onClose}>
+    <Modal title="Add sponsor" onClose={onClose}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
         <Field label="Display name">
           <input className="field" autoFocus {...register('display_name')} />

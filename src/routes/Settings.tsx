@@ -169,7 +169,7 @@ export function SettingsPage() {
       <section className="card space-y-3">
         <h2 className="font-semibold">Contact queue order</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          Controls Previous/Next on the Contact page and the order on the Update page, plus which customer opens when you tap "Contact" in the nav.
+          Controls Previous/Next on the Contact page and the order on the Update page, plus which sponsor opens when you tap "Contact" in the nav.
         </p>
         <ContactSortPicker />
       </section>
@@ -223,7 +223,7 @@ export function SettingsPage() {
             />
             <ToggleRow
               label="Weekly update reminder"
-              description="Monday morning, when you have 10+ incomplete customers."
+              description="Monday morning, when you have 10+ incomplete sponsors."
               checked={prefsQuery.data.update_queue_weekly}
               onChange={(v) => updatePrefs.mutate({ update_queue_weekly: v })}
             />
@@ -377,12 +377,12 @@ const CONTACT_SORT_OPTIONS: { value: ContactQueueSort; label: string; descriptio
   {
     value: 'stalest_first',
     label: 'Last contacted - oldest first',
-    description: 'Rotate through customers you haven\'t spoken to in a while.',
+    description: 'Rotate through sponsors you haven\'t spoken to in a while.',
   },
   {
     value: 'followup_due_soonest',
     label: 'Open follow-up due - soonest',
-    description: 'Work through customers with the most urgent follow-ups first.',
+    description: 'Work through sponsors with the most urgent follow-ups first.',
   },
   {
     value: 'name_az',
@@ -392,7 +392,7 @@ const CONTACT_SORT_OPTIONS: { value: ContactQueueSort; label: string; descriptio
   {
     value: 'newest_added',
     label: 'Date added - newest',
-    description: 'Start with the most recently added customers.',
+    description: 'Start with the most recently added sponsors.',
   },
   {
     value: 'random',

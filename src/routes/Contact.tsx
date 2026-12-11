@@ -258,7 +258,7 @@ export function ContactPage() {
   async function onDeletePermanently() {
     if (
       !(await askConfirm(
-        `Permanently delete ${name}? This cannot be undone. All notes, follow-ups, and donations for this customer will be deleted.`,
+        `Permanently delete ${name}? This cannot be undone. All notes, follow-ups, and donations for this sponsor will be deleted.`,
         { confirmLabel: 'Delete permanently', danger: true },
       ))
     )
@@ -680,7 +680,7 @@ function ContactLanding() {
     <div className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="text-xl font-semibold">Contact</h1>
       <p className="mt-2 text-ink-500 dark:text-ink-400 text-sm">
-        No customers to contact. Add one in the{' '}
+        No sponsors to contact. Add one in the{' '}
         <Link className="text-accent" to="/ledger">Ledger</Link>.
       </p>
     </div>

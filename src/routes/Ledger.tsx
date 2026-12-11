@@ -448,7 +448,7 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
           </div>
         ) : filtered.length === 0 && !isLoading ? (
           <div className="mx-auto max-w-3xl text-ink-500 dark:text-ink-400 text-sm mt-6">
-            No customers match. Try a different search, or use the Add / Import buttons above.
+            No sponsors match. Try a different search, or use the Add / Import buttons above.
             {activeFilterCount > 0 && (
               <>
                 {' '}
@@ -514,12 +514,12 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
         <CsvImportModal charityId={activeCharityId} onClose={() => setShowImport(false)} />
       )}
       {pendingDelete && (
-        <Modal title="Permanently delete customer" onClose={closeDeleteModal}>
+        <Modal title="Permanently delete sponsor" onClose={closeDeleteModal}>
           <div className="space-y-3">
             <p className="text-sm text-ink-700 dark:text-ink-200">
               Permanently delete{' '}
               <span className="font-semibold">{displayName(pendingDelete)}</span>? This cannot be
-              undone. All notes, follow-ups, and donations for this customer will also be deleted.
+              undone. All notes, follow-ups, and donations for this sponsor will also be deleted.
             </p>
             {del.error && (
               <p className="text-red-600 text-sm">{(del.error as Error).message}</p>

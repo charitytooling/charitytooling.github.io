@@ -114,7 +114,7 @@ export function ArchiveWithNoteModal({
             id="archive-note-body"
             className="field"
             rows={4}
-            placeholder="Why is this customer being archived?"
+            placeholder="Why is this sponsor being archived?"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             disabled={busy}

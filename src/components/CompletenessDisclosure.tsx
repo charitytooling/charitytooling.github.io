@@ -247,7 +247,7 @@ function MissingList({
       </p>
       {!hasPrimary && (
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          This customer has no primary contact yet.
+          This sponsor has no primary contact yet.
         </p>
       )}
       <ul className="space-y-1">
