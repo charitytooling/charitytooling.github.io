@@ -499,8 +499,21 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
     const chipsDrawn = drawnChips(html);
     const n = (mark) => marks.filter((m) => m === mark).length;
     same([n('call'), n('email'), n('note') + n('follow-up')], [chipsDrawn.Calls, chipsDrawn.Emails, chipsDrawn.Notes], 'and the marks count what the chips count');
-    same(html.split('>From them<').length - 1, items.filter((i) => i.direction === 'in').length, 'a line the sponsor began says "From them", and no other does');
-    ok(items.some((i) => i.direction === 'in'), 'the made-up rows have such a line');
+    // Carriage 2: each line on its side of the conversation.
+    const sides = [...html.matchAll(/<li data-side="([^"]*)"/g)].map((m) => m[1]);
+    same(sides, items.map((i) => tl.sideOf(i)), 'every line is drawn on the side the rule gives it');
+    same([...new Set(sides)].sort(), ['none', 'them', 'us'], 'and the made-up rows have lines on each side and down the middle');
+    same(
+      items.filter((i) => i.direction === null && i.typed && (i.channel === 'call' || i.channel === 'email')).map((i) => tl.sideOf(i)).filter((x) => x !== 'us'),
+      [],
+      'a call or an email note typed by hand sits on the charity’s side',
+    );
+    ok(items.some((i) => i.source === 'notes' && i.channel === 'call') && items.some((i) => i.source === 'follow_ups'), 'the rows have a typed call note and a follow-up');
+    same(items.filter((i) => i.source === 'follow_ups' || (i.source === 'notes' && i.channel === 'note')).map((i) => tl.sideOf(i)).filter((x) => x !== 'none'), [], 'a note, a meeting and a follow-up sit on neither');
+    ok(!html.includes('>From them<'), 'the side says who began a line, so no line carries a tag for it');
+    // A note's own controls are still offered by the same gates.
+    same(html.split('>Edit</button>').length - 1, 1, 'only the note the signed-in rep wrote within the day offers Edit');
+    ok(html.includes('>Delete</button>'), 'and Delete');
     ok(html.includes('>RO</span>') && html.includes('>RT</span>'), 'each rep’s lines carry their initials');
     ok(!/<time[^>]*>[^<]*\d{4}[^<]*<\/time>/.test(html), 'a line gives its time and leaves the date to its day’s heading');
   }
@@ -1022,12 +1035,12 @@ same(
   };
   const attr = (attrs, name) => attrs.match(new RegExp(`(?:^| )${name}="([^"]*)"`))?.[1] ?? null;
   const lines = (html) =>
-    [...history(html).matchAll(/<li class="py-2\.5">(.*?)<\/li>/gs)].map(([, body]) => {
+    [...history(html).matchAll(/<li data-side="(?:us|them|none)" class="py-2">(.*?)<\/li>/gs)].map(([, body]) => {
       // The move is the last thing in the line's own column; only the rep's
-      // initials, in a column of their own, may follow it.
-      const m = body.match(/<div class="mt-1\.5 text-sm"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/div><\/div><span [^>]*>[^<]*<\/span><\/div>$/);
+      // initials, in a patch of their own beside it, may follow.
+      const m = body.match(/<div class="mt-1\.5 text-sm"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/div><\/div>(?:<span [^>]*>[^<]*<\/span>)?<\/div>$/);
       return {
-        label: body.match(/<span class="text-\[13px\] font-semibold text-ink-900 dark:text-ink-100">([^<]*)<\/span>/)?.[1] ?? null,
+        label: body.match(/<span data-part="label"[^>]*>([^<]*)<\/span>/)?.[1] ?? null,
         rows: body.split(ROW).length - 1,
         move: m && {
           tag: m[1],

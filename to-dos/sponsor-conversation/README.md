@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriage 1 of the train is built
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 and 2 of the train are built
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: This card's thread builds carriages 2 to 5 in order (Look 2), then carriage 6. Each wants a walker's look once it is live.
+next: This card's thread builds carriages 3 to 5 in order (Look 2), then carriage 6. Each wants a walker's look once it is live.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -29,7 +29,8 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
-- Carriage 1 is built. See its tick under "The train".
+- Carriages 1 and 2 are built (pull requests 314 and the one after it). See their ticks under
+  "The train".
 - Each carriage that moves things on the screen wants a walker's look once it is live. None has
   had one yet.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
@@ -218,14 +219,20 @@ move things also name a look.
   what the chips count; "From them" is on the lines the sponsor began and no other.
   *Looked at* as drawn by the check with the site's stylesheet, at 375 and 1280 wide, light and
   dark, in headless Chrome: made-up rows, nothing pressed. *Not looked at:* the live site.
-- [ ] **2. Sides, bubbles and cards (M).** One rule added to `timeline.ts`: the side an item
-  sits on. `Timeline.tsx` draws by it: a text as a bubble, a call and an email as cards, a note
-  and a follow-up as quiet lines. Still newest first. Edit and Delete on a note stay where the
-  database allows them today.
-  *Checked by* `timeline-check`: the rule over made-up rows of every kind, a typed call note
-  among them; each drawn line carries its side; Edit and Delete are offered by the same gates.
-  *And a look* at 375 and 1280 wide, light and dark, by the browser walker, read-only, in a
-  sandbox charity.
+- [x] **2. Sides, bubbles and cards (M).** Built 2026-12-11. One rule added to `timeline.ts`,
+  `sideOf`: the sponsor's side, the charity's, or neither. `Timeline.tsx` draws by it: what the
+  sponsor did on the left beside the person's initials, what the charity did on the right beside
+  the rep's, and a note, a meeting and a follow-up down the middle as quiet blocks. A text is a
+  bubble. A call, an email and a saved mail are cards, each with its folds inside. Still newest
+  first. Edit and Delete are offered by the same gates as before. A card has a red edge only for
+  an email that did not arrive and a call from the sponsor that nobody took; a call out that was
+  not answered keeps its red outcome and a plain edge. The "From them" tag of carriage 1 is
+  gone: the side says it.
+  *Checked by* `timeline-check`, 6 more checks (402 in all): every line is drawn on the side
+  the rule gives; a typed call or email note is on the charity's side; a note and a follow-up
+  on neither; Edit is offered once, on the note its writer may still change.
+  *Looked at* as drawn by the check with the site's stylesheet, at 375 and 1280 wide, light and
+  dark. *Not looked at:* the live site; an open transcript, recording or email inside a card.
 - [ ] **3. One composer (M).** A new `Composer.tsx` with four tabs. Note holds today's note form
   whole, its kinds and "When next?" included. Email opens today's email window. Text opens
   today's text box. Call holds both call buttons, the call script and the FAQ. It takes the

@@ -19,6 +19,7 @@ import {
   markOf,
   mergeTimeline,
   pickedRep,
+  sideOf,
   standingChoice,
   type CallDetail,
   type EmailDetail,
@@ -216,7 +217,7 @@ export function SponsorTimeline({
             </h3>
             <ul>
               {group.items.map((item) => (
-                <li key={item.key} className="py-2.5">
+                <li key={item.key} data-side={sideOf(item)} className="py-2">
                   <Line
                     item={item}
                     ctx={ctx}
@@ -296,7 +297,7 @@ function Mark({ item }: { item: TimelineItem }) {
     <span
       aria-hidden="true"
       data-mark={mark}
-      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-100 text-ink-500 dark:bg-ink-800 dark:text-ink-400 [&>svg]:h-3.5 [&>svg]:w-3.5"
+      className="flex h-4 w-4 shrink-0 items-center justify-center text-ink-500 dark:text-ink-400 [&>svg]:h-3.5 [&>svg]:w-3.5"
     >
       <MarkPicture mark={mark} />
     </span>
@@ -318,6 +319,16 @@ function noteOf(item: TimelineItem): NoteRow | null {
   return null;
 }
 
+// The round patch beside a line: whose it is.
+const PATCH = 'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold';
+// The small row under a bubble or a card: when, who, and what may be done.
+const UNDER = 'mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-500 dark:text-ink-400';
+
+// One line of the conversation (card #23). What the sponsor said or did is
+// on the left, what the charity did on the right, and what was said to nobody
+// (a note, a meeting, a follow-up) runs down the middle as a quiet block.
+// A text is a bubble; a call, an email and a saved mail are cards, since each
+// has more to open.
 function Line({
   item,
   ctx,
@@ -337,7 +348,7 @@ function Line({
   const ownNote = item.source === 'notes';
 
   // Who did it, as History has always named them: the part of their email
-  // before the @. Someone who has left the charity gets no chip.
+  // before the @. Someone who has left the charity is not named.
   const repEmail =
     note && note.created_by === item.repId && note.author?.email
       ? note.author.email
@@ -374,66 +385,56 @@ function Line({
       : null;
 
   const facts = item.source === 'calls' ? (item.detail as CallDetail).facts : null;
+  const side = sideOf(item);
 
-  // Who it was with, and who did it, on one quiet row.
-  const whoWords = [withWords, who ? `by ${who}` : null].filter(Boolean).join(' · ');
-
-  return (
-    <div className="flex gap-3">
-      <Mark item={item} />
-      <div className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-500 dark:text-ink-400 mb-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[13px] font-semibold text-ink-900 dark:text-ink-100">{item.label}</span>
-          {item.direction === 'in' && (
-            // The sponsor called or wrote: the one thing a rep looks for first.
-            <span className="rounded-full bg-ink-200 px-2 py-0.5 text-[11px] font-semibold text-ink-800 dark:bg-ink-700 dark:text-ink-100">
-              From them
-            </span>
-          )}
-          {item.outcome && (
-            <span className={`font-medium ${TONE[item.tone]}`}>
-              {item.outcome}
-              {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
-            </span>
-          )}
-        </div>
-        {/* Kept to the right when a long outcome pushes it onto a row of its own. */}
-        <div className="ml-auto flex items-center gap-3">
-          <time dateTime={item.at} title={whenWords(item.at)}>
-            {timeWords(item.at)}
-          </time>
-          {!editing && canEdit && (
-            <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
-              {ownNote ? 'Edit' : 'Edit note'}
-            </button>
-          )}
-          {!editing && canDelete && note && (
-            <DeleteButton
-              noteId={note.id}
-              customerId={customerId}
-              label={ownNote ? 'Delete' : 'Delete note'}
-              question={
-                ownNote
-                  ? 'Delete this note? This cannot be undone.'
-                  : `Delete the note on this ${item.channel === 'email' ? 'email' : 'call'}? The ${
-                      item.channel === 'email' ? 'email' : 'call'
-                    } itself stays in History. This cannot be undone.`
-              }
-            />
-          )}
-        </div>
-      </div>
-
-      {editing && note ? (
-        <NoteEditor noteId={note.id} customerId={customerId} initialBody={note.body} onDone={() => onEdit(false)} />
-      ) : (
-        <>
-          {whoWords && <p className="text-xs text-ink-500 dark:text-ink-400 break-words">{whoWords}</p>}
-          {item.text && <p className="text-sm whitespace-pre-wrap break-words">{item.text}</p>}
-        </>
+  const label = (
+    <span data-part="label" className="font-semibold text-ink-900 dark:text-ink-100">
+      {item.label}
+    </span>
+  );
+  const outcome = item.outcome && (
+    <span className={`font-medium ${TONE[item.tone]}`}>
+      {item.outcome}
+      {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
+    </span>
+  );
+  const when = (
+    <time dateTime={item.at} title={whenWords(item.at)}>
+      {timeWords(item.at)}
+    </time>
+  );
+  const controls = (
+    <>
+      {!editing && canEdit && (
+        <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
+          {ownNote ? 'Edit' : 'Edit note'}
+        </button>
       )}
-
+      {!editing && canDelete && note && (
+        <DeleteButton
+          noteId={note.id}
+          customerId={customerId}
+          label={ownNote ? 'Delete' : 'Delete note'}
+          question={
+            ownNote
+              ? 'Delete this note? This cannot be undone.'
+              : `Delete the note on this ${item.channel === 'email' ? 'email' : 'call'}? The ${
+                  item.channel === 'email' ? 'email' : 'call'
+                } itself stays in History. This cannot be undone.`
+          }
+        />
+      )}
+    </>
+  );
+  // A rep's words: the note being changed, or the line's own.
+  const words =
+    editing && note ? (
+      <NoteEditor noteId={note.id} customerId={customerId} initialBody={note.body} onDone={() => onEdit(false)} />
+    ) : item.text ? (
+      <p className="text-sm whitespace-pre-wrap break-words">{item.text}</p>
+    ) : null;
+  const folds = (
+    <>
       {item.source === 'calls' && (
         <CallFold item={item as TimelineItem<CallDetail<NoteRow>>} repLabel={mine ? 'You' : who ?? 'The rep'} person={person} />
       )}
@@ -449,20 +450,114 @@ function Line({
       {MORE_SOURCES.map((s) =>
         s.source === item.source && s.Fold ? <s.Fold key={s.source} item={item} ctx={ctx} /> : null,
       )}
-      {followOn && <div className="mt-1.5 text-sm">{followOn}</div>}
-      </div>
-      {/* Whose line it is, at a glance down the right edge. The row under the
-          line's first one says the same in words. A line that is nobody's on
-          the charity's side keeps the column, empty, so the times line up. */}
-      <span
-        aria-hidden="true"
-        title={who ?? undefined}
-        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-          who ? 'bg-accent/10 text-accent dark:bg-accent/20 dark:text-blue-300' : ''
+    </>
+  );
+  const move = followOn && <div className="mt-1.5 text-sm">{followOn}</div>;
+
+  if (side === 'none') {
+    return (
+      // As wide as its words, and the full width while it is being changed.
+      <div
+        className={`mx-auto max-w-[92%] rounded-xl bg-ink-100 px-3 py-2 dark:bg-ink-800/70 sm:max-w-[75%] ${
+          editing ? 'w-full' : 'w-fit'
         }`}
       >
-        {who ? initialsOf(who) : ''}
-      </span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
+          <Mark item={item} />
+          {label}
+          {outcome}
+          {who && <span>by {who}</span>}
+          {when}
+          {controls}
+        </div>
+        {!editing && withWords && <p className="text-xs text-ink-500 dark:text-ink-400 break-words">{withWords}</p>}
+        {words}
+        {folds}
+        {move}
+      </div>
+    );
+  }
+
+  const ours = side === 'us';
+  // Ours: the rep's initials. Theirs: the person's, or the channel's picture
+  // where the app does not know who it was.
+  const patch = ours ? (
+    <span
+      aria-hidden="true"
+      title={who ?? undefined}
+      className={`${PATCH} ${who ? 'bg-accent/10 text-accent dark:bg-accent/20 dark:text-blue-300' : ''}`}
+    >
+      {who ? initialsOf(who) : ''}
+    </span>
+  ) : (
+    <span
+      aria-hidden="true"
+      title={person ? personName(person) : undefined}
+      className={`${PATCH} bg-ink-200 text-ink-800 dark:bg-ink-700 dark:text-ink-100 [&>svg]:h-3.5 [&>svg]:w-3.5`}
+    >
+      {person ? initialsOf(personName(person)) : <MarkPicture mark={markOf(item)} />}
+    </span>
+  );
+  const isText = item.channel === 'text';
+  // A red edge is for what wants a second look: an email that did not arrive,
+  // and a call from the sponsor that nobody took. A call out that was not
+  // answered is an ordinary day's work: its outcome is red, its card is not.
+  const needsALook = item.tone === 'bad' && (item.direction === 'in' || item.channel === 'email');
+
+  return (
+    <div className={`flex items-start gap-2 ${ours ? 'justify-end' : ''}`}>
+      {!ours && patch}
+      {isText ? (
+        // A bubble is as wide as its words.
+        <div className={`flex min-w-0 max-w-[85%] flex-col sm:max-w-[70%] ${ours ? 'items-end' : 'items-start'}`}>
+          {item.text && (
+            <p
+              className={`rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                ours
+                  ? 'rounded-br-md bg-accent text-white'
+                  : 'rounded-bl-md bg-ink-200 text-ink-900 dark:bg-ink-800 dark:text-ink-100'
+              }`}
+            >
+              {item.text}
+            </p>
+          )}
+          <div className={UNDER}>
+            <Mark item={item} />
+            {label}
+            {outcome}
+            {when}
+            {ours && who && <span>by {who}</span>}
+          </div>
+          {!editing && withWords && <p className="text-[11px] text-ink-500 dark:text-ink-400 break-words">{withWords}</p>}
+          {folds}
+          {move}
+        </div>
+      ) : (
+        // A card keeps one width, so what opens inside it has room.
+        <div className={`flex w-[85%] min-w-0 flex-col sm:w-[70%] ${ours ? 'items-end' : 'items-start'}`}>
+          <div
+            className={`w-full rounded-2xl border bg-white p-3 shadow-sm dark:bg-ink-900 ${ours ? 'rounded-br-md' : 'rounded-bl-md'} ${
+              needsALook ? 'border-red-300 dark:border-red-500/50' : 'border-ink-200 dark:border-ink-700'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
+              <Mark item={item} />
+              <span className="text-[13px]">{label}</span>
+              {outcome}
+            </div>
+            {!editing && withWords && <p className="text-xs text-ink-500 dark:text-ink-400 break-words">{withWords}</p>}
+            {words}
+            {folds}
+          </div>
+          <div className={UNDER}>
+            {when}
+            {who && <span>by {who}</span>}
+            {controls}
+          </div>
+          {move}
+        </div>
+      )}
+      {ours && patch}
     </div>
   );
 }
