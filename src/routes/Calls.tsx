@@ -26,10 +26,16 @@ import { CallDetails } from './contact/CallDetails';
 
 type Sponsor = { id: string; display_name: string | null; last_contacted_at?: string | null };
 
-// The two lists, worked out from the calls and the charity's sponsors.
-export function sortCallsIn(calls: CallIn[], sponsors: Sponsor[]): { toReturn: CallIn[]; toFile: CallIn[] } {
+// The calls' lists, worked out from the calls and the charity's sponsors.
+// `setAside` is the calls a member said were no sponsor's: they are kept in
+// sight, at the foot of the page, so that a wrong press can be taken back.
+export function sortCallsIn(
+  calls: CallIn[],
+  sponsors: Sponsor[],
+): { toReturn: CallIn[]; toFile: CallIn[]; setAside: CallIn[] } {
   const byId = new Map(sponsors.map((s) => [s.id, s]));
   const toFile = calls.filter((c) => !c.customer_id && !c.set_aside_at);
+  const setAside = calls.filter((c) => !c.customer_id && !!c.set_aside_at);
   // One line for each sponsor, its newest call, and only while nobody has
   // been in touch since.
   const seen = new Set<string>();
@@ -40,7 +46,7 @@ export function sortCallsIn(calls: CallIn[], sponsors: Sponsor[]): { toReturn: C
     const last = byId.get(c.customer_id)?.last_contacted_at;
     if (!last || new Date(last).getTime() < new Date(c.started_at).getTime()) toReturn.push(c);
   }
-  return { toReturn, toFile };
+  return { toReturn, toFile, setAside };
 }
 
 export function useCallsInLists(charityId: string | null | undefined) {
@@ -85,7 +91,7 @@ export function CallsInBanner({ charityId }: { charityId: string | null | undefi
 
 export function CallsPage() {
   const { activeCharityId } = useActiveCharity();
-  const { toReturn, toFile, loading: callsLoading, sponsors: callSponsors } = useCallsInLists(activeCharityId);
+  const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = useCallsInLists(activeCharityId);
   const { groups: textsToFile, loading: textsLoading } = useTextNumbersToFile(activeCharityId);
   // The sponsors are read for a text to file even when no call came in.
   const textSponsors = useCustomers(textsToFile.length > 0 ? (activeCharityId ?? null) : null);
@@ -171,7 +177,47 @@ export function CallsPage() {
           </ul>
         </section>
       )}
+
+      {setAside.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Calls not from a sponsor ({setAside.length})</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Calls someone here said were not from a sponsor. Put one back if that was a mistake, and it
+            returns to the calls to file.
+          </p>
+          <ul className="space-y-2">
+            {setAside.map((call) => (
+              <SetAside key={call.id} call={call} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
+  );
+}
+
+// A call set aside, and the way back.
+function SetAside({ call }: { call: CallIn }) {
+  const back = useSetCallAside();
+  return (
+    <li className="card space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{call.other_number ? prettyNumber(call.other_number) : 'Number withheld'}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(call.started_at).toLocaleString()}</span>
+      </div>
+      <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
+      <div>
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={back.isPending}
+          onClick={() => back.mutate({ callId: call.id, aside: false })}
+        >
+          Put it back
+        </button>
+      </div>
+      {back.error && <p className="text-sm text-red-600">Could not put it back. Try again.</p>}
+    </li>
   );
 }
 
