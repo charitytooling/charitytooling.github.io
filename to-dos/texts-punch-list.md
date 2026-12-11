@@ -37,7 +37,7 @@ Card #7 has how texts were built: "Texts: start here, 2026-12-11" under its "Pic
 - **The replies Twilio sends to START and HELP are Twilio's own words**, not the opt-in message written into the campaign. They can be set on the messaging service at Twilio. No code.
 - **Picks the owner never answered**, each one line to change in `supabase/functions/_shared/texts.ts` or beside it: a text does not count as contact; a reply from a number nobody knows notifies nobody; no pictures are sent, and one that comes in is counted and not kept.
 
-- **Mended 2026-12-11, not yet looked at: times on the Calls page read to the minute.** A walker, as the owner on the live site, saw a text's time under "Texts to file" with seconds, where History writes times to the minute. Every time on the Calls page, calls and texts, is now written as History writes it. The site alone, in pull request 296. The same walk found this card naming the Phone line card's label "What it needs first"; the label under Texts reads "What they need first", and the walk list below now says so.
+- **Mended 2026-12-11, and seen at 18:27 UTC by the browser walker (1050 wide, light: the one text under "Texts to file" reads to the minute, no seconds anywhere on the page): times on the Calls page read to the minute.** A walker, as the owner on the live site, saw a text's time under "Texts to file" with seconds, where History writes times to the minute. Every time on the Calls page, calls and texts, is now written as History writes it. The site alone, in pull request 296. The same walk found this card naming the Phone line card's label "What it needs first"; the label under Texts reads "What they need first", and the walk list below now says so.
 
 ## Walk now (no approval needed)
 

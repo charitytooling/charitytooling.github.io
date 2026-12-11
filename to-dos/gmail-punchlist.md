@@ -99,8 +99,10 @@ Each is built and live and has never been seen working with real mail.
   line.
 - [ ] **11a. One wording for the link that signs a person in.** Found 2026-12-11 by a walker, as
   the owner on the live site: Settings' Password card said "magic-link email" where the sign-in
-  page says "sign-in link". Mended the same day, not yet looked at: Settings and the "set a
-  password" card both say "sign-in link" now.
+  page says "sign-in link". Mended the same day: Settings and the "set a
+  password" card both say "sign-in link" now. Seen 2026-12-11 18:25 UTC by the browser walker,
+  1050 wide, light: Settings' Password card reads "sign-in link" twice and "magic" is nowhere
+  on the page. The "set a password" card shows only after an invite or a reset and is not seen.
 
 - [ ] **16a. A rep's own switch** (pull request 290), once its migration is run and
   `sponsor-mail` deployed. On Settings, Google mailboxes shows "Read my Google Mail with
@@ -123,9 +125,16 @@ Each is built and live and has never been seen working with real mail.
   "Create charity", which was not pressed, so the refusal is not seen. The words were deleted
   and nothing was made. Small: a click on this form's labels, this one included, does not put
   the cursor in the box.
-  Both faults were mended the same day in pull request 296 and are not yet looked at: every
-  label of the form now puts the cursor in its box, and a mail domain that is not one is now
-  said on leaving the box, and goes as soon as it is put right.
+  Both faults were mended the same day in pull request 296: every label of the form now puts
+  the cursor in its box, and a mail domain that is not one is now said on leaving the box, and
+  goes as soon as it is put right. Seen 2026-12-11 18:26 UTC by the browser walker, 1050 wide,
+  light: all twelve labels hold their boxes, and a click on four of them (Name, Resend 'from'
+  name, Receipt disclaimer, Mail domain) put the cursor in its box; "not a domain" typed and
+  the box left: "That is not a domain. Type what comes after the @ in an address, like
+  example.org." in red under the hint; "example.org" typed over it: the words go at once. The
+  box was emptied and "Create charity" was not pressed: the owner's answer on 2026-12-11 is
+  that the walker makes no charity for this look, so the last half waits on the owner's next
+  real charity.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in

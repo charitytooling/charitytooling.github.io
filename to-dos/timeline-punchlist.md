@@ -140,8 +140,8 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
 ## Found by the browser walker, 2026-12-11
 
 Looked at only, nothing mended by the walker. Each is small. Where each stands is under "The
-walker's faults, 2026-12-11" below: 2, 4 and 5 were mended the same day in pull request 297,
-and the mends are not yet looked at.
+walker's faults, 2026-12-11" below: 1, 2, 4, 5 and 6 were mended the same day (pull requests
+297, 298 and 300) and each mend was seen by the walker that evening; 3 is the owner's to say.
 
 1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
    then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
@@ -318,10 +318,18 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   same mark could open the window unasked when an archived sponsor was restored; that is gone
   with it. A drawing to text cannot move from one sponsor to the next, so the check tries the
   rule only; the walker's same two presses prove the rest.
+  Seen mended 2026-12-11 18:28 UTC by the browser walker, 1050 wide, light: the same press
+  lands on the sponsor's page with "There is no email address on file for (the sponsor), so
+  there is nobody to write to. Add one under People, then press Email." above Reach out and no
+  window; the next sponsor typed in the address opens with no window; "Write again" for a
+  sponsor with an address still opens the window with To filled, and it is put away when the
+  sponsor in the address changes.
 - [x] **2. Activity's "Whose activity" picker named a teammate with no saved name twice**
   ("rep.two (rep.two)"). Mended 2026-12-11; History's "By" picker had the same fault and is
   mended with it. Both ask `teammatePickerName` in `src/lib/relationships.ts`. The drawn check
   had drawn the fault and passed it; it now asks for the name once.
+  Seen mended 2026-12-11 18:28 UTC by the browser walker on the Activity page: both teammates
+  are named once. History's picker is not seen (see the foot of this list).
 - **3. With an outcome picked, Activity's chips still count every line** ("All 26" over 10
   shown). Not changed. Neither this card nor the code says it was meant: it is as first built
   (pull request 242), where the chips count the picked rep's lines before the outcome is
@@ -331,16 +339,23 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   "Last tried". Mended 2026-12-11: each label keeps to one line and a long answer wraps under
   itself. A drawing to text cannot show a width, so the check only reads that both labels
   carry the rule; it wants the walker's look again.
+  Seen mended 2026-12-11 18:27 UTC by the browser walker at 375 wide, light: both labels on
+  one line, and the long answer beside "Last answered" wraps under itself.
 - [x] **5. A rep id in the address that is nobody in the charity stayed in the address** while
   the page showed Everyone (from pull request 292). Mended 2026-12-11: once the page knows who
   is in the charity and whether the reader is an admin, an id it will not honour comes out of
   the address. The rule is `standingChoice` in `src/lib/timeline.ts`, tried by the check; the
   rewrite itself happens in a browser and wants a look.
+  Seen mended 2026-12-11 18:28 UTC by the browser walker: a pasted address with a made-up id
+  and `days=30` becomes `#/activity?days=30` once the page has loaded, on Everyone.
 - [x] **6. The "Activity" link on a member's row was a 44 by 24 px press** at a phone's width
   (from pull request 295); the app's rule elsewhere is 44 px each way. Mended 2026-12-11: the
   link is 32 px tall of its own and has an unseen 12 px more below it, over the row's empty
   foot, as the row's "More" has its unseen part; and it is never narrower than 44 px. Each row
   is 8 px taller for it. The check reads the link's rules; the size wants the walker's ruler.
+  Seen mended 2026-12-11 18:30 UTC by the browser walker at 375 wide, light, on the build with
+  pull request 300: the link is 44 by 32 with a 44 by 44 press area, and a press 42 px below
+  its top still lands on it.
 
 Not yet seen by anyone: the "By" picker of pull request 294, because no sandbox sponsor has a
 line by a second person. A walker looks once a test account has logged a note.
