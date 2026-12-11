@@ -46,6 +46,7 @@ const QUIET_CUSTOMER = randomUUID();
 const NO_ADDRESS_CUSTOMER = randomUUID();
 const DANA = randomUUID();
 const ADMIN = randomUUID();
+const OWNER = randomUUID();
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SERVICE_ACCOUNT = 'reader@made-up-project.example';
@@ -63,9 +64,10 @@ const db = { tables: {}, users: {}, asked: [], writes: [], noTables: false, refu
 const table = (name) => (db.tables[name] ??= []);
 
 class Query {
-  constructor(name, key) {
+  constructor(name, key, caller) {
     this.name = name;
     this.key = key;
+    this.caller = caller;
     this.op = 'select';
     this.filters = [];
     this.one = null;
@@ -80,6 +82,7 @@ class Query {
   in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
   not(c, op, v) { assert.equal(op, 'is'); assert.equal(v, null); this.filters.push((r) => r[c] != null); return this; }
   limit(n) { this.max = n; return this; }
+  order(c) { this.by = c; return this; }
   maybeSingle() { this.one = 'maybe'; return this; }
   then(resolve, reject) { return Promise.resolve(this.run()).then(resolve, reject); }
   run() {
@@ -97,6 +100,12 @@ class Query {
         if (this.name === 'sponsor_mail_threads' && rows.some((x) => x.user_id === r.user_id && x.customer_id === r.customer_id && x.gmail_thread_id === r.gmail_thread_id)) {
           return { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
+        // One row per charity and domain, and only for a charity that exists.
+        if (this.name === 'sponsor_mail_domains') {
+          if (![CHARITY, OTHER_CHARITY].includes(r.charity_id)) return { data: null, error: { code: '23503', message: 'no such charity' } };
+          if (rows.some((x) => x.charity_id === r.charity_id && x.domain === r.domain)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
+          assert.match(r.domain, /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'the table takes a plain lower-case domain');
+        }
         if (this.name === 'sponsor_mail_messages') assert.ok(!rows.some((x) => x.thread_id === r.thread_id && x.gmail_message_id === r.gmail_message_id), 'a mail is never written twice');
         const row = { id: randomUUID(), ...r };
         rows.push(row);
@@ -110,6 +119,12 @@ class Query {
       db.tables[this.name] = rows.filter((r) => !match(r));
     } else {
       out = rows.filter(match);
+      // The database's rule for a charity's list of domains: a signed-in
+      // person reads it only for a charity they are a member of.
+      if (this.name === 'sponsor_mail_domains' && this.key !== env.SUPABASE_SERVICE_ROLE_KEY) {
+        out = out.filter((r) => table('charity_members').some((m) => m.charity_id === r.charity_id && m.user_id === this.caller));
+      }
+      if (this.by) out = [...out].sort((a, b) => String(a[this.by]).localeCompare(String(b[this.by])));
       if (this.max != null) out = out.slice(0, this.max);
     }
     const copy = out.map((r) => ({ ...r }));
@@ -123,8 +138,10 @@ class Query {
 
 function fakeClient(_url, key, opts) {
   const bearer = opts?.global?.headers?.Authorization ?? '';
+  let caller = null;
+  try { caller = JSON.parse(Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString('utf8')).sub ?? null; } catch { caller = null; }
   return {
-    from: (name) => new Query(name, key),
+    from: (name) => new Query(name, key, caller),
     auth: {
       getUser: async () => {
         // The Auth server reads who the token is for. Here: its `sub`.
@@ -318,10 +335,12 @@ function reset({ setUp = true } = {}) {
     [OTHER_CHARITY_REP]: { email: `other@${WORKSPACE}`, email_confirmed_at: proved },
     // An admin of the charity whose own mailbox is not on the Workspace.
     [ADMIN]: { email: 'admin@mailbox.example', email_confirmed_at: proved },
+    // The app's owner: a super admin, a member of no charity.
+    [OWNER]: { email: 'owner@mailbox.example', email_confirmed_at: proved },
   };
   // Each has signed in with Google as their own address at some time.
   for (const u of Object.values(db.users)) u.identities = [{ provider: 'email', identity_data: { email: u.email } }, { provider: 'google', identity_data: { email: u.email } }];
-  for (const id of Object.keys(db.users)) table('profiles').push({ id, is_super_admin: false });
+  for (const id of Object.keys(db.users)) table('profiles').push({ id, is_super_admin: id === OWNER });
   for (const id of [REP, REP_TWO, OUTSIDE_REP, UNPROVED_REP]) table('charity_members').push({ charity_id: CHARITY, user_id: id, role: 'rep', deactivated_at: null });
   table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OTHER_CHARITY_REP, role: 'admin', deactivated_at: null });
   table('charity_members').push({ charity_id: CHARITY, user_id: ADMIN, role: 'admin', deactivated_at: null });
@@ -746,6 +765,132 @@ await check('saving and taking off log no address, subject or word', async () =>
   const all = logged.join('\n');
   assert.ok(logged.length >= 2 && !all.includes('@'));
   for (const word of ['Spring', 'gala', 'gladly', 'Harlow', 'Dana']) assert.ok(!all.includes(word));
+});
+
+// --- A charity's own list of mail domains ---------------------------------------
+
+const domainsOf = (charity = CHARITY, opts = { user: OWNER }) => fn({ action: 'domains', charity_id: charity }, opts);
+const addDomain = (domain, charity = CHARITY, opts = { user: OWNER }) => fn({ action: 'domain_add', charity_id: charity, domain }, opts);
+
+await check('a super admin puts a domain on a charity’s list, reads it back and takes it off', async () => {
+  const empty = await domainsOf();
+  assert.deepEqual([empty.status, empty.body], [200, { ok: true, ready: true, key_set: true, domains: [] }]);
+  const a = await addDomain(' @Mailbox.Example ');
+  assert.equal(a.status, 200);
+  assert.deepEqual(a.body.domains.map((d) => d.domain), ['mailbox.example']);
+  // Again: still once. A second one: both, in order.
+  await addDomain('mailbox.example');
+  const b = await addDomain('aardvark.example');
+  assert.deepEqual(b.body.domains.map((d) => d.domain), ['aardvark.example', 'mailbox.example']);
+  assert.equal(table('sponsor_mail_domains').find((r) => r.domain === 'mailbox.example').added_by, OWNER);
+  // The other charity's list is its own.
+  assert.deepEqual((await domainsOf(OTHER_CHARITY)).body.domains, []);
+  const gone = await fn({ action: 'domain_remove', charity_id: CHARITY, domain_id: b.body.domains[0].id }, { user: OWNER });
+  assert.deepEqual(gone.body.domains.map((d) => d.domain), ['mailbox.example']);
+  // A row cannot be taken off through another charity.
+  const wrong = await fn({ action: 'domain_remove', charity_id: OTHER_CHARITY, domain_id: gone.body.domains[0].id }, { user: OWNER });
+  assert.equal(wrong.status, 200);
+  assert.equal(table('sponsor_mail_domains').length, 1);
+  assert.equal(google.requests.length, 0, 'the list is kept without asking Google anything');
+});
+
+await check('only a super admin keeps the list: a charity’s admin, a rep and an agent are refused', async () => {
+  for (const user of [ADMIN, REP, OTHER_CHARITY_REP]) {
+    for (const body of [{ action: 'domains', charity_id: CHARITY }, { action: 'domain_add', charity_id: CHARITY, domain: 'mailbox.example' }, { action: 'domain_remove', charity_id: CHARITY, domain_id: randomUUID() }]) {
+      const r = await fn(body, { user });
+      assert.deepEqual([r.status, r.body.error], [403, 'forbidden']);
+    }
+  }
+  assert.equal(table('sponsor_mail_domains').length, 0);
+  assert.equal(writes().length, 0);
+});
+
+await check('what is put on the list is one plain domain: an address, two at once or a made-up charity are refused', async () => {
+  for (const domain of ['', 'not a domain', 'pat@mailbox.example', 'one.example, two.example', 'localhost', 'https://mailbox.example/']) {
+    const r = await addDomain(domain);
+    assert.deepEqual([r.status, r.body.error], [400, 'bad-domain'], domain);
+  }
+  const none = await addDomain('mailbox.example', randomUUID());
+  assert.deepEqual([none.status, none.body.error], [404, 'not-found']);
+  for (const body of [{ action: 'domains' }, { action: 'domain_add', domain: 'mailbox.example' }, { action: 'domain_remove', charity_id: CHARITY, domain_id: 'nope' }]) {
+    const r = await fn(body, { user: OWNER });
+    assert.deepEqual([r.status, r.body.error], [400, 'missing-fields']);
+  }
+  for (let i = 0; i < 20; i += 1) table('sponsor_mail_domains').push({ id: randomUUID(), charity_id: CHARITY, domain: `d${i}.example` });
+  const full = await addDomain('mailbox.example');
+  assert.deepEqual([full.status, full.body.error], [400, 'too-many']);
+  assert.equal(table('sponsor_mail_domains').length, 20);
+});
+
+await check('a domain on a charity’s list: a rep on it is offered their own mail in that charity, and in no other', async () => {
+  google.mailboxes[OUTSIDE_MAIL] = [];
+  // Before: not offered, and Google is not asked.
+  assert.equal((await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP })).body.available, false);
+  assert.equal(google.requests.length, 0);
+  await addDomain('mailbox.example');
+  const s = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP });
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: true }]);
+  assert.deepEqual(google.tokensFor.map((c) => c.sub), [OUTSIDE_MAIL]);
+  assert.equal(google.tokensFor[0].scope, 'https://www.googleapis.com/auth/gmail.readonly');
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: OUTSIDE_REP });
+  assert.deepEqual([l.status, l.body.threads], [200, []]);
+  // No charity named, or a charity whose list does not have it: not offered.
+  const asked = google.requests.length;
+  assert.equal((await fn({ action: 'status' }, { user: OUTSIDE_REP })).body.available, false);
+  assert.equal((await fn({ action: 'status', charity_id: OTHER_CHARITY }, { user: OUTSIDE_REP })).body.available, false);
+  assert.equal(google.requests.length, asked);
+});
+
+await check('a rep cannot borrow the list of a charity they are not in', async () => {
+  google.mailboxes[OUTSIDE_MAIL] = [];
+  await addDomain('mailbox.example', OTHER_CHARITY);
+  const s = await fn({ action: 'status', charity_id: OTHER_CHARITY }, { user: OUTSIDE_REP });
+  assert.deepEqual(s.body, { ok: true, available: false });
+  const l = await fn({ action: 'list', charity_id: OTHER_CHARITY, customer_id: CUSTOMER }, { user: OUTSIDE_REP });
+  assert.deepEqual([l.status, l.body.error], [403, 'not-available']);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('a domain on the list loosens no other fence: still only a Google sign-in as that very address', async () => {
+  google.mailboxes[OUTSIDE_MAIL] = [];
+  await addDomain('mailbox.example');
+  const link = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP, methods: ['otp'] });
+  assert.deepEqual(link.body, { ok: true, available: false, sign_in_with_google: true });
+  const other = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER, mailbox: REP_MAIL }, { user: OUTSIDE_REP });
+  assert.deepEqual([other.status, other.body.error], [400, 'own-mailbox-only']);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('with no domains secret at all, a charity’s list is enough; with no key, nothing is', async () => {
+  env.SPONSOR_MAIL_DOMAINS = undefined;
+  assert.equal((await fn({ action: 'status', charity_id: CHARITY })).body.available, false);
+  await addDomain(WORKSPACE);
+  assert.equal((await fn({ action: 'status', charity_id: CHARITY })).body.available, true);
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(l.status, 200);
+  assert.ok(l.body.threads.length > 0);
+  env.SPONSOR_MAIL_GOOGLE_KEY = undefined;
+  assert.equal((await fn({ action: 'status', charity_id: CHARITY })).body.available, false);
+  assert.equal((await domainsOf()).body.key_set, false);
+});
+
+await check('before the domains table exists: the secret’s list works as before, and the admin page is told not ready', async () => {
+  db.noTables = true;
+  assert.equal((await fn({ action: 'status', charity_id: CHARITY })).body.available, true);
+  assert.equal((await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP })).body.available, false);
+  const d = await domainsOf();
+  assert.deepEqual([d.status, d.body], [200, { ok: true, ready: false, key_set: false, domains: [] }]);
+  const a = await addDomain('mailbox.example');
+  assert.deepEqual([a.status, a.body.error], [503, 'not-ready']);
+  const r = await fn({ action: 'domain_remove', charity_id: CHARITY, domain_id: randomUUID() }, { user: OWNER });
+  assert.deepEqual([r.status, r.body.error], [503, 'not-ready']);
+});
+
+await check('keeping the list logs a count and no domain', async () => {
+  await addDomain('mailbox.example');
+  await domainsOf();
+  const all = logged.join('\n');
+  assert.ok(logged.length >= 2 && !all.includes('mailbox.example') && !all.includes('@'));
 });
 
 say(`\n${passed} checks passed.`);

@@ -13,7 +13,7 @@ import { MailMessages } from './MailMessages';
 // Only the rep sees this list. Nothing is kept until they save a
 // conversation, which puts it in the sponsor's History for the whole charity.
 export function MyMail({ charityId, customerId, userId }: { charityId: string; customerId: string; userId: string | null }) {
-  const state = useMyMailState(userId);
+  const state = useMyMailState(userId, charityId);
   const [open, setOpen] = useState(false);
   if (state === 'no') return null;
   if (state === 'sign-in') {

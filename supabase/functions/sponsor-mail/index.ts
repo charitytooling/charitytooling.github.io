@@ -2,11 +2,11 @@
 //
 // Body: { action, ... }
 //
-//   status  {}
-//     Whether the signed-in person's mailbox can be read at all: the
-//     function's two secrets are set, the person's sign-in address is on an
-//     allowed Workspace domain, and Google hands out a token for that mailbox
-//     and names it back. Always answers 200, { ok: true, available }. The page
+//   status  { charity_id? }
+//     Whether the signed-in person's mailbox can be read at all: the key is
+//     set, the person's sign-in address is on an allowed Workspace domain
+//     (the secret's, or one on that charity's own list), and Google hands out
+//     a token for that mailbox and names it back. Always answers 200, { ok: true, available }. The page
 //     shows nothing at all while `available` is false, but for the one case
 //     below.
 //   list    { charity_id, customer_id, page_token? }
@@ -30,6 +30,15 @@
 //     deleted. The rep who saved it, or an admin of the charity. Google is
 //     not asked, so it works even after the mailbox can no longer be read.
 //
+//   domains        { charity_id }
+//   domain_add     { charity_id, domain }
+//   domain_remove  { charity_id, domain_id }
+//     A charity's own list of mail domains (sponsor_mail_domains), for a super
+//     admin alone: read it, put a domain on it, take one off. Each answers
+//     with the list as it now stands. A domain on the list lets that
+//     charity's reps be asked about on that domain; the mailbox must still be
+//     in a Workspace that has granted this key the read, or Google refuses.
+//
 // Whose mailbox: the caller's own sign-in address, as the Auth server gives
 // it, and no other. No request can name a mailbox: one that tries (`mailbox`,
 // `as`, `email`, `user_id`) is refused before anything is read. An agent
@@ -48,7 +57,9 @@
 //
 // Secrets (set by the owner; never in the repo):
 //   SPONSOR_MAIL_GOOGLE_KEY  the service account's JSON key
-//   SPONSOR_MAIL_DOMAINS     the Workspace domains allowed, split by commas
+//   SPONSOR_MAIL_DOMAINS     Workspace domains allowed for every charity, split
+//                            by commas. May be left unset once charities have
+//                            lists of their own.
 //
 // The log holds counts and Google's status codes. Never an address, a
 // subject or a word of a mail.
@@ -84,6 +95,8 @@ const noTable = (e: DbError) => !!e && (e.code === '42P01' || e.code === 'PGRST2
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Gmail's ids for a conversation are short hex words.
 const THREAD_ID = /^[0-9a-zA-Z_-]{6,64}$/;
+// How many domains one charity's list may hold.
+const MAX_DOMAINS = 20;
 // A request may not say whose mailbox to read.
 const NAMES_A_MAILBOX = ['mailbox', 'as', 'email', 'user_id', 'user', 'sub', 'impersonate'];
 
@@ -133,12 +146,28 @@ class Refused extends Error {
   }
 }
 
+// The charity's own list of mail domains, read as the caller: the database
+// shows a charity's list only to its members, so naming a charity one is not
+// in adds nothing. No charity named, no table yet, or a read that failed: none.
+async function charityDomains(supabase: AsCaller, charityId: string | null): Promise<string[]> {
+  if (!charityId) return [];
+  const { data, error } = await supabase.from('sponsor_mail_domains').select('domain').eq('charity_id', charityId).limit(MAX_DOMAINS);
+  if (error) return [];
+  return allowedDomains(((data ?? []) as { domain: string }[]).map((r) => r.domain).join(','));
+}
+
 // The caller's own mailbox, or why it cannot be read. Never throws: `status`
 // turns every "why" into "not available" and says nothing more.
-function ownMailbox(req: Request, user: Caller): { mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' | 'sign-in' } {
+async function ownMailbox(
+  req: Request,
+  user: Caller,
+  supabase: AsCaller,
+  charityId: string | null,
+): Promise<{ mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' | 'sign-in' }> {
   const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY') ?? '';
-  const domains = allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS'));
-  if (!key || domains.length === 0) return { off: 'not-set-up' };
+  if (!key) return { off: 'not-set-up' };
+  const domains = [...allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS')), ...(await charityDomains(supabase, charityId))];
+  if (domains.length === 0) return { off: 'not-set-up' };
   // An address the person has proved is theirs, by a sign-in link or by Google.
   const mailbox = user.email_confirmed_at ? cleanAddress(user.email) : null;
   if (!mailbox) return { off: 'no-address' };
@@ -319,7 +348,8 @@ Deno.serve(async (req) => {
 
     const supabase = userClient(req);
     const user = await requireUser(supabase);
-    const own = ownMailbox(req, user);
+    const named = str('charity_id');
+    const own = await ownMailbox(req, user, supabase, UUID.test(named) ? named : null);
 
     if (action === 'status') {
       if ('off' in own) {
@@ -362,9 +392,52 @@ Deno.serve(async (req) => {
       return json({ ok: true, removed: (gone ?? []).length }, {}, origin);
     }
 
+    if (action === 'domains' || action === 'domain_add' || action === 'domain_remove') {
+      if (!UUID.test(named)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      // The app's owner alone: a charity's admin does not decide which
+      // Workspaces this key is tried on.
+      const { data: profile } = await supabase.from('profiles').select('is_super_admin').eq('id', user.id).maybeSingle();
+      if ((profile as { is_super_admin?: boolean } | null)?.is_super_admin !== true) return json({ error: 'forbidden' }, { status: 403 }, origin);
+      const service = serviceClient();
+      const listed = () => service.from('sponsor_mail_domains').select('id, domain').eq('charity_id', named).order('domain').limit(MAX_DOMAINS);
+
+      if (action === 'domain_add') {
+        const given = allowedDomains(str('domain'));
+        if (given.length !== 1) return json({ error: 'bad-domain' }, { status: 400 }, origin);
+        const { data: have, error: haveError } = await listed();
+        if (noTable(haveError)) return json({ error: 'not-ready' }, { status: 503 }, origin);
+        if (haveError) throw new Refused(500, 'failed');
+        const rows = (have ?? []) as { id: string; domain: string }[];
+        if (!rows.some((r) => r.domain === given[0])) {
+          if (rows.length >= MAX_DOMAINS) return json({ error: 'too-many' }, { status: 400 }, origin);
+          const { error } = await service.from('sponsor_mail_domains').insert({ charity_id: named, domain: given[0], added_by: user.id });
+          // No such charity.
+          if (error?.code === '23503') return json({ error: 'not-found' }, { status: 404 }, origin);
+          // 23505: someone put it on in the same moment, which is what was asked.
+          if (error && error.code !== '23505') throw new Refused(500, 'failed');
+        }
+      }
+
+      if (action === 'domain_remove') {
+        const domainId = str('domain_id');
+        if (!UUID.test(domainId)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+        const { error } = await service.from('sponsor_mail_domains').delete().eq('id', domainId).eq('charity_id', named);
+        if (noTable(error)) return json({ error: 'not-ready' }, { status: 503 }, origin);
+        if (error) throw new Refused(500, 'failed');
+      }
+
+      const { data: now, error: nowError } = await listed();
+      // No table yet: the page shows nothing to edit.
+      if (noTable(nowError)) return json({ ok: true, ready: false, key_set: false, domains: [] }, {}, origin);
+      if (nowError) throw new Refused(500, 'failed');
+      const domains = (now ?? []) as { id: string; domain: string }[];
+      log({ action, domains: domains.length });
+      return json({ ok: true, ready: true, key_set: !!Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY'), domains }, {}, origin);
+    }
+
     if (action !== 'list' && action !== 'open' && action !== 'save') return json({ error: 'unknown-action' }, { status: 400 }, origin);
 
-    const charityId = str('charity_id');
+    const charityId = named;
     const customerId = str('customer_id');
     if (!UUID.test(charityId) || !UUID.test(customerId)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
     if ('off' in own) return json({ error: 'not-available' }, { status: 403 }, origin);
