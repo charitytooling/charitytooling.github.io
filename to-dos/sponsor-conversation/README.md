@@ -24,7 +24,9 @@ cannot show from what it keeps today. Every name, address, number and word in it
 ## Pick up here
 
 Written 2026-12-11 by the thread for card #23. **The owner answered the same day: "Yes, marked
-picks".** So all eight calls under "The calls to make" stand as marked: Look 2, built as
+picks".** That was typed in this card's own thread. The main session then put the eight calls to
+the owner one by one, each with its pick, and the answer, also on 2026-12-11, was **"all eight
+picks"**. The two agree. So all eight calls under "The calls to make" stand as marked: Look 2, built as
 carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are live or route A is
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
@@ -344,6 +346,9 @@ The Activity page past 1,000 rows: card #22, waiting by the owner's choice.
 ## The calls to make
 
 Each has a pick marked. The first five were asked for. The last three turned up in the design.
+
+**Answered 2026-12-11 by the owner: every pick below is kept** ("Yes, marked picks" in the
+card's thread; "all eight picks" to the main session, asked one by one).
 
 1. **Which look?**
    **Pick: Look 2**, the conversation, built as carriages 1 to 5, so Look 1 is live after the
