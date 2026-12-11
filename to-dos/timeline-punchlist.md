@@ -40,15 +40,15 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
   page's filters in its address (built), a "By" picker on History (built), and links into
-  Activity from members' rows (built) and the digest email (built; its deploy is owed).
+  Activity from members' rows (built) and the digest email (built, and its function deployed).
 - The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
   it stands.
 - All six are mended and merged (pull requests 297, 298, 300, and 301 for the chips under an
   outcome, which the owner answered). Each mend wants the walker's look.
 - The owner answered the digest email's links the same day: rep names where a digest covers
   one charity, one link per charity where it covers several. It is built and merged, and
-  **owes a deploy of `activity-digest`**, which the owner says yes to in the thread that makes
-  it. See tie-in 3.
+  `activity-digest` was deployed from `main` on the owner's yes the same day. No digest has
+  been sent since, so look 10 is still to make. See tie-in 3.
 - Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
   a second person has a line on a sandbox sponsor; and route A for email replies, after card
   #21's look 1.
@@ -141,6 +141,45 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   text in show in History under a Texts chip, and the newest text in offers "Reply".
 - [ ] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
   phone width, with the bottom bar not covering the last line.
+- [ ] **10. The digest email's links.** On the Digests page, "Send test now" sends the activity
+  digest to the super admin's own inbox. It is a send to a real inbox, so it is the owner's
+  word at the time. Over one charity, each name under "People contacted" opens Activity for
+  that rep, last 7 days; over several, the names are plain and one "Open Activity" line has a
+  link for each charity, which moves the top bar to that charity first.
+
+## Found by the browser walker, 2026-12-11
+
+Looked at only, nothing mended by the walker. Each is small. Where each stands is under "The
+walker's faults, 2026-12-11" below: 1, 2, 4, 5 and 6 were mended the same day (pull requests
+297, 298 and 300) and 3 on the owner's answer (pull request 301), and each mend was seen by
+the walker that evening.
+
+1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
+   then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
+   the newest email of a test sponsor whose only email was a receipt sent to a typed address.
+   Expected: no "Write again" there (the sponsor's own History offers none), or a window, or
+   words saying why not. Came: the sponsor's page with nothing opened. Then, without leaving the
+   Contact page, another sponsor's address typed in the address bar: that sponsor's email window
+   opened by itself with To filled. Twice. Through the Ledger it does not happen. In
+   `src/routes/Contact.tsx` the `compose` word in the address sets the window open before it is
+   known that there is an address to write to, and it stays set while the page stays mounted.
+2. **The "Whose activity" picker names a teammate with no saved name twice**: the first part of
+   the address, then the same in brackets (`src/routes/Activity.tsx`, where the option is drawn).
+3. **With an outcome picked on the Activity page, the chips still count every line** ("All 26"
+   over a list of 10). With a teammate picked they follow. It may be meant; it reads as a fault.
+4. **At 375 wide, in History, "Last answered" breaks over two lines** beside a one-line "Last
+   tried", and its value wraps.
+
+5. **A rep's id in the Activity page's address that is nobody in the charity stays in the
+   address** while the page shows Everyone, also after another filter is pressed, so the address
+   no longer says what is on screen (pull request 292).
+6. **The "Activity" link on a member's row is 44 by 24 px at phone width,** with no wider press
+   area around it (pull request 295). The other small links of the app take 44.
+
+Faults 2 and 3 were still there on the build of 18:09 UTC.
+
+Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
+address; History's chips are 26 px tall at phone width.
 
 ## Found by the browser walker, 2026-12-11
 
@@ -303,8 +342,12 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     bar stays. The pane was left on the first sandbox charity. Small: the link is a 24 px press
     at phone width (fault 6).
   - [x] **The super admin's activity digest email.** Built 2026-12-11 (pull request 302) by
-    the thread for card #22; **the deploy of `activity-digest` is owed**, and until it is made the email is as it
-    was. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
+    the thread for card #22. `activity-digest` was deployed from `main` at 6c2edf6 on
+    2026-12-11, twice over: the owner said yes in two threads within two minutes, so the main
+    session made version 11 at 18:49:26 UTC and the thread for card #22 made version 12 at
+    18:50:52 UTC. Both were from the same commit, and each was downloaded and read back the
+    same as `main`'s, file for file. Nobody has seen the links in a real email yet: that is
+    look 10. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
     email has no day headings, only a row for each user under trailing windows. So it was put
     to the owner, who took the marked pick the same day: where a digest covers one charity,
     each name under "People contacted" opens Activity for that rep, last 7 days; where it
