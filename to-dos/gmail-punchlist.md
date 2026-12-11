@@ -2,7 +2,7 @@
 name: "My email with a sponsor: the looks nobody has made yet, and what is left to build"
 number: 21
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282) · no real mailbox has been read
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289) · no real mailbox has been read
 summary: >
   A rep can see their own Google Mail with a sponsor on the sponsor's page, and save a
   conversation onto that sponsor's History. The function, its tables, the screens, the charity
@@ -24,6 +24,11 @@ pull request when it is done, with the date and who saw it. Retire the card when
 made and each piece under "Not built" is built or dropped.
 
 **Where it stands.**
+
+- **2026-12-11, later the same day.** The owner picked items 13 and 16 from "Not built" and chose
+  to wait on 14, 15 and 17 until the first real look. Item 13 is built and merged (pull request
+  289, the site alone: no migration, no deploy). Item 16, a rep's own switch for mail reading,
+  is next: see its line under "Not built".
 
 - **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
   `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261, both
@@ -78,6 +83,13 @@ Each is built and live and has never been seen working with real mail.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
   line.
 
+- [ ] **13a. The mail domain box on New charity** (pull request 289). As the owner, Admin, New
+  charity shows "Mail domain (optional)" under the receipt disclaimer. Typing something that is
+  not a domain stops the form with the reason and makes nothing. Making a charity is a live
+  write that cannot be undone from the app, so the full look (a charity made with a domain
+  typed opens with that domain on its Mail domains card) waits until the owner next adds a real
+  charity, or says to make a sandbox one for it.
+
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
 four parts (274), the Mail domains card with a domain added, and Settings' Google mailboxes
@@ -93,18 +105,26 @@ section before any connect.
 
 ## Not built
 
-Offered to the owner and not started. Each is its own pull request.
+Offered to the owner. Each is its own pull request. On 2026-12-11 the owner picked 13 and 16 to
+build, and chose to wait on 14, 15 and 17 until the first real look (item 1) is made: do not
+start those three before it.
 
-- [ ] **13. A mail domain box on the new-charity form** (`src/routes/admin/CharityNew.tsx`), so
-  the domain goes on as the charity is made. S.
+- [x] **13. A mail domain box on the new-charity form** (`src/routes/admin/CharityNew.tsx`), so
+  the domain goes on as the charity is made. Built 2026-12-11 by a session, on the owner's pick
+  (pull request 289): an optional box, written through the function's `domain_add` once the
+  charity exists, for a super admin alone. If the add is refused the charity stays and its page
+  says so on the Mail domains card. Checked by `npm run lint` and `npm run build` only: nobody
+  has yet seen the box on the live site (look 13a, below).
 - [ ] **14. Send mail from a charity's address.** Today the app only reads. It needs a second
   Google scope on the delegation entry, which the owner grants, and a composer. M, and a design
-  first: which address sends, and what is kept.
+  first: which address sends, and what is kept. Waits on the first real look (the owner,
+  2026-12-11).
 - [ ] **15. Follow a saved conversation for 60 days**, so later replies are picked up without a
-  new save. M: a scheduled function and a "followed until" date.
+  new save. M: a scheduled function and a "followed until" date. Waits on the first real look
+  (the owner, 2026-12-11).
 - [ ] **16. A switch for each rep** to turn mail reading off for themselves. S.
 - [ ] **17. Attachments' files.** Today only their names show. M: a size limit and where a file
-  is kept.
+  is kept. Waits on the first real look (the owner, 2026-12-11).
 
 ## What waits on the owner
 
