@@ -497,6 +497,11 @@ await check('a gift by check is saved, numbered from the charity’s clock, stor
   assert.deepEqual(attached, Buffer.from(stored(CHARITY, rows[0].id)), 'the PDF in the email is the PDF in storage');
   assert.equal(table('email_log').length, 1);
   assert.equal(table('email_log')[0].to_email, 'avery@harlow.example');
+  // The log keeps the mail service's id and the words as they went, so
+  // History can show the receipt's email and what became of it.
+  assert.match(table('email_log')[0].resend_id, /^[0-9a-f-]{36}$/);
+  assert.equal(table('email_log')[0].body_html, email.html);
+  assert.equal(table('email_log')[0].status, 'sent');
   keep('receipt-plain.pdf', attached);
 });
 
