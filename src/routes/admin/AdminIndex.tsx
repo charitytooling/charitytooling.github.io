@@ -13,6 +13,8 @@ import { JumpAction, JumpRow } from './JumpRow';
 import { TestSignInsCard } from './TestSignInsCard';
 import { usePhoneTables } from '@/state/phone';
 import { useAllLines } from '@/state/phoneLines';
+import { useCharityRouting } from '@/state/charityRouting';
+import { prettyNumber } from '@/lib/phone';
 
 export function AdminIndex() {
   const isSuper = useIsSuperAdmin();
@@ -36,6 +38,10 @@ export function AdminIndex() {
   const hasPhone = usePhoneTables();
   const lines = useAllLines(isSuper && hasPhone).data ?? null;
   const linesInUse = (lines ?? []).filter((l) => l.active).length;
+  // How each charity is reached: its number and its mail domains. These are
+  // what send a call, a text or a rep's mail to the right charity, so a
+  // super admin sees them, and what is missing, on each row.
+  const routing = useCharityRouting(isSuper);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
@@ -136,6 +142,7 @@ export function AdminIndex() {
                   <div className="min-w-0">
                     <div className="font-semibold">{c.name}</div>
                     <div className="text-xs text-ink-500 dark:text-ink-400 capitalize">{c.role.replace('_', ' ')}</div>
+                    {isSuper && <Routing number={routing.numbers?.get(c.id)} hasNumbers={!!routing.numbers} domains={routing.domains?.get(c.id)} hasDomains={!!routing.domains} sandbox={c.is_sandbox === true} />}
                     {marks?.get(c.id) && (
                       <div className="mt-2">
                         <VerificationMark status={marks.get(c.id)} />
@@ -174,6 +181,46 @@ export function AdminIndex() {
       )}
 
       {isSuper && <UsersOverview adding={addingUser} setAdding={setAddingUser} />}
+    </div>
+  );
+}
+
+// One charity's routing, on its row: the number its calls and texts go
+// through, and the mail domains its reps' own mail is read on. What is
+// missing is said in amber, so an unfinished charity shows on the list. A
+// sandbox charity stands for no legal body and is not asked for either: it
+// shows only what it has. A half whose table cannot be read says nothing.
+function Routing({
+  number,
+  hasNumbers,
+  domains,
+  hasDomains,
+  sandbox,
+}: {
+  number: string | undefined;
+  hasNumbers: boolean;
+  domains: string[] | undefined;
+  hasDomains: boolean;
+  sandbox: boolean;
+}) {
+  const missing = 'text-amber-700 dark:text-amber-400';
+  const parts: { key: string; text: string; missing: boolean }[] = [];
+  if (hasNumbers) {
+    if (number) parts.push({ key: 'n', text: `Calls and texts: ${prettyNumber(number)}`, missing: false });
+    else if (!sandbox) parts.push({ key: 'n', text: 'No number', missing: true });
+  }
+  if (hasDomains) {
+    if (domains && domains.length > 0) parts.push({ key: 'd', text: `Mail: ${domains.join(', ')}`, missing: false });
+    else if (!sandbox) parts.push({ key: 'd', text: 'No mail domain', missing: true });
+  }
+  if (parts.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
+      {parts.map((p) => (
+        <span key={p.key} className={['break-all', p.missing ? missing : ''].join(' ')}>
+          {p.text}
+        </span>
+      ))}
     </div>
   );
 }

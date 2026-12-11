@@ -205,6 +205,7 @@ export function useChangeMailDomains(charityId: string) {
     onSuccess: (r) => {
       qc.setQueryData(['sponsor_mail_domains', charityId], r.ready ? r : null);
       qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
+      qc.invalidateQueries({ queryKey: ['charity_routing'] });
     },
   });
 }
