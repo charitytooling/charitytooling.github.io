@@ -134,9 +134,14 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
                     </div>
                   </button>
                   {canAdmin && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    // The role picker and "More" are two controls: a gap between
+                    // them, the picker's arrow inside its box (`select-own`),
+                    // and "More" with a box of its own on hover and focus and
+                    // an unseen press area 44px tall.
+                    <div className="flex items-center gap-3 shrink-0">
                       <select
-                        className="bg-ink-100 dark:bg-ink-800 text-sm rounded-lg px-2 py-1"
+                        className="select-own bg-ink-100 dark:bg-ink-800 text-sm rounded-lg pl-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        aria-label={`Role of ${m.full_name ?? m.email ?? 'this member'}`}
                         value={m.role}
                         disabled={inactive}
                         onChange={(e) => changeRole.mutate({ userId: m.user_id, role: e.target.value as 'admin' | 'rep' })}
@@ -144,7 +149,12 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
                         <option value="rep">Rep</option>
                         <option value="admin">Admin</option>
                       </select>
-                      <button type="button" className="text-sm text-ink-500 dark:text-ink-400" onClick={() => setOpen(expanded ? null : m.user_id)} aria-expanded={expanded}>
+                      <button
+                        type="button"
+                        className="relative rounded-lg px-2 py-1.5 text-sm text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        onClick={() => setOpen(expanded ? null : m.user_id)}
+                        aria-expanded={expanded}
+                      >
                         {expanded ? 'Close' : 'More'}
                       </button>
                     </div>
@@ -266,12 +276,12 @@ function InviteForm({ charityId }: { charityId: string }) {
       <div className="text-sm font-semibold mb-1">Invite a new member</div>
       <p className="text-xs text-ink-500 dark:text-ink-400 mb-2">With an email we send the invite. Leave it blank to get a one-time code you can read out instead.</p>
       <div className="flex flex-col sm:flex-row gap-2">
-        <input type="email" className="field flex-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@example.org (optional)" />
-        <select className="field sm:w-32" value={role} onChange={(e) => setRole(e.target.value as 'admin' | 'rep')}>
+        <input type="email" className="field flex-1 min-w-0" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@example.org (optional)" />
+        <select className="field select-own sm:w-auto sm:shrink-0" aria-label="Role for the new member" value={role} onChange={(e) => setRole(e.target.value as 'admin' | 'rep')}>
           <option value="rep">Rep</option>
           <option value="admin">Admin</option>
         </select>
-        <button type="button" className="btn-primary sm:w-40" disabled={invite.isPending} onClick={() => invite.mutate()}>
+        <button type="button" className="btn-primary sm:w-40 sm:shrink-0" disabled={invite.isPending} onClick={() => invite.mutate()}>
           {invite.isPending ? 'Working...' : email.trim() ? 'Send invite' : 'Create code'}
         </button>
       </div>
@@ -393,7 +403,7 @@ export function JoinCodeCard({ charityId }: { charityId: string }) {
         </div>
       )}
       <div className="flex flex-col sm:flex-row gap-2">
-        <select className="field sm:w-40" value={role} onChange={(e) => setRole(e.target.value as 'admin' | 'rep')}>
+        <select className="field select-own sm:w-auto sm:shrink-0" aria-label="Role a join code gives" value={role} onChange={(e) => setRole(e.target.value as 'admin' | 'rep')}>
           <option value="rep">Joins as rep</option>
           <option value="admin">Joins as admin</option>
         </select>

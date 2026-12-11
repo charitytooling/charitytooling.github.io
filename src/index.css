@@ -115,6 +115,24 @@
     padding-top: 0;
     padding-bottom: 0;
   }
+  /* A picker whose arrow the app draws, for the role pickers in Admin. The
+     system draws its own arrow hard against the box's right edge, and no
+     padding moves it. Here the arrow sits 10px in, with room between it and
+     the words, on a `.field` and on the small filled picker alike. It comes
+     after `.field` so that its right padding wins; set the left padding on
+     the element (`pl-3`), not both sides, or the room for the arrow is lost. */
+  .select-own {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2rem;
+  }
+  .dark .select-own {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+  }
   .label {
     @apply block text-sm font-medium text-ink-700 mb-1 dark:text-ink-300;
   }
