@@ -42,7 +42,7 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   Activity from members' rows (built) and the digest email (waits on the owner's answer).
 - The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
   it stands.
-- Of the six, five are mended and merged (pull requests 297, 298 and the one for fault 6) and
+- Of the six, five are mended and merged (pull requests 297, 298 and 300) and
   one, the chips under an outcome, is the owner's to say. Each mend wants the walker's look.
 - Next for whoever picks this up: the owner's three answers (the chips under an outcome, what
   the digest email links, the route for email replies), and the walker's look at the "By"
