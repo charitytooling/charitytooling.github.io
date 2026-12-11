@@ -546,7 +546,8 @@ await check('an answered call, start to finish', async () => {
 
   // The transcript.
   const payload = {
-    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE,
+    // In capitals, as Twilio really sends it; its page shows small letters.
+    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE,
     sentences: [
       { audioChannelIndex: 2, startTimeSeconds: 9.2, text: 'Of course.' },
       { audioChannelIndex: 1, startTimeSeconds: 2.1, text: 'Hi, thank you for taking the call.' },
@@ -684,6 +685,41 @@ await check("a transcript Twilio refuses keeps all of Twilio's reasons, with no 
   await settle();
   assert.equal(requestsTo('/v3/Transcriptions').length, 1);
   assert.equal(theCall(other).last_error, 'transcript: request as the example: 403 46009 Account must accept the addendum');
+});
+
+await check('a transcript is read whichever way its status is written, and one with no words says what did come', async () => {
+  const RE = 'RE' + 'e'.repeat(32);
+  const recorded = async () => {
+    reset();
+    const id = await startCall();
+    await hook('answer', id, { CallSid: 'CAx' });
+    await hook('go', id, { Digits: '1' });
+    await hook('whisper', id, { CallSid: 'CAchild' });
+    await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+    await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+    await settle();
+    assert.equal(theCall(id).transcript_status, 'pending');
+    return id;
+  };
+  const said = [{ audioChannelIndex: 1, startTimeSeconds: 1, text: 'Hello.' }];
+
+  // Small letters, as Twilio's page shows it.
+  let id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE, sentences: said }), 204);
+  assert.equal(theCall(id).transcript_status, 'ready');
+  assert.deepEqual(theCall(id).transcript, [{ who: 'rep', at: 1, text: 'Hello.' }]);
+
+  // Finished, with no sentences: failed, and the row names what came, never a word of it.
+  id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, duration: 65 }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(theCall(id).last_error, 'transcript: COMPLETED, no sentences among: accountId, duration, id, sourceId, status');
+
+  // Failed at Twilio: its code is kept.
+  id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'FAILED', sourceId: RE, error: { code: 17555, message: 'x', level: 'ERROR' } }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(theCall(id).last_error, 'transcript: FAILED 17555');
 });
 
 await check("the rep hangs up while it rings, and only the rep's side is ever reported", async () => {
