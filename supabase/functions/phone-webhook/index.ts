@@ -21,6 +21,17 @@
 //   transcript the transcript is ready. Save it and delete Twilio's copy of
 //              the audio.
 //
+// Talk here is the same call with the rep's side carried by their browser
+// (Twilio's Voice SDK) in place of their phone. Nothing rings the rep and
+// there is no 1 to press. Twilio asks the line's "TwiML App", which has two
+// addresses, again with no call id in them:
+//
+//   talk         the rep's browser has connected. The message names the call
+//                and the browser. Dial the sponsor, exactly as `go` does.
+//   talk-status  the browser's side of the call is over, however it ended.
+//
+// From there `whisper`, `after`, `recording` and `transcript` are the same.
+//
 // The rep presses 1 so that a voicemail greeting on the rep's own phone is
 // never connected to a sponsor.
 //
@@ -34,6 +45,7 @@ import {
   mainAccount,
   sha256Hex,
   signedByTwilio,
+  talkIdentity,
   twilioDelete,
   twilioFetch,
   twiml,
@@ -120,6 +132,23 @@ Deno.serve(async (req) => {
     const fields = [...new URLSearchParams(raw).entries()];
     const f = (name: string) => fields.find(([k]) => k === name)?.[1] ?? '';
 
+    if (step === 'talk' || step === 'talk-status') {
+      // One address for every browser call, so the account is all there is to
+      // check the signature against before anything is read.
+      const accountSid = f('AccountSid');
+      if (!accountSid || !(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields }))) {
+        return refuse(403, 'forbidden');
+      }
+      return step === 'talk'
+        ? await onTalk(svc, accountSid, {
+            callId: f('call'),
+            from: f('From'),
+            callSid: f('CallSid'),
+            appSid: f('ApplicationSid'),
+          })
+        : await onTalkStatus(svc, accountSid, f('CallSid'), f('CallStatus'));
+    }
+
     if (!callId || !/^[0-9a-f-]{36}$/i.test(callId)) return refuse(400, 'no-call');
     const call = await loadCall(svc, callId);
     if (!call) return refuse(404, 'no-call');
@@ -153,7 +182,7 @@ Deno.serve(async (req) => {
     console.error('phone-webhook', step, err);
     // For a step that speaks, say something and hang up rather than leave
     // the caller with Twilio's own error message.
-    if (step === 'answer' || step === 'go' || step === 'after') {
+    if (step === 'answer' || step === 'go' || step === 'after' || step === 'talk') {
       return hangUp('Sorry, the call could not be connected.');
     }
     // The sponsor is told the call is recorded even when the charity's own
@@ -201,18 +230,95 @@ async function onGo(svc: Service, call: CallRow, digits: string): Promise<Respon
     .eq('id', call.id)
     .in('status', ['starting', 'ringing_rep', 'rep_answered']);
 
-  // The joined call is recorded from the moment the sponsor's side answers.
-  // Dual: the rep is the first channel and the sponsor the second, which is
-  // how the transcript tells the speakers apart.
+  return dialSponsor(call.id, line.phone_number, call.other_number);
+}
+
+// Dials the sponsor from the charity's number and joins them to whoever is
+// already on the call: the rep's phone (Call) or the rep's browser (Talk
+// here). The joined call is recorded from the moment the sponsor's side
+// answers. Dual: the rep is the first channel and the sponsor the second,
+// which is how the transcript tells the speakers apart.
+function dialSponsor(callId: string, lineNumber: string, otherNumber: string): Response {
   return twiml(
-    `<Dial callerId="${xml(line.phone_number)}" timeout="${DIAL_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
-      ` action="${xml(webhookUrl('after', call.id))}" method="POST"` +
+    `<Dial callerId="${xml(lineNumber)}" timeout="${DIAL_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
+      ` action="${xml(webhookUrl('after', callId))}" method="POST"` +
       ` record="record-from-answer-dual"` +
-      ` recordingStatusCallback="${xml(webhookUrl('recording', call.id))}"` +
+      ` recordingStatusCallback="${xml(webhookUrl('recording', callId))}"` +
       ` recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed absent">` +
-      `<Number url="${xml(webhookUrl('whisper', call.id))}" method="POST">${xml(call.other_number)}</Number>` +
+      `<Number url="${xml(webhookUrl('whisper', callId))}" method="POST">${xml(otherNumber)}</Number>` +
       `</Dial>`,
   );
+}
+
+// --- Talk here: the rep's side is their browser ---------------------------------
+
+// The rep's browser has connected to Twilio, which asks what to do with it.
+// The message names the call (the page sends its id along) and the browser
+// (Twilio writes `client:` and the name the token was made for, which the
+// page cannot change). The sponsor is dialled only when the two agree: the
+// call is this rep's own, was started for a browser, and has not begun.
+async function onTalk(
+  svc: Service,
+  accountSid: string,
+  msg: { callId: string; from: string; callSid: string; appSid: string },
+): Promise<Response> {
+  const sorry = () => hangUp('Sorry, the call could not be connected.');
+  if (!/^[0-9a-f-]{36}$/i.test(msg.callId)) return sorry();
+  const { data } = await svc
+    .from('calls')
+    .select('id, rep_id, via, status, ended_at, line_id, other_number, twilio_account_sid, twilio_call_sid')
+    .eq('id', msg.callId)
+    .maybeSingle();
+  const call = data as {
+    id: string;
+    rep_id: string | null;
+    via: string | null;
+    status: string;
+    ended_at: string | null;
+    line_id: string | null;
+    other_number: string | null;
+    twilio_account_sid: string | null;
+    twilio_call_sid: string | null;
+  } | null;
+  if (!call || call.twilio_account_sid !== accountSid || call.via !== 'browser') return sorry();
+  if (!call.rep_id || msg.from !== `client:${talkIdentity(call.rep_id)}`) return sorry();
+  if (call.ended_at || !call.other_number || !call.line_id) return sorry();
+  // Twilio asking a second time about the same connection gets the same answer.
+  const again = call.status === 'dialing' && !!msg.callSid && call.twilio_call_sid === msg.callSid;
+  if (call.status !== 'starting' && !again) return sorry();
+
+  const { data: line } = await svc
+    .from('phone_lines')
+    .select('phone_number, twilio_app_sid')
+    .eq('id', call.line_id)
+    .maybeSingle();
+  if (!line?.phone_number) return sorry();
+  if (line.twilio_app_sid && msg.appSid && msg.appSid !== line.twilio_app_sid) return sorry();
+
+  if (!again) {
+    // Claim it: two browsers cannot both be this call.
+    const { data: claimed } = await svc
+      .from('calls')
+      .update({ status: 'dialing', twilio_call_sid: msg.callSid || null })
+      .eq('id', call.id)
+      .eq('status', 'starting')
+      .is('ended_at', null)
+      .select('id');
+    if (!claimed || claimed.length === 0) return sorry();
+  }
+  return dialSponsor(call.id, line.phone_number, call.other_number);
+}
+
+// The browser's side has ended. The call is found by the id Twilio gave the
+// connection, which `talk` kept. One that never got as far as `talk` is not
+// found: the page closes that one itself, through phone-call.
+async function onTalkStatus(svc: Service, accountSid: string, callSid: string, callStatus: string): Promise<Response> {
+  if (!/^CA[0-9a-fA-F]{32}$/.test(callSid)) return ok();
+  const { data } = await svc.from('calls').select(CALL_FIELDS).eq('twilio_call_sid', callSid).maybeSingle();
+  const call = data as unknown as CallRow | null;
+  if (!call) return ok();
+  if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
+  return await onStatus(svc, call, callStatus, true);
 }
 
 // --- The sponsor's side -------------------------------------------------------
@@ -220,9 +326,26 @@ async function onGo(svc: Service, call: CallRow, digits: string): Promise<Respon
 // Asked for by Twilio when the sponsor's side picks up, and played to them
 // before the two sides are joined. The time this was asked for is kept: it is
 // what the transcript screen means by "heard the notice".
+//
+// A charity's admins can switch the notice off for their line (the
+// phone_notice_switch migration). Then nothing is said, the two sides are
+// joined at once, and the call's row says so. The call is recorded either
+// way. The switch is read on its own: where it cannot be read, for any
+// reason, the notice is played.
 async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise<Response> {
+  const now = new Date().toISOString();
+  const waiting = ['starting', 'ringing_rep', 'rep_answered', 'dialing'];
   let notice = '';
   if (call.line_id) {
+    const { data: its } = await svc.from('phone_lines').select('notice_enabled').eq('id', call.line_id).maybeSingle();
+    if ((its as { notice_enabled?: boolean | null } | null)?.notice_enabled === false) {
+      await svc
+        .from('calls')
+        .update({ status: 'answered', answered_at: now, notice_off: true, twilio_dial_sid: childSid || null })
+        .eq('id', call.id)
+        .in('status', waiting);
+      return twiml('');
+    }
     const { data } = await svc.from('phone_lines').select('recording_notice').eq('id', call.line_id).maybeSingle();
     notice = (data?.recording_notice ?? '').trim();
   }
@@ -232,12 +355,11 @@ async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise
     notice = charityName ? `This call from ${charityName} is recorded.` : 'This call is recorded.';
   }
 
-  const now = new Date().toISOString();
   await svc
     .from('calls')
     .update({ status: 'answered', answered_at: now, notice_played_at: now, twilio_dial_sid: childSid || null })
     .eq('id', call.id)
-    .in('status', ['starting', 'ringing_rep', 'rep_answered', 'dialing']);
+    .in('status', waiting);
 
   return twiml(`<Say>${xml(notice.slice(0, 300))}</Say>`);
 }
@@ -266,7 +388,7 @@ async function onAfter(
 
 // The rep's side has ended. Usually `after` has already said how the
 // sponsor's side went. When it has not, this is the last word on the call.
-async function onStatus(svc: Service, call: CallRow, callStatus: string): Promise<Response> {
+async function onStatus(svc: Service, call: CallRow, callStatus: string, browser = false): Promise<Response> {
   if (callStatus !== 'completed' && callStatus !== 'busy' && callStatus !== 'no-answer' &&
       callStatus !== 'failed' && callStatus !== 'canceled') {
     return ok();
@@ -285,8 +407,8 @@ async function onStatus(svc: Service, call: CallRow, callStatus: string): Promis
   } else if (now.status === 'dialing') {
     await finish(svc, now, 'canceled', null, null);
   } else {
-    // The sponsor's phone never rang.
-    await finish(svc, now, callStatus === 'failed' ? 'failed' : 'rep_missed', null, null);
+    // The sponsor's phone never rang. A browser has no ring to miss.
+    await finish(svc, now, browser || callStatus === 'failed' ? 'failed' : 'rep_missed', null, null);
   }
   return ok();
 }
@@ -503,7 +625,24 @@ async function dropTwilioCopy(
 // deno-lint-ignore no-explicit-any
 function refusal(status: number, body: any): string {
   const said = typeof body?.message === 'string' ? body.message : typeof body?.detail === 'string' ? body.detail : '';
-  const words = said.replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)').replace(/\s+/g, ' ').trim();
+  // "Malformed request body" alone does not say which part (2026-12-10). Keep
+  // whatever else the answer carries about it, such as the field at fault.
+  let more = '';
+  if (body && typeof body === 'object') {
+    const rest: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (['message', 'detail', 'code', 'status', 'httpStatusCode', 'more_info', 'moreInfo', 'userError', 'type'].includes(k)) continue;
+      if (v == null || v === '' || (typeof v === 'object' && Object.keys(v as object).length === 0)) continue;
+      rest[k] = v;
+    }
+    if (Object.keys(rest).length > 0) more = JSON.stringify(rest);
+  }
+  const words = `${said} ${more}`
+    .replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)')
+    .replace(/\bvoice_[a-z]+_[0-9a-z]{20,}\b/g, '(id)')
+    .replace(/\+?\d{10,15}\b/g, '(number)')
+    .replace(/\s+/g, ' ')
+    .trim();
   return `${status} ${body?.code ?? ''} ${words}`.replace(/\s+/g, ' ').trim().slice(0, 240);
 }
 
@@ -559,19 +698,44 @@ async function askForTranscript(
     await svc.from('phone_lines').update({ twilio_transcription_config: configId }).eq('id', line.id);
   }
 
-  const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
-    method: 'POST',
-    headers: { Authorization: auth, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      transcriptionConfigurationId: configId,
-      inputSource: 'SOURCE_ID',
-      sourceId: recordingSid,
-    }),
-  });
-  const body = await asked.json().catch(() => null);
-  if (!asked.ok) return { ok: false, reason: `request ${refusal(asked.status, body)}` };
-  const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
-  return { ok: true, id };
+  // Twilio refused this request three times as "Malformed request body" (code
+  // 1308, which has no page), with nothing on which part: first as its
+  // documentation page gives it, then with the participants named as well
+  // (2026-12-10 and 11). It matches Twilio's published definition field for
+  // field. What the refused requests shared, and Twilio's own example in that
+  // definition does not have, is `inputSource`. So ask as the example does,
+  // and if that too is called malformed, with the two required fields alone.
+  // Each refusal is written to the log in full, with Twilio's id for the
+  // request, which is what its support would ask for.
+  const participants = [
+    { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+    { audioChannelIndex: 2, type: 'CUSTOMER' },
+  ];
+  const ways: Array<[string, Record<string, unknown>]> = [
+    ['as the example', { transcriptionConfigurationId: configId, sourceId: recordingSid, participants }],
+    ['the two fields alone', { transcriptionConfigurationId: configId, sourceId: recordingSid }],
+  ];
+  const refused: string[] = [];
+  for (const [way, payload] of ways) {
+    const asked = await fetch(`${VOICE_API}/v3/Transcriptions`, {
+      method: 'POST',
+      headers: { Authorization: auth, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await asked.json().catch(() => null);
+    if (asked.ok) {
+      console.log(`transcript asked for, ${way}`);
+      const id = typeof body?.transcription?.id === 'string' ? (body.transcription.id as string) : null;
+      return { ok: true, id };
+    }
+    console.log(
+      `transcript refused, ${way}: ${asked.status} request ${asked.headers.get('twilio-request-id') ?? 'unknown'} ${JSON.stringify(body)}`,
+    );
+    refused.push(`${way}: ${refusal(asked.status, body)}`);
+    // Only a body called malformed is worth sending another way.
+    if (!(asked.status === 400 && body?.code === 1308)) break;
+  }
+  return { ok: false, reason: `request ${refused.join('; ')}` };
 }
 
 // The result arrives as JSON at the one address the configuration names, so
@@ -611,16 +775,30 @@ async function onTranscript(
     return refuse(403, 'forbidden');
   }
 
-  if (body.status === 'completed' && Array.isArray(body.sentences)) {
+  // Twilio writes the status in capitals, "COMPLETED", where its page shows
+  // small letters. The first transcript it ever sent us (2026-12-11) was
+  // filed as failed for that alone, so read it either way.
+  const status = String(body?.status ?? '').toLowerCase();
+  const sentences = Array.isArray(body?.sentences)
+    ? body.sentences
+    : Array.isArray(body?.transcription?.sentences)
+      ? body.transcription.sentences
+      : null;
+  if (status === 'completed' && sentences) {
     await svc
       .from('calls')
-      .update({ transcript: turnsOf(body.sentences), transcript_status: 'ready' })
+      .update({ transcript: turnsOf(sentences), transcript_status: 'ready', last_error: null })
       .eq('id', call.id);
   } else {
     const code = body?.error?.code ? ` ${body.error.code}` : '';
+    // Finished, and the words are not where they were looked for: keep the
+    // names of what did come (never the words themselves), so the shape can
+    // be read from the row.
+    const shape = status === 'completed' ? `, no sentences among: ${Object.keys(body ?? {}).sort().join(', ')}` : '';
+    console.log(`transcript not filed: ${body?.status ?? 'unknown'}${code}${shape}`);
     await svc
       .from('calls')
-      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}` })
+      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}${shape}`.slice(0, 300) })
       .eq('id', call.id)
       .neq('transcript_status', 'ready');
   }

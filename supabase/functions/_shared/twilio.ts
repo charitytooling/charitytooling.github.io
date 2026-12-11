@@ -1,12 +1,12 @@
 // Twilio, for the phone functions (to-do card #7).
 //
-// The functions' secrets hold the main account's id and auth token and
-// nothing else: TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN. A charity's number
-// lives in that charity's sub-account. The main account's credentials reach a
-// sub-account's calls and recordings, and can read the sub-account's own auth
-// token, which is what Twilio signs that sub-account's messages with. So no
-// secret is kept for each charity, and no token is ever written to the
-// database.
+// The functions' secrets hold the main account's id and auth token:
+// TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN. A charity's number lives in that
+// charity's sub-account. The main account's credentials reach a sub-account's
+// calls and recordings, and can read the sub-account's own auth token, which
+// is what Twilio signs that sub-account's messages with. So Call needs no
+// secret for each charity, and no token is ever written to the database.
+// Talk here does need one for each charity, an API key: see `voiceKey`.
 //
 // Nothing here uses Twilio's SDK: every request is a plain fetch.
 
@@ -181,6 +181,83 @@ export async function signedByTwilio(args: {
   if (await tryToken(main.token)) return true;
   if (isSub && (await tryToken(await accountToken(main, accountSid, true)))) return true;
   return false;
+}
+
+// --- Talk here: a call spoken through the browser ------------------------------
+//
+// Twilio's Voice SDK in the page needs an Access Token: a short-lived pass,
+// signed with an API key, that lets one browser place calls through one
+// "TwiML App" in one account. Twilio's pages say a main account's API key is
+// refused a sub-account's resources, so the key is made in the account that
+// holds the charity's number. Its secret is the one thing kept for each
+// charity, as a function secret and never in the database:
+//
+//   TWILIO_VOICE_KEY_<the account's id> = <the key's id>:<the key's secret>
+
+export interface VoiceKey {
+  sid: string;
+  secret: string;
+}
+
+// The API key for an account's browser calls, or null when it is not set or
+// not in the shape above.
+export function voiceKey(accountSid: string): VoiceKey | null {
+  if (!/^AC[0-9a-fA-F]{32}$/.test(accountSid)) return null;
+  const raw = (env(`TWILIO_VOICE_KEY_${accountSid}`) ?? '').trim();
+  const cut = raw.indexOf(':');
+  if (cut < 0) return null;
+  const sid = raw.slice(0, cut).trim();
+  const secret = raw.slice(cut + 1).trim();
+  if (!/^SK[0-9a-fA-F]{32}$/.test(sid) || !secret) return null;
+  return { sid, secret };
+}
+
+// The name a rep's browser is known to Twilio by. Twilio allows letters,
+// digits and underscores. It comes back as `client:<this>` in the From of
+// every call that browser places, which is how phone-webhook knows who is
+// talking.
+export function talkIdentity(userId: string): string {
+  return `rep_${userId.replace(/[^0-9a-zA-Z]/g, '')}`;
+}
+
+function base64Url(bytes: Uint8Array): string {
+  return toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// An Access Token for one browser: it may place calls through `appSid` in
+// `accountSid`, as `identity`, and nothing else. It cannot take calls.
+// The shape is the one Twilio's own libraries write.
+export async function voiceToken(args: {
+  accountSid: string;
+  key: VoiceKey;
+  appSid: string;
+  identity: string;
+  seconds: number;
+}): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const enc = new TextEncoder();
+  const part = (o: unknown) => base64Url(enc.encode(JSON.stringify(o)));
+  const head = part({ typ: 'JWT', alg: 'HS256', cty: 'twilio-fpa;v=1' });
+  const body = part({
+    jti: `${args.key.sid}-${now}`,
+    iss: args.key.sid,
+    sub: args.accountSid,
+    iat: now,
+    exp: now + args.seconds,
+    grants: {
+      identity: args.identity,
+      voice: { outgoing: { application_sid: args.appSid } },
+    },
+  });
+  const signer = await crypto.subtle.importKey('raw', enc.encode(args.key.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', signer, enc.encode(`${head}.${body}`));
+  return `${head}.${body}.${base64Url(new Uint8Array(mac))}`;
+}
+
+// The two addresses a TwiML App is given. No call id is in them, because one
+// app serves every call: the call is named in the message itself.
+export function talkUrl(step: 'talk' | 'talk-status'): string {
+  return `${webhookBase()}?step=${step}`;
 }
 
 // --- Requests to Twilio ------------------------------------------------------

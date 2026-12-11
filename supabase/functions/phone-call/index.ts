@@ -13,28 +13,48 @@
 //     Proves the phone with that code.
 //   forget-phone  {}
 //     Removes the caller's saved phone.
+//   talk-start    { charity_id, customer_id, contact_id? }
+//     Talk here: the caller talks through their browser and no phone rings on
+//     their side. Makes the call's row and answers { ok: true, call_id, token }.
+//     The page hands the token to Twilio's Voice SDK, which connects, and
+//     phone-webhook then dials the sponsor (`step=talk`).
+//   talk-token    { call_id }
+//     A fresh token for a browser call that is still going.
+//   talk-end      { call_id, reason? }
+//     The browser never got through to Twilio: close the call's row.
 //   sweep         {}
 //     Deletes audio older than a year, and any copy Twilio still holds a day
 //     after a call. Service role only: pg_cron calls it.
 //
-// Auth: every action but sweep needs a signed-in member. `start` and
-// `verify-start` need a member of `charity_id`.
+// Auth: every action but sweep needs a signed-in member. `start`,
+// `talk-start` and `verify-start` need a member of `charity_id`.
 //
 // Nothing from Twilio's account is ever returned to the caller: not an id,
-// not a token. A refusal is one word.
+// not an auth token. A refusal is one word. The one exception is Talk here's
+// token, which the browser must hold to talk. It lasts an hour, places calls
+// through the charity's line and nothing else, and carries three of Twilio's
+// ids inside it (the account, the key and the app) but no secret.
 
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireCharityMember, requireUser, serviceClient, userClient } from '../_shared/supabase.ts';
 import {
   mainAccount,
   sha256Hex,
+  talkIdentity,
+  talkUrl,
   twilioDelete,
   twilioPost,
   twilioReason,
   usNumber,
+  voiceKey,
+  voiceToken,
   webhookUrl,
   xml,
+  type TwilioAccount,
 } from '../_shared/twilio.ts';
+
+type Service = ReturnType<typeof serviceClient>;
+type AsCaller = ReturnType<typeof userClient>;
 
 // How long the rep's own phone rings before the call is given up.
 const RING_SECONDS = 25;
@@ -49,6 +69,9 @@ const CODE_SENDS_A_DAY = 5;
 // The audio is kept this long.
 const AUDIO_DAYS = 365;
 const BUCKET = 'call-recordings';
+// How long a browser's token for Talk here lasts. A call may outlast it: the
+// page asks for a fresh one shortly before it runs out.
+const TALK_TOKEN_SECONDS = 60 * 60;
 
 function sixDigits(): string {
   const buf = new Uint32Array(1);
@@ -121,55 +144,14 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (!mine?.verified_at) return json({ error: 'no-rep-phone' }, { status: 409 }, origin);
 
-      // The sponsor and the person are read as the caller, so only this
-      // charity's own records can be reached.
-      const { data: customer, error: cuErr } = await supabase
-        .from('customers')
-        .select('id, archived_at, website_phone, filing_phone')
-        .eq('id', customerId)
-        .eq('charity_id', charityId)
-        .maybeSingle();
-      if (cuErr) return json({ error: cuErr.message }, { status: 500 }, origin);
-      if (!customer) return json({ error: 'customer-not-found' }, { status: 404 }, origin);
-      if (customer.archived_at) return json({ error: 'customer-archived' }, { status: 409 }, origin);
-
-      // Whom to ring: the person asked for, else the primary person. Their
-      // own line when there is one, else the sponsor's front door, in the
-      // order the Calendar uses.
-      let contact: { id: string; phone: string | null } | null = null;
-      {
-        let q = supabase.from('customer_contacts').select('id, phone').eq('customer_id', customerId);
-        q = contactId ? q.eq('id', contactId) : q.eq('is_primary', true);
-        const r = await q.maybeSingle();
-        if (r.error) return json({ error: r.error.message }, { status: 500 }, origin);
-        contact = r.data;
-        if (contactId && !contact) return json({ error: 'contact-not-found' }, { status: 404 }, origin);
-      }
-      const written =
-        contact?.phone?.trim() || customer.website_phone?.trim() || customer.filing_phone?.trim() || '';
-      if (!written) return json({ error: 'no-number' }, { status: 400 }, origin);
-      const other = usNumber(written);
-      if (!other) return json({ error: 'not-us-number' }, { status: 400 }, origin);
+      const whom = await whomToCall(supabase, charityId, customerId, contactId, origin);
+      if (whom instanceof Response) return whom;
+      const { contact, other } = whom;
       if (other === mine.phone_number || other === line.phone_number) {
         return json({ error: 'same-number' }, { status: 400 }, origin);
       }
 
-      // One call at a time for a rep: a second press does not ring twice.
-      // A call being talked on blocks for as long as a call can last. One
-      // that is still being set up blocks for a few minutes only, so a call
-      // whose ending never reached us does not shut the rep out.
-      const since = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
-      const { data: open } = await service
-        .from('calls')
-        .select('id, status, started_at')
-        .eq('rep_id', caller.id)
-        .is('ended_at', null)
-        .gte('started_at', since)
-        .order('started_at', { ascending: false })
-        .limit(5);
-      const live = (open ?? []).find(
-        (c) => c.status === 'answered' || Date.now() - new Date(c.started_at).getTime() < SETUP_WINDOW_MS,
-      );
+      const live = await callGoing(service, caller.id);
       if (live) {
         return json({ error: 'call-in-progress', call_id: live.id }, { status: 409 }, origin);
       }
@@ -214,6 +196,165 @@ Deno.serve(async (req) => {
       await service.from('calls').update({ status: 'ringing_rep' }).eq('id', call.id).eq('status', 'starting');
 
       return json({ ok: true, call_id: call.id }, {}, origin);
+    }
+
+    if (action === 'talk-start') {
+      const charityId = str('charity_id');
+      const customerId = str('customer_id');
+      const contactId = str('contact_id') || null;
+      if (!charityId || !customerId) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      const caller = await requireCharityMember(supabase, charityId);
+
+      const main = mainAccount();
+      if (!main) return json({ error: 'phone-not-configured' }, { status: 503 }, origin);
+      const service = serviceClient();
+
+      // Refused with an error while the Talk here migration has not run.
+      const { data: line, error: lineErr } = await service
+        .from('phone_lines')
+        .select('id, phone_number, twilio_account_sid, talk_enabled, twilio_app_sid')
+        .eq('charity_id', charityId)
+        .eq('active', true)
+        .maybeSingle();
+      if (lineErr) return json({ error: 'talk-not-ready' }, { status: 503 }, origin);
+      if (!line) return json({ error: 'no-line' }, { status: 409 }, origin);
+      const key = line.talk_enabled ? voiceKey(line.twilio_account_sid) : null;
+      if (!key) return json({ error: 'talk-not-ready' }, { status: 409 }, origin);
+
+      const whom = await whomToCall(supabase, charityId, customerId, contactId, origin);
+      if (whom instanceof Response) return whom;
+      const { contact, other } = whom;
+      // The rep's own phone is not in this call, so it may be the one rung.
+      if (other === line.phone_number) return json({ error: 'same-number' }, { status: 400 }, origin);
+
+      const live = await callGoing(service, caller.id);
+      if (live) {
+        return json({ error: 'call-in-progress', call_id: live.id }, { status: 409 }, origin);
+      }
+
+      const appSid = line.twilio_app_sid ?? (await makeTalkApp(main, service, line.id, line.twilio_account_sid));
+      if (!appSid) return json({ error: 'twilio-failed' }, { status: 502 }, origin);
+
+      const { data: call, error: insErr } = await service
+        .from('calls')
+        .insert({
+          charity_id: charityId,
+          line_id: line.id,
+          customer_id: customerId,
+          contact_id: contact?.id ?? null,
+          rep_id: caller.id,
+          direction: 'outbound',
+          via: 'browser',
+          status: 'starting',
+          other_number: other,
+          twilio_account_sid: line.twilio_account_sid,
+        })
+        .select('id')
+        .single();
+      if (insErr || !call) return json({ error: insErr?.message ?? 'call-not-saved' }, { status: 500 }, origin);
+
+      const token = await voiceToken({
+        accountSid: line.twilio_account_sid,
+        key,
+        appSid,
+        identity: talkIdentity(caller.id),
+        seconds: TALK_TOKEN_SECONDS,
+      });
+      return json({ ok: true, call_id: call.id, token }, {}, origin);
+    }
+
+    if (action === 'talk-token') {
+      const caller = await requireUser(supabase);
+      const callId = str('call_id');
+      if (!callId) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      const service = serviceClient();
+      const { data: call } = await service
+        .from('calls')
+        .select('id, rep_id, via, ended_at, line_id')
+        .eq('id', callId)
+        .maybeSingle();
+      // Only the rep whose call it is, and only while it is going.
+      if (!call || call.rep_id !== caller.id || call.via !== 'browser' || call.ended_at || !call.line_id) {
+        return json({ error: 'no-call' }, { status: 404 }, origin);
+      }
+      const { data: line } = await service
+        .from('phone_lines')
+        .select('twilio_account_sid, talk_enabled, twilio_app_sid')
+        .eq('id', call.line_id)
+        .maybeSingle();
+      const key = line?.talk_enabled ? voiceKey(line.twilio_account_sid) : null;
+      if (!line?.twilio_app_sid || !key) return json({ error: 'talk-not-ready' }, { status: 409 }, origin);
+      const token = await voiceToken({
+        accountSid: line.twilio_account_sid,
+        key,
+        appSid: line.twilio_app_sid,
+        identity: talkIdentity(caller.id),
+        seconds: TALK_TOKEN_SECONDS,
+      });
+      return json({ ok: true, token }, {}, origin);
+    }
+
+    if (action === 'talk-end') {
+      const caller = await requireUser(supabase);
+      const callId = str('call_id');
+      if (!callId) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      // Why, as the page tells it: a short word, kept for whoever looks later.
+      const reason = str('reason').replace(/[^a-z0-9 -]/gi, '').slice(0, 60) || 'ended';
+      // Only a call Twilio never heard of is closed here: nobody was rung, so
+      // there is no note to write. Once Twilio has the call, its own messages
+      // say how it ended and this does nothing.
+      const { data: closed } = await serviceClient()
+        .from('calls')
+        .update({
+          status: reason === 'hung-up' ? 'canceled' : 'failed',
+          ended_at: new Date().toISOString(),
+          last_error: `browser: ${reason}`,
+        })
+        .eq('id', callId)
+        .eq('rep_id', caller.id)
+        .eq('via', 'browser')
+        .eq('status', 'starting')
+        .is('ended_at', null)
+        .select('id');
+      return json({ ok: true, closed: (closed ?? []).length > 0 }, {}, origin);
+    }
+
+    if (action === 'not-ringing') {
+      // The rep says their own phone is not ringing (the owner's first test,
+      // 2026-12-10: a phone that silences callers it does not know never
+      // rang, and the screen sat out the whole ring). Stop the call now, so
+      // it cannot ring late and the next one is free to start.
+      const caller = await requireUser(supabase);
+      const callId = str('call_id');
+      if (!callId) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      const service = serviceClient();
+      // Only while the rep's own phone is the one being rung: once they have
+      // answered, the phone rings after all and theirs is the way to stop.
+      // Closed here first, so Twilio's own word that the call ended finds it
+      // closed and the reason stays. Nobody else was rung, so no note.
+      const { data: closed } = await service
+        .from('calls')
+        .update({ status: 'rep_missed', ended_at: new Date().toISOString(), last_error: 'rep: phone not ringing' })
+        .eq('id', callId)
+        .eq('rep_id', caller.id)
+        .eq('via', 'phone')
+        .in('status', ['starting', 'ringing_rep'])
+        .is('ended_at', null)
+        .select('id, twilio_call_sid, twilio_account_sid');
+      const call = (closed ?? [])[0] as
+        | { id: string; twilio_call_sid: string | null; twilio_account_sid: string | null }
+        | undefined;
+      if (!call) return json({ ok: true, stopped: false }, {}, origin);
+
+      const main = mainAccount();
+      if (main && call.twilio_call_sid && call.twilio_account_sid) {
+        const path = `/Calls/${call.twilio_call_sid}.json`;
+        // A call still ringing is canceled. One answered in the same moment
+        // cannot be, and is hung up.
+        const canceled = await twilioPost(main, call.twilio_account_sid, path, [['Status', 'canceled']]);
+        if (!canceled.ok) await twilioPost(main, call.twilio_account_sid, path, [['Status', 'completed']]);
+      }
+      return json({ ok: true, stopped: true }, {}, origin);
     }
 
     if (action === 'verify-start') {
@@ -336,6 +477,99 @@ Deno.serve(async (req) => {
     return json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 }, origin);
   }
 });
+
+// Whom to ring: the person asked for, else the primary person. Their own line
+// when there is one, else the sponsor's front door, in the order the Calendar
+// uses. The sponsor and the person are read as the caller, so only this
+// charity's own records can be reached. Answers a refusal when nobody can be.
+async function whomToCall(
+  supabase: AsCaller,
+  charityId: string,
+  customerId: string,
+  contactId: string | null,
+  origin: string | null,
+): Promise<{ contact: { id: string; phone: string | null } | null; other: string } | Response> {
+  const { data: customer, error: cuErr } = await supabase
+    .from('customers')
+    .select('id, archived_at, website_phone, filing_phone')
+    .eq('id', customerId)
+    .eq('charity_id', charityId)
+    .maybeSingle();
+  if (cuErr) return json({ error: cuErr.message }, { status: 500 }, origin);
+  if (!customer) return json({ error: 'customer-not-found' }, { status: 404 }, origin);
+  if (customer.archived_at) return json({ error: 'customer-archived' }, { status: 409 }, origin);
+
+  let q = supabase.from('customer_contacts').select('id, phone').eq('customer_id', customerId);
+  q = contactId ? q.eq('id', contactId) : q.eq('is_primary', true);
+  const r = await q.maybeSingle();
+  if (r.error) return json({ error: r.error.message }, { status: 500 }, origin);
+  const contact: { id: string; phone: string | null } | null = r.data;
+  if (contactId && !contact) return json({ error: 'contact-not-found' }, { status: 404 }, origin);
+
+  const written =
+    contact?.phone?.trim() || customer.website_phone?.trim() || customer.filing_phone?.trim() || '';
+  if (!written) return json({ error: 'no-number' }, { status: 400 }, origin);
+  const other = usNumber(written);
+  if (!other) return json({ error: 'not-us-number' }, { status: 400 }, origin);
+  return { contact, other };
+}
+
+// One call at a time for a rep: a second press does not ring twice. A call
+// being talked on blocks for as long as a call can last. One that is still
+// being set up blocks for a few minutes only, so a call whose ending never
+// reached us does not shut the rep out.
+async function callGoing(service: Service, repId: string): Promise<{ id: string } | null> {
+  const since = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
+  const { data: open } = await service
+    .from('calls')
+    .select('id, status, started_at')
+    .eq('rep_id', repId)
+    .is('ended_at', null)
+    .gte('started_at', since)
+    .order('started_at', { ascending: false })
+    .limit(5);
+  const live = (open ?? []).find(
+    (c) => c.status === 'answered' || Date.now() - new Date(c.started_at).getTime() < SETUP_WINDOW_MS,
+  );
+  return live ? { id: live.id } : null;
+}
+
+// The "TwiML App" a browser call goes through: Twilio's name for the two
+// addresses it asks when a browser connects. It belongs to the account that
+// holds the number, is made the first time Talk here is used on a line, and
+// its id is kept on the line. Null when Twilio will not make it.
+async function makeTalkApp(
+  main: TwilioAccount,
+  service: Service,
+  lineId: string,
+  accountSid: string,
+): Promise<string | null> {
+  const made = await twilioPost(main, accountSid, '/Applications.json', [
+    ['FriendlyName', 'CharityTooling, Talk here'],
+    ['VoiceUrl', talkUrl('talk')],
+    ['VoiceMethod', 'POST'],
+    ['StatusCallback', talkUrl('talk-status')],
+    ['StatusCallbackMethod', 'POST'],
+  ]);
+  const sid = typeof made.data?.sid === 'string' ? (made.data.sid as string) : '';
+  if (!made.ok || !/^AP[0-9a-fA-F]{32}$/.test(sid)) {
+    console.error('phone-call talk app', twilioReason(made));
+    return null;
+  }
+  // Two first presses at once: the one that saved its app keeps it, and the
+  // other's is deleted again.
+  const { data: kept } = await service
+    .from('phone_lines')
+    .update({ twilio_app_sid: sid })
+    .eq('id', lineId)
+    .is('twilio_app_sid', null)
+    .select('id');
+  if (kept && kept.length > 0) return sid;
+  const { data: now } = await service.from('phone_lines').select('twilio_app_sid').eq('id', lineId).maybeSingle();
+  if (!now?.twilio_app_sid) return null;
+  await twilioDelete(main, accountSid, `/Applications/${sid}.json`);
+  return now.twilio_app_sid as string;
+}
 
 // The audio is kept a year. The transcript stays.
 async function sweep(): Promise<{ ok: true; removed: number; dropped: number }> {

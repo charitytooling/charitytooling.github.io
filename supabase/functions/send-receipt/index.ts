@@ -11,22 +11,34 @@
 //   notes?: string,
 // }
 //
+// Or, to see the receipt a save would send without saving or sending:
+//   { preview: { ...the same fields, but for `notes` } }
+// It answers `{ ok, preview: true, would_send, reason, pdf_base64, email,
+// replaces_note }` and writes nothing. The fields sit inside `preview` so
+// that a copy of this function from before previews existed finds none of the
+// fields it needs and refuses with `missing-fields`, and does not take the
+// request for a save.
+//
 // Auth: caller must be a member of `charity_id`.
 //
 // Answers, besides `{ ok, donation_id, receipt_number }`:
 //   400 / 404  { error }   refused before anything was written: `missing-fields`,
-//                          `customer-missing-primary-email`, `customer-not-found`,
-//                          `donation-not-found`, `charity-not-found`
-//   502        { error: 'receipt-not-sent', reason, donation_id, receipt_number }
+//                          `customer-not-found`, `donation-not-found`,
+//                          `charity-not-found`
+//   502        { error: 'receipt-not-sent', cause: 'send-failed', reason, donation_id, receipt_number }
 //                          the gift is saved and its receipt was not stored or
 //                          not sent. Send again with that `donation_id`, or the
 //                          gift is recorded twice.
+//   409        { error: 'receipt-not-sent', cause: 'no-email', reason, donation_id, receipt_number }
+//                          the gift is saved and no receipt was made: the
+//                          sponsor's primary person has no email address. Send
+//                          with that `donation_id` once there is one.
 //   500        { error }   anything else, in the database's or the runtime's words
 
 import webpush from 'npm:web-push@3.6.7';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { requireCharityMember, serviceClient, userClient } from '../_shared/supabase.ts';
-import { issueReceipt, ReceiptNotSent, ReceiptRefused } from '../_shared/receipt.ts';
+import { issueReceipt, previewReceipt, ReceiptNotSent, ReceiptRefused } from '../_shared/receipt.ts';
 
 const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY');
 const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY');
@@ -55,7 +67,30 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const body = (await req.json()) as Partial<Body>;
+    const asked = (await req.json()) as Partial<Body> & { preview?: Partial<Body> | null };
+
+    // A preview: the same checks and the same receipt, and nothing written.
+    if (asked.preview && typeof asked.preview === 'object') {
+      const p = asked.preview;
+      if (!p.charity_id || !p.customer_id || !p.amount_cents || !p.method || !p.received_date) {
+        return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      }
+      const reader = userClient(req);
+      await requireCharityMember(reader, p.charity_id);
+      const preview = await previewReceipt({
+        client: reader,
+        charity_id: p.charity_id,
+        customer_id: p.customer_id,
+        amount_cents: p.amount_cents,
+        method: p.method,
+        received_date: p.received_date,
+        reference: p.reference,
+        donation_id: p.donation_id,
+      });
+      return json({ ok: true, preview: true, ...preview }, {}, origin);
+    }
+
+    const body = asked as Partial<Body>;
     if (!body.charity_id || !body.customer_id || !body.amount_cents || !body.method || !body.received_date) {
       return json({ error: 'missing-fields' }, { status: 400 }, origin);
     }
@@ -92,8 +127,8 @@ Deno.serve(async (req) => {
     if (err instanceof ReceiptRefused) return json({ error: err.message }, { status: err.status }, origin);
     if (err instanceof ReceiptNotSent) {
       return json(
-        { error: 'receipt-not-sent', reason: err.message, donation_id: err.donation_id, receipt_number: err.receipt_number },
-        { status: 502 },
+        { error: 'receipt-not-sent', cause: err.why, reason: err.message, donation_id: err.donation_id, receipt_number: err.receipt_number },
+        { status: err.why === 'no-email' ? 409 : 502 },
         origin,
       );
     }

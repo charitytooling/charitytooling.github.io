@@ -8,6 +8,7 @@ import {
   REP_PHONE_COLUMNS,
   isLive,
   type Call,
+  type CallVia,
   type PhoneLine,
   type RepPhone,
   type TranscriptTurn,
@@ -85,6 +86,79 @@ export function useAppCalling(charityId: string | null | undefined, userId: stri
   };
 }
 
+// Whether Talk here is switched on for a line (the phone_talk_here migration,
+// and then the owner's switch on the line). Asked on its own, and not with
+// the line's other columns, so that Call still works on a database where the
+// column does not exist yet: there the question is refused, which is a no.
+export function useLineTalks(lineId: string | null | undefined) {
+  const q = useQuery({
+    queryKey: ['phone_line_talks', lineId],
+    enabled: !!lineId,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.from('phone_lines').select('talk_enabled').eq('id', lineId!).maybeSingle();
+      if (error) return false;
+      return (data as unknown as { talk_enabled: boolean | null } | null)?.talk_enabled === true;
+    },
+  });
+  return q.data === true;
+}
+
+// Whether a line says its recording notice (the phone_notice_switch
+// migration). Asked on its own, like the question above: on a database
+// without the column it is refused, and then nothing is known and no switch
+// is shown. `on` is true until the answer says otherwise, because that is
+// what a line does when nobody has touched the switch.
+export function useLineNotice(lineId: string | null | undefined): { known: boolean; on: boolean } {
+  const q = useQuery({
+    queryKey: ['phone_line_notice', lineId],
+    enabled: !!lineId,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<boolean | null> => {
+      const { data, error } = await supabase.from('phone_lines').select('notice_enabled').eq('id', lineId!).maybeSingle();
+      if (error) return null;
+      const on = (data as unknown as { notice_enabled: boolean | null } | null)?.notice_enabled;
+      return typeof on === 'boolean' ? on : null;
+    },
+  });
+  return { known: typeof q.data === 'boolean', on: q.data !== false };
+}
+
+// Turns a line's recording notice on or off. The database lets only an
+// admin of the line's charity do it.
+export function useSetLineNotice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { lineId: string; on: boolean }): Promise<boolean> => {
+      const { data, error } = await supabase.rpc('set_recording_notice', { p_line_id: vars.lineId, p_on: vars.on });
+      if (error) throw error;
+      return data === true;
+    },
+    onSuccess: (on, vars) => {
+      qc.setQueryData(['phone_line_notice', vars.lineId], on);
+    },
+  });
+}
+
+// Whether a call was joined with the line's notice switched off. Asked only
+// for a call with no notice on record, to tell "off" from "missed".
+export function useCallNoticeOff(callId: string, enabled: boolean): boolean {
+  const q = useQuery({
+    queryKey: ['call_notice_off', callId],
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.from('calls').select('notice_off').eq('id', callId).maybeSingle();
+      if (error) return false;
+      return (data as unknown as { notice_off: boolean | null } | null)?.notice_off === true;
+    },
+  });
+  return q.data === true;
+}
+
 export function useVerifyStart() {
   const qc = useQueryClient();
   return useMutation({
@@ -117,7 +191,15 @@ export function useForgetPhone() {
 
 // `over` is set once the call has ended: the bar still says how it ended, and
 // Call is free again.
-export type ActiveCall = { callId: string; customerId: string; who: string; charityId?: string; over?: boolean };
+// `via` is 'browser' for a call the rep talks on through this tab (Talk here).
+export type ActiveCall = {
+  callId: string;
+  customerId: string;
+  who: string;
+  charityId?: string;
+  via?: CallVia;
+  over?: boolean;
+};
 
 let active: ActiveCall | null = null;
 const listeners = new Set<() => void>();

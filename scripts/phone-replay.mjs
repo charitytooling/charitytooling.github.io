@@ -1,5 +1,5 @@
-// Tries the phone functions (to-do card #7, step 1) without Twilio, without a
-// database and without a real call.
+// Tries the phone functions (to-do card #7: Call, and Talk here) without
+// Twilio, without a database and without a real call.
 //
 //   node scripts/phone-replay.mjs
 //
@@ -26,6 +26,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const MAIN = { sid: 'AC' + 'a'.repeat(32), token: 'main-token-made-up' };
 const SUB = { sid: 'AC' + 'b'.repeat(32), token: 'sub-token-made-up' };
+// Talk here: the API key made in the charity's own account, and the app
+// Twilio makes for the line's browser calls.
+const KEY = { sid: 'SK' + 'e'.repeat(32), secret: 'key-secret-made-up' };
+const APP = 'AP' + 'f'.repeat(32);
 const BASE = 'https://project.example.test';
 const HOOK = `${BASE}/functions/v1/phone-webhook`;
 const LINE_NUMBER = '+15550100100';
@@ -101,7 +105,7 @@ class Query {
         if (this.name === 'notes' && db.refuseNotes) return { data: null, error: { message: 'refused' } };
         // The columns the database fills in by itself.
         const now = new Date().toISOString();
-        const row = { id: randomUUID(), created_at: now, ...(this.name === 'calls' ? { started_at: now } : {}), ...r };
+        const row = { id: randomUUID(), created_at: now, ...(this.name === 'calls' ? { started_at: now, via: 'phone' } : {}), ...r };
         rows.push(row);
         out.push(row);
       }
@@ -166,7 +170,7 @@ function fakeClient(_url, key, opts) {
 
 // --- Twilio, answered here -----------------------------------------------------
 
-const twilio = { requests: [], failCalls: false };
+const twilio = { requests: [], failCalls: false, failApps: false, answeredCalls: false, refuseTranscripts: false };
 const basicOf = (a) => 'Basic ' + Buffer.from(`${a.sid}:${a.token}`).toString('base64');
 const jsonAnswer = (status, body) =>
   new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -186,6 +190,15 @@ globalThis.fetch = async (input, init = {}) => {
       if (twilio.failCalls) return jsonAnswer(400, { code: 21215, message: 'Not allowed' });
       return jsonAnswer(201, { sid: 'CA' + randomUUID().replace(/-/g, ''), status: 'queued' });
     }
+    if (method === 'POST' && /\/Calls\/CA[0-9a-zA-Z]+\.json$/.test(url)) {
+      // A call that was answered in the meantime cannot be canceled, only ended.
+      if (twilio.answeredCalls && body.Status === 'canceled') return jsonAnswer(400, { code: 21220, message: 'Call is not in-progress. Cannot redirect.' });
+      return jsonAnswer(200, { status: body.Status });
+    }
+    if (method === 'POST' && url.endsWith('/Applications.json')) {
+      if (twilio.failApps) return jsonAnswer(400, { code: 20001, message: 'Not allowed' });
+      return jsonAnswer(201, { sid: APP, voice_url: body.VoiceUrl });
+    }
     if (method === 'GET' && /\/Recordings\/RE[0-9a-f]{32}\.mp3/.test(url)) return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
     if (method === 'DELETE' && /\/Recordings\/RE[0-9a-f]{32}\.json$/.test(url)) return new Response(null, { status: 204 });
     return jsonAnswer(404, { code: 20404, message: 'Not found' });
@@ -194,6 +207,12 @@ globalThis.fetch = async (input, init = {}) => {
     // This address takes the owning account's own credentials.
     if (auth !== basicOf(SUB) && auth !== basicOf(MAIN)) return jsonAnswer(401, { code: 20003 });
     if (url.endsWith('/v2/Configurations/Transcription')) return jsonAnswer(201, { id: 'voice_transcriptionconfiguration_madeup' });
+    if (url.endsWith('/v3/Transcriptions') && twilio.refuseTranscripts === 'addendum') {
+      return jsonAnswer(403, { code: 46009, message: 'Account must accept the addendum' });
+    }
+    if (url.endsWith('/v3/Transcriptions') && twilio.refuseTranscripts) {
+      return jsonAnswer(400, { code: 1308, message: 'Malformed request body', httpStatusCode: 400, userError: true, params: { field: 'participants', sourceId: 'RE' + 'd'.repeat(32), to: '+15553010177' } });
+    }
     if (url.endsWith('/v3/Transcriptions')) return jsonAnswer(202, { status: 'PENDING', transcription: { id: 'voice_transcription_madeup' } });
   }
   throw new Error(`unexpected request: ${method} ${url}`);
@@ -209,6 +228,7 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
   TWILIO_ACCOUNT_SID: MAIN.sid,
   TWILIO_AUTH_TOKEN: MAIN.token,
+  [`TWILIO_VOICE_KEY_${SUB.sid}`]: `${KEY.sid}:${KEY.secret}`,
 };
 globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handlers[loading] = h; } };
 const background = [];
@@ -266,6 +286,35 @@ async function hook(step, callId, fields, { token = SUB.token, account = SUB.sid
   return { status: res.status, text: await res.text() };
 }
 
+// A message from Twilio about a browser call. The app's two addresses carry
+// no call id: the call is named in the message.
+async function talkHook(step, fields, { token = SUB.token, account = SUB.sid, signature } = {}) {
+  const all = { AccountSid: account, ...fields };
+  const query = `?step=${step}`;
+  const res = await handlers['phone-webhook'](new Request(`http://inside.local/phone-webhook${query}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': signature ?? sign(token, HOOK + query, all) },
+    body: new URLSearchParams(all).toString(),
+  }));
+  return { status: res.status, text: await res.text() };
+}
+
+// What a token says, and whether the key's secret signed it. Worked out here
+// on its own and not with the code under test.
+function readToken(token, secret) {
+  const [head, body, mac] = token.split('.');
+  const from = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  return {
+    head: from(head),
+    body: from(body),
+    signed: createHmac('sha256', secret).update(`${head}.${body}`).digest('base64url') === mac,
+  };
+}
+
+// The name Twilio knows a rep's browser by, as it arrives in From.
+const browserOf = (userId) => `client:rep_${userId.replace(/-/g, '')}`;
+const CA = (c) => 'CA' + c.repeat(32);
+
 async function transcriptHook(payload, { token = SUB.token, tamper = false } = {}) {
   const raw = JSON.stringify(payload);
   const hash = createHash('sha256').update(raw).digest('hex');
@@ -295,20 +344,29 @@ const theCall = (id) => table('calls').find((c) => c.id === id);
 const notesFor = () => table('notes').filter((n) => n.customer_id === CUSTOMER);
 const requestsTo = (part) => twilio.requests.filter((r) => r.url.includes(part));
 
-function reset({ lineAccount = SUB.sid } = {}) {
+function reset({ lineAccount = SUB.sid, talk = false } = {}) {
   db.tables = {};
   db.files = new Map();
   db.signals = [];
   db.refuseNotes = false;
   twilio.requests = [];
   twilio.failCalls = false;
+  twilio.failApps = false;
+  twilio.answeredCalls = false;
+  twilio.refuseTranscripts = false;
   table('profiles').push({ id: REP, is_super_admin: false });
   table('charities').push({ id: CHARITY, name: 'Brightside Fund' });
   table('charity_members').push({ charity_id: CHARITY, user_id: REP, role: 'rep' });
   table('customers').push({ id: CUSTOMER, charity_id: CHARITY, display_name: 'Harlow Community Foundation', ein: '12-3456789', archived_at: null, website_phone: null, filing_phone: null });
   table('customer_contacts').push({ id: CONTACT, customer_id: CUSTOMER, phone: '(555) 301-0177', is_primary: true });
-  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null });
+  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null, talk_enabled: talk, twilio_app_sid: null });
   table('rep_phones').push({ user_id: REP, phone_number: REP_NUMBER, verified_at: new Date().toISOString() });
+}
+
+async function startTalk() {
+  const r = await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body;
 }
 
 async function startCall() {
@@ -474,6 +532,11 @@ await check('an answered call, start to finish', async () => {
   assert.equal(config.body.configuration.transcriptionStatusCallback.url, `${HOOK}?step=transcript`);
   assert.deepEqual(config.body.configuration.participantDefaults[0], { audioChannelIndex: 1, type: 'HUMAN_AGENT' });
   assert.equal(requestsTo('/v3/Transcriptions').at(-1).body.sourceId, RE);
+  assert.deepEqual(requestsTo('/v3/Transcriptions').at(-1).body.participants, [
+    { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+    { audioChannelIndex: 2, type: 'CUSTOMER' },
+  ], "who is on which channel is said, as in Twilio's own example");
+  assert.ok(!('inputSource' in requestsTo('/v3/Transcriptions').at(-1).body), "and no inputSource, which the example does not have");
   assert.equal(table('phone_lines')[0].twilio_transcription_config, 'voice_transcriptionconfiguration_madeup');
   assert.equal(requestsTo(`/Recordings/${RE}.json`).length, 0, "Twilio's copy stays until the transcript is in");
 
@@ -483,7 +546,8 @@ await check('an answered call, start to finish', async () => {
 
   // The transcript.
   const payload = {
-    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE,
+    // In capitals, as Twilio really sends it; its page shows small letters.
+    id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE,
     sentences: [
       { audioChannelIndex: 2, startTimeSeconds: 9.2, text: 'Of course.' },
       { audioChannelIndex: 1, startTimeSeconds: 2.1, text: 'Hi, thank you for taking the call.' },
@@ -503,6 +567,42 @@ await check('an answered call, start to finish', async () => {
   assert.equal(requestsTo(`/Recordings/${RE}.json`).filter((q) => q.method === 'DELETE').length, 1, "Twilio's copy is deleted");
   assert.equal(c.twilio_recording_sid, null);
   assert.equal(await transcriptHook(payload), 204, 'a repeat finds nothing to do');
+});
+
+await check('a line with its recording notice switched off: nothing is said, and the call is still recorded', async () => {
+  reset();
+  table('phone_lines')[0].notice_enabled = false;
+  const RE = 'RE' + 'f'.repeat(32);
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  const r = await hook('whisper', id, { CallSid: 'CAchild' });
+  assert.equal(r.status, 200);
+  assert.ok(!r.text.includes('<Say>'), 'nothing is spoken to the other side');
+  assert.match(r.text, /<Response>\s*<\/Response>|<Response\/>/);
+  let c = theCall(id);
+  assert.equal(c.status, 'answered');
+  assert.ok(c.answered_at);
+  assert.equal(c.notice_off, true, 'the row says the notice was off');
+  assert.equal(c.notice_played_at ?? null, null, 'and does not say it was played');
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  c = theCall(id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.recording_status, 'stored');
+  assert.equal(notesFor().length, 1);
+
+  // Switched back on, the next call hears it.
+  reset();
+  table('phone_lines')[0].notice_enabled = true;
+  const next = await startCall();
+  await hook('answer', next, { CallSid: 'CAx' });
+  await hook('go', next, { Digits: '1' });
+  const said = await hook('whisper', next, { CallSid: 'CAchild' });
+  assert.match(said.text, /<Say>This call from Brightside Fund is recorded\.<\/Say>/);
+  assert.ok(theCall(next).notice_played_at);
+  assert.ok(!theCall(next).notice_off);
 });
 
 await check('no answer: a note, and nothing recorded', async () => {
@@ -536,6 +636,126 @@ await check('the rep never picks up, or presses nothing: nobody is called and no
   assert.equal(theCall(id).status, 'rep_missed');
   assert.equal(notesFor().length, 0);
   assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).status, 200, 'the next call is free to start');
+});
+
+await check('"My phone is not ringing": the call is stopped at once, nobody else is rung, and no note is written', async () => {
+  reset();
+  let id = await startCall();
+  const sid = theCall(id).twilio_call_sid;
+  // Someone else cannot stop it.
+  const teammate = randomUUID();
+  table('charity_members').push({ charity_id: CHARITY, user_id: teammate, role: 'rep' });
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: id }, { user: teammate })).body, { ok: true, stopped: false });
+  assert.equal(theCall(id).status, 'ringing_rep');
+  let r = await fn({ action: 'not-ringing', call_id: id });
+  assert.deepEqual(r.body, { ok: true, stopped: true });
+  let c = theCall(id);
+  assert.equal(c.status, 'rep_missed');
+  assert.ok(c.ended_at);
+  assert.equal(c.last_error, 'rep: phone not ringing');
+  assert.deepEqual(requestsTo(`/Calls/${sid}.json`).map((x) => x.body.Status), ['canceled']);
+  // Twilio's own word that it ended changes nothing, and no note is written.
+  await hook('status', id, { CallStatus: 'canceled' });
+  assert.equal(theCall(id).status, 'rep_missed');
+  assert.equal(theCall(id).last_error, 'rep: phone not ringing');
+  assert.equal(notesFor().length, 0);
+  // A second press finds nothing to stop, and the next call is free to start.
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: id })).body, { ok: true, stopped: false });
+  assert.equal(requestsTo(`/Calls/${sid}.json`).length, 1);
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).status, 200);
+
+  // The phone was picked up in the same moment: it cannot be canceled, so it is hung up.
+  reset();
+  twilio.answeredCalls = true;
+  id = await startCall();
+  r = await fn({ action: 'not-ringing', call_id: id });
+  assert.deepEqual(r.body, { ok: true, stopped: true });
+  assert.deepEqual(requestsTo(`/Calls/${theCall(id).twilio_call_sid}.json`).map((x) => x.body.Status), ['canceled', 'completed']);
+  // Its messages arrive late and place no call.
+  const late = await hook('go', id, { Digits: '1' });
+  assert.ok(!late.text.includes('<Dial'));
+
+  // Once the rep has answered, the phone rang after all: theirs is the way to stop.
+  reset();
+  id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: id })).body, { ok: true, stopped: false });
+  assert.equal(theCall(id).status, 'rep_answered');
+
+  // A call talked on through the page has no phone to ring.
+  reset({ talk: true });
+  const talk = await startTalk();
+  assert.deepEqual((await fn({ action: 'not-ringing', call_id: talk.call_id })).body, { ok: true, stopped: false });
+  assert.equal(theCall(talk.call_id).status, 'starting');
+});
+
+await check("a transcript Twilio refuses keeps all of Twilio's reasons, with no id or number in them", async () => {
+  reset();
+  twilio.refuseTranscripts = true;
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  await hook('whisper', id, { CallSid: 'CAchild' });
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  const RE = 'RE' + 'd'.repeat(32);
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  const c = theCall(id);
+  assert.equal(c.transcript_status, 'failed');
+  const why = '400 1308 Malformed request body {"params":{"field":"participants","sourceId":"(id)","to":"(number)"}}';
+  assert.equal(c.last_error, `transcript: request as the example: ${why}; the two fields alone: ${why}`);
+  // A body called malformed is sent a second way, with the two required fields alone.
+  const sent = requestsTo('/v3/Transcriptions').map((x) => Object.keys(x.body).sort().join(','));
+  assert.deepEqual(sent, ['participants,sourceId,transcriptionConfigurationId', 'sourceId,transcriptionConfigurationId']);
+  assert.equal(c.recording_status, 'stored', 'the audio is kept all the same');
+
+  // Any other refusal is not a matter of how the request is written: asked once.
+  reset();
+  twilio.refuseTranscripts = 'addendum';
+  const other = await startCall();
+  await hook('answer', other, { CallSid: 'CAx' });
+  await hook('go', other, { Digits: '1' });
+  await hook('whisper', other, { CallSid: 'CAchild' });
+  await hook('after', other, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  await hook('recording', other, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  assert.equal(requestsTo('/v3/Transcriptions').length, 1);
+  assert.equal(theCall(other).last_error, 'transcript: request as the example: 403 46009 Account must accept the addendum');
+});
+
+await check('a transcript is read whichever way its status is written, and one with no words says what did come', async () => {
+  const RE = 'RE' + 'e'.repeat(32);
+  const recorded = async () => {
+    reset();
+    const id = await startCall();
+    await hook('answer', id, { CallSid: 'CAx' });
+    await hook('go', id, { Digits: '1' });
+    await hook('whisper', id, { CallSid: 'CAchild' });
+    await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+    await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+    await settle();
+    assert.equal(theCall(id).transcript_status, 'pending');
+    return id;
+  };
+  const said = [{ audioChannelIndex: 1, startTimeSeconds: 1, text: 'Hello.' }];
+
+  // Small letters, as Twilio's page shows it.
+  let id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'completed', sourceId: RE, sentences: said }), 204);
+  assert.equal(theCall(id).transcript_status, 'ready');
+  assert.deepEqual(theCall(id).transcript, [{ who: 'rep', at: 1, text: 'Hello.' }]);
+
+  // Finished, with no sentences: failed, and the row names what came, never a word of it.
+  id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, duration: 65 }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(theCall(id).last_error, 'transcript: COMPLETED, no sentences among: accountId, duration, id, sourceId, status');
+
+  // Failed at Twilio: its code is kept.
+  id = await recorded();
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'FAILED', sourceId: RE, error: { code: 17555, message: 'x', level: 'ERROR' } }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(theCall(id).last_error, 'transcript: FAILED 17555');
 });
 
 await check("the rep hangs up while it rings, and only the rep's side is ever reported", async () => {
@@ -601,6 +821,173 @@ await check('the daily sweep deletes audio a year old, and only for the service 
   assert.ok(db.files.has(`call-recordings/${CHARITY}/${fresh}.mp3`));
   assert.equal(theCall(old).recording_status, 'expired');
   assert.ok(theCall(old).transcript, 'the transcript stays');
+});
+
+// --- Talk here: the rep's side is their browser -----------------------------------
+
+await check('Talk here is refused until the line has it switched on and its key is set', async () => {
+  reset();
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'talk-not-ready');
+  reset({ talk: true, lineAccount: MAIN.sid });
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'talk-not-ready', 'no key is set for that account');
+  reset({ talk: true });
+  db.tables.phone_lines = [];
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-line');
+  reset({ talk: true });
+  table('customer_contacts')[0].phone = '+44 20 7946 0958';
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'not-us-number');
+  reset({ talk: true });
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER }, { user: randomUUID() })).status, 403);
+  reset({ talk: true });
+  twilio.failApps = true;
+  // The function writes Twilio's refusal to its log. Kept off this script's output.
+  const said = [];
+  const log = console.error;
+  console.error = (...a) => said.push(a.join(' '));
+  try {
+    assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'twilio-failed');
+  } finally {
+    console.error = log;
+  }
+  assert.match(said.join('\n'), /talk app twilio 400/);
+  assert.equal(table('calls').length, 0, 'no call was made in any of these');
+  assert.equal(requestsTo('/Calls.json').length, 0);
+});
+
+await check('Talk here: a token for the browser, then an answered call start to finish', async () => {
+  reset({ talk: true });
+  // No phone on the rep's side: none is rung, so none needs proving.
+  db.tables.rep_phones = [];
+  const started = await startTalk();
+  const id = started.call_id;
+
+  // The app is made once, in the account that holds the line, and kept.
+  const app = requestsTo('/Applications.json').at(-1);
+  assert.ok(app.url.includes(SUB.sid));
+  assert.equal(app.body.VoiceUrl, `${HOOK}?step=talk`);
+  assert.equal(app.body.StatusCallback, `${HOOK}?step=talk-status`);
+  assert.equal(table('phone_lines')[0].twilio_app_sid, APP);
+
+  // The token: signed with the key's secret, for this rep, this app, an hour.
+  const t = readToken(started.token, KEY.secret);
+  assert.ok(t.signed, "signed with the key's secret");
+  assert.deepEqual(t.head, { typ: 'JWT', alg: 'HS256', cty: 'twilio-fpa;v=1' });
+  assert.equal(t.body.iss, KEY.sid);
+  assert.equal(t.body.sub, SUB.sid);
+  assert.equal(t.body.exp - t.body.iat, 3600);
+  assert.deepEqual(t.body.grants, { identity: `rep_${REP.replace(/-/g, '')}`, voice: { outgoing: { application_sid: APP } } });
+  assert.ok(!started.token.includes(KEY.secret) && !JSON.stringify(t.body).includes(KEY.secret), 'the secret is not in it');
+  assert.ok(!JSON.stringify(t.body).includes(SUB.token) && !JSON.stringify(t.body).includes(MAIN.token));
+
+  let c = theCall(id);
+  assert.deepEqual([c.via, c.status, c.other_number, c.rep_id], ['browser', 'starting', SPONSOR_NUMBER, REP]);
+  assert.equal(requestsTo('/Calls.json').length, 0, "nothing rings on the rep's side");
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'call-in-progress');
+  assert.equal((await fn({ action: 'start', charity_id: CHARITY, customer_id: CUSTOMER })).body.error, 'no-rep-phone');
+
+  // The browser connects. Twilio asks the app's address what to do.
+  const hello = { call: id, From: browserOf(REP), CallSid: CA('1'), ApplicationSid: APP, CallStatus: 'ringing' };
+  assert.equal((await talkHook('talk', hello, { signature: 'nonsense' })).status, 403);
+  assert.equal((await talkHook('talk', hello, { token: 'someone-else' })).status, 403);
+  assert.equal(theCall(id).status, 'starting');
+  let r = await talkHook('talk', hello);
+  assert.equal(r.status, 200);
+  assert.match(r.text, new RegExp(`<Dial callerId="\\${LINE_NUMBER}"`));
+  assert.match(r.text, /record="record-from-answer-dual"/);
+  assert.match(r.text, new RegExp(`<Number url="[^"]*step=whisper"[^>]*>\\${SPONSOR_NUMBER}</Number>`));
+  assert.ok(!r.text.includes('<Gather'), 'there is no 1 to press');
+  c = theCall(id);
+  assert.deepEqual([c.status, c.twilio_call_sid], ['dialing', CA('1')]);
+  // Twilio asking again about the same connection gets the same answer.
+  assert.match((await talkHook('talk', hello)).text, /<Dial /);
+
+  // From here it is the same call as Call: the notice, the ending, the note.
+  r = await hook('whisper', id, { CallSid: 'CAchild' });
+  assert.match(r.text, /<Say>This call from Brightside Fund is recorded\.<\/Say>/);
+  assert.equal(theCall(id).status, 'answered');
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '125', DialCallSid: 'CAchild' });
+  await talkHook('talk-status', { CallSid: CA('1'), CallStatus: 'completed' });
+  c = theCall(id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.duration_seconds, 125);
+  assert.equal(notesFor().length, 1);
+  assert.equal(notesFor()[0].body, 'Call through the app, 2 min. Recorded.');
+
+  // A fresh token while it lasted would have been the rep's alone; now the call is over.
+  assert.equal((await fn({ action: 'talk-token', call_id: id })).body.error, 'no-call');
+
+  // The next call uses the app that is already there.
+  await startTalk();
+  assert.equal(requestsTo('/Applications.json').length, 1, 'the app is made once');
+});
+
+await check("Talk here: only the rep's own browser is joined to the call, and only once", async () => {
+  reset({ talk: true });
+  const OTHER_REP = randomUUID();
+  table('charity_members').push({ charity_id: CHARITY, user_id: OTHER_REP, role: 'rep' });
+  const { call_id: id } = await startTalk();
+  const hello = { call: id, From: browserOf(REP), CallSid: CA('2'), ApplicationSid: APP };
+  const dialled = (r) => r.text.includes('<Dial');
+
+  assert.ok(!dialled(await talkHook('talk', { ...hello, From: browserOf(OTHER_REP) })), "a teammate's browser");
+  assert.ok(!dialled(await talkHook('talk', { ...hello, From: '+15550100199' })), 'a phone');
+  assert.ok(!dialled(await talkHook('talk', { ...hello, call: randomUUID() })), 'a call that does not exist');
+  assert.ok(!dialled(await talkHook('talk', { ...hello, call: '' })), 'no call named');
+  assert.ok(!dialled(await talkHook('talk', { ...hello, ApplicationSid: 'AP' + '0'.repeat(32) })), 'another app');
+  assert.equal((await talkHook('talk', hello, { account: MAIN.sid, token: MAIN.token })).text.includes('<Dial'), false, 'another account');
+  assert.equal(theCall(id).status, 'starting');
+
+  // A fresh token is the rep's alone, while the call is going.
+  assert.equal((await fn({ action: 'talk-token', call_id: id }, { user: OTHER_REP })).body.error, 'no-call');
+  const again = await fn({ action: 'talk-token', call_id: id });
+  assert.ok(readToken(again.body.token, KEY.secret).signed);
+
+  assert.ok(dialled(await talkHook('talk', hello)));
+  assert.ok(!dialled(await talkHook('talk', { ...hello, CallSid: CA('3') })), 'a second connection for the same call');
+
+  // A call placed with Call is never joined by a browser.
+  reset({ talk: true });
+  const byPhone = await startCall();
+  assert.ok(!dialled(await talkHook('talk', { ...hello, call: byPhone })));
+  assert.equal(theCall(byPhone).status, 'ringing_rep');
+});
+
+await check('Talk here: the browser never connects, or the rep hangs up while it rings', async () => {
+  // The browser never reached Twilio: the page closes the call, and nothing is noted.
+  reset({ talk: true });
+  let { call_id: id } = await startTalk();
+  assert.equal((await fn({ action: 'talk-end', call_id: id, reason: 'no-connection' }, { user: randomUUID() })).body.closed, false, 'not by anyone else');
+  assert.equal(theCall(id).status, 'starting');
+  assert.equal((await fn({ action: 'talk-end', call_id: id, reason: 'no-connection' })).body.closed, true);
+  let c = theCall(id);
+  assert.deepEqual([c.status, c.last_error], ['failed', 'browser: no-connection']);
+  assert.ok(c.ended_at);
+  assert.equal(notesFor().length, 0);
+  // The connection turning up late is not joined to a call that was closed.
+  assert.ok(!(await talkHook('talk', { call: id, From: browserOf(REP), CallSid: CA('4'), ApplicationSid: APP })).text.includes('<Dial'));
+  assert.equal((await fn({ action: 'talk-start', charity_id: CHARITY, customer_id: CUSTOMER })).status, 200, 'the next call is free to start');
+
+  // Hang up pressed before the connection was made.
+  reset({ talk: true });
+  ({ call_id: id } = await startTalk());
+  await fn({ action: 'talk-end', call_id: id, reason: 'hung-up' });
+  assert.equal(theCall(id).status, 'canceled');
+  assert.equal(notesFor().length, 0);
+
+  // The rep hangs up while the sponsor's phone rings: Twilio says the browser's side is over.
+  reset({ talk: true });
+  ({ call_id: id } = await startTalk());
+  await talkHook('talk', { call: id, From: browserOf(REP), CallSid: CA('5'), ApplicationSid: APP });
+  // Once Twilio has the call the page's word changes nothing.
+  assert.equal((await fn({ action: 'talk-end', call_id: id, reason: 'hung-up' })).body.closed, false);
+  assert.equal(theCall(id).status, 'dialing');
+  assert.equal((await talkHook('talk-status', { CallSid: CA('5'), CallStatus: 'completed' }, { signature: 'nonsense' })).status, 403);
+  assert.equal((await talkHook('talk-status', { CallSid: CA('5'), CallStatus: 'completed' })).status, 204);
+  assert.equal(theCall(id).status, 'canceled');
+  assert.equal(notesFor()[0].body, 'Called through the app. Hung up before an answer.');
+  // A connection we never heard of ending is nothing to us.
+  assert.equal((await talkHook('talk-status', { CallSid: CA('6'), CallStatus: 'completed' })).status, 204);
+  assert.equal(notesFor().length, 1);
 });
 
 console.log(`\n${passed} checks passed.`);

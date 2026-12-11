@@ -24,6 +24,7 @@ import { CalendarFeedSection } from './settings/CalendarFeedSection';
 import { LeaveCharitySection } from './settings/LeaveCharitySection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
+import { RecordingNoticeSection } from './settings/RecordingNoticeSection';
 import { YourNameForm } from './settings/YourNameForm';
 import { askConfirm } from '@/components/ConfirmDialog';
 
@@ -148,6 +149,7 @@ export function SettingsPage() {
       </section>
 
       <PhoneSection />
+      <RecordingNoticeSection />
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Password</h2>

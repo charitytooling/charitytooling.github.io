@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { CallButton } from '@/components/CallButton';
+import { TalkButton } from '@/components/TalkButton';
 import { Chip, LaterBox } from '@/components/FollowUpParts';
 import { useActiveCharity } from '@/state/activeCharity';
 import { displayName, primaryContact } from '@/state/customers';
@@ -451,6 +452,15 @@ function FollowUpRowItem({
                   ...(withPeople && (person ?? primary) ? { contact_id: (person ?? primary)!.id } : {}),
                 });
               }}
+            />
+            <TalkButton
+              className={ROW_BTN}
+              charityId={item.charity_id}
+              customerId={item.customer_id}
+              contactId={(person ?? primary)?.id ?? null}
+              phone={phone}
+              who={person ? personName(person) : sponsor}
+              lockedFor={lockedFor}
             />
             {emailTo ? (
               <Link className={ROW_BTN} to={`/contact/${item.customer.id}?compose=${emailTo.id}`}>

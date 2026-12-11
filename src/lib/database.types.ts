@@ -103,6 +103,13 @@ export interface Database {
           fact_tax_receipt_answer: string | null;
           fact_reporting_promise: string | null;
           facts_updated_at: string | null;
+          // Under Settings (to-do card #17). They arrive with the
+          // charity_contact_and_receipt_lines migration, so a row read
+          // before it runs has none of them.
+          phone?: string | null;
+          website?: string | null;
+          receipt_tax_exempt_line?: string | null;
+          receipt_reply_to_email?: string | null;
           // A charity for testing (to-do card #12), set in the SQL editor
           // only. Arrived with the test_sign_ins migration. Card #16 reads
           // it: a sandbox charity's verification is never due.
@@ -972,6 +979,12 @@ export interface Database {
       new_calendar_feed: {
         Args: { c_id: string };
         Returns: string;
+      };
+      // Turns a phone line's recording notice on or off (card #7). For an
+      // admin of the line's charity. Returns the new setting.
+      set_recording_notice: {
+        Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
       };
       close_approach: {
         Args: { p_id: string; p_outcome: 'declined' | 'withdrawn'; p_note?: string | null };

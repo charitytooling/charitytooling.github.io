@@ -99,14 +99,27 @@ export function isLive(status: CallStatus): boolean {
   );
 }
 
+// How the rep's side of a call is carried: their own phone (Call) or the
+// browser's microphone (Talk here).
+export type CallVia = 'phone' | 'browser';
+
+// What the page is open on, as a rep would say it: "this phone", "this
+// computer". Talk here uses that thing's own microphone, so the words name it.
+export function thisDevice(): 'phone' | 'tablet' | 'computer' {
+  if (typeof window === 'undefined' || !window.matchMedia) return 'computer';
+  if (!window.matchMedia('(pointer: coarse)').matches) return 'computer';
+  return window.matchMedia('(max-width: 640px), (max-height: 500px)').matches ? 'phone' : 'tablet';
+}
+
 // What the bar says while a call is going on. `who` is the person or sponsor
 // being called.
-export function liveLine(status: CallStatus, who: string): string {
+export function liveLine(status: CallStatus, who: string, via: CallVia = 'phone'): string {
   switch (status) {
     case 'starting':
     case 'ringing_rep':
-      return 'Your phone is ringing. Pick it up.';
+      return via === 'browser' ? `Connecting through this ${thisDevice()}.` : 'Your phone is ringing. Pick it up.';
     case 'rep_answered':
+      if (via === 'browser') return `Connecting through this ${thisDevice()}.`;
       return who ? `Press 1 on your phone to call ${who}.` : 'Press 1 on your phone to place the call.';
     case 'dialing':
       return who ? `Ringing ${who}.` : 'Ringing.';
@@ -185,6 +198,14 @@ export function refusalWords(error: string | null | undefined): string {
       return 'Calls from the app are not switched on yet.';
     case 'twilio-failed':
       return 'The phone service did not take the call. Try again in a minute.';
+    case 'talk-not-ready':
+      return 'Call here is not switched on for this charity yet.';
+    case 'no-microphone':
+      return 'This browser was not allowed to use the microphone. Allow it for this site, then try again.';
+    case 'silent-microphone':
+      return 'Your microphone is giving no sound, so the other side would not hear you. No call was placed. "Test my microphone", under the buttons, shows which one works.';
+    case 'no-connection':
+      return `This ${thisDevice()} could not reach the phone service. Check the connection, then try again.`;
     case 'too-soon':
       return 'A code was just sent. Wait a minute before asking again.';
     case 'too-many':

@@ -11,20 +11,43 @@ function readInitial(): string | null {
   }
 }
 
+// Remembers a charity without going through a screen's own copy, for a page
+// that is about to start the app again on it. Answers whether it was kept: a
+// browser that will not store anything says no, and the caller must not start
+// again, or it would do so for ever.
+export function rememberCharity(id: string): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+    return localStorage.getItem(STORAGE_KEY) === id;
+  } catch {
+    return false;
+  }
+}
+
 export function useActiveCharity() {
   const { data: charities } = useMyCharities();
-  const [activeCharityId, setActiveCharityIdState] = useState<string | null>(readInitial);
+  const [chosen, setChosen] = useState<string | null>(readInitial);
 
+  // The charity in view: the remembered one while it is still one of the
+  // user's, otherwise the first of theirs. It is worked out here, while the
+  // page is drawn, and not only in the effect below. Nothing is remembered
+  // until someone picks a charity in the top bar, so for most people every
+  // page used to be drawn once with no charity before the effect supplied it.
+  // On the Ledger that first draw was an empty list, and an iPhone coming Back
+  // from a sponsor fixed its place in the list against that short page, so it
+  // landed at the top (card #18).
+  const first = charities?.[0]?.id ?? null;
+  const valid = !!chosen && !!charities?.some((c) => c.id === chosen);
+  const activeCharityId = first && !valid ? first : chosen;
+
+  // Keep that first charity for as long as this page is up, so a charity
+  // added later that sorts ahead of it does not change the one in view.
   useEffect(() => {
-    if (!charities || charities.length === 0) return;
-    const valid = activeCharityId && charities.some((c) => c.id === activeCharityId);
-    if (!valid) {
-      setActiveCharityIdState(charities[0].id);
-    }
-  }, [charities, activeCharityId]);
+    if (first && !valid) setChosen(first);
+  }, [first, valid]);
 
   function setActiveCharityId(id: string | null) {
-    setActiveCharityIdState(id);
+    setChosen(id);
     try {
       if (id) localStorage.setItem(STORAGE_KEY, id);
       else localStorage.removeItem(STORAGE_KEY);

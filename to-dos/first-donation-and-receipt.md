@@ -2,7 +2,7 @@
 name: "The first donation and receipt, end to end: record a gift, and read the receipt a donor would get"
 number: 17
 group: gated
-status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · the migration `20261210170000_donation_edit_stamp.sql` run and read back the same day, on the owner's word · the owner confirmed both receipt emails arrived and their PDFs open, and answered the receipt questions, the same day · not run - what a teammate and a member of another charity see · the owner's answers, listed under "The owner's answers": date and method built and deployed (pull request 165), the day issued and "This replaces receipt" built and merged, not deployed (pull requests 167 and 168), the rest not built · asked for by the owner the same day: a dramatically better-looking receipt PDF
+status: found 2026-12-09 by a review of the live backend · asked for as a card 2026-12-10 by the owner · the path read, a receipt rendered on this Mac, the faults fixed (pull request 124) and `send-receipt` deployed, all the same day · the first gift recorded and edited on the live site the same day, in a sandbox charity, and its PDF read line by line · three more faults the walk found are fixed in pull request 134, merged, with `send-receipt` deployed again · the migration `20261210170000_donation_edit_stamp.sql` run and read back the same day, on the owner's word · the owner confirmed both receipt emails arrived and their PDFs open, and answered the receipt questions, the same day · not run - what a teammate and a member of another charity see · the owner's answers, listed under "The owner's answers": date and method built and deployed (pull request 165), the day issued and "This replaces receipt" built and deployed (pull requests 167 and 168), a gift with no email saving while its receipt waits built, deployed and seen live (pull request 172), a gift's line in History built, deployed and seen live (pull request 174), the charity's phone, website, tax-exempt line and reply-to built, merged, migrated and deployed, no live receipt read yet (pull request 178), the new look and the two looks not started · asked for by the owner the same day: a dramatically better-looking receipt PDF
 summary: >
   Donations and receipts were built in the first phases and had never carried a gift. On
   2026-12-10 the path was read and written down below, `node scripts/receipt-replay.mjs` rendered
@@ -33,20 +33,69 @@ Where card #17 stood when its first session ended on 2026-12-10, with the steps 
 
 1. **Done 2026-12-10: `stripe-webhook` deployed from `main`,** on the owner's word, so a gift paid by card now gets the same receipt code as `send-receipt`. It shares `_shared/receipt.ts` and `_shared/pdf.ts` with `send-receipt`, so every later step that touches `_shared/` must deploy both functions. From outside it answers a request with `stripe-not-configured`: the Stripe secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) have never been set on the project, so no card gift can arrive until the owner connects Stripe. That is the Stripe walk's, not this card's.
 2. **Done 2026-12-10, merged as pull request 165 and deployed: plain-words date and method,** "December 10, 2026" and "Check no. 1042". In `_shared/pdf.ts`, and in the email's fallback body in `_shared/receipt.ts`, which printed neither line before. Any other method with a reference reads "ACH / wire, reference 88-A"; that wording is the pull request's, not the owner's. The replay passes 16 of 16. On the owner's word, `send-receipt` and `stripe-webhook` were both deployed the same day from an exact copy of `main` at that merge: `send-receipt` went from version 11 to 12, `stripe-webhook` from 10 to 11. Asked with no sign-in, the first answers 401 and the second `stripe-not-configured`. No gift has been saved since, so no live receipt with the plain-words lines has been read.
-3. **Built 2026-12-10 and merged as pull request 167, not yet deployed: the day issued,** as its own line under "Date received": "Date issued: December 10, 2026". It is the day the receipt was made, on the charity's own clock (`charities.default_tz`), the clock its receipt number is made from: `dayOnClock` in `_shared/pdf.ts`, called from `issueReceipt`. An edit or a second send makes a new receipt, so it carries its own day. It is on the PDF only; the email is not changed. The replay passes 18 of 18. Left: the deploy, with step 4's.
-4. **Built 2026-12-10 and merged as pull request 168, not yet deployed: an edited receipt names the one it replaces,** "This replaces receipt #2612101005.", as a line under the receipt number in the PDF and a sentence in the email. `issueReceipt` reads the gift's row before the edit (`replacesNote` in `_shared/receipt.ts`). Three cases:
+3. **Done 2026-12-10, merged as pull request 167 and deployed: the day issued,** as its own line under "Date received": "Date issued: December 10, 2026". It is the day the receipt was made, on the charity's own clock (`charities.default_tz`), the clock its receipt number is made from: `dayOnClock` in `_shared/pdf.ts`, called from `issueReceipt`. An edit or a second send makes a new receipt, so it carries its own day. It is on the PDF only; the email is not changed. The replay passes 18 of 18. Deployed with step 4.
+4. **Done 2026-12-10, merged as pull request 168 and deployed: an edited receipt names the one it replaces,** "This replaces receipt #2612101005.", as a line under the receipt number in the PDF and a sentence in the email. `issueReceipt` reads the gift's row before the edit (`replacesNote` in `_shared/receipt.ts`). Three cases:
    - **The donor was sent the receipt the row holds:** it is named by number.
    - **No receipt for this gift ever went** (a first send that failed and is tried again, and step 5's gift that waits): nothing is said, because nothing is replaced.
    - **The last edit's own email failed:** its number reached nobody and the number that did is no longer on the row, so the sentence reads "This replaces the receipt sent earlier for this gift." and names none. It is told apart by the edit stamp being later than the last send.
 
-   A charity that wrote its own receipt email under Donation instructions, Cash, gets the sentence as a first paragraph above its own words. The replay passes 20 of 20. Left: `send-receipt` and `stripe-webhook` are both deployed again from an up-to-date `main`, on the owner's word; one deploy of each carries steps 3 and 4. Until then a live receipt has neither line.
-5. **No email: the gift saves and its receipt waits.** Today `issueReceipt` refuses before the row is written. The check moves after the write, and the function answers with a refusal the form can show while keeping the saved gift (the "Send receipt again" path in `DonationModal.tsx` is already there). The Donations row already shows "receipt not sent".
-6. **A gift line in the sponsor's History,** such as "Gift of $30 by check, receipt #… sent". It does not count as contact: "Never contacted" stays. Read how `EmailComposer.tsx` logs to History first and follow the same way.
-7. **One migration and the Settings boxes behind it:** the charity's phone, website, tax-exempt line (a box, or a fixed sentence with the EIN: ask the owner), and a reply-to address that receipt emails are sent with. If the new PDF look (step 8) needs a logo, its column belongs in the same migration. The migration runs only on the owner's OK.
-8. **The new look of the PDF.** A mock-up first, for the owner to choose from; then build it. See "The look of the PDF".
-9. **The two looks not yet taken:** a teammate in the same charity sees the gift, and a member of another charity does not. They need a test account signed in on a second device. The second also needs a test account that is in only one sandbox charity; today both test accounts are in both, and changing that needs the owner's yes.
+   A charity that wrote its own receipt email under Donation instructions, Cash, gets the sentence as a first paragraph above its own words. The replay passes 20 of 20. On the owner's word, `send-receipt` and `stripe-webhook` were both deployed the same day from an exact copy of `main` at that merge, which carries steps 3 and 4: `send-receipt` went from version 12 to 13, `stripe-webhook` from 11 to 12. The deployed `send-receipt` was downloaded back and its three files are `main`'s. Asked with no sign-in, the first answers 401 and the second `stripe-not-configured`. No gift has been saved or edited since, so no live receipt with the day issued or the "This replaces" line has been read.
+5. **Done 2026-12-10, merged as pull request 172, deployed and seen on the live site: no email, so the gift saves and its receipt waits.** `issueReceipt` no longer turns the gift away. It writes the row, makes no PDF and sends nothing, and `send-receipt` answers 409 with `receipt-not-sent`, `cause: 'no-email'` and which gift was saved. The form keeps that gift and says why; under Donations the gift reads "receipt not sent" and its button reads "Send receipt", which opens the same form with "Save & send receipt". Sending is an edit of the gift: a new receipt number, the day issued is the day it goes, and nothing is said to be replaced, because no receipt went before.
+   - **The answer is one an older copy of the app already understands.** A phone that still holds the app from before this step keeps the gift too, and shows the reason in the function's own plain words. The other way round, the new app with the function from before this step, the gift is refused as it was and nothing is saved.
+   - **An edit of a gift whose person has since lost their address** is saved too, and its receipt waits. When it goes it reads "This replaces the receipt sent earlier for this gift."
+   - **A card gift for a sponsor with no email is now saved** and no longer lost, since `stripe-webhook` runs the same code. It still answers Stripe with an error; that is the Stripe walk's.
+   - **Not built:** a teammate is not told of a gift whose receipt did not go ("New donation" is pushed only after a receipt is sent). No device is subscribed, so nobody misses it today.
 
-**On the live site:** "Test sponsor, card 17" and its one gift stay in the sandbox charity, on the owner's word, for step 9. Find them by searching for the sponsor's name; the charity it is under is a sandbox. The person on it has the owner's address, so any further receipt from it goes to the owner: still ask before each send.
+   The replay passes 22 of 22. On the owner's word, `send-receipt` and `stripe-webhook` were both deployed the same day from an exact copy of `main`: `send-receipt` went from version 13 to 14, `stripe-webhook` from 12 to 13. Both were downloaded back and every file is `main`'s.
+
+   **Seen on the live site the same day,** in the sandbox charity, as the owner: a made-up sponsor, "Test sponsor, card 17, no email", with one made-up person and no email, and a $5 gift by cash. The form stayed open and read "The gift is saved as #…. Its receipt has not been sent, because the primary person on this sponsor has no email address. Add one, then open the gift under Donations and send the receipt.", with Close and "Send receipt again". Behind it and after a reload: "Giving to date $5", "Never contacted", and under Donations the amount, the date, "cash", the number and "receipt not sent", with a "Send receipt" button, no PDF link and no "edited". That button opens the gift with "The receipt for this gift has not been sent. Saving gives it a new receipt # and emails the donor the PDF." and "Save & send receipt"; it was not pressed. No email was sent. Not seen: the receipt going once an address is added, which takes an address the owner names.
+6. **Done 2026-12-10, merged as pull request 174, deployed and seen on the live site: a gift line in the sponsor's History.** The function writes it, where `send-email` writes an email's line: `logGift` in `_shared/receipt.ts`.
+   - **When a gift is first saved:** "Gift of $30 by check, receipt #… sent.", or "Gift of $30 by check, receipt not sent." when the receipt waits or the send failed.
+   - **Each time a receipt goes later:** "Receipt #… sent for the gift of $30 by check.", with "This replaces receipt #…." after it on an edited one. A later try that fails leaves no line.
+   - **It does not count as contact.** The line is a note of kind `other` with no person on it. Read on 2026-12-10 in the migrations and in the live database's own definitions: of the four triggers on `notes`, only `notes_open_approach` looks at the kind, and it opens an approach only for a call, an email or a meeting. The app stamps "last contacted" and "last spoke" for the same three, and the activity digest counts the same three. The function does not touch the sponsor's row, so "Never contacted" stays.
+   - **In History it reads "OTHER"** above the line, as any note of that kind does. A kind of its own, "gift", would need the `notes_kind_check` constraint changed, which is a migration; it could ride in step 7's if the owner wants the label.
+   - **A note the database refuses does not hold up the gift or its receipt.**
+   - Like any note, the person who saved it can change or delete it for a day, and an admin can delete it at any time.
+
+   The replay passes 26 of 26. On the owner's word, `send-receipt` and `stripe-webhook` were both deployed the same day from an exact copy of `main`: `send-receipt` went from version 14 to 15, `stripe-webhook` from 13 to 14. Both were downloaded back and every file is `main`'s.
+
+   **Seen on the live site the same day,** in the sandbox charity, as the owner, on "Test sponsor, card 17, no email". A $30 gift by check left "Gift of $30 by check, receipt not sent." in History, and a $1 gift made some other way left "Gift of $1, receipt not sent.". Each line sits under "OTHER" with the name of who saved it. The sponsor still reads "Never contacted" and its person "Never spoken to". Read from the database for that one sponsor: no approach, no "last contacted", both notes of kind `other` with no person on them. No email was sent. Not seen: the line a sent receipt leaves, and the one that names the receipt it replaces; both take an address the owner names.
+
+   Two things the look turned up. History showed the first line only after the page was opened again, because the browser pane was still running the site's build from before the merge; with the new build the second line appeared by itself, with the form still open. And opening another page of the app does not load a new build: the address has to be loaded afresh.
+7. **Built 2026-12-10, merged as pull request 178, its migration run and the functions deployed; no receipt with the new lines has been read yet: the charity's phone, website, tax-exempt line and reply-to.**
+   - **The owner chose a box per charity for the tax-exempt line** (2026-12-10), over a fixed sentence with the EIN: a receipt prints the charity's own sentence, and nothing when the box is empty.
+   - **The migration** is `supabase/migrations/20261210210000_charity_contact_and_receipt_lines.sql`: four new columns on `charities` (`phone`, `website`, `receipt_tax_exempt_line`, `receipt_reply_to_email`), each empty and with no default. It replaces and drops nothing. Read from the live database first: the table has none of these columns, no column-level grants, no view built on it, and one trigger, which guards `is_sandbox` only. It runs only on the owner's OK, in the SQL editor.
+   - **Tried on a throwaway Postgres 15 on this Mac,** on the table as the migrations build it (65 columns, as the live table had): the file ran clean twice; the second run skipped all four columns and kept what had been typed into them; every older column of every row was unchanged; row security stayed on.
+   - **On the receipt:** the phone and website print on one line under the address, "(555) 010-0100 · brightside.example", or one alone. The tax-exempt line prints under the disclaimer. A charity that has filled in none of them gets the PDF it got before, byte for byte.
+   - **On the email:** a reply goes to the charity's reply-to address when the box holds one address. Anything else typed there is left out, so a receipt is never refused by the mail service over that box.
+   - **Under Settings on the charity's admin page:** Phone, Website, "Reply-to for receipts" and "Tax-exempt line". The boxes show only once the columns exist, and an emptied box is saved as nothing.
+   - **Any order works.** The functions read the whole charity row, so they run the same before and after the migration; the site hides the boxes until the columns are there.
+   - **No logo column.** A logo needs a storage bucket and its rules as well as a column, and the look is not chosen yet (step 8). If the chosen look has a logo, that is a second small migration.
+
+   The replay passes 29 of 29.
+
+   **The migration ran on 2026-12-10, on the owner's word,** in the Supabase SQL editor. The text in the editor was checked against the file on `main` line for line before Run, and the editor answered "Success. No rows returned". Read back from the live database: the table went from 65 columns to 69; the four new ones are text, empty, with no default and a comment each; all three charities' older columns are unchanged (the same fingerprint before and after); row security, the three policies and the one trigger are as they were. The editor kept the query as a private saved query on the owner's dashboard.
+
+   **Seen on the live site the same day:** before the migration Settings showed none of the four boxes; after it, all four, each with its line of help. In the sandbox charity the four were filled with made-up values and saved: "(555) 010-0100", "sandbox.example", "giving@sandbox.example" and "Sandbox test line: this charity is a 501(c)(3) tax-exempt organization.". Read back from the database, that row holds them, no other charity has any, and no older column of any charity changed.
+
+   **Deployed the same day, on the owner's word,** from an exact copy of `main` at `f8fd949`: `send-receipt` is at version 17 and `stripe-webhook` at 16. Both were downloaded back and every file is `main`'s. Each had gone up by one more version than this card's own deploys account for (they stood at 16 and 15 before this deploy, and this card's last deploy left them at 15 and 14), so someone else deployed both in between; from which commit is not known, and it no longer matters, since what runs now is `main`'s.
+
+   Left: one receipt from the sandbox charity, read line by line, with its email's reply-to. It goes to the owner's address, from "Test sponsor, card 17", so ask first. It can wait for the new look (step 8), whose own live look sends one anyway.
+8. **The new look of the PDF: built as look C, merged as pull request 182, and not yet deployed.** The owner chose C, Classic, on 2026-12-10. See "The look of the PDF".
+   - **What was built:** `_shared/pdf.ts` draws the chosen look by hand: three built-in Times faces, a two-rule border, four rules, everything centred. The replay reads it back in 30 checks. Every PDF it writes was drawn by Ghostscript and read, page by page, and a strict reader took each without complaint; sample receipts were also read as Poppler and macOS's own reader draw them.
+   - **Still to do:** both functions deployed from `main` on the owner's yes. Then one receipt to the owner's own address from "Test sponsor, card 17", asked before it is sent: that is also the first look at step 7's lines and reply-to on a real receipt.
+   - **Not in it: a logo.** The page works without one. Still the owner's to say; see below.
+   - **The mock-ups, drawn 2026-12-10:** [three looks on one page](first-donation-and-receipt/mock-up.html), each a US Letter page with made-up records. **A, Letterhead:** black and white, the charity across the top, the gift as a ruled list. **B, Banner:** one colour, a dark band with the charity and the receipt number, the amount alone in a tinted panel. **C, Classic:** centred, in Times, inside a ruled border.
+   - All three carry the same lines, with the charity's phone, website and tax-exempt line from step 7, and use only what `_shared/pdf.ts` can draw by hand: the built-in Helvetica and Times fonts, straight rules, filled boxes and one image. So none of them needs a PDF library.
+   - A and B put the donor where a window envelope shows them; C centres the donor and does not.
+   - **A logo is a choice of its own, not yet made.** Each look works with one or without. With one: an upload box under Settings, a storage bucket with its rules, and a small migration for both.
+9. **The two looks not yet taken:** a teammate in the same charity sees the gift, and a member of another charity does not. They need a test account signed in on a second device. The second also needs a test account that is in only one sandbox charity; today both test accounts are in both, and changing that needs the owner's yes.
+10. **Review a receipt before it is sent, and edit parts of it.** Asked for by the owner on 2026-12-10, and the way to build it agreed the same day: a review step between the form and the send that shows the real PDF and the email. Three pull requests:
+    - **The function's preview: merged as pull request 185, and not yet deployed.** `send-receipt` asked with `{ preview: { ...the gift's fields } }` answers with the PDF and the email a save would send, and writes nothing: no gift, no number, no file, no email, no line in History. The number on a preview reads "(given when sent)", because it is made from the minute the gift is saved. A copy of the function from before this refuses a preview with `missing-fields` and saves nothing, so the site and the function can be deployed in either order. Nothing on the site asks for a preview yet.
+    - **The review step on the site: merged as pull request 186.** Until the functions are deployed with the preview, the live form says the receipt cannot be shown and sends as before. In `src/routes/contact/DonationModal.tsx` the form's button is "Review receipt". The review shows the PDF inside the form, a link that opens it in its own tab (the only way to see it in a browser that shows no PDF inside a page, Chrome on Android among them), and the email's to, from, reply-to, subject and message; then "Back" and the send. For a sponsor whose person has no email it says the receipt will wait, with "Save gift". When the function answers `missing-fields` to a preview, the form says the receipt cannot be shown and sends as it did before. Seen running on this Mac in a throwaway page that mounted the form alone with the function's answers canned from a real preview: the review, the send, "Back", no email, an older function, a refusal, and a send that fails and is tried again without a second gift. Not seen on the live site, and not on a phone.
+    - **The edit boxes: not started.** For one receipt only: the donor's name and address as printed, who the email goes to, and the email's subject and message. The edits are kept on the gift, so a later edit or resend prints the same words; that is one column on `donations`, a migration run in the SQL editor on the owner's yes. Amount, date and method are changed in the form, by "Back", so a receipt never disagrees with its gift. The charity's own lines stay under Settings. A card gift through Stripe has nobody at the form and goes as it does now.
+
+**On the live site:** "Test sponsor, card 17" and its one gift stay in the sandbox charity, on the owner's word, for step 9. Beside it since the looks for steps 5 and 6: "Test sponsor, card 17, no email", with three gifts ($5, $30 and $1) whose receipts have not been sent, and two lines in its History. It is test data, to be deleted through the app on the owner's word. Find them by searching for the sponsor's name; the charity it is under is a sandbox. The person on it has the owner's address, so any further receipt from it goes to the owner: still ask before each send.
 
 **Ways of working that held up:**
 
@@ -95,44 +144,48 @@ Not in this walk, unless the owner says so:
 
 ## The path, as read
 
-Read on 2026-12-10, from the form to the PDF. What is said here of the code is true since pull request 124, which is merged and live.
+Read on 2026-12-10, from the form to the PDF. What is said here of the code is true since pull request 168, which is merged and deployed.
 
 **Saving.** "Save & send receipt" in `DonationModal.tsx` sends the amount, method, date, reference and notes to the function `send-receipt`. The function checks the caller is a member of the charity, then `issueReceipt` in `_shared/receipt.ts` does the rest in this order, as the signed-in person and under the database's own rules:
 
-1. reads the charity, the sponsor and the sponsor's primary person. No primary person with an email: refused, and nothing is written. A gift cannot be recorded for a sponsor with nowhere to send the receipt;
+1. reads the charity, the sponsor and the sponsor's primary person. No primary person with an email: since step 5 of "Pick up here" the gift is still saved (steps 2 and 3 here), and the function stops there and answers that the receipt waits;
 2. asks the database for a receipt number;
 3. writes the row in `donations`, or changes it when it is an edit;
 4. makes the PDF and stores it in the private bucket `receipts` at `<charity id>/<donation id>.pdf`;
 5. emails the PDF through the mail service;
-6. writes a row in `email_log`, and stamps the gift with where its PDF is and when it was sent;
+6. writes a row in `email_log`, and stamps the gift with where its PDF is and when it was sent. Since step 6 of "Pick up here" it also writes one line in the sponsor's History;
 7. for a new gift, pushes "New donation" to teammates who asked for it. No device is subscribed, so this has never run.
 
-**What each line of the PDF reads from.** One page, Helvetica, top to bottom:
+**What each line of the PDF reads from.** One page, in Times, centred inside a ruled border, top to bottom. (This is the look built in step 8 of "Pick up here". Until that is deployed a live receipt is the older one: the same facts as plain `Label: value` lines in Helvetica.)
 
 | Line | Reads from |
 |---|---|
-| The charity's name, large | `charities.name` |
+| The charity's name, large and bold | `charities.name` |
 | Its address, one line | `charities.address_line1`, `address_line2`, `city`, `state`, `postal_code`. Settings on the charity's admin page has no box for the second line |
-| `EIN: ...` | `charities.ein`. The line is left out when it is empty |
-| `Official Donation Receipt` | Fixed wording in `_shared/pdf.ts` |
-| `Receipt #...` | `donations.receipt_number`: `YYMMDDHHMM` on the charity's own clock (`charities.default_tz`) at the minute the gift was saved, not the day it was received |
-| `Date received: ...` | `donations.received_date`, the date typed in the form, printed as `2026-12-10` |
-| `Date issued: ...` | Not stored: the day the receipt is made, on the charity's own clock (`charities.default_tz`). On the PDF once step 3 of "Pick up here" is merged and deployed |
-| `Donor`, then a name | `customers.display_name`, the sponsor. The primary person's name is used only when the sponsor has none |
+| Its phone, website and `EIN ...`, one line | `charities.phone`, `charities.website` and `charities.ein`, as typed, with a dot between them. Each is left out when empty, and the line with them when all three are |
+| `OFFICIAL DONATION RECEIPT` | Fixed wording in `_shared/pdf.ts` |
+| `No. ...` | `donations.receipt_number`: `YYMMDDHHMM` on the charity's own clock (`charities.default_tz`) at the minute the gift was saved, not the day it was received |
+| `This replaces receipt #...` | Only on an edited receipt whose donor was sent one before: the number the gift's row held before the edit. See step 4 of "Pick up here" |
+| `Received with thanks from`, then a name in bold | `customers.display_name`, the sponsor. The primary person's name is used only when the sponsor has none |
 | The donor's address | The sponsor's `address_line1`, `address_line2`, `city`, `state`, `postal_code` |
-| `Email: ...` | The primary person's email, which is also where the receipt is sent |
-| `Amount: $250.00` | `donations.amount_cents`, in US dollars |
-| `Method: check (1042)` | `donations.method` as the database holds it (`check`, `cash`, `card`, `ach`, `stock`, `other`), and the reference in brackets when one was typed |
-| The disclaimer | `charities.receipt_disclaimer`, whatever it says. The column starts out as "No goods or services were provided in exchange for this contribution." |
-| `Acknowledged by ...` | `charities.receipt_signatory_name`. The line is left out when it is empty |
+| The donor's email | The primary person's email, which is also where the receipt is sent |
+| `the sum of`, then `$250.00`, the largest thing on the page | `donations.amount_cents`, in US dollars |
+| `DATE RECEIVED`, the first of three columns | `donations.received_date`, the date typed in the form, printed as "December 10, 2026" |
+| `DATE ISSUED` | Not stored: the day the receipt is made, on the charity's own clock (`charities.default_tz`) |
+| `METHOD` | `donations.method` in the form's own words (Check, Cash, Card, ACH / wire, Stock, Other), then the reference when one was typed: "no. 1042" for a check, ", reference 88-A" for anything else. A long one breaks inside its own column |
+| The disclaimer | `charities.receipt_disclaimer`, whatever it says, each paragraph typed kept apart. The column starts out as "No goods or services were provided in exchange for this contribution." |
+| The tax-exempt line | `charities.receipt_tax_exempt_line`, the charity's own sentence. Since step 7 of "Pick up here"; left out when it is empty |
+| A rule, the signatory, then `Acknowledged for` the charity | `charities.receipt_signatory_name`. All three are left out when it is empty |
 
-Not on the PDF: the form's Notes, who recorded the gift, and any word that it replaces an earlier one. The day the receipt was made is not on it either until step 3 of "Pick up here" is deployed.
+Wording too long for the page runs on to a second one, with its own border, and the signatory closes it.
 
-**What the email reads from.** From: the charity's "Resend from name", or its name when that is empty, at its "Resend from email", or the default sender when that is empty. To: the primary person. No reply-to is set, so a donor's reply goes to the sender's address. The subject and body come from the charity's Cash tab under Donation instructions when one is written there, whatever the gift's method; otherwise the subject is "Donation receipt #N from the charity" and the body is a thank-you, the number, the amount and the disclaimer. The CharityTooling footer with the 95% promise is always added. The PDF is attached as `receipt-N.pdf`.
+Not on the PDF: the form's Notes, and who recorded the gift.
+
+**What the email reads from.** From: the charity's "Resend from name", or its name when that is empty, at its "Resend from email", or the default sender when that is empty. To: the primary person. Reply-to: the charity's "Reply-to for receipts" box since step 7 of "Pick up here"; when it is empty no reply-to is set, so a donor's reply goes to the sender's address. The subject and body come from the charity's Cash tab under Donation instructions when one is written there, whatever the gift's method; otherwise the subject is "Donation receipt #N from the charity" and the body is a thank-you, the number, the amount and the disclaimer. The CharityTooling footer with the 95% promise is always added. The PDF is attached as `receipt-N.pdf`.
 
 **The receipt number, and two gifts in one minute.** The second gift saved in the same minute for one charity gets `2612101005-2`, the third `-3`. The database also refuses a number used twice in one charity. Two people saving at the very same moment could both be handed the same number, because it is handed out in one request and the row is written in the next; the later save was then refused with the database's error. It now asks for the next number and goes through. One gap is left: a gift saved and then edited inside the same minute gives its first number up, and another gift saved in that minute can be handed it, so two donors hold a PDF with one number. Closing it needs the numbers to come from a counter the database keeps, which is a migration.
 
-**What an edit does to the old PDF.** An edit keeps the gift's row, gives it a new number, writes the new PDF over the old one at the same place in storage, and emails the new one. Afterwards the first PDF exists only in the donor's first email, and its number is on no gift: only the audit log still has it. Neither the second email nor the second PDF says it replaces the first, until step 4 of "Pick up here" is deployed. The sponsor's page shows the gift once, with the new number and "edited", and its PDF link opens the new one.
+**What an edit does to the old PDF.** An edit keeps the gift's row, gives it a new number, writes the new PDF over the old one at the same place in storage, and emails the new one. Afterwards the first PDF exists only in the donor's first email, and its number is on no gift: only the audit log still has it. Since step 4 of "Pick up here", the second PDF and its email say which receipt they replace. The sponsor's page shows the gift once, with the new number and "edited", and its PDF link opens the new one.
 
 **Goods or services.** The PDF says nothing about goods or services given in return except through the charity's own disclaimer. A charity that has rewritten its disclaimer prints its own words and no such sentence, and one that has emptied the box prints nothing there at all: the fixed sentence is used only when the column was never set. Whether a receipt must always carry such a sentence, apart from the disclaimer, is the owner's to say.
 
@@ -173,7 +226,7 @@ What the walk found, fixed in pull request 134, which is merged and live:
 
 Seen, and the owner's to weigh:
 
-- **A gift leaves no line in the sponsor's History,** and the sponsor still reads "Never contacted". An email sent from the composer is logged there; a receipt is not.
+- **A gift leaves no line in the sponsor's History,** and the sponsor still reads "Never contacted". An email sent from the composer is logged there; a receipt is not. The owner chose to show the gift; that is step 6 of "Pick up here".
 
 ## Found by reading and by the local render
 
@@ -220,22 +273,19 @@ Asked and answered on 2026-12-10. "Build" means a change is owed; none is built 
 
 ### The look of the PDF
 
-**Asked for by the owner on 2026-12-10: make the receipt look dramatically better when it arrives.** Today it is plain lines of Helvetica, top to bottom, drawn by hand in `_shared/pdf.ts`: no logo, no colour, no rules or boxes, the gift's details as loose `Label: value` lines, and nothing at the foot of the page. It reads right; it does not look like something a charity would be proud to send.
+**Asked for by the owner on 2026-12-10: make the receipt look dramatically better when it arrives.** It was plain lines of Helvetica, top to bottom: no rules or boxes, the gift's details as loose `Label: value` lines, and nothing at the foot of the page.
 
-What a better one might have, for the owner to pick from with a mock-up before anything is built:
+**Chosen by the owner on 2026-12-10, from [three mock-ups](first-donation-and-receipt/mock-up.html): look C, Classic.** Centred, in Times, inside a ruled border, like a certificate. It is built in `_shared/pdf.ts`; "What each line of the PDF reads from" above is its lines.
 
-- The charity's logo and name as a header, with its address, phone, website and EIN set beside or under it.
-- The gift's details in a clear block or table: receipt number, date received, day issued, amount large, method.
-- The donor's name and address placed where a window envelope would show them.
-- The signatory's name (and, if wanted, a signature image), then the disclaimer and the tax-exempt line in smaller type.
-- A footer with the charity's contact details, and "This replaces receipt #…" on an edited one.
+How it is made, for whoever changes it next:
 
-Things to settle on the way:
+- **Still drawn by hand, with no PDF library.** Times, Times Bold and Times Italic are built into every PDF reader, so nothing is embedded and the file stays about 3 KB. Rules and the border are plain drawing commands in the page.
+- **Centring needs each letter's width,** so `pdf.ts` carries the three fonts' width tables. They were read out of Ghostscript's copies of the fonts, whose Helvetica widths matched Adobe's number for number. The replay carries the same tables and checks that every line is centred and inside the border.
+- **Readers draw Times differently.** Ghostscript, Poppler and macOS's own reader each use their own stand-in font. The page was read in all three; the letters' shapes differ a little and the layout holds.
+- **The donor is centred, so the page does not fit a window envelope.** Looks A and B did. The owner chose C knowing this.
+- **`node scripts/receipt-replay.mjs` reads the PDF's text line by line** and writes eight receipts to open, one of them two pages long.
 
-- **Draw it or render it.** The hand-rolled PDF has only the two built-in Helvetica fonts and no images. A logo, other fonts or real layout means either growing `pdf.ts` (images and drawing are both possible by hand) or bringing a PDF library into the Edge Function. Which is lighter on Deno is worth trying before choosing.
-- **A logo needs a place to live:** an upload under the charity's Settings and a column for it, which could go in the same migration as phone, website and reply-to.
-- **`node scripts/receipt-replay.mjs` reads the PDF's text line by line.** Its checks will have to follow the new layout, and the rendered files are still to be opened and read at full size.
-- **Best built after the wording answers above,** so the new layout carries the new lines from the start.
+**Still to settle: a logo.** The page works without one, and nothing for one is built. With one: an upload box under the charity's Settings, a storage bucket with its rules, a small migration for both, and an image written into the PDF by hand above the charity's name.
 
 Still each charity's own, under Settings on its admin page, not asked here:
 
