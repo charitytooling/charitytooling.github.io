@@ -15,7 +15,12 @@ function useLineTextsAnswer(lineId: string | null | undefined): boolean | null {
   const q = useQuery({
     queryKey: ['phone_line_texts', lineId],
     enabled: !!lineId,
-    staleTime: 5 * 60_000,
+    // Read again when a page that shows the button is opened half a minute
+    // on, and when the rep comes back to the app: a switch turned off by an
+    // admin was kept for five minutes, Text button and all. The server
+    // refuses a send on a line that is off either way.
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
     retry: false,
     queryFn: async (): Promise<boolean | null> => {
       const { data, error } = await supabase.from('phone_lines').select('texts_enabled').eq('id', lineId!).maybeSingle();
@@ -118,7 +123,12 @@ export function useSendText() {
       }),
     // A refused send may have written a row too (the number said STOP, or
     // the phone service turned it down), so History is read again either way.
-    onSettled: () => qc.invalidateQueries({ queryKey: ['texts'] }),
+    // The line's switch too: a send refused because texts are off takes the
+    // Text button away at once.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['texts'] });
+      void qc.invalidateQueries({ queryKey: ['phone_line_texts'] });
+    },
   });
 }
 

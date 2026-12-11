@@ -236,7 +236,7 @@ export function CallsPage() {
 
       {textsSetAside.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-semibold">Texts not from a sponsor ({textsSetAside.length})</h2>
+          <h2 className="font-semibold">Texts not from a sponsor (from {numbersWords(textsSetAside.length)})</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
             Texts someone here said were not from a sponsor. Put a number back if that was a mistake, and every
             text from it returns to the texts to file.
