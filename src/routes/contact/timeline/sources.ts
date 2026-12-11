@@ -6,4 +6,8 @@ import { gmailSource } from './gmailSource';
 import type { TimelineSource } from './source';
 import { textSource } from './textSource';
 
-export const MORE_SOURCES: TimelineSource<unknown>[] = [textSource, gmailSource];
+// Each source knows its own row; the list does not need to. `any` here lets a
+// source be declared with its row's type (TimelineSource<ItsRow>) and still
+// join the list: the timeline hands each fold only the items that source made.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const MORE_SOURCES: TimelineSource<any>[] = [textSource, gmailSource];
