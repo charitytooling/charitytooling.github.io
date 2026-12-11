@@ -89,20 +89,34 @@ export function useAppCalling(charityId: string | null | undefined, userId: stri
 // Whether Talk here is switched on for a line (the phone_talk_here migration,
 // and then the owner's switch on the line). Asked on its own, and not with
 // the line's other columns, so that Call still works on a database where the
-// column does not exist yet: there the question is refused, which is a no.
-export function useLineTalks(lineId: string | null | undefined) {
+// column does not exist yet: there the question is refused, and nothing is
+// known. The answer is null then, and while it is still being asked.
+function useLineTalkAnswer(lineId: string | null | undefined): boolean | null {
   const q = useQuery({
     queryKey: ['phone_line_talks', lineId],
     enabled: !!lineId,
     staleTime: 5 * 60_000,
     retry: false,
-    queryFn: async (): Promise<boolean> => {
+    queryFn: async (): Promise<boolean | null> => {
       const { data, error } = await supabase.from('phone_lines').select('talk_enabled').eq('id', lineId!).maybeSingle();
-      if (error) return false;
-      return (data as unknown as { talk_enabled: boolean | null } | null)?.talk_enabled === true;
+      if (error) return null;
+      const on = (data as unknown as { talk_enabled: boolean | null } | null)?.talk_enabled;
+      return typeof on === 'boolean' ? on : null;
     },
   });
-  return q.data === true;
+  return q.data ?? null;
+}
+
+// For the buttons: not known is a no.
+export function useLineTalks(lineId: string | null | undefined) {
+  return useLineTalkAnswer(lineId) === true;
+}
+
+// For the super admin's Phone line card, which says "off" only when the
+// line's row says so, and says nothing where the switch cannot be read.
+export function useLineTalkSwitch(lineId: string | null | undefined): { known: boolean; on: boolean } {
+  const on = useLineTalkAnswer(lineId);
+  return { known: on !== null, on: on === true };
 }
 
 // Whether a line says its recording notice (the phone_notice_switch
