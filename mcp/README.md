@@ -2,7 +2,7 @@
 
 CharityTooling's verbs for an agent: find things, read a rep's daily work, change a charity, let people in and change what they may do. It is a Cloudflare Worker that speaks the Model Context Protocol (MCP) at `https://mcp.charitytooling.com/mcp`.
 
-**Status: switched on on 2026-12-08, and not yet used.** Every step under "Switching it on" is done except the last: no agent has signed in. The live check is card #13, `to-dos/mcp-live-check.md`.
+**Status: switched on on 2026-12-08, and first used on 2026-12-11.** An agent signed in as the owner that day and the live check passed (card #13, now retired), apart from what a rep's agent is refused, which the owner chose to skip. "Proven on the live site" has what passed and "Not yet proven" what is left; card #15, `to-dos/mcp-agents-and-verbs.md`, has the next steps.
 
 **Version 0.4.0 is running, deployed 2026-12-10.** Over 0.1.0, version 0.3.0 added five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". Version 0.4.0 added two verbs that let a person in, from card #11: `add_member`, which puts an account that exists straight into a charity, and `add_user`, which adds one person to several charities. So an agent is offered 28 verbs.
 
@@ -61,7 +61,7 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 
 Left out on purpose, and done in the app:
 
-- **Bank details, Stripe and the donation email templates.** `get_charity` does not return them and no verb writes them.
+- **Bank details, Stripe and the donation email templates.** `get_charity` does not return them and no verb writes them. The sending email address is the other way round: `get_charity` shows it and no verb changes it.
 - **The address a charity's email is sent from.** A wrong one stops every email the charity sends, receipts included.
 - **Sign-in links, temporary passwords and join codes.**
 - **A person's own access.** An agent cannot demote, deactivate, remove or suspend the account it is acting as, nor add it to a charity.
@@ -92,7 +92,7 @@ Read this before switching it on. The token an agent is given is a sign-in of it
 So the lock is the approval screen, and two things behind it:
 
 - **A person approves each agent by name**, on charitytooling.com, signed in. The screen says what is being handed over.
-- **A person sees the agents they approved, and takes one back,** in the app under Settings, Agents. Taking one back ends that agent's sign-in as them and its way of renewing it. Built on 2026-12-10 and not yet seen on the live site: see "Not yet proven".
+- **A person sees the agents they approved, and takes one back,** in the app under Settings, Agents. Taking one back ends that agent's sign-in as them and its way of renewing it. Built on 2026-12-10. The owner took an agent back there on 2026-12-11 and that agent's next call was refused.
 - **Two functions refuse an agent's token** (`isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`): `admin-reset`, for a sign-in link or a temporary password, and `test-sign-in`, for approving a test device. Those are the three calls that get into *someone else's* account, and they are now answered only to a person in the app. Both changes are in the same pull request and take effect when each function is deployed. A new function that hands out a sign-in needs the same line.
 
 Supabase lets a database rule read which agent a token belongs to (its `client_id`), so a table can be closed to every agent, or opened to one. Nothing uses that yet.
@@ -147,15 +147,28 @@ The two secrets stay set from the first deploy. Then `curl https://mcp.charityto
 
 To switch it off: turn the OAuth server off in the Supabase dashboard (every agent's token stops at once), or `npx wrangler delete` in this folder. To stop one agent of one person, that person presses Take back under Settings, Agents.
 
+## Proven on the live site
+
+On 2026-12-11, from Claude Code on the owner's Mac, signed in as the owner, who is a super admin. Every call that took a charity was made in a sandbox charity.
+
+- **The sign-in.** `claude mcp add --transport http charitytooling https://mcp.charitytooling.com/mcp`, a new session, `/mcp`, the sign-in in the browser, Approve. The tools loaded and `whoami` answered with the account. A server added after a session has started is not listed by that session's `/mcp`: start a new one, in the folder the server was added from.
+- **The reading verbs** `list_charities`, `get_charity`, `list_members`, `list_invitations`, `find_user` and `find_sponsors` each answered with rows of the right shape. `get_charity` carried no bank details, nothing from Stripe and no email templates; `list_invitations` carried no join code.
+- **`update_charity_facts` and `update_charity_settings`.** One empty fact was filled and emptied again, and the time zone was changed and changed back. Each answer's `changed` block gave the old and new value, and a read afterwards showed both as they had been. The charity's "facts updated" time moves each time and cannot be put back.
+- **An agent cannot change its own person's access.** `change_member_role` and `set_member_active` with the caller's own id each answered "That is your own account. Change your own access in the app, not through an agent." Claude Code's own permission check stopped both calls until the owner said yes to them in chat.
+- **Take back.** The owner pressed Take back in Settings, Agents; the agent's next call, a few minutes later, was refused and the server went back to needing a sign-in.
+- **Refuse.** On a second sign-in the owner pressed Refuse; the agent got no tools and its call was turned away.
+
 ## Not yet proven
 
-- **Nobody has signed in.** The Worker runs on Cloudflare and answers the three checks in step 5, and the approval page keeps a request's id through the site's redirect. Supabase's own redirect to that page, the approval screen with a real request on it, and an agent's client accepting the token are seen for the first time at step 6. Card #13 is that check.
-- **No verb has been called on live data.** The test below runs on a stand-in.
+- **What a rep's agent is refused has not been seen on the live site.** As a rep, `list_members` should come back empty, `update_charity_settings` should say "Nothing was changed." and `invite_user` should say the account is not allowed. The test below proves all three against a stand-in. The owner chose to skip the live try on 2026-12-11. To do it: sign the browser that `/mcp` opens in as a test account (Test device on the sign-in screen, approved from Admin, Test sign-ins), then `/mcp` and Approve.
+- **`invite_user`, `revoke_invitation`, `remove_member`, `set_account_suspended`, `decide_access_request` and `create_charity` have not been called on live data.** `invite_user` sends a real email, so its first try waits for an address the owner gives.
+- **What the approval screen and the Agents list show with a real agent was not written down** on 2026-12-11: the name beside "Agent", the host beside "Returns to", and the row in Settings, Agents.
+- **`admin-reset` refusing an agent's token has not been tried on the live site.** It needs the agent's own token, which Claude Code does not show; a client that shows it (the MCP Inspector does) can try it with made-up ids and should get `403` and `not-through-an-agent`.
 - **`add_member` and `add_user` have never met the real database or the invite function,** though they are deployed. They write what Admin, Users writes (card #11), and that screen has not written on the live site yet either. The first try belongs in a sandbox charity, with a test account for `add_member`. `add_user` with a new address sends a real email, so its first try is the owner's to ask for, with the address given in chat.
 - **The three writing verbs have never met the real database either,** and its triggers are played by hand in the test: a note's author, a person belonging to the sponsor, an approach opening, a follow-up going to whoever made it. They are switched on and no agent has called one. Try each in a sandbox charity only (card #12 has the two), as a rep, and read the result in the app, before an agent is pointed at a real charity.
-- **The five reading verbs have never met the real database,** though they are deployed. Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity, after card #13's check.
-- **Settings, Agents has never met the live OAuth server.** It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends is seen the first time a person with an approved agent opens Settings. Until an agent is approved the section is hidden.
-- **How fast Take back bites has not been seen.** Supabase says it deletes the agent's sessions and refresh tokens. This Worker asks Supabase about the token on every request, so a verb should be refused on the agent's next call. An access token the agent already holds is good for up to an hour if it is used on the database directly and not through this Worker.
+- **The five reading verbs have never met the real database,** though they are deployed. Each asks for columns by name, as the app's own screens do, and falls back to the older columns if the database says a newer one is missing. Whether every name is right is seen on the first live call: try them as a rep in a sandbox charity. Card #15 has the steps.
+- **Which shape Settings, Agents gets from the live OAuth server has not been written down.** The section worked on 2026-12-11: the owner took an agent back from it. It asks Supabase Auth for the signed-in person's grants (`GET /auth/v1/user/oauth/grants`) and takes one back with `DELETE` on the same address, through `supabase.auth.oauth.listGrants()` and `revokeGrant()`. Supabase's guide and the installed library describe the answer's shape differently, so the screen reads both; which one the project sends was not looked at. Until an agent is approved the section is hidden.
+- **How fast Take back bites on the database itself has not been seen.** Supabase says it deletes the agent's sessions and refresh tokens. This Worker asks Supabase about the token on every request, and on 2026-12-11 the agent's next call through it was refused. An access token the agent already holds is good for up to an hour if it is used on the database directly and not through this Worker.
 - **A token is not tied to this server.** The protocol lets a token be marked as issued for one server only; Supabase's are marked for the whole project. That is the same point as "What approving an agent means".
 
 ## Working on it
