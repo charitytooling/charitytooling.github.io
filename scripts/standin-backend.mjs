@@ -23,6 +23,7 @@
 //   /standin?hold=1      in Safari the page stays put, to be added to the Home Screen; opened from there it signs the installed app in, which keeps its own storage
 //   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it)
 //   /standin?calls=1     the made-up charity has a made-up phone line and the rep a proved phone, so Call on a sponsor's page opens the call screen; nothing is dialed, the call's row says "ringing" until "My phone is not ringing" ends it (calls=0 takes the line away)
+//   /standin?role=admin&logo=1&to=/admin/charities/00000000-0000-4000-8000-0000000000c1   the made-up charity's row has the column for a receipt logo, so Settings on its admin page shows the logo's box; files go to a bucket held in memory that follows the real one's rules (an admin, the charity's own folder, a JPEG of at most 512 KB), and /standin/storage lists what it holds (logo=0 takes the column away, as before the migration)
 //   /standin/stress      a page with none of the app's code: thirty seconds of busy plain JavaScript (?m=dom for rows)
 //   /standin/stats       counts: calls to search_bmf, rows added to the ledger, heartbeats, finished robot passes
 //
@@ -422,6 +423,70 @@ function send(res, status, body, headers = {}) {
   res.end(data);
 }
 
+// ---- A bucket for receipt logos, held in memory --------------------------------
+
+const files = new Map(); // "<bucket>/<path>" -> { bytes, type }
+const storageRefusal = (res, status, message) => send(res, status, { statusCode: String(status), error: status === 403 ? 'Unauthorized' : 'Invalid', message });
+
+async function readRaw(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return Buffer.concat(chunks);
+}
+
+// The file in an upload: the app sends a form with one file in it.
+function fileIn(raw, contentType) {
+  const boundary = /boundary=(?:"([^"]+)"|([^;]+))/.exec(contentType ?? '');
+  if (!boundary) return { bytes: raw, type: contentType ?? '' };
+  const mark = Buffer.from(`--${boundary[1] ?? boundary[2]}`);
+  let at = raw.indexOf(mark);
+  while (at > -1) {
+    const next = raw.indexOf(mark, at + mark.length);
+    if (next === -1) break;
+    const part = raw.subarray(at + mark.length + 2, next - 2);
+    const split = part.indexOf('\r\n\r\n');
+    const head = part.subarray(0, split).toString('utf8');
+    if (/filename=/i.test(head)) return { bytes: part.subarray(split + 4), type: /content-type:\s*([^\r\n]+)/i.exec(head)?.[1]?.trim() ?? '' };
+    at = next;
+  }
+  return null;
+}
+
+async function storage(req, res, p) {
+  const rest = p.slice('/storage/v1/object/'.length);
+  // A link that works for a while, and the file behind it.
+  if (rest.startsWith('sign/')) {
+    const key = decodeURIComponent(rest.slice('sign/'.length));
+    const file = files.get(key);
+    if (!file) return storageRefusal(res, 400, 'Object not found');
+    if (req.method === 'POST') return send(res, 200, { signedURL: `/object/sign/${key}?token=standin` });
+    return send(res, 200, file.bytes, { 'content-type': file.type });
+  }
+  if (req.method === 'DELETE') {
+    const gone = [];
+    for (const name of (await readBody(req))?.prefixes ?? []) {
+      if (files.delete(`${rest}/${name}`)) gone.push({ name, bucket_id: rest });
+    }
+    return send(res, 200, gone);
+  }
+  if (req.method === 'POST') {
+    const key = decodeURIComponent(rest);
+    const [bucket, folder] = key.split('/');
+    const file = fileIn(await readRaw(req), req.headers['content-type']);
+    if (!file) return storageRefusal(res, 400, 'no file in the upload');
+    if (bucket === 'receipt-logos') {
+      // The real bucket's rules, as the receipt_logo migration writes them.
+      if (tables.charity_members[0].role !== 'admin' || folder !== CHARITY_ID) return storageRefusal(res, 403, 'new row violates row-level security policy');
+      if (file.type !== 'image/jpeg') return storageRefusal(res, 415, `mime type ${file.type} is not supported`);
+      if (file.bytes.length > 524288) return storageRefusal(res, 413, 'The object exceeded the maximum allowed size');
+    }
+    if (files.has(key) && req.headers['x-upsert'] !== 'true') return storageRefusal(res, 409, 'The resource already exists');
+    files.set(key, { bytes: Buffer.from(file.bytes), type: file.type });
+    return send(res, 200, { Key: key, path: key.slice(bucket.length + 1) });
+  }
+  return send(res, 405, { message: 'not in the stand-in' });
+}
+
 async function readBody(req) {
   try {
     const chunks = [];
@@ -446,6 +511,9 @@ const server = http.createServer(async (req, res) => {
     if (role === 'admin' || role === 'rep') tables.charity_members[0].role = role;
     const calls = url.searchParams.get('calls');
     if (calls === '1' || calls === '0') setCalls(calls === '1');
+    const logo = url.searchParams.get('logo');
+    if (logo === '1' && !('receipt_logo_path' in tables.charities[0])) tables.charities[0].receipt_logo_path = null;
+    if (logo === '0') delete tables.charities[0].receipt_logo_path;
     return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1', url.searchParams.get('probe'), url.searchParams.get('hold') === '1'), { 'content-type': TYPES['.html'] });
   }
   if (p === '/standin/probe') {
@@ -469,6 +537,8 @@ const server = http.createServer(async (req, res) => {
     }
     return send(res, 204);
   }
+  if (p === '/standin/storage') return send(res, 200, { logo_path: tables.charities[0].receipt_logo_path, files: [...files].map(([key, f]) => ({ key, type: f.type, bytes: f.bytes.length, starts: f.bytes.subarray(0, 3).toString('hex'), ends: f.bytes.subarray(-2).toString('hex') })) });
+  if (p.startsWith('/storage/v1/object/')) return storage(req, res, p);
   if (p === '/standin/stats') return send(res, 200, { searchCalls, customers: tables.customers.length, beats, sinceLastBeatMs: lastBeat ? Date.now() - lastBeat : null, done: stages.filter((x) => x === 'done').length, lastStage: stages[stages.length - 1] ?? null });
 
   if (p.startsWith('/auth/v1/')) {

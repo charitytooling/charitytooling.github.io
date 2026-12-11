@@ -110,6 +110,10 @@ export interface Database {
           website?: string | null;
           receipt_tax_exempt_line?: string | null;
           receipt_reply_to_email?: string | null;
+          // The charity's logo for its receipts: its path in the
+          // receipt-logos bucket (to-do card #17). Arrives with the
+          // receipt_logo migration.
+          receipt_logo_path?: string | null;
           // A charity for testing (to-do card #12), set in the SQL editor
           // only. Arrived with the test_sign_ins migration. Card #16 reads
           // it: a sandbox charity's verification is never due.
