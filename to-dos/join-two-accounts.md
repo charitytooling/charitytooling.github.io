@@ -2,7 +2,7 @@
 name: "Join two accounts into one, with the history moved across"
 number: 19
 group: gated
-status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · on 2026-12-11 the owner said yes to a session running the query, and it was run once on the live database: 190 lines, every line of the local result among them and agreeing · the other 121 lines are 14 of CharityTooling's own from nine newer migrations, 31 of CaseTooling's, 12 of Supabase's file tables, and 64 on four groups of tables this repo does not name · each has a draft rule, and no existing rule changed
+status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · on 2026-12-11 the owner said yes to a session running the query, and it was run once on the live database: 190 lines, every line of the local result among them and agreeing · the other 121 lines are 14 of CharityTooling's own from nine newer migrations, 31 of CaseTooling's, 12 of Supabase's file tables, and 64 on four groups of tables this repo does not name · each has a draft rule, and no existing rule changed · the owner said the same day that CostTooling and CaseTooling are their own, so nobody else has to be told, and picked how the copy is made: a dump of the live schema with no rows, loaded into a Postgres on this Mac · the lines for that dump are in the card and were rehearsed on a throwaway database · the copy is not made yet
 summary: >
   Several people hold more than one account, one for each email address. Card #11 lets the
   owner keep one account for a person and take the spare ones out of their charities, but what
@@ -15,9 +15,9 @@ summary: >
   database, on the owner's yes. The draft held: every column in it is live. The live project
   also holds CaseTooling's tables and four more groups of tables that no file in this repo
   names. Every live column now has a draft rule. Nothing is designed or built.
-next: The owner reads the draft rules, says whose the four groups of tables are that this repo does not name (`cb_`, `ic_`, `kt_`, `ss_`), tells the other apps' owners, and picks how a copy of the database is made from the ways under "A copy of the database". Design starts only after all of that.
+next: The owner types the lines under "The owner's pick" in their own terminal, which makes the dump of the live schema. A session then builds the copy from it and checks it with the card's query. The owner also reads the draft rules, and says whose the four groups of tables are that this repo does not name (`cb_`, `ic_`, `kt_`, `ss_`). Design starts only after the copy exists.
 size: L
-blocker: Steps 3 and 4 of "Before anything is built": the other apps' owners, and a copy of the database. Nothing is built before the copy exists.
+blocker: Step 4 of "Before anything is built": a copy of the database. The way is picked; the dump is the owner's to make. Nothing is built before the copy exists.
 ---
 
 # Join two accounts into one (#19)
@@ -33,8 +33,10 @@ Saved on 2026-12-11, when the card's third session stopped. Its work is on `main
 - **The draft held.** All 48 columns of the draft are live, and every line the local copy gave is in the live result and agrees with it. No rule changed.
 - **Every live column has a draft rule** (step 2). 14 lines are CharityTooling's own, from nine migrations newer than the local copy. 31 are CaseTooling's. 12 are Supabase's file tables. Nothing was found that was made live by hand.
 - **Found: the project holds more apps than this card knew.** 64 lines are on four groups of tables, `cb_`, `ic_`, `kt_` and `ss_`, that no file in this repo makes or names. One of them has 36 columns that block the delete of an account. Their draft rule is to refuse the join while a row there names the spare account, until their owner gives rules.
-- **Read, not chosen:** the ways to make a copy of the database, each with what it needs from the owner ("A copy of the database").
-- **Not started:** telling the other apps' owners (step 4 below).
+- **Answered on 2026-12-11: the owner owns CostTooling and CaseTooling.** Asked who owns the two apps, the owner said "I own both". So no message goes to anybody, and the rules for those apps' tables are the owner's own to read and change with the rest.
+- **Answered from CostTooling's code: a project's saved data names no account.** See "CostTooling: a suggestion for its owner".
+- **Chosen on 2026-12-11: how the copy is made.** A dump of the live schema with no rows, loaded into a Postgres on this Mac. The lines the owner types are under "The owner's pick", and were rehearsed on a throwaway database. The copy itself is not made.
+- **Still open: whose the four groups of tables are**, and what CaseTooling's "who did it" columns hold.
 - **Nothing is designed or built.** No migration, no function, no screen.
 
 **What is left, in order.** Every step needs the owner's word or the owner's hands.
@@ -42,8 +44,8 @@ Saved on 2026-12-11, when the card's third session stopped. Its work is on `main
 1. **The query is run on the live database.** *Done on 2026-12-11.*
 2. **A session sets the result against the draft and against the local result.** *Done on 2026-12-11: "The live result, set against the draft".*
 3. **The owner reads the draft rules.** The one most in doubt: whether past app time and sponsor visits move to the kept account, which changes past totals on Admin, Users and in the activity digest.
-4. **The owner says whose the four groups of tables are, and tells the other apps' owners**, with the rules for their tables as suggestions. CostTooling's owner is also asked whether a project's saved data names an account inside it. CaseTooling's owner is asked what its "who did it" columns hold, since the database does not know that they name an account.
-5. **The owner picks how a copy of the database is made** (see "A copy of the database"), and it is made. Nothing after this step happens before the copy exists.
+4. **The other apps' owners are told.** *Not needed: on 2026-12-11 the owner said CostTooling and CaseTooling are their own.* Left of it: the owner says whose the four groups of tables are, and what CaseTooling's "who did it" columns hold, since the database does not know that they name an account.
+5. **The owner picks how a copy of the database is made, and it is made.** *Picked on 2026-12-11: way 1.* Left of it: the owner types the lines under "The owner's pick" in their own terminal, and a session builds the copy from the files and checks it. Nothing after this step happens before the copy exists.
 6. **Only then the design.** As this card reads the owner's answer: one database function, run by a super admin from Admin, Users, one pair of accounts at a time, inside one transaction, with a read-only preview first. It has to answer each point under "What the list found", starting with the spare account that cannot be deleted and the note author that a trigger keeps fixed. Every join is tried on the copy before it runs on the live database.
 
 ## The ask
@@ -78,16 +80,17 @@ Read on 2026-12-07 for card #11, not worked out further:
 
 1. **The owner says it is wanted**, and for whom: how many people, and whether their spare accounts hold work worth moving. *Done on 2026-12-10: wanted, for the rare person it happens to, so the tool is ready when it does.*
 2. **Every column that points at an account is listed**, from the live schema and not from memory, for all the apps on the project, with its rule. *Drafted on 2026-12-10 from the migrations in this repo, checked on 2026-12-11 against a throwaway database built from them, and then against the live schema the same day: "The live result, set against the draft". Every live column has a draft rule. The rules for other apps' tables are suggestions until their owners answer, and four groups of tables have no known owner yet.*
-3. **The other apps' owners are told**, since their tables are touched. *Not done.*
-4. **A copy of the database to try it on** exists. Without one nothing here is built. *There is none. "A copy of the database" below lists the ways one can be made and what each needs from the owner. The throwaway database of 2026-12-11 was not one: it held this repo's tables only, and it is deleted.*
+3. **The other apps' owners are told**, since their tables are touched. *Not needed for CostTooling and CaseTooling: the owner said on 2026-12-11 that both are their own. Whose the four other groups of tables are is not yet known.*
+4. **A copy of the database to try it on** exists. Without one nothing here is built. *There is none yet. The owner picked the way on 2026-12-11: "The owner's pick", under "A copy of the database", which also lists the other ways. The throwaway database of 2026-12-11 was not one: it held this repo's tables only, and it is deleted.*
 
 ## Every column that points at an account: a draft
 
 Drafted on 2026-12-10 from the 47 files then under `supabase/migrations/` and from nothing else. Checked on 2026-12-11 against a throwaway database built from the 51 files there by then: the same 48 columns, no more and no fewer (see "Checked on a local copy"). Checked against the live schema later that day: all 48 are live, and the columns the live schema adds are in the tables marked *live* below (see "The live result, set against the draft").
 
 - **The live schema was read on 2026-12-11.** A migration here does nothing until it is pasted into the SQL editor, and a table or column can exist live that no file here made. The live result showed neither: every account column the migrations make is live, and no account column was found on CharityTooling's or CostTooling's tables that no migration makes.
-- **CostTooling's tables are CostTooling's.** Six columns on its five `ct_` tables are in this repo's migrations. Their rules are for that app's owner; the ones below are a suggestion to take to them.
-- **CaseTooling's tables are CaseTooling's.** No migration here makes them. Their columns come from the live result, with rules suggested for that app's owner.
+- **CostTooling's tables are CostTooling's.** Six columns on its five `ct_` tables are in this repo's migrations. Their rules are for that app's owner.
+- **CaseTooling's tables are CaseTooling's.** No migration here makes them. Their columns come from the live result, with rules for that app's owner.
+- **Both apps are the owner's own**, as the owner said on 2026-12-11. So the rules under the two headings below are drafts for the same person to read and change, and nothing has to be sent to anybody.
 - **Four more groups of tables are live, and this repo does not say whose they are.** They are listed by prefix and count, not by name.
 - **Every rule is a draft.** The owner changes any of them.
 
@@ -173,7 +176,9 @@ The first count was 48 columns: 42 on CharityTooling's tables and 6 on CostTooli
 | `ct_companies.created_by` | blocks | Move. |
 | `ct_invitations.invited_by` | blocks | Move. The column cannot be empty. |
 | `ct_join_codes.created_by` | blocks | Move. |
-| `ct_projects.updated_by` | blocks | Move. Whether `ct_projects.data` names an account inside it cannot be told from here. |
+| `ct_projects.updated_by` | blocks | Move. |
+
+**Does a project's saved data name an account inside it? No, as far as CostTooling's own code shows.** Read on 2026-12-11 in CostTooling's front end, `clickconstruction/costtooling.github.io` at commit `5e41c4f` of 2026-11-26, the only writer this repo knows of. A project is built from the job's own fields: its name, who is paying, the address, the dates, the parts with their costs, the day's entries with their photos, and the choices for the picture to send. The app adds the company's id and saves the whole of it as `ct_projects.data`. The account goes into `updated_by`, beside it, and nowhere inside. So `data` needs no rule. What this does not show: the rows themselves were not read, so a project saved by an older version of the app, or by anything else, is not ruled out.
 
 ### CharityTooling, made since the draft: live
 
@@ -229,7 +234,7 @@ No migration, function or document in this repo makes or names them, and the liv
 - **Supabase Auth's own tables**: the ways in, the sessions, and the agents a person approved (card #15). They are Supabase's, not a migration's.
 - **Stored files.** Each file in storage carries the account that put it there. Supabase sets it. Read live on 2026-12-11: no foreign key ties it to the account, so a file outlasts the account and keeps its id. Kept.
 - **Copies inside other rows.** `audit_log.diff` holds old rows whole, and for a membership the log's `entity_id` is the account. Addresses and names are copied as text into `profiles.email`, `charity_access_requests` and `invitations.email`. All of these would be kept.
-- **Inside JSON.** CostTooling's `ct_projects.data`, and 12 JSON columns on the `ic_` and `kt_` tables, may name an account inside. Not readable from here.
+- **Inside JSON.** 12 JSON columns on the `ic_` and `kt_` tables may name an account inside. Not readable from here. CostTooling's `ct_projects.data` does not, by its own code.
 
 ### What the list found
 
@@ -271,9 +276,10 @@ to-dos/join-two-accounts/local-schema.sh build  /path/to/an/empty/folder
 to-dos/join-two-accounts/local-schema.sh query  /path/to/an/empty/folder
 to-dos/join-two-accounts/local-schema.sh trials /path/to/an/empty/folder
 to-dos/join-two-accounts/local-schema.sh remove /path/to/an/empty/folder
+to-dos/join-two-accounts/local-schema.sh load   /path/to/an/empty/folder /path/to/the/dump/files
 ```
 
-`query` takes the query out of this card, so the card stays the one place it is kept. `trials` runs `join-two-accounts/trials.sql`: made-up accounts, a made-up charity, sponsor and note, in a transaction that is rolled back. The result of `query` on 2026-12-11 is kept as `join-two-accounts/local-result.txt`, for setting beside the live result.
+`query` takes the query out of this card, so the card stays the one place it is kept. `trials` runs `join-two-accounts/trials.sql`: made-up accounts, a made-up charity, sponsor and note, in a transaction that is rolled back. The result of `query` is kept as `join-two-accounts/local-result.txt`, for setting beside the live result. It was taken again late on 2026-12-11 from all 60 migrations then in the repo: 83 lines, the 69 of that morning and the 14 that nine newer migrations add. All 83 are in the live result and agree with it. `load` builds the database from a schema dump in place of the migrations: see "The owner's pick".
 
 **The query as it stood on 2026-12-10 ran at the first try**, with no error. It gave 50 rows: the 48 columns of the draft, and the two `owner` columns of the stand-in storage tables.
 
@@ -298,7 +304,7 @@ to-dos/join-two-accounts/local-schema.sh remove /path/to/an/empty/folder
 | `donations.receipt_overrides` | JSON: a gift's own receipt wording, with the donor's name and address. | None: the donor is not an account. |
 | `research_findings.proposed_value`, `applied_value` | JSON: a value suggested for a sponsor's field. | None: not an account. |
 | `stripe_events.payload` | JSON: Stripe's event as sent. The app puts a charity and a sponsor in it, no account. | Keep. |
-| `ct_projects.data` | JSON, CostTooling's. Whether it names an account inside cannot be told from this repo. | An open question for CostTooling's owner. No rule until it is answered. |
+| `ct_projects.data` | JSON, CostTooling's. By CostTooling's own code it holds the job and the company's id, and no account: see "CostTooling: a suggestion for its owner". | None: not an account. |
 | `storage.buckets.owner`, `owner_id`; `storage.objects.owner`, `owner_id`, `metadata`, `user_metadata` | On the copy these are stand-ins. Live, they are Supabase's. Every file path in this repo's rules starts with a charity's id, not an account's. | Keep: a file stays where it is. To be read again from the live result. |
 
 **What the copy cannot say.**
@@ -430,7 +436,7 @@ Step 2, done on 2026-12-11.
 
 **The result is not in this repo.** It names other apps' tables, and this repo is public. What the card needs from it is written here. To see it again, the query is run again: it is read-only and takes a moment.
 
-**What came back.** 190 lines of 190, on 103 tables: 172 lines in `public` and 18 in `storage`. The local result has 69 lines.
+**What came back.** 190 lines of 190, on 103 tables: 172 lines in `public` and 18 in `storage`. The local result had 69 lines when the two were set side by side.
 
 **In the local result or the draft, and not live: none.** All 69 lines of the local result are in the live result, and so all 48 columns of the draft are live. Nothing in the draft was "never made live".
 
@@ -476,7 +482,7 @@ Step 4, and the one nothing gets past. How it is made is the owner's choice. The
 - *What it gives*: every app's tables, rules, triggers and functions as they are live, and no row. Free, and on one Mac only. No real sign-in service: `auth` and `storage` are either left out of the dump, with stand-ins like this card's in their place, or dumped as tables with nothing running behind them.
 - *How, as Supabase documents it*: `supabase db dump` once for the roles and once for the schema, then `psql` to load the two files. The default dump "does not contain any data or custom roles", and leaves out Supabase's own schemas. The command runs inside a container, so Docker has to be running. Docker is off on this Mac.
 - *How, without Docker*: `pg_dump --schema-only` from the Postgres client tools. Version 18.4 of them is on this Mac. Not in Supabase's guide, and not tried.
-- *Tried on 2026-12-11, locally only*: a schema-only dump of the throwaway database, loaded into a second empty database beside it, gave the same 69 rows from the query. So the dump-and-load half works on this Mac with Postgres 15.14.
+- *Tried on 2026-12-11, locally only*: a schema-only dump of the throwaway database, loaded into a second empty database beside it, gave the same 69 rows from the query. So the dump-and-load half works on this Mac with Postgres 15.14. Tried again that evening with the owner's lines: see "The owner's pick".
 - *Needs from the owner*: the database password or connection string, typed by the owner into a terminal and never into a chat or this repo; a word on who runs the dump, the owner or a session, since it connects to the live database, though it reads no row; the live project's Postgres version, from the dashboard, since a dump from a newer server may not load into version 15; and Docker switched on, if Supabase's own command is the one used.
 
 **2. A branch of the project, made by Supabase.**
@@ -500,6 +506,87 @@ Step 4, and the one nothing gets past. How it is made is the owner's choice. The
 
 - *What it gives*: the tables as live, with sign-in and storage services running locally in containers. Free.
 - *Needs from the owner*: everything way 1 needs, and Docker running, with about 7 GB of memory by Supabase's own advice. Docker is off on this Mac, and the Mac was under heavy load on 2026-12-11.
+
+### The owner's pick: way 1, on 2026-12-11
+
+Asked which way, with way 1 recommended, the owner chose "Schema only, on this Mac": a dump of the live schema with no rows, loaded into a Postgres on this Mac, the database password typed by the owner into their own terminal.
+
+**`pg_dump`, not `supabase db dump`.** Supabase's command runs inside a container and Docker is off on this Mac. `pg_dump` 18.4 is on the path and needs nothing else.
+
+**Where things live.** All of it outside the repo, since the files name other apps' tables and may hold the project's address inside a function.
+
+- `~/card19-copy/`: the dump files. `roles.sql`, `schema.sql`, and `supabase-own.sql` if the last line below works.
+- `~/card19-copy/db/`: the local database, made by `local-schema.sh load`. It listens on a socket in that folder and not on the network, holds no row, and is deleted with `local-schema.sh remove`.
+
+**What the owner types, in order.** First, in the Supabase dashboard: open the project, press **Connect**, and copy the **Session pooler** connection string. Then, in a terminal on this Mac:
+
+1. Make the folder and go into it. It prints nothing.
+
+   ```
+   mkdir -p ~/card19-copy && cd ~/card19-copy
+   ```
+
+2. Give the terminal the connection string. Paste it at the prompt as it was copied, then Return. The line takes the `:[YOUR-PASSWORD]` out of it, and typing it at a prompt keeps it out of the shell's history. It prints nothing.
+
+   ```
+   read -r "LIVE?Connection string, then Return: " && LIVE=${LIVE/:\[YOUR-PASSWORD\]/}
+   ```
+
+3. Give the terminal the database password. Nothing shows as it is typed, and it is in no file and no history: it lasts until line 7, or until the window closes.
+
+   ```
+   read -rs "PGPASSWORD?Database password, then Return: " && export PGPASSWORD && echo
+   ```
+
+4. The roles: their names and what each may do, and no password. Good: the prompt comes back within seconds and nothing is printed. `password authentication failed` means line 3 again. A host that cannot be found means line 2 again.
+
+   ```
+   pg_dumpall --roles-only --no-role-passwords -d "$LIVE" -f roles.sql
+   ```
+
+5. Every app's tables, rules, triggers and functions, and no row. Supabase's own schemas are left out. Good: nothing is printed, in under a minute. It takes the lightest lock on each table, waits at most ten seconds for one, and if it cannot get it stops with nothing changed. No migration should be run while it runs.
+
+   ```
+   pg_dump --schema-only --no-owner --lock-wait-timeout=10000 -N auth -N storage -N extensions -N realtime -N _realtime -N vault -N pgsodium -N pgsodium_masks -N graphql -N graphql_public -N pgbouncer -N cron -N net -N supabase_functions -N supabase_migrations -N _analytics -N _supavisor -f schema.sql "$LIVE"
+   ```
+
+6. Supabase's own sign-in and file tables, as empty tables with nothing running behind them. This one may be refused with `permission denied`. If it is, nothing is lost: the copy uses this card's stand-ins for them.
+
+   ```
+   pg_dump --schema-only --no-owner --lock-wait-timeout=10000 -n auth -n storage -f supabase-own.sql "$LIVE"
+   ```
+
+7. Forget the connection string and the password.
+
+   ```
+   unset LIVE PGPASSWORD
+   ```
+
+8. Look at what was made. Good: `roles.sql` of a few thousand bytes, `schema.sql` of several hundred thousand or more, and `supabase-own.sql` if line 6 worked.
+
+   ```
+   ls -l ~/card19-copy
+   ```
+
+**What a session does next**, touching nothing live:
+
+```
+to-dos/join-two-accounts/local-schema.sh load  ~/card19-copy/db ~/card19-copy
+to-dos/join-two-accounts/local-schema.sh query ~/card19-copy/db
+```
+
+- `load` starts an empty Postgres 15 in `~/card19-copy/db` and loads the roles, Supabase's own tables if they were dumped, this card's stand-ins for whatever is still missing, and then every app's schema. It prints the Postgres version the dump came from, how many tables `public` has, and how many statements did not load, with the list.
+- **The check: the card's query on the copy gives the same lines as the live result.** With `supabase-own.sql`, all 190. Without it, the 172 lines in `public`, and the stand-ins' six in `storage`. The live result is kept outside the repo. A session does not read the live database to make this check.
+- **Then the list of what did not load is read**, line by line. Each line is either harmless (a setting a Postgres 15 does not know, an extension a plain Postgres lacks whose work a stand-in does) or a gap in the copy that is mended and written here.
+
+**Rehearsed on 2026-12-11, on throwaway databases only.** Lines 4, 5 and 6 were run with `pg_dump` 18.4 against a database built from this repo's 60 migrations, and `load` put the three files into a second, empty one. The card's query gave the same 83 lines on both, and both held the same number of rules, triggers, functions and constraints. Two statements did not load, both the setting `transaction_timeout`, which a Postgres 15 does not know and nothing needs. Lines 2 and 3 were tried with a made-up string and a made-up password. Both databases were deleted afterwards. Not rehearsed: the connection to Supabase itself, and a dump from a newer Postgres than 15.
+
+**Two doubts that the dump settles.**
+
+- *The live Postgres version.* The first lines of `schema.sql` say it. If it is newer than 15 and more than a setting or two fails to load, Postgres of that version is installed on the Mac, which is the owner's yes.
+- *Extensions a plain Postgres lacks.* The dump asks for each one the live schema uses. Where one is missing, a stand-in is written for it, as this card already does for `vault`, `cron` and `net`.
+
+**The dump is taken again** before the design is final, and after any migration that adds a table: the copy is only as fresh as its dump.
 
 **What was on the Mac on 2026-12-11.** A Postgres 15.14 server program (Homebrew's `postgresql@15`), the client tools at 18.4, the Supabase CLI at 2.72.7, and Docker installed but not running. The server program is not on the shell's path, which is how the card's first session, if it ran on this Mac, came to write that there was none: it has been here since 2025. Read again at 20:53 UTC the same day, starting nothing: the same programs, the server program in `/usr/local/opt/postgresql@15/bin`, Docker still not running, a load average above 40, and 23 GB free on the disk.
 
