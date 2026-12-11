@@ -1,0 +1,120 @@
+---
+name: "My email with a sponsor: the looks nobody has made yet, and what is left to build"
+number: 21
+group: gated
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282) · no real mailbox has been read
+summary: >
+  A rep can see their own Google Mail with a sponsor on the sponsor's page, and save a
+  conversation onto that sponsor's History. The function, its tables, the screens, the charity
+  mail domains, the Settings section for connecting a mailbox, and the Google side are all in
+  place. It was proved only against made-up Gmail answers: nobody has yet read a real mailbox
+  through it. This card is the list of looks still to make, one thing to look into, and the
+  pieces that were offered and not built.
+next: The owner makes the first real look (item 1), signed in with the Google button as an address on a charity's mail domain. Most other looks wait on it.
+size: M for the looks and the one question; each piece under "Not built" is its own S or M
+blocker: The first real look is the owner's own, in their own mailbox. No session reads real mail.
+---
+
+# My email with a sponsor: the punchlist (#21)
+
+## Pick up here
+
+Written 2026-12-11 by the session that built the feature, at the owner's ask. Tick an item in a
+pull request when it is done, with the date and who saw it. Retire the card when the looks are
+made and each piece under "Not built" is built or dropped.
+
+**Where it stands.**
+
+- **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
+  `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261, both
+  function secrets, and every screen below.
+- **Google:** one Workspace has let the app read mail (a service account with domain-wide
+  delegation, the read-only Gmail scope alone). No other organization's Workspace has been set up.
+- **Sign-in settings:** "manual linking" is switched on for the shared backend, so "Connect a
+  Google mailbox" reaches Google.
+- **Each charity has one mail domain** on its Mail domains card.
+- **Checked:** `node scripts/sponsor-mail-replay.mjs` (61 checks against made-up Gmail answers),
+  `npm run lint`, `npm run build`.
+
+**The rules that hold.** A session reads no real mailbox: the looks at real mail are the owner's,
+and a session helping in a browser reads only whether a part is there, never the mail. The Google
+key is a function secret the owner set; it is never asked for, opened or written anywhere. No real
+address, domain or organization name goes in the repo.
+
+## Looks to make
+
+Each is built and live and has never been seen working with real mail.
+
+- [ ] **1. The first real look.** Signed in with the Google button as an address on the charity's
+  mail domain, open a sponsor that has an email address. "My email with this sponsor" shows above
+  History, says "Reading (address)", and lists the conversations with that sponsor's addresses.
+  If it does not show, the function's log line for `status` gives `why`: not-set-up, no-address,
+  domain, connect, sign-in, google-refused, google-busy or other-mailbox.
+- [ ] **2. Open a conversation.** Its messages read in order, with who, when and the text.
+  Attachments show by name only.
+- [ ] **3. Save a conversation** onto the sponsor. It shows in History as Gmail lines, and a
+  teammate in the same charity sees it there.
+- [ ] **4. Take a saved conversation off.** It leaves History for everyone.
+- [ ] **5. A connect that works.** On Settings, "Connect a Google mailbox" with a Google address
+  that has no account of its own here. It comes back to Settings with "Connected (address)" and
+  the address in the list. This also settles whether the sign-in server accepts a second Google
+  address on one account. If it refuses, the fallback is a Google ID-token proof: the page gets a
+  Google token for the address, the function checks it and keeps the proof in a table of its own
+  (a migration, and the site's address allowed on the Google sign-in client).
+- [ ] **6. A connect that is refused** (pull request 282). Choose an address that already has an
+  account of its own. The app comes back to Settings, the Google mailboxes card scrolls into view
+  and reads the reason. The first try, before 282, landed on the Ledger with no words.
+- [ ] **7. Disconnect** a connected mailbox. It leaves the list, and that charity's fold says to
+  connect again.
+- [ ] **8. Two charities, two mailboxes.** With a mailbox on each charity's domain, switching
+  charity switches which mailbox is read. On a computer the charity menu shows "Mail: (address)"
+  under each charity, or "Connect a mailbox on (domain)" (pull request 266).
+- [ ] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
+  its part, every card still there, Google mailboxes second under Your account. On a phone too.
+- [ ] **10. Unfiled mail** on the Calls page (pull request 261): mail from an address that is on
+  no sponsor can be filed under one or set aside.
+- [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
+  line.
+
+Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
+Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
+four parts (274), the Mail domains card with a domain added, and Settings' Google mailboxes
+section before any connect.
+
+## To look into
+
+- [ ] **12. One charity in view, three domains named.** As the owner with one charity in view,
+  Settings said that charity reads mail on all three domains, though each charity's card holds
+  one. Either the cards were added to, or the function's `connect` answer is wider than the
+  charity's own list. Read `ownMailbox` in `supabase/functions/sponsor-mail/index.ts` and the
+  three cards.
+
+## Not built
+
+Offered to the owner and not started. Each is its own pull request.
+
+- [ ] **13. A mail domain box on the new-charity form** (`src/routes/admin/CharityNew.tsx`), so
+  the domain goes on as the charity is made. S.
+- [ ] **14. Send mail from a charity's address.** Today the app only reads. It needs a second
+  Google scope on the delegation entry, which the owner grants, and a composer. M, and a design
+  first: which address sends, and what is kept.
+- [ ] **15. Follow a saved conversation for 60 days**, so later replies are picked up without a
+  new save. M: a scheduled function and a "followed until" date.
+- [ ] **16. A switch for each rep** to turn mail reading off for themselves. S.
+- [ ] **17. Attachments' files.** Today only their names show. M: a size limit and where a file
+  is kept.
+
+## What waits on the owner
+
+- The looks above that read real mail: 1 to 8 and 10.
+- The key file made on 2026-12-11 was still in the owner's Downloads folder when this was
+  written: delete it, or keep it in a password manager.
+- Whether another organization's Workspace can grant the same access without Google's review is
+  not known until one is set up.
+
+## How to verify
+
+- `node scripts/sponsor-mail-replay.mjs`: 61 checks pass.
+- `supabase functions list`: `sponsor-mail` is ACTIVE, deployed after the last commit on `main`
+  under `supabase/functions/sponsor-mail/`.
+- The read-back queries for the two migrations are in pull requests 233 and 263.
