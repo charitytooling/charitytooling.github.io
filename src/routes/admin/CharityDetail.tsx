@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -26,6 +26,7 @@ import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
 import { OpenApproachesCard } from './OpenApproachesCard';
 import { JumpAction, JumpRow, jumpTo } from './JumpRow';
+import { PageGroup } from '@/components/PageGroup';
 import type { Database } from '@/lib/database.types';
 import { askConfirm } from '@/components/ConfirmDialog';
 
@@ -104,7 +105,7 @@ export function CharityDetail() {
       {/* The page in four parts, in the order a charity is set up: what it
           is, how it is reached, who works for it, and what it sends. A part
           is drawn only for someone who has something in it. */}
-      <Group title="The charity">
+      <PageGroup title="The charity">
         {canAdmin ? (
           <SettingsCard charity={charity.data} />
         ) : (
@@ -116,14 +117,14 @@ export function CharityDetail() {
         {/* Card #16. Hidden until its table exists; a member who is not a super
             admin sees it only once a check is on record. */}
         <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
-      </Group>
+      </PageGroup>
 
       {/* For a super admin: the number and the mail domains. They are what
           send a call, a text or a rep's own mail to this charity and no
           other, so they sit together. Each card is hidden until its tables
           exist. */}
       {isSuper && (
-        <Group
+        <PageGroup
           id="charity-reached"
           title="How this charity is reached"
           about="Its number for calls and texts, and the mail domains its reps’ own Google Mail is read on. These send a call, a text or a mail to this charity."
@@ -136,39 +137,25 @@ export function CharityDetail() {
             isSandbox={charity.data.is_sandbox === true}
           />
           <MailDomainsCard charityId={charityId} />
-        </Group>
+        </PageGroup>
       )}
 
-      <Group title="People">
+      <PageGroup title="People">
         <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
         {canAdmin && <InvitationsSection charityId={charityId} />}
         {canAdmin && <JoinCodeCard charityId={charityId} />}
         {canAdmin && <BulkAcceptCard charityId={charityId} />}
         {canAdmin && <OpenApproachesCard charityId={charityId} />}
-      </Group>
+      </PageGroup>
 
       {canAdmin && (
-        <Group title="What is sent">
+        <PageGroup title="What is sent">
           <StarterSetCard charityId={charityId} />
           <TemplatesSection charityId={charityId} />
           <MaterialsSection charityId={charityId} />
           <DonationInstructionsCard charity={charity.data as CharityRow} />
-        </Group>
+        </PageGroup>
       )}
-    </div>
-  );
-}
-
-// One part of the page: a small heading, a line about it where that helps,
-// and its cards.
-function Group({ id, title, about, children }: { id?: string; title: string; about?: string; children: ReactNode }) {
-  return (
-    <div id={id} className="space-y-4 scroll-mt-20">
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">{title}</h2>
-        {about && <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{about}</p>}
-      </div>
-      {children}
     </div>
   );
 }
