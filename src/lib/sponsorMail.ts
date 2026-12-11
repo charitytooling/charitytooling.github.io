@@ -1,0 +1,112 @@
+// A rep's own Google Mail with a sponsor (the sponsor-mail function), and the
+// conversations saved from it (sponsor_mail_threads, sponsor_mail_messages).
+//
+// The rep's mailbox is read live through the function and kept nowhere: not
+// in the database, and not on this device beyond the page being open. Only a
+// conversation the rep presses Save on is kept, and from then on every member
+// of the charity reads it on the sponsor's page.
+
+// One conversation in the rep's own mailbox, by its headers.
+export type MailThread = {
+  thread_id: string;
+  // The saved copy's id when this rep has saved it on this sponsor.
+  saved_id: string | null;
+  subject: string | null;
+  count: number;
+  last_at: string | null;
+  last_direction: 'in' | 'out';
+  last_from_name: string | null;
+  last_from_email: string | null;
+  snippet: string | null;
+};
+
+export type MailList = {
+  ok: true;
+  // How many of the sponsor's addresses the search used. 0: nobody on this
+  // sponsor has an email address, so there was nothing to look for.
+  addresses: number;
+  threads: MailThread[];
+  next_page_token: string | null;
+  // False until the database can keep a saved conversation.
+  can_save: boolean;
+};
+
+export type MailAttachment = { name: string; size: number | null };
+
+// One mail, as the function shows it and as a saved row holds it.
+export type MailMessage = {
+  id: string;
+  sent_at: string | null;
+  // 'out': the rep sent it. 'in': anyone else did.
+  direction: 'in' | 'out';
+  from_name: string | null;
+  from_email: string | null;
+  to_emails: string[];
+  cc_emails: string[];
+  subject: string | null;
+  body_text: string | null;
+  attachments: MailAttachment[];
+};
+
+export type MailOpened = {
+  ok: true;
+  thread_id: string;
+  subject: string | null;
+  mail: MailMessage[];
+  // Mail in the same conversation that the sponsor is not on. Never shown.
+  left_out: number;
+};
+
+// A saved conversation's row.
+export type SavedThread = {
+  id: string;
+  charity_id: string;
+  customer_id: string;
+  contact_id: string | null;
+  user_id: string | null;
+  subject: string | null;
+  mail_count: number;
+  in_count: number;
+  first_mail_at: string | null;
+  last_mail_at: string | null;
+  last_direction: 'in' | 'out' | null;
+  saved_at: string;
+};
+
+export const SAVED_THREAD_COLUMNS =
+  'id, charity_id, customer_id, contact_id, user_id, subject, mail_count, in_count, first_mail_at, last_mail_at, last_direction, saved_at';
+export const SAVED_MESSAGE_COLUMNS =
+  'id, sent_at, direction, from_name, from_email, to_emails, cc_emails, subject, body_text, attachments';
+
+// "Dana Harlow" when the mail names its sender, else the address.
+export function senderLabel(m: { from_name: string | null; from_email: string | null }): string {
+  return m.from_name?.trim() || m.from_email || 'Unknown sender';
+}
+
+// "3 KB", "1.2 MB".
+export function sizeWords(bytes: number | null): string {
+  if (bytes == null) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// What to tell a rep when the function refused, by its one word.
+export function refusalWords(word: string | null | undefined): string {
+  switch (word) {
+    case 'google-refused':
+      return 'Google did not let the app read your mailbox. Whoever set this up for your organization can check it.';
+    case 'google-busy':
+      return 'Google is not answering just now. Try again in a minute.';
+    case 'not-found':
+      return 'That conversation is no longer in your mailbox, or the sponsor is not on it.';
+    case 'not-ready':
+      return 'Saving is not switched on yet.';
+    case 'not-available':
+      return 'Your mailbox cannot be read from here.';
+    case 'forbidden':
+      return 'You may not do that.';
+    default:
+      return 'That did not work. Try again.';
+  }
+}
