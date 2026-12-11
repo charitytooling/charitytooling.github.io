@@ -144,8 +144,8 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
 
 Looked at only, nothing mended by the walker. Each is small. Where each stands is under "The
 walker's faults, 2026-12-11" below: 1, 2, 4, 5 and 6 were mended the same day (pull requests
-297, 298 and 300) and each mend was seen by the walker that evening; 3 was mended in pull
-request 301 on the owner's answer.
+297, 298 and 300) and 3 on the owner's answer (pull request 301), and each mend was seen by
+the walker that evening.
 
 1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
    then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
@@ -342,6 +342,9 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   what is listed" was the marked pick: take the picks. Mended the same day: the chips count
   the picked rep's lines of the picked outcome, and add up to All for what is listed. The drawn
   check had asserted the old count; it now asks for the new one, under two outcomes.
+  Seen mended 2026-12-11 18:31 UTC by the browser walker, 1050 wide, light, on the build with
+  pull request 301: with Answered picked, "All 10" over 10 lines (Calls 10); with "Calls not
+  answered" over 30 days, "All 6" over 6 lines; with no outcome, "All 26" as before.
 - [x] **4. At 375 wide, History's "Last answered" broke over two lines** beside a one-line
   "Last tried". Mended 2026-12-11: each label keeps to one line and a long answer wraps under
   itself. A drawing to text cannot show a width, so the check only reads that both labels
