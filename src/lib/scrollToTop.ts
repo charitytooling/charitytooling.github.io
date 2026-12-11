@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
 // Scroll the app back to the top.
@@ -185,4 +185,47 @@ function holdAtTop(): () => void {
   for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
   holds.add(end);
   return end;
+}
+
+// How long a conversation opened by a link is kept at its foot while the lines
+// above it are still arriving (see below).
+const FOOT_SETTLE_MS = 4000;
+
+// For a page that opens at its foot: a sponsor's conversation with its newest
+// line last (card #23, carriage 5). Each time `key` changes to something (the
+// sponsor loaded) the page goes to `foot`, an element that marks where the
+// conversation ends; its own `scroll-margin-bottom` keeps it clear of the
+// tab bar.
+//
+// The lines of a conversation arrive in turns (the notes, then the emails,
+// then texts and saved mail), and each makes the page longer. So for a few
+// seconds the page is sent to the foot again whenever it grows. A touch, the
+// wheel, a key or a click ends that at once, so nobody is ever pulled back.
+//
+// Any hold at the top is ended first (useStartAtTop, and the shell's own on
+// iOS): it would take this for a stray scroll and undo it.
+//
+// However the page was reached, Back and a typed address included: a browser
+// cannot put a page back where it was while its lines are still arriving, and
+// a conversation left half way up is better met at its newest line.
+export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    if (!key) return;
+    releaseTopHold();
+    const go = () => foot.current?.scrollIntoView({ block: 'end' });
+    go();
+    let over = false;
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => !over && go());
+    const end = () => {
+      if (over) return;
+      over = true;
+      window.clearTimeout(timer);
+      watch?.disconnect();
+      for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
+    };
+    const timer = window.setTimeout(end, FOOT_SETTLE_MS);
+    watch?.observe(document.body);
+    for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
+    return end;
+  }, [key, foot]);
 }

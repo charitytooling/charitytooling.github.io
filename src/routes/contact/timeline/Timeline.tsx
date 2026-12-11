@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
@@ -42,6 +42,9 @@ import { MORE_SOURCES } from './sources';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const PAGE = 100;
+// Before the paint in a browser. Where there is no window (the check script
+// draws to text) an effect never runs, and React warns of a layout effect.
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 
 // A sponsor's History: every call, email, note and follow-up, and whatever
@@ -110,6 +113,7 @@ export function SponsorTimeline({
   renderFollowOn,
   startBy = 'all',
   facts = true,
+  newestLast = false,
 }: {
   customerId: string;
   charityId: string;
@@ -131,12 +135,24 @@ export function SponsorTimeline({
   // Whether "Last tried" and "Last answered" are drawn over the list. A
   // sponsor's page draws them in its details panel instead (LastReached).
   facts?: boolean;
+  // The newest line at the foot, as in a conversation, with "Show earlier" at
+  // the top (card #23, carriage 5). Off, the newest line is first.
+  newestLast?: boolean;
 }) {
   const [chip, setChip] = useState<TimelineChip>('all');
   // Whose lines are listed: 'all', 'me', or a teammate's id (admins only).
   const [by, setBy] = useState<string>(startBy);
   const [shown, setShown] = useState(PAGE);
   const [editingKey, setEditingKey] = useState<string | null>(null);
+  // "Show earlier" adds lines above the ones on screen. The page is moved
+  // down by as much as it grew, so the line being read stays where it is.
+  const heightBefore = useRef<number | null>(null);
+  useBeforePaint(() => {
+    if (heightBefore.current === null) return;
+    const was = heightBefore.current;
+    heightBefore.current = null;
+    window.scrollBy(0, document.documentElement.scrollHeight - was);
+  }, [shown]);
 
   const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps });
 
@@ -168,6 +184,9 @@ export function SponsorTimeline({
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
   const filtered = theirs.filter((i) => inChip(i, active));
   const visible = filtered.slice(0, shown);
+  // The newest `shown` lines either way; newest last, they are turned round.
+  const drawn = newestLast ? [...visible].reverse() : visible;
+  const earlier = filtered.length - visible.length;
 
   return (
     <div className="space-y-3">
@@ -228,6 +247,19 @@ export function SponsorTimeline({
         )}
       </div>
 
+      {newestLast && earlier > 0 && (
+        <button
+          type="button"
+          data-part="earlier"
+          className="text-accent text-sm hover:underline"
+          onClick={() => {
+            heightBefore.current = document.documentElement.scrollHeight;
+            setShown(shown + PAGE);
+          }}
+        >
+          Show {Math.min(PAGE, earlier)} earlier
+        </button>
+      )}
       {theirs.length === 0 ? (
         // Only "Me" can come to nothing: a teammate is offered for the lines they have.
         <p className="text-sm text-ink-500 dark:text-ink-400">Nothing here is by you yet.</p>
@@ -235,7 +267,7 @@ export function SponsorTimeline({
         <p className="text-sm text-ink-500 dark:text-ink-400">Nothing under this yet.</p>
       ) : (
         // Under a heading for each day, so a line gives only its time.
-        byDay(visible).map((group) => (
+        byDay(drawn).map((group) => (
           <div key={group.day}>
             <h3 className="flex items-center gap-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400 before:h-px before:flex-1 before:bg-ink-200 after:h-px after:flex-1 after:bg-ink-200 dark:before:bg-ink-800 dark:after:bg-ink-800">
               {group.day}
@@ -257,9 +289,9 @@ export function SponsorTimeline({
           </div>
         ))
       )}
-      {filtered.length > visible.length && (
+      {!newestLast && earlier > 0 && (
         <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
-          Show {Math.min(PAGE, filtered.length - visible.length)} more
+          Show {Math.min(PAGE, earlier)} more
         </button>
       )}
     </div>

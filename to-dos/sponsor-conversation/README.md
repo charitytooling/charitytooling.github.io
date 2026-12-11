@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are built
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 is built behind a switch, off for everyone, and waits on an iPhone's look
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: This card's thread builds carriage 5 (Look 2), then carriage 6. Each wants a walker's look once it is live.
+next: The phone walker looks at carriage 5 on an iPhone with the switch on (`?foot=1` on a sponsor's address); if it behaves, one small pull request makes it the default. The browser walker looks at carriages 1 to 4 and 6 on the live site. Carriage 7 (the inbox) waits for texts to be live or route A.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -29,8 +29,16 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
-- Carriages 1 to 4 and 6 are built (pull requests 314 to 317, 318 for the rest of 4, and 319
-  for 6). See their ticks under "The train".
+- Carriages 1 to 4 and 6 are built and live (pull requests 314 to 317, 318 for the rest of 4,
+  and 319 for 6). See their ticks under "The train".
+- **Carriage 5 is built and merged behind a switch that is off for everyone** (pull request
+  320). Nothing changes for a rep until the switch's default is turned. To try it on one
+  device, open any sponsor with `?foot=1` on the end of the address
+  (`…/#/contact/<id>?foot=1`); that device then keeps it for every sponsor. `?foot=0` puts
+  the device back. It waits on an iPhone's look, which this thread could not give: see the
+  list under carriage 5. To make it the default once the look is good, change what
+  `useFootFirst` answers in `src/lib/footFirst.ts`, and the checks that say "with the switch
+  off".
 - Each carriage that moves things on the screen wants a walker's look once it is live. None has
   had one yet.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
@@ -268,15 +276,40 @@ move things also name a look.
   header slim.
   *Looked at* as drawn by the check, at 375, 768, 1024 and 1280 wide, light, and 1280 dark, and
   the Details side at 375. *Not looked at:* the live site; a press on the switch.
-- [ ] **5. Newest at the foot, with the composer fixed there (M).** The order flips to oldest
-  first. The page opens at its newest line. "Show earlier" is at the top. The composer is fixed
-  to the foot of the screen, above the tab bar. This is the risky one: it meets the keyboard, the
-  call bar, the safe area, the page's own "start at the top" rule and the Ledger's place on Back.
-  The fallback, if an iPhone will not behave, is the composer at the foot of the list and not
-  fixed to the screen.
-  *Checked by* `timeline-check`: the order, and what "Show earlier" adds. *And a look* in the
-  iPhone simulator by the phone walker: the box with the keyboard up, a call going, Back from
-  the Ledger.
+- [ ] **5. Newest at the foot, with the composer fixed there (M).** Built 2026-12-11 behind a
+  switch kept on the device (`src/lib/footFirst.ts`), off for everyone; not ticked until an
+  iPhone has been looked at and the switch's default is turned. With the switch on:
+  - History runs oldest first, its newest line at the foot (`newestLast` on `SponsorTimeline`).
+    It shows its newest hundred lines; "Show 100 earlier" is at the top, and the page is moved
+    down by as much as it grew, so the line being read stays put.
+  - The composer comes after History and sticks to the foot of the screen, just over the tab
+    bar (`sticky`, not `fixed`: where a browser will not stick it, it rests at the foot of the
+    list, which is the fallback this card named). It names the sponsor over its tabs, since the
+    header has scrolled away. It folds down to its row of tabs: a press on the tab that is
+    showing, or on the arrow, folds it; any tab opens it. It starts folded on a phone and open
+    on a computer, and after that as the device left it.
+  - While a call is going the composer does not stick, since the call's own bar sits in the
+    same place.
+  - The page opens at the conversation's foot (`useStartAtFoot` in `src/lib/scrollToTop.ts`),
+    however it was reached, and is sent there again for four seconds whenever the page grows
+    as lines arrive. A touch, the wheel, a key or a click ends that. Any hold at the top is
+    ended first.
+  - On a computer the details panel stays in view beside the conversation and scrolls on its
+    own.
+  *Checked by* `timeline-check`, 19 more checks (485 in all): the order of the lines and of the
+  days; the newest hundred of a long History and what "Show earlier" says; the composer after
+  History, sticking, named and foldable; the mark the page opens at; none of it on the page
+  with the switch off.
+  *Pressed in headless Chrome on throwaway pages:* the page goes to the foot when the sponsor
+  loads and stays there as the thread grows; nothing pulls it back to the top; a move by the
+  person ends it; the composer folds, opens and keeps a half-typed note.
+  *Looked at* as drawn by the check inside a stand-in for the app's shell, at a phone's width
+  folded and open, scrolled to the foot and half way, and at 1280.
+  **Still to look at, on an iPhone, by the phone walker, with the switch on:** where the page
+  comes to rest when a sponsor opens (Safari's bars large and small; the installed app); the
+  note box and the text box with the keyboard up; a call going; Back from a sponsor to the
+  Ledger and forward again; "Show earlier" on a sponsor with more than a hundred lines; the
+  Details switch and back.
 - [x] **6. Activity reads every channel (S).** Built 2026-12-11. `textSource` and `gmailSource`
   answer the charity-wide scope as well as a sponsor's: the charity's texts since the day asked
   for (`useCharityTexts`) and the mail saved on any of its sponsors since then

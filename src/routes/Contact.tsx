@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   displayName,
@@ -50,7 +50,8 @@ import { CompanyOverview } from './contact/CompanyOverview';
 import { CallScriptModal } from './contact/CallScriptModal';
 import { FaqModal } from './contact/FaqModal';
 import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
-import { useStartAtTop } from '@/lib/scrollToTop';
+import { useFootFirst } from '@/lib/footFirst';
+import { useStartAtFoot, useStartAtTop } from '@/lib/scrollToTop';
 import {
   canOwn,
   dueLabel,
@@ -87,6 +88,9 @@ export function ContactPage() {
   // write to: said on the page, where the window would have been.
   const [noAddress, setNoAddress] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
+  // Carriage 5 of card #23, for the devices that have asked for it.
+  const footFirst = useFootFirst(searchParams.get('foot'));
+  const footRef = useRef<HTMLDivElement>(null);
   const [donationOpen, setDonationOpen] = useState(false);
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
   // Which sponsor's Details side is showing on a narrow screen. Kept by id, so
@@ -141,7 +145,9 @@ export function ContactPage() {
   // address names the sponsor, and again when the sponsor has loaded and the
   // page has its full height. useStartAtTop says why it also holds it there.
   useStartAtTop(id ?? null);
-  useStartAtTop(loadedId);
+  useStartAtTop(footFirst ? null : loadedId);
+  // Or at its foot, where the conversation's newest line is.
+  useStartAtFoot(footFirst ? loadedId : null, footRef);
 
   // Email on a Calendar row lands here with ?compose=<person id>. Open the
   // composer on that person once, then drop the parameter so a reload or the
@@ -394,6 +400,261 @@ export function ContactPage() {
     }
   }
 
+  // One place to act from (card #23, carriage 3): what were the Reach out,
+  // For the call and Log a note blocks, a tab each. The buttons and the note
+  // form are the same ones; only where they sit has changed.
+  const composerBlock = !isArchived && (
+    <Composer
+      // At the foot of the screen it names the sponsor, whose header has
+      // scrolled away, and folds down to its tabs.
+      title={footFirst ? name : undefined}
+      foldable={footFirst}
+      // A different sponsor starts the note form again, on its own people.
+      key={c.id}
+      tabs={[
+        {
+          id: 'note',
+          label: 'Note',
+          icon: <NoteIcon />,
+          panel: (
+            <div className="space-y-3">
+              {!showFollowUpsCard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewFollowUpWith(primary?.id ?? null);
+                    setNewFollowUpOpen(true);
+                    setDetailsFor(c.id);
+                  }}
+                  className="ml-auto block text-accent text-sm"
+                >
+                  + Follow-up
+                </button>
+              )}
+              <NoteForm
+                // A different sponsor starts the form again, on its own people.
+                key={c.id}
+                customerId={c.id}
+                charityId={c.charity_id}
+                people={allContacts}
+                primaryId={primary?.id ?? null}
+                followUps={followUpList}
+                withPeople={withPeople}
+                ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
+                lockedFor={lockedFor}
+                heldBy={heldBy}
+              />
+            </div>
+          ),
+        },
+        {
+          id: 'email',
+          label: 'Email',
+          icon: <MailIcon />,
+          panel: (
+            <div className="grid">
+              <button
+                type="button"
+                className={REACH_BUTTON}
+                onClick={() => {
+                  setComposeTo(null);
+                  setComposerOpen(true);
+                }}
+                disabled={!primaryEmail}
+              >
+                <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
+              </button>
+            </div>
+          ),
+        },
+        // Text: a tab where the line may text; a greyed tab with the reason
+        // where the charity has a line that may not text yet; no tab at
+        // all where it has no line.
+        ...(textOffered
+          ? [
+              {
+                id: 'text' as const,
+                label: 'Text',
+                icon: <MessageIcon />,
+                panel: (
+                  <div className="grid">
+                    <button
+                      type="button"
+                      className={REACH_BUTTON}
+                      onClick={() => {
+                        setTextTo(null);
+                        setTextOpen(true);
+                      }}
+                      disabled={!textNumber}
+                      title={
+                        !callPhone
+                          ? undefined
+                          : !textNumber
+                            ? 'This number is not one the charity\u2019s line can text'
+                            : 'Sends a text from the charity\u2019s number'
+                      }
+                    >
+                      <ReachLabel
+                        icon={<MessageIcon />}
+                        label="Text"
+                        sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
+                      />
+                    </button>
+                  </div>
+                ),
+              },
+            ]
+          : calling.line
+            ? [
+                {
+                  id: 'text' as const,
+                  label: 'Text',
+                  icon: <MessageIcon />,
+                  panel: null,
+                  off: 'Texts start when the phone company approves the charity’s number.',
+                },
+              ]
+            : []),
+        {
+          id: 'call',
+          label: 'Call',
+          icon: <PhoneIcon />,
+          panel: (
+            <div className="space-y-3">
+              <div className={talkOffered ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
+                <CallButton
+                  className={REACH_BUTTON}
+                  charityId={c.charity_id}
+                  customerId={c.id}
+                  contactId={primary?.id ?? null}
+                  phone={callPhone}
+                  who={callWho}
+                  lockedFor={lockedFor}
+                  onDialerNote={() => {
+                    // Fire-and-forget so the dialer launch is not blocked on the
+                    // round-trip. useCreateNote stamps last_contacted_at and
+                    // invalidates the notes/customer caches on success, so the
+                    // History panel updates when the user returns.
+                    createNote.mutate({
+                      charity_id: c.charity_id,
+                      customer_id: c.id,
+                      kind: 'call',
+                      body: 'Initiated call',
+                      ...(withPeople && primary ? { contact_id: primary.id } : {}),
+                    });
+                  }}
+                >
+                  <ReachLabel
+                    icon={<PhoneIcon />}
+                    label="Call"
+                    sub={!callPhone ? 'no phone on file' : calling.ready && usNumber(callPhone) ? 'rings my phone' : 'opens my dialer'}
+                  />
+                </CallButton>
+                <TalkButton
+                  className={REACH_BUTTON}
+                  charityId={c.charity_id}
+                  customerId={c.id}
+                  contactId={primary?.id ?? null}
+                  phone={callPhone}
+                  who={callWho}
+                  lockedFor={lockedFor}
+                >
+                  <ReachLabel icon={<MicIcon />} label="Call here" sub="in this app" />
+                </TalkButton>
+              </div>
+              {calling.line && callPhone && (
+                <p className="text-xs text-ink-500 dark:text-ink-400">
+                  {!calling.ready ? (
+                    <>
+                      <Link to="/settings" className="text-accent hover:underline">
+                        Save your phone in Settings
+                      </Link>{' '}
+                      and Call will ring it, then connect the call from {charityName}'s number,{' '}
+                      {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
+                      own dialer.
+                    </>
+                  ) : usNumber(callPhone) ? (
+                    <>
+                      Call rings your phone, then connects {callWho} from{' '}
+                      {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
+                      recorded.
+                    </>
+                  ) : (
+                    <>This number is not one the charity's line can call, so Call opens your own dialer.</>
+                  )}
+                  {talkOffered && (
+                    <>
+                      {' '}
+                      Call here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
+                      side.{' '}
+                      <button type="button" className="text-accent hover:underline" onClick={() => setMicTestOpen(true)}>
+                        Test my microphone
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="btn-ghost" onClick={() => setScriptOpen(true)}>
+                  Call script
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => setFaqOpen(true)}>
+                  FAQ
+                </button>
+              </div>
+            </div>
+          ),
+        },
+      ]}
+    />
+  );
+
+  // History, the page's ledger (card #23): it was the tenth block of eleven.
+  // Everything about the sponsor that is not the conversation is in the
+  // details panel.
+  const historyBlock = (
+    <section className="card space-y-3" data-block="history">
+      <h2 className="font-semibold">History</h2>
+      {notes.isError ? (
+        // Surface load failures inline so silent regressions like the
+        // PGRST200 embed bug (notes_created_by_profile_fkey) are obvious
+        // instead of looking like an empty list.
+        <p className="text-sm text-red-600">
+          Could not load notes.{' '}
+          <button
+            type="button"
+            className="text-accent underline"
+            onClick={() => notes.refetch()}
+          >
+            Retry
+          </button>
+          <span className="ml-2 text-xs text-ink-500 dark:text-ink-400">
+            ({(notes.error as Error)?.message ?? 'unknown error'})
+          </span>
+        </p>
+      ) : (
+        <SponsorTimeline
+          // A different sponsor starts on All, with nothing being edited.
+          key={c.id}
+          customerId={c.id}
+          charityId={c.charity_id}
+          notes={notes.data ?? []}
+          loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
+          calls={calls.data ?? []}
+          followUps={followUps.data ?? []}
+          userId={user?.id ?? null}
+          isAdmin={isCharityAdmin}
+          people={allContacts}
+          teammates={team}
+          renderFollowOn={renderFollowOn}
+          // The details panel says when the sponsor was last tried.
+          facts={false}
+          newestLast={footFirst}
+        />
+      )}
+    </section>
+  );
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4 lg:max-w-6xl">
       <header className="card">
@@ -527,257 +788,41 @@ export function ContactPage() {
       {/* From a computer's width the two sides sit beside each other. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
         <div data-region="conversation" className={`min-w-0 space-y-4 ${showDetails ? 'hidden lg:block' : ''}`}>
-          {/* One place to act from (card #23, carriage 3): what were the Reach
-              out, For the call and Log a note blocks, a tab each. The buttons and
-              the note form are the same ones; only where they sit has changed. */}
-          {!isArchived && (
-            <Composer
-              // A different sponsor starts the note form again, on its own people.
-              key={c.id}
-              tabs={[
-                {
-                  id: 'note',
-                  label: 'Note',
-                  icon: <NoteIcon />,
-                  panel: (
-                    <div className="space-y-3">
-                      {!showFollowUpsCard && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewFollowUpWith(primary?.id ?? null);
-                            setNewFollowUpOpen(true);
-                            setDetailsFor(c.id);
-                          }}
-                          className="ml-auto block text-accent text-sm"
-                        >
-                          + Follow-up
-                        </button>
-                      )}
-                      <NoteForm
-                        // A different sponsor starts the form again, on its own people.
-                        key={c.id}
-                        customerId={c.id}
-                        charityId={c.charity_id}
-                        people={allContacts}
-                        primaryId={primary?.id ?? null}
-                        followUps={followUpList}
-                        withPeople={withPeople}
-                        ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
-                        lockedFor={lockedFor}
-                        heldBy={heldBy}
-                      />
-                    </div>
-                  ),
-                },
-                {
-                  id: 'email',
-                  label: 'Email',
-                  icon: <MailIcon />,
-                  panel: (
-                    <div className="grid">
-                      <button
-                        type="button"
-                        className={REACH_BUTTON}
-                        onClick={() => {
-                          setComposeTo(null);
-                          setComposerOpen(true);
-                        }}
-                        disabled={!primaryEmail}
-                      >
-                        <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
-                      </button>
-                    </div>
-                  ),
-                },
-                // Text: a tab where the line may text; a greyed tab with the reason
-                // where the charity has a line that may not text yet; no tab at
-                // all where it has no line.
-                ...(textOffered
-                  ? [
-                      {
-                        id: 'text' as const,
-                        label: 'Text',
-                        icon: <MessageIcon />,
-                        panel: (
-                          <div className="grid">
-                            <button
-                              type="button"
-                              className={REACH_BUTTON}
-                              onClick={() => {
-                                setTextTo(null);
-                                setTextOpen(true);
-                              }}
-                              disabled={!textNumber}
-                              title={
-                                !callPhone
-                                  ? undefined
-                                  : !textNumber
-                                    ? 'This number is not one the charity\u2019s line can text'
-                                    : 'Sends a text from the charity\u2019s number'
-                              }
-                            >
-                              <ReachLabel
-                                icon={<MessageIcon />}
-                                label="Text"
-                                sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
-                              />
-                            </button>
-                          </div>
-                        ),
-                      },
-                    ]
-                  : calling.line
-                    ? [
-                        {
-                          id: 'text' as const,
-                          label: 'Text',
-                          icon: <MessageIcon />,
-                          panel: null,
-                          off: 'Texts start when the phone company approves the charity’s number.',
-                        },
-                      ]
-                    : []),
-                {
-                  id: 'call',
-                  label: 'Call',
-                  icon: <PhoneIcon />,
-                  panel: (
-                    <div className="space-y-3">
-                      <div className={talkOffered ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
-                        <CallButton
-                          className={REACH_BUTTON}
-                          charityId={c.charity_id}
-                          customerId={c.id}
-                          contactId={primary?.id ?? null}
-                          phone={callPhone}
-                          who={callWho}
-                          lockedFor={lockedFor}
-                          onDialerNote={() => {
-                            // Fire-and-forget so the dialer launch is not blocked on the
-                            // round-trip. useCreateNote stamps last_contacted_at and
-                            // invalidates the notes/customer caches on success, so the
-                            // History panel updates when the user returns.
-                            createNote.mutate({
-                              charity_id: c.charity_id,
-                              customer_id: c.id,
-                              kind: 'call',
-                              body: 'Initiated call',
-                              ...(withPeople && primary ? { contact_id: primary.id } : {}),
-                            });
-                          }}
-                        >
-                          <ReachLabel
-                            icon={<PhoneIcon />}
-                            label="Call"
-                            sub={!callPhone ? 'no phone on file' : calling.ready && usNumber(callPhone) ? 'rings my phone' : 'opens my dialer'}
-                          />
-                        </CallButton>
-                        <TalkButton
-                          className={REACH_BUTTON}
-                          charityId={c.charity_id}
-                          customerId={c.id}
-                          contactId={primary?.id ?? null}
-                          phone={callPhone}
-                          who={callWho}
-                          lockedFor={lockedFor}
-                        >
-                          <ReachLabel icon={<MicIcon />} label="Call here" sub="in this app" />
-                        </TalkButton>
-                      </div>
-                      {calling.line && callPhone && (
-                        <p className="text-xs text-ink-500 dark:text-ink-400">
-                          {!calling.ready ? (
-                            <>
-                              <Link to="/settings" className="text-accent hover:underline">
-                                Save your phone in Settings
-                              </Link>{' '}
-                              and Call will ring it, then connect the call from {charityName}'s number,{' '}
-                              {prettyNumber(calling.line.phone_number)}, recorded with a transcript. Until then Call opens your
-                              own dialer.
-                            </>
-                          ) : usNumber(callPhone) ? (
-                            <>
-                              Call rings your phone, then connects {callWho} from{' '}
-                              {charityName}'s number, {prettyNumber(calling.line.phone_number)}. The call is
-                              recorded.
-                            </>
-                          ) : (
-                            <>This number is not one the charity's line can call, so Call opens your own dialer.</>
-                          )}
-                          {talkOffered && (
-                            <>
-                              {' '}
-                              Call here places the same call through this {thisDevice()}'s microphone, and no phone rings on your
-                              side.{' '}
-                              <button type="button" className="text-accent hover:underline" onClick={() => setMicTestOpen(true)}>
-                                Test my microphone
-                              </button>
-                            </>
-                          )}
-                        </p>
-                      )}
-                      <div className="grid grid-cols-2 gap-2">
-                        <button type="button" className="btn-ghost" onClick={() => setScriptOpen(true)}>
-                          Call script
-                        </button>
-                        <button type="button" className="btn-ghost" onClick={() => setFaqOpen(true)}>
-                          FAQ
-                        </button>
-                      </div>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {/* History sits right under the ways to reach the sponsor and the note
-              box (card #23): it is the page's ledger, and it was the tenth block
-              of eleven. Everything about the sponsor that is not the conversation
-              follows it. */}
-          <section className="card space-y-3" data-block="history">
-            <h2 className="font-semibold">History</h2>
-            {notes.isError ? (
-              // Surface load failures inline so silent regressions like the
-              // PGRST200 embed bug (notes_created_by_profile_fkey) are obvious
-              // instead of looking like an empty list.
-              <p className="text-sm text-red-600">
-                Could not load notes.{' '}
-                <button
-                  type="button"
-                  className="text-accent underline"
-                  onClick={() => notes.refetch()}
+          {/* History and the one place to act from (card #23). The composer
+              is first and History newest first; or, with the device's switch
+              on (carriage 5), History runs down to its newest line and the
+              composer rests at the foot of the screen, over the tab bar. A
+              call's own bar sits there too, so while one is going the composer
+              keeps its place at the foot of the list. */}
+          {footFirst ? (
+            <>
+              {historyBlock}
+              {composerBlock && (
+                <div
+                  data-part="foot-composer"
+                  className={`rounded-2xl ${callGoing ? '' : 'sticky above-tabs z-20 shadow-[0_-8px_24px_-10px_rgba(0,0,0,0.35)]'}`}
                 >
-                  Retry
-                </button>
-                <span className="ml-2 text-xs text-ink-500 dark:text-ink-400">
-                  ({(notes.error as Error)?.message ?? 'unknown error'})
-                </span>
-              </p>
-            ) : (
-              <SponsorTimeline
-                // A different sponsor starts on All, with nothing being edited.
-                key={c.id}
-                customerId={c.id}
-                charityId={c.charity_id}
-                notes={notes.data ?? []}
-                loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
-                calls={calls.data ?? []}
-                followUps={followUps.data ?? []}
-                userId={user?.id ?? null}
-                isAdmin={isCharityAdmin}
-                people={allContacts}
-                teammates={team}
-                renderFollowOn={renderFollowOn}
-                // The details panel says when the sponsor was last tried.
-                facts={false}
-              />
-            )}
-          </section>
+                  {composerBlock}
+                </div>
+              )}
+              <div ref={footRef} data-part="foot" aria-hidden="true" className="scroll-mb-20" />
+            </>
+          ) : (
+            <>
+              {composerBlock}
+              {historyBlock}
+            </>
+          )}
         </div>
 
-        <div data-region="details" className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}`}>
+        <div
+          data-region="details"
+          // Beside a conversation that opens at its foot, the panel stays in
+          // view and scrolls on its own.
+          className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}${
+            footFirst ? ' lg:sticky lg:top-2 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto' : ''
+          }`}
+        >
           {/* What the app knows of the sponsor apart from the conversation.
               It was the lower part of the header card; here the header stays
               a slim title and the conversation starts higher. */}
