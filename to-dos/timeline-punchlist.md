@@ -62,7 +62,7 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (357 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (363 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
@@ -231,8 +231,16 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
 Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, on build
 `cb2c1d2`, and sent to the thread for card #22 by the main session.
 
-- [ ] **1. "Write again" on a sponsor with no email on file** opens nothing, then opens the
+- [x] **1. "Write again" on a sponsor with no email on file** opened nothing, then opened the
   next sponsor's email window unasked (`src/routes/Contact.tsx`, `compose` in the address).
+  Mended 2026-12-11. The page had marked the window as open, drew nothing because there was
+  nobody to write to, and kept the mark when the sponsor changed. Now the window opens only
+  where the page would draw it (`composeFromAddress` in `src/lib/timeline.ts`); with no address
+  the page says so, above Reach out, and asks for one to be added; and whatever window was open
+  or asked for is put away when the sponsor in the address changes, the text window too. The
+  same mark could open the window unasked when an archived sponsor was restored; that is gone
+  with it. A drawing to text cannot move from one sponsor to the next, so the check tries the
+  rule only; the walker's same two presses prove the rest.
 - [x] **2. Activity's "Whose activity" picker named a teammate with no saved name twice**
   ("rep.two (rep.two)"). Mended 2026-12-11; History's "By" picker had the same fault and is
   mended with it. Both ask `teammatePickerName` in `src/lib/relationships.ts`. The drawn check

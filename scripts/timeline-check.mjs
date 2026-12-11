@@ -383,6 +383,15 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   ok(!tl.mayFollowOn(reply, on({ phone: '(555) 301-0199' })), 'not to another number than the one that texted');
   ok(!tl.mayFollowOn(reply, on({ phone: null })), 'and not with no number on file');
 
+  // Where "Write again" on the Activity page lands: the sponsor's page, asked for the email window.
+  const lands = (param, over = {}) => tl.composeFromAddress(param, { primaryEmail: 'dana@example.com', archived: false, ...over });
+  same(lands('primary'), { open: true, to: null }, '"Write again" opens the email window on the primary person');
+  same(lands(PERSON), { open: true, to: PERSON }, 'or on the person the email was to');
+  same(lands('primary', { primaryEmail: null }), { open: false, noAddress: true }, 'with no address on file it opens nothing, and the page says why');
+  same(lands('primary', { primaryEmail: '  ' }), { open: false, noAddress: true }, 'a blank address is no address');
+  same(lands('primary', { archived: true }), { open: false, noAddress: false }, 'an archived sponsor is not written to');
+  same(lands(null), { open: false, noAddress: false }, 'and a page that was asked for nothing opens nothing');
+
   // On the made-up sponsor: the newest call is one nobody answered, but a
   // meeting came after it, so only the newest email offers a move.
   const real = tl.followOns(items);
