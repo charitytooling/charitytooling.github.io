@@ -41,6 +41,16 @@ and tick each here with its number.
   list under carriage 5. To make it the default once the look is good, change what
   `useFootFirst` answers in `src/lib/footFirst.ts`, and the checks that say "with the switch
   off".
+- **The owner's first look, 2026-12-11, in their words:** "I like the idea of what you've
+  built, but I think we have a lot of poor use of space. I think the amount of signal is low
+  and the amount of noise is high. If we can tighten up how cards look and what's in email and
+  what's a text and get the details of that email and text like when it arrived and who it
+  arrived from up front with the ability for user to dig in, we could really improve this
+  section." Answered the same day (pull request 323): every line of History now says on its
+  first row what it is, who it was with, how it ended and when; its words follow, cut to three
+  lines with "More"; and the rest takes no room until asked for ("View the email", a text's
+  "Details", a call's transcript and recording). The time, the rep and the next move no longer
+  have rows of their own. A line that took five or six rows takes two or three.
 - Each carriage that moves things on the screen wants a walker's look once it is live.
   **Carriages 1 to 4 and 6 had one on 2026-12-11, 20:01 to 20:05 UTC,** by the browser walker,
   as the owner, in the first sandbox charity, read-only, on the build `index-DY6ckfDi.js`, at
