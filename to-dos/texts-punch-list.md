@@ -26,6 +26,8 @@ Card #7 has how texts were built: "Texts: start here, 2026-12-11" under its "Pic
 
 ## The owner's steps
 
+These are also on the Owner's list, card #24 (`to-dos/owners-list.md`), with what waits on Twilio.
+
 1. **Submit the campaign at Twilio.** It starts a vetting fee and then a monthly fee on the Twilio account, so it is the owner's press. If the form has timed out it is typed again; what went in is described on the charity's own terms page (how people agree, the first text, STOP and HELP) and in the building session's note.
 2. **Decide whether the organization's name in the campaign description should carry its leading "The"**, as the brand, the website and the sample messages do. It is on the form's first page.
 3. **Move the line to the first charity**, from the Phone line card of the charity that holds it: "Move this line to another charity". The moved line is a new line with every switch off.
@@ -35,7 +37,7 @@ Card #7 has how texts were built: "Texts: start here, 2026-12-11" under its "Pic
 
 - **One of the three websites titles its terms page "Terms of Use".** Twilio accepts "Terms & Conditions" or "Terms of Service". It matters only if that organization registers a line of its own. The page is in the owner's repository for that website, not in this one.
 - **The replies Twilio sends to START and HELP are Twilio's own words**, not the opt-in message written into the campaign. They can be set on the messaging service at Twilio. No code.
-- **Picks the owner never answered**, each one line to change in `supabase/functions/_shared/texts.ts` or beside it: a text does not count as contact; a reply from a number nobody knows notifies nobody; no pictures are sent, and one that comes in is counted and not kept.
+- **The three picks nobody had answered: the owner keeps all three as built (2026-12-11, "Keep all three as built").** A text does not count as contact; a reply from a number nobody knows notifies nobody; no pictures are sent, and one that comes in is counted and not kept. Nothing is owed for them. Each is one line in `supabase/functions/_shared/texts.ts` or beside it, should the answer ever change.
 
 - **Mended 2026-12-11, and seen at 18:26 UTC by the browser walker (1050 wide, light: the one text under "Texts to file" reads to the minute, no seconds anywhere on the page): times on the Calls page read to the minute.** A walker, as the owner on the live site, saw a text's time under "Texts to file" with seconds, where History writes times to the minute. Every time on the Calls page, calls and texts, is now written as History writes it. The site alone, in pull request 296. The same walk found this card naming the Phone line card's label "What it needs first"; the label under Texts reads "What they need first", and the walk list below now says so.
 
