@@ -301,8 +301,14 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
   // the top above: so the Ledger by a typed address stood 574 down, from a
   // sponsor's page scrolled that far (seen on an iPhone on 2026-12-11, after
   // pull request 248). Given 0 it starts at the top and moves the page there.
+  // The same goes for the Ledger opened by a link (the tab bar, from a
+  // sponsor's page scrolled down): the shell sends the page to its top, and
+  // the list, still holding the old figure, was seen to put it back a moment
+  // later at computer width. So every way in but Back and Forward starts at 0.
+  // Back, Forward and a reload: the kept place if there is one, else wherever
+  // the browser has put the page.
   const [startAt] = useState<number | undefined>(() =>
-    byAddress ? 0 : cameBack && filtered.length > 0 ? keptScroll.get(entryKey) : undefined,
+    cameBack ? (filtered.length > 0 ? keptScroll.get(entryKey) : undefined) : 0,
   );
   const rowVirtualizer = useWindowVirtualizer({
     count: filtered.length,
