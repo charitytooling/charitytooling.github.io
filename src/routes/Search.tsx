@@ -35,16 +35,7 @@ import { approachView, normEin, searchLockLine, type Approach } from '@/lib/appr
 import { OrgDetailModal } from './search/OrgDetailModal';
 import { useScrollToTopAfterDraw } from '@/lib/scrollToTop';
 import { ledgerView, readShowInLedger, shownLine, writeShowInLedger } from '@/lib/searchLedgerView';
-
-// The one green that says "in your ledger": washed across a result's row, and
-// filling the In ledger switch above the list, so the switch is also the key
-// to the rows. See-through, so the page shows under it in both themes, and
-// strong enough to be seen at a glance (the person asked for it much stronger
-// than the first 10% and 15%). At this strength the row's usual greys and
-// coloured words are too dim over it, so an in-ledger row draws each one step
-// darker on the light page and one step lighter on the dark one: the ON_WASH
-// classes below. With those, every word on a green row is 5.2 to 1 or better.
-const LEDGER_WASH = 'bg-emerald-500/[0.30] dark:bg-emerald-500/[0.35]';
+import { InLedgerSwitch, LEDGER_WASH } from '@/components/InLedgerSwitch';
 
 const SORT_OPTIONS: { label: string; key: SortKey; dir: 'asc' | 'desc' }[] = [
   { label: 'Revenue (high → low)', key: 'revenue', dir: 'desc' },
@@ -536,7 +527,7 @@ const SEARCH_LOCK_TONE: Record<NonNullable<ReturnType<typeof searchLockLine>>['t
 };
 
 // What an in-ledger row uses in place of its usual text colours, so they
-// still read over the green (see LEDGER_WASH).
+// still read over the green (see LEDGER_WASH in InLedgerSwitch.tsx).
 const ON_WASH_SUB = 'text-ink-600 dark:text-ink-300';
 const ON_WASH_ACCENT = 'text-blue-800 dark:text-blue-300';
 const ON_WASH_LOCK_TONE: typeof SEARCH_LOCK_TONE = {
@@ -552,48 +543,6 @@ const ON_WASH_TIER: Record<RatioKind, string> = {
   lean: 'text-amber-800 dark:text-amber-300',
   'assets-only': ON_WASH_SUB,
 };
-
-// The switch above the list, and the key to the rows' green: pressed, it is
-// filled with that green and results already in the ledger are drawn in it;
-// not pressed, it is an outline with no tick and they are left out. The
-// number is how many of the loaded results are in the ledger. The pill is the
-// Ledger page's Show archived pill, in green.
-function InLedgerSwitch({
-  on,
-  count,
-  onToggle,
-}: {
-  on: boolean;
-  // null while the first search is out.
-  count: number | null;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={on}
-      aria-label={`Show results in ledger${count != null ? `, ${count.toLocaleString()} loaded` : ''}`}
-      title={
-        on
-          ? 'Results already in your ledger are shown in this green. Press to hide them.'
-          : 'Results already in your ledger are hidden. Press to show them.'
-      }
-      className={[
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors sm:ml-auto',
-        on
-          ? `border-emerald-600/60 text-emerald-900 hover:border-emerald-600 dark:border-emerald-400/60 dark:text-emerald-100 dark:hover:border-emerald-400 ${LEDGER_WASH}`
-          : 'border-ink-300 text-ink-700 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-200 dark:hover:bg-ink-800',
-      ].join(' ')}
-    >
-      {/* Pressed, it reads "✓ In ledger", the words the pill on each row used
-          to carry. Not pressed, the tick goes with the green. */}
-      {on && <span aria-hidden="true">✓</span>}
-      In ledger
-      {count != null && <span className="tabular-nums opacity-70">{count.toLocaleString()}</span>}
-    </button>
-  );
-}
 
 function OrgRow({
   org,

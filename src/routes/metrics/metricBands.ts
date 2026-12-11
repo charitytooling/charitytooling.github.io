@@ -6,31 +6,93 @@ export const fmtRatio = (v: number | null | undefined) => (v == null ? '—' : v
 export const fmtMoney = (v: number | null | undefined) => (v == null ? '—' : compactMoney(v));
 export const fmtInt = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString());
 
-// Color bands lifted from daftooling's metrics page (payoutClass etc.).
-export function payoutClass(v: number | null | undefined): string {
-  if (v == null) return 'text-ink-400 dark:text-ink-500';
-  if (v < 5) return 'text-red-600 dark:text-red-400';
-  if (v < 10) return 'text-amber-600 dark:text-amber-400';
-  if (v < 20) return '';
-  return 'text-emerald-600 dark:text-emerald-400';
+// Color bands lifted from daftooling's metrics page (payoutClass etc.). The
+// numbers live here once: the cells are coloured from them and the page's
+// "How these are worked out" table is written from them, so the two agree.
+const MUTED = 'text-ink-400 dark:text-ink-500';
+const RED = 'text-red-600 dark:text-red-400';
+const AMBER = 'text-amber-600 dark:text-amber-400';
+const GREEN = 'text-emerald-600 dark:text-emerald-400';
+
+// Under `low` is red, under `mid` amber, under `high` plain, the rest green.
+export const PAYOUT_BANDS = { low: 5, mid: 10, high: 20 } as const;
+export const AVG_GRANT_BANDS = { low: 1000, mid: 5000, high: 25000 } as const;
+export const VELOCITY_BANDS = { low: 0.1, mid: 0.2, high: 0.6 } as const;
+// A net flow smaller than this, either way, is drawn grey.
+export const NET_FLOW_QUIET = 1e5;
+
+type Bands = { low: number; mid: number; high: number };
+function bandClass(v: number | null | undefined, b: Bands): string {
+  if (v == null) return MUTED;
+  if (v < b.low) return RED;
+  if (v < b.mid) return AMBER;
+  if (v < b.high) return '';
+  return GREEN;
 }
-export function avgGrantClass(v: number | null | undefined): string {
-  if (v == null) return 'text-ink-400 dark:text-ink-500';
-  if (v < 1000) return 'text-red-600 dark:text-red-400';
-  if (v < 5000) return 'text-amber-600 dark:text-amber-400';
-  if (v < 25000) return '';
-  return 'text-emerald-600 dark:text-emerald-400';
-}
-export function velocityClass(v: number | null | undefined): string {
-  if (v == null) return 'text-ink-400 dark:text-ink-500';
-  if (v < 0.1) return 'text-red-600 dark:text-red-400';
-  if (v < 0.2) return 'text-amber-600 dark:text-amber-400';
-  if (v < 0.6) return '';
-  return 'text-emerald-600 dark:text-emerald-400';
-}
+
+export const payoutClass = (v: number | null | undefined) => bandClass(v, PAYOUT_BANDS);
+export const avgGrantClass = (v: number | null | undefined) => bandClass(v, AVG_GRANT_BANDS);
+export const velocityClass = (v: number | null | undefined) => bandClass(v, VELOCITY_BANDS);
+const ORANGE = 'text-orange-600 dark:text-orange-400';
+const SKY = 'text-sky-600 dark:text-sky-400';
 export function netFlowClass(v: number | null | undefined): string {
-  if (v == null || Math.abs(v) < 1e5) return 'text-ink-400 dark:text-ink-500';
-  return v > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-sky-600 dark:text-sky-400';
+  if (v == null || Math.abs(v) < NET_FLOW_QUIET) return MUTED;
+  return v > 0 ? ORANGE : SKY;
+}
+
+// A sponsor already in the ledger has the ledger's green across its row (see
+// LEDGER_WASH in InLedgerSwitch.tsx), and these colours are too dim over it:
+// green on green most of all. So on such a row each is drawn one step darker
+// on the light page and one step lighter on the dark one, as Search does.
+const ON_LEDGER_WASH: Record<string, string> = {
+  [MUTED]: 'text-ink-600 dark:text-ink-300',
+  [RED]: 'text-red-800 dark:text-red-300',
+  [AMBER]: 'text-amber-800 dark:text-amber-300',
+  [GREEN]: 'text-emerald-800 dark:text-emerald-300',
+  [ORANGE]: 'text-orange-800 dark:text-orange-300',
+  [SKY]: 'text-sky-800 dark:text-sky-300',
+};
+export const onLedgerWash = (tone: string): string => ON_LEDGER_WASH[tone] ?? tone;
+
+// The rows of the page's colour table, written from the numbers above.
+export const BAND_TONES = { red: RED, amber: AMBER, plain: '', green: GREEN } as const;
+function bandRow(label: string, b: Bands, fmt: (n: number) => string) {
+  return {
+    label,
+    red: `under ${fmt(b.low)}`,
+    amber: `${fmt(b.low)} to ${fmt(b.mid)}`,
+    plain: `${fmt(b.mid)} to ${fmt(b.high)}`,
+    green: `${fmt(b.high)} and up`,
+  };
+}
+export const BAND_ROWS = [
+  bandRow('Payout', PAYOUT_BANDS, (n) => `${n}%`),
+  bandRow('Avg grant', AVG_GRANT_BANDS, (n) => `$${(n / 1000).toLocaleString('en-US')}k`),
+  bandRow('Velocity', VELOCITY_BANDS, (n) => n.toFixed(2)),
+];
+
+// Where the figures come from. The years and the counts beside it on the page
+// are read from the loaded rows; this name changes only with a new dataset.
+export const METRICS_SOURCE = 'National Philanthropic Trust 2025 DAF Report';
+
+export interface DatasetSummary {
+  sponsors: number;
+  rows: number;
+  minYear: number | null;
+  maxYear: number | null;
+}
+
+// What is in the whole dataset, whatever the filters say.
+export function datasetSummary(rows: readonly DafMetricRow[]): DatasetSummary {
+  const eins = new Set<string>();
+  let minYear: number | null = null;
+  let maxYear: number | null = null;
+  for (const r of rows) {
+    eins.add(r.ein);
+    if (minYear == null || r.year < minYear) minYear = r.year;
+    if (maxYear == null || r.year > maxYear) maxYear = r.year;
+  }
+  return { sponsors: eins.size, rows: rows.length, minYear, maxYear };
 }
 
 export const ASSET_TIERS = [
