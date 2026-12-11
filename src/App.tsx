@@ -5,6 +5,7 @@ import { SignIn } from './auth/SignIn';
 import { LandingPage } from './routes/Landing';
 import { PrivacyPage } from './routes/Privacy';
 import { TermsPage } from './routes/Terms';
+import { TextPrivacyPage, TextSignUpPage, TextTermsPage } from './routes/TextTerms';
 import { WelcomePage } from './routes/Welcome';
 import { ForgotPasswordPage } from './routes/ForgotPassword';
 import { ResetPasswordPage } from './routes/ResetPassword';
@@ -40,6 +41,9 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/texts/:lineId" element={<TextSignUpPage />} />
+      <Route path="/texts/:lineId/privacy" element={<TextPrivacyPage />} />
+      <Route path="/texts/:lineId/terms" element={<TextTermsPage />} />
       <Route path="/sign-in" element={<SignIn />} />
       <Route path="/welcome" element={<WelcomePage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

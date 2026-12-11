@@ -3,7 +3,7 @@ import { askConfirm } from '@/components/ConfirmDialog';
 import { prettyNumber } from '@/lib/phone';
 import { useLineTalkSwitch, usePhoneLine, usePhoneTables } from '@/state/phone';
 import { useAllLines } from '@/state/phoneLines';
-import { useLineTextsSwitch, useSetLineTexts } from '@/state/texts';
+import { useLineTextsBrand, useLineTextsSwitch, useSetLineTexts, useSetLineTextsBrand } from '@/state/texts';
 import { AddLineForm, EarlierLines, LineRecord, LineSwitchButton, MoveOrRetire } from './PhoneLineAdmin';
 
 // Twilio's console, at the compliance profiles of whichever account was open
@@ -91,6 +91,7 @@ export function PhoneLineCard({
           </div>
         )}
         {texts.known && <TextsSwitch lineId={line.data.id} on={texts.on} />}
+        {texts.known && <TextPages lineId={line.data.id} />}
         {!isSandbox && (
           <p className="text-xs text-ink-500 dark:text-ink-400">
             Carriers trust the number once its Twilio sub-account has an approved profile with the number
@@ -277,6 +278,96 @@ function TextsSwitch({ lineId, on }: { lineId: string; on: boolean }) {
   );
 }
 
+// Where a line's three public pages are served. Built from the address the
+// site is open at, so it names no charity and is right on any copy of it.
+function textPagesAddress(lineId: string): string {
+  return `${window.location.origin}/#/texts/${lineId}`;
+}
+
+// The public pages the registration at Twilio asks for (how people agree to
+// texts, a privacy policy, terms), and the name they show. The name is typed
+// here and kept on the line, so it is in the database and not in the code.
+// The pages show "not set up" until a name is saved, and again if it is
+// cleared. Shown only where the text_terms migration has run.
+function TextPages({ lineId }: { lineId: string }) {
+  const brand = useLineTextsBrand(lineId);
+  const set = useSetLineTextsBrand();
+  const [typed, setTyped] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!brand.known) return null;
+
+  const saved = brand.name ?? '';
+  const value = typed ?? saved;
+  const changed = value.trim() !== saved;
+  const base = textPagesAddress(lineId);
+
+  async function save() {
+    setError(null);
+    try {
+      await set.mutateAsync({ lineId, name: value });
+      setTyped(null);
+    } catch {
+      setError('The name was not saved. Only a super admin can set it, and it can be 120 characters at most.');
+    }
+  }
+
+  return (
+    <div className="space-y-2 border-t border-ink-100 pt-2 dark:border-ink-800">
+      <p className="text-sm">
+        Twilio's campaign form asks for three public pages that name the charity. This site serves them for
+        this line once the name is saved here, spelled as it is registered at Twilio. Anyone with an address
+        below can then read that name and this line's number.
+      </p>
+      <div>
+        <label className="label" htmlFor={`texts-brand-${lineId}`}>
+          Name as registered at Twilio
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id={`texts-brand-${lineId}`}
+            className="input min-h-[44px] sm:flex-1"
+            value={value}
+            maxLength={120}
+            autoComplete="off"
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <button type="button" className="btn-ghost min-h-[44px]" onClick={save} disabled={!changed || set.isPending}>
+            {set.isPending ? 'Saving...' : 'Save name'}
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+      {saved ? (
+        <dl className="space-y-1 text-sm">
+          <TextPageAddress label="How people agree to texts (the sign-up flow)" address={base} />
+          <TextPageAddress label="Privacy policy" address={`${base}/privacy`} />
+          <TextPageAddress label="Terms and conditions" address={`${base}/terms`} />
+        </dl>
+      ) : (
+        <p className="text-sm text-ink-500 dark:text-ink-400">The three addresses show here once a name is saved.</p>
+      )}
+    </div>
+  );
+}
+
+function TextPageAddress({ label, address }: { label: string; address: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <a href={address} target="_blank" rel="noreferrer" className="break-all text-xs text-accent hover:underline">
+          {address}
+        </a>
+      </dd>
+    </div>
+  );
+}
+
 // Where Twilio sends a text that comes in to a line: this project's
 // text-webhook function. Built from the address the app itself uses, so it
 // is right for whichever project the site is built against, and is written
@@ -295,7 +386,9 @@ export function TextSteps() {
         At Twilio, with the charity's sub-account open, register the charity for texting: Messaging,
         Regulatory Compliance, A2P 10DLC. It asks for a brand (the charity, with its EIN) and a campaign
         (what the texts are for, two sample texts, and how people agree to get them). The carriers review
-        it, which takes days to weeks. Until it is approved, Twilio refuses every text from the number.{' '}
+        it, which takes days to weeks. Until it is approved, Twilio refuses every text from the number. The
+        campaign form asks for three public pages: their addresses are below, once the charity's name is
+        saved.{' '}
         <a href={TWILIO_A2P_GUIDE} target="_blank" rel="noreferrer" className="text-accent hover:underline">
           Twilio's guide
         </a>
