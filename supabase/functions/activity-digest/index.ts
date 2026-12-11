@@ -183,6 +183,10 @@ async function sendDigest(
         frequency,
         generatedAtLabel,
         appWideTimeNote: rec.scope === 'specific',
+        // For the links into the app's Activity page, by name.
+        charities: scopeIds
+          .map((id) => ({ id, name: charityTz.get(id)?.name ?? id }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
       }) +
       verificationHtml +
       CHARITYTOOLING_FOOTER_HTML;
