@@ -522,6 +522,51 @@ export function forRep(items: TimelineItem[], repId: string | null): TimelineIte
   return repId ? items.filter((i) => i.repId === repId) : items;
 }
 
+// --- The Activity page's filters, as its address holds them ---------------------------
+//
+// #/activity?rep=me&days=30&outcome=unanswered. The address holds whose lines,
+// how far back and which outcome, so a filtered view can be linked to, kept
+// as a bookmark and come back to. Whatever is as the page starts (everyone,
+// 7 days, any outcome) is left out, so the plain address stays plain.
+
+export const ACTIVITY_RANGES = [7, 30, 90] as const;
+export type ActivityRange = (typeof ACTIVITY_RANGES)[number];
+
+// `rep` is 'all', 'me', or a teammate's id. The page decides who may pick
+// out a teammate; an id it will not honour shows everyone.
+export type ActivityFilters = { rep: string; days: ActivityRange; outcome: ActivityOutcome };
+
+export const ACTIVITY_START: ActivityFilters = { rep: 'all', days: 7, outcome: 'all' };
+
+// What an address asks for. Anything it does not say, or says in a way the
+// page does not know, is as the page starts.
+export function activityFilters(params: URLSearchParams): ActivityFilters {
+  const days = ACTIVITY_RANGES.find((r) => String(r) === params.get('days')) ?? ACTIVITY_START.days;
+  const asked = params.get('outcome') ?? '';
+  const outcome = Object.prototype.hasOwnProperty.call(OUTCOME_LABEL, asked) ? (asked as ActivityOutcome) : ACTIVITY_START.outcome;
+  const rep = params.get('rep')?.trim() || ACTIVITY_START.rep;
+  return { rep, days, outcome };
+}
+
+// The address's own part for a set of filters: '' for the page as it starts,
+// else '?rep=...'. `keep` is the address as it stands: anything else in it
+// stays, and the three filters are written afresh.
+export function activityQuery(filters: Partial<ActivityFilters>, keep?: URLSearchParams): string {
+  const next = new URLSearchParams(keep);
+  const want = { ...ACTIVITY_START, ...filters };
+  for (const name of ['rep', 'days', 'outcome'] as const) {
+    if (want[name] === ACTIVITY_START[name]) next.delete(name);
+    else next.set(name, String(want[name]));
+  }
+  const q = next.toString();
+  return q ? `?${q}` : '';
+}
+
+// Where a link to a filtered Activity page goes.
+export function activityAddress(filters: Partial<ActivityFilters> = {}): string {
+  return `/activity${activityQuery(filters)}`;
+}
+
 // The day a line is listed under, on this device's clock: "Today",
 // "Yesterday", then the date.
 export function dayHeading(iso: string, now: Date = new Date()): string {
