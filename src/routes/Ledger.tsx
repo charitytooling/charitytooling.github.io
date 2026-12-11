@@ -20,7 +20,7 @@ import { compactMoney } from '@/lib/format';
 import { assetRevenueTier } from '@/lib/bmfLookups';
 import { Modal } from '@/components/Modal';
 import { FitPill } from '@/components/FitField';
-import { FIT_LABEL, FIT_OPTIONS, hasFitColumns, type Fit } from '@/lib/fit';
+import { hasFitColumns } from '@/lib/fit';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTeammates } from '@/state/relationships';
 import { useApproachSignals, useApproachesTable, useCharityApproaches } from '@/state/approaches';
@@ -31,41 +31,26 @@ import {
   normEin,
   type Approach,
   type ApproachView,
-  type LockFilter,
 } from '@/lib/approaches';
+import {
+  DEFAULT_SORT,
+  NO_FILTERS,
+  activeFilterChips,
+  filterLedgerRows,
+  isLedgerSort,
+  sortLedgerRows,
+  stateCounts,
+  toLedgerRows,
+  type FilterChip,
+  type LedgerFilters,
+  type LedgerSort,
+} from '@/lib/ledgerView';
 import { toYmd } from '@/lib/relationships';
 import { AddCustomerModal } from './ledger/AddCustomerModal';
 import { CsvImportModal } from './ledger/CsvImportModal';
+import { ActiveFilterChips, FilterPanel } from './ledger/FilterPanel';
+import { SortMenu } from './ledger/SortMenu';
 import { useScrollToTopAfterDraw } from '@/lib/scrollToTop';
-
-// A record's fit as the filter sees it: one of the three verdicts, or 'none'
-// for a record nobody has judged yet.
-type FitFilter = Fit | 'none';
-
-const FIT_FILTER_OPTIONS: { value: FitFilter; label: string }[] = [
-  ...FIT_OPTIONS.map((f) => ({ value: f, label: FIT_LABEL[f] })),
-  { value: 'none', label: 'Not judged' },
-];
-
-type LedgerFilters = {
-  tags: string[];
-  states: string[];
-  fit: FitFilter[];
-  // 'quiet': contacted, with no open follow-up. A relationship going quiet.
-  contact: 'all' | 'never' | 'contacted' | 'quiet';
-  openFollowUp: boolean;
-  // Card #6: who is approaching the sponsor.
-  lock: LockFilter;
-};
-
-const NO_FILTERS: LedgerFilters = {
-  tags: [],
-  states: [],
-  fit: [],
-  contact: 'all',
-  openFollowUp: false,
-  lock: 'all',
-};
 
 const NO_APPROACHES: Approach[] = [];
 
@@ -74,15 +59,66 @@ const NO_APPROACHES: Approach[] = [];
 // row above is guessed at one height and the list comes back a few rows off.
 let keptRowHeights: VirtualItem[] = [];
 
+// The list as the rep left it, kept the same way and for the same reason: the
+// search, the filters and the archived view, for each charity, while the app
+// stays open. A rep who filters to forty sponsors, opens one and comes back is
+// on the same forty and the same row. Before this the filters were gone on
+// the way back and the row under the old scroll was another sponsor. It is
+// not kept past a reload: a list that opens filtered a day later reads as
+// sponsors gone missing.
+type KeptView = {
+  search: string;
+  filters: LedgerFilters;
+  showArchived: boolean;
+  showFilters: boolean;
+};
+const keptViews = new Map<string, KeptView>();
+
+// The sort is remembered per device, like the theme and the Calendar's Mine
+// or Everyone: a rep who works the list by revenue wants it that way tomorrow,
+// and the Sort button always says which sort is on.
+const SORT_KEY = 'ct.ledger.sort';
+
+function readSort(): LedgerSort {
+  try {
+    const kept = localStorage.getItem(SORT_KEY);
+    return isLedgerSort(kept) ? kept : DEFAULT_SORT;
+  } catch {
+    return DEFAULT_SORT;
+  }
+}
+
+// One list for each charity. Changing charity in the top bar starts the page
+// afresh, so one charity's tags and filters are never left on another's list.
 export function LedgerPage() {
   const { activeCharityId } = useActiveCharity();
-  const [search, setSearch] = useState('');
+  return <LedgerList key={activeCharityId ?? 'none'} activeCharityId={activeCharityId} />;
+}
+
+function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
+  const kept = activeCharityId ? keptViews.get(activeCharityId) : undefined;
+  const [search, setSearch] = useState(kept?.search ?? '');
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [showArchived, setShowArchived] = useState(kept?.showArchived ?? false);
+  const [showFilters, setShowFilters] = useState(kept?.showFilters ?? false);
   const toTopAfterDraw = useScrollToTopAfterDraw();
-  const [filters, setFilters] = useState<LedgerFilters>(NO_FILTERS);
+  const [filters, setFilters] = useState<LedgerFilters>(kept?.filters ?? NO_FILTERS);
+  const [sort, setSortState] = useState<LedgerSort>(readSort);
+  useEffect(() => {
+    if (!activeCharityId) return;
+    keptViews.set(activeCharityId, { search, filters, showArchived, showFilters });
+  }, [activeCharityId, search, filters, showArchived, showFilters]);
+
+  function setSort(next: LedgerSort) {
+    setSortState(next);
+    toTopAfterDraw();
+    try {
+      localStorage.setItem(SORT_KEY, next);
+    } catch {
+      // Private browsing: the choice lasts for this visit only.
+    }
+  }
   const isSuper = useIsSuperAdmin();
   const [pendingDelete, setPendingDelete] = useState<CustomerRow | null>(null);
   // useMutation regenerates the closure on each render, so passing the pending
@@ -136,96 +172,74 @@ export function LedgerPage() {
     del.reset();
   }
 
-  // Filter options are built from the loaded set, so only tags/states actually
-  // present show up as chips.
+  // The sponsors this view is about. "Viewing archived" is an archived-only
+  // view, not active and archived, and the count line counts against it.
+  const inView = useMemo(() => {
+    const all = customers ?? [];
+    return showArchived ? all.filter((c) => c.archived_at != null) : all;
+  }, [customers, showArchived]);
+
+  // Filter options are built from the loaded set, so only the tags and states
+  // actually present are offered.
   const tagOptions = useMemo(() => {
     const s = new Set<string>();
-    for (const c of customers ?? []) for (const t of c.tags ?? []) s.add(t);
+    for (const c of inView) for (const t of c.tags ?? []) s.add(t);
+    // A tag that is filtered on keeps its chip, so it can always be taken off.
+    for (const t of filters.tags) s.add(t);
     return [...s].sort();
-  }, [customers]);
-  const stateOptions = useMemo(() => {
-    const s = new Set<string>();
-    for (const c of customers ?? []) if (c.state) s.add(c.state);
-    return [...s].sort();
-  }, [customers]);
+  }, [inView, filters.tags]);
+  const stateOptions = useMemo(() => stateCounts(inView), [inView]);
 
   // The Fit filter is offered once the records can hold a fit (the
   // customer_fit migration).
   const canFilterFit = !!customers?.length && hasFitColumns(customers[0]);
 
-  const activeFilterCount =
-    filters.tags.length +
-    filters.states.length +
-    filters.fit.length +
-    (filters.contact !== 'all' ? 1 : 0) +
-    (filters.openFollowUp ? 1 : 0) +
-    (hasApproaches && filters.lock !== 'all' ? 1 : 0);
+  const chips = useMemo(() => activeFilterChips(filters, { hasApproaches }), [filters, hasApproaches]);
+  const activeFilterCount = chips.length;
 
-  const filtered = useMemo(() => {
-    let list = customers ?? [];
-    // "Viewing archived" is an archived-only view, not active + archived.
-    if (showArchived) list = list.filter((c) => c.archived_at != null);
-    if (filters.tags.length) {
-      list = list.filter((c) => (c.tags ?? []).some((t) => filters.tags.includes(t)));
-    }
-    if (filters.states.length) {
-      list = list.filter((c) => c.state != null && filters.states.includes(c.state));
-    }
-    if (filters.fit.length) {
-      list = list.filter((c) => filters.fit.includes(c.fit ?? 'none'));
-    }
-    if (filters.contact === 'never') list = list.filter((c) => c.last_contacted_at == null);
-    else if (filters.contact === 'contacted') list = list.filter((c) => c.last_contacted_at != null);
-    else if (filters.contact === 'quiet')
-      list = list.filter((c) => c.last_contacted_at != null && !(followUpDue?.has(c.id) ?? false));
-    if (filters.openFollowUp) list = list.filter((c) => followUpDue?.has(c.id) ?? false);
-    if (hasApproaches && filters.lock !== 'all') {
-      list = list.filter((c) => matchesLockFilter(viewFor(c), filters.lock));
-    }
+  // What the filters, the search and the sort read from each sponsor, worked
+  // out once for the loaded list and not on every keystroke.
+  const rows = useMemo(() => toLedgerRows(inView), [inView]);
 
-    const q = search.trim().toLowerCase();
-    if (q) {
-      list = list.filter((c) => {
-        const contactParts: (string | null | undefined)[] = [];
-        for (const cc of c.customer_contacts ?? []) {
-          contactParts.push(cc.first_name, cc.last_name, cc.title, cc.email, cc.phone, cc.note);
-        }
-        const haystack = [c.display_name, c.website, c.fit_note, ...(c.tags ?? []), ...contactParts]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(q);
-      });
-    }
-    return list;
-  }, [customers, search, filters, followUpDue, showArchived, hasApproaches, viewFor]);
-
-  function toggleArr(key: 'tags' | 'states', value: string) {
-    setFilters((f) => {
-      const has = f[key].includes(value);
-      return { ...f, [key]: has ? f[key].filter((x) => x !== value) : [...f[key], value] };
+  const filteredRows = useMemo(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    return filterLedgerRows(rows, {
+      filters,
+      search,
+      followUpDue,
+      matchesLock: hasApproaches ? (c, lock) => matchesLockFilter(viewFor(c), lock) : null,
+      nowMs: Date.now(),
+      startOfTodayMs: startOfToday.getTime(),
     });
+  }, [rows, search, filters, followUpDue, hasApproaches, viewFor]);
+
+  const filtered = useMemo(
+    () => sortLedgerRows(filteredRows, sort, followUpDue).map((r) => r.customer),
+    [filteredRows, sort, followUpDue],
+  );
+
+  // A filter changed from the panel leaves the page where it is: on a phone
+  // the panel is taller than the screen, and going to the top would pull it
+  // out from under the finger. Taking a chip off beside the count goes to the
+  // top, where the new list starts.
+  function changeFilters(update: (f: LedgerFilters) => LedgerFilters) {
+    setFilters(update);
   }
-  function toggleFit(value: FitFilter) {
-    setFilters((f) => ({
-      ...f,
-      fit: f.fit.includes(value) ? f.fit.filter((x) => x !== value) : [...f.fit, value],
-    }));
+  function removeChip(chip: FilterChip) {
+    setFilters(chip.remove);
+    toTopAfterDraw();
   }
   function clearFilters() {
     setFilters(NO_FILTERS);
+    if (!showFilters) toTopAfterDraw();
   }
 
   // Archived customers carry an "archive note" — the comment left when they were
   // archived. Fetch those for the archived view so each row can show it below.
   const archived = useMemo(
-    () =>
-      showArchived
-        ? (customers ?? [])
-            .filter((c) => c.archived_at != null)
-            .map((c) => ({ id: c.id, archived_at: c.archived_at }))
-        : [],
-    [customers, showArchived],
+    () => (showArchived ? inView.map((c) => ({ id: c.id, archived_at: c.archived_at })) : []),
+    [inView, showArchived],
   );
   const { data: archiveNotes } = useArchiveNotes(activeCharityId, archived);
 
@@ -260,7 +274,11 @@ export function LedgerPage() {
   });
   useEffect(
     () => () => {
-      keptRowHeights = rowVirtualizer.takeSnapshot();
+      // An empty list has no heights to keep, and must not wipe the ones kept:
+      // a list drawn before its charity is known is empty, and is thrown away
+      // for the charity's own (the key on LedgerList) a moment later.
+      const heights = rowVirtualizer.takeSnapshot();
+      if (heights.length > 0) keptRowHeights = heights;
     },
     [rowVirtualizer],
   );
@@ -270,12 +288,15 @@ export function LedgerPage() {
       {/* The search box and its controls stay under the top bar while the list
           scrolls, but not while the filters are open, so that panel can always
           be scrolled to its end. Whatever changes the list from here (typing,
-          opening the filters, the archived view) goes back to the top first,
-          where the new list starts. Search.tsx does the same. */}
+          the sort, opening the filters, taking a filter's chip off, the
+          archived view) goes back to the top first, where the new list
+          starts. Search.tsx does the same. The header is placed either way
+          (sticky or relative), so it and the Sort menu that drops out of it
+          stay above the rows. */}
       <div
         data-sticky-header
         className={[
-          showFilters ? '' : 'sticky-under-top-bar',
+          showFilters ? 'relative' : 'sticky-under-top-bar',
           'z-10 bg-ink-50/90 dark:bg-ink-950/90 backdrop-blur px-4 pt-4 pb-2 border-b border-ink-100 dark:border-ink-800',
         ].join(' ')}
       >
@@ -284,7 +305,7 @@ export function LedgerPage() {
             type="search"
             inputMode="search"
             placeholder="Search by name, email, phone..."
-            className="field flex-1"
+            className="field min-w-0 flex-1"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -298,6 +319,7 @@ export function LedgerPage() {
               setShowFilters(!showFilters);
             }}
             disabled={!activeCharityId}
+            aria-expanded={showFilters}
             className={[
               'btn shrink-0 px-3 py-3 text-sm',
               activeFilterCount > 0 || showFilters
@@ -307,88 +329,30 @@ export function LedgerPage() {
           >
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
           </button>
+          <SortMenu value={sort} onChange={setSort} disabled={!activeCharityId} />
         </div>
         {showFilters && (
-          <div className="mx-auto mt-2 max-w-3xl space-y-3 rounded-xl border border-ink-100 bg-white p-3 dark:border-ink-800 dark:bg-ink-900">
-            {tagOptions.length > 0 && (
-              <FilterGroup label="Tags">
-                <div className="flex flex-wrap gap-1">
-                  {tagOptions.map((t) => (
-                    <Chip key={t} active={filters.tags.includes(t)} onClick={() => toggleArr('tags', t)}>
-                      {t}
-                    </Chip>
-                  ))}
-                </div>
-              </FilterGroup>
-            )}
-            {stateOptions.length > 0 && (
-              <FilterGroup label="State">
-                <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
-                  {stateOptions.map((s) => (
-                    <Chip key={s} active={filters.states.includes(s)} onClick={() => toggleArr('states', s)}>
-                      {s}
-                    </Chip>
-                  ))}
-                </div>
-              </FilterGroup>
-            )}
-            {canFilterFit && (
-              <FilterGroup label="Fit">
-                <div className="flex flex-wrap gap-1">
-                  {FIT_FILTER_OPTIONS.map((o) => (
-                    <Chip key={o.value} active={filters.fit.includes(o.value)} onClick={() => toggleFit(o.value)}>
-                      {o.label}
-                    </Chip>
-                  ))}
-                </div>
-              </FilterGroup>
-            )}
-            <FilterGroup label="Contact">
-              <Segmented
-                options={[
-                  { label: 'All', value: 'all' },
-                  { label: 'Never contacted', value: 'never' },
-                  { label: 'Contacted', value: 'contacted' },
-                  { label: 'Contacted, no next date', value: 'quiet' },
-                ]}
-                value={filters.contact}
-                onChange={(v) => setFilters((f) => ({ ...f, contact: v as LedgerFilters['contact'] }))}
-              />
-            </FilterGroup>
-            {hasApproaches && (
-              <FilterGroup label="Account man">
-                <Segmented
-                  options={[
-                    { label: 'All', value: 'all' },
-                    { label: 'Me', value: 'mine' },
-                    { label: 'A teammate', value: 'teammate' },
-                    { label: 'Nobody', value: 'nobody' },
-                  ]}
-                  value={filters.lock}
-                  onChange={(v) => setFilters((f) => ({ ...f, lock: v as LockFilter }))}
-                />
-              </FilterGroup>
-            )}
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={filters.openFollowUp}
-                onChange={(e) => setFilters((f) => ({ ...f, openFollowUp: e.target.checked }))}
-              />
-              Has an open follow-up
-            </label>
-            {activeFilterCount > 0 && (
-              <button type="button" className="text-xs font-medium text-accent" onClick={clearFilters}>
-                Clear all filters
-              </button>
-            )}
-          </div>
+          <FilterPanel
+            filters={filters}
+            onChange={changeFilters}
+            tagOptions={tagOptions}
+            states={stateOptions}
+            canFilterFit={canFilterFit}
+            hasApproaches={hasApproaches}
+            activeCount={activeFilterCount}
+            shownCount={filtered.length}
+            onClear={clearFilters}
+            onDone={() => {
+              toTopAfterDraw();
+              setShowFilters(false);
+            }}
+          />
         )}
         <div className="mx-auto max-w-3xl flex items-center justify-between mt-2 text-xs text-ink-500 dark:text-ink-400">
           <span>
             {isLoading
               ? 'Loading...'
-              : `${filtered.length.toLocaleString()} of ${(showArchived ? archived.length : customers?.length ?? 0).toLocaleString()}`}
+              : `${filtered.length.toLocaleString()} of ${inView.length.toLocaleString()}`}
           </span>
           <div className="flex items-center gap-3">
             <button
@@ -428,6 +392,9 @@ export function LedgerPage() {
             </button>
           </div>
         </div>
+        {!showFilters && (
+          <ActiveFilterChips chips={chips} onRemove={removeChip} onClear={clearFilters} />
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-2">
@@ -438,6 +405,14 @@ export function LedgerPage() {
         ) : filtered.length === 0 && !isLoading ? (
           <div className="mx-auto max-w-3xl text-ink-500 dark:text-ink-400 text-sm mt-6">
             No customers match. Try a different search, or use the Add / Import buttons above.
+            {activeFilterCount > 0 && (
+              <>
+                {' '}
+                <button type="button" className="font-medium text-accent" onClick={clearFilters}>
+                  Clear all filters
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div
@@ -666,70 +641,6 @@ function ArchiveIcon({ className }: { className?: string }) {
       <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
       <path d="M10 12h4" />
     </svg>
-  );
-}
-
-function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1 text-xs font-medium text-ink-500 dark:text-ink-400">{label}</div>
-      {children}
-    </div>
-  );
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        'rounded-full px-2.5 py-1 text-xs',
-        active
-          ? 'bg-accent text-white'
-          : 'bg-ink-100 text-ink-700 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-200 dark:hover:bg-ink-700',
-      ].join(' ')}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Segmented({
-  options,
-  value,
-  onChange,
-}: {
-  options: { label: string; value: string }[];
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={[
-            'rounded-lg px-2.5 py-1 text-xs',
-            value === o.value
-              ? 'bg-accent text-white'
-              : 'bg-ink-100 text-ink-700 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-200 dark:hover:bg-ink-700',
-          ].join(' ')}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

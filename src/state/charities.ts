@@ -6,6 +6,8 @@ export interface CharitySummary {
   id: string;
   name: string;
   default_tz: string;
+  // A charity for testing (card #12). False where the column cannot be read.
+  is_sandbox: boolean;
   role: 'admin' | 'rep' | 'super_admin';
 }
 
@@ -17,11 +19,22 @@ export function useMyCharities() {
     queryFn: async (): Promise<CharitySummary[]> => {
       // Super-admin sees every charity; members see only the ones they belong to.
       // RLS filters charities automatically, and charity_members joins reveal role.
-      const { data: charities, error: chError } = await supabase
+      // Which are sandboxes comes with the rest, for the mark in the top
+      // bar's menu. If that column cannot be read, the list is asked for
+      // again without it and no charity is taken for a sandbox: the list
+      // must never fail for the sake of a mark.
+      let charities: { id: string; name: string; default_tz: string; is_sandbox?: boolean }[] | null;
+      const marked = await supabase
         .from('charities')
-        .select('id, name, default_tz')
+        .select('id, name, default_tz, is_sandbox')
         .order('name');
-      if (chError) throw chError;
+      if (!marked.error) {
+        charities = marked.data;
+      } else {
+        const plain = await supabase.from('charities').select('id, name, default_tz').order('name');
+        if (plain.error) throw plain.error;
+        charities = plain.data;
+      }
 
       const { data: memberships } = await supabase
         .from('charity_members')
@@ -44,6 +57,7 @@ export function useMyCharities() {
         id: c.id,
         name: c.name,
         default_tz: c.default_tz,
+        is_sandbox: c.is_sandbox === true,
         role: roleByCharity.get(c.id) ?? (isSuper ? 'super_admin' : 'rep'),
       }));
     },

@@ -1,9 +1,30 @@
+import { useEffect, useState } from 'react';
 import { useMyCharities } from '@/state/charities';
 import { useActiveCharity } from '@/state/activeCharity';
+import { CharityMenu } from './CharityMenu';
+
+// A screen worked with a mouse or a trackpad, which is to say a computer. A
+// phone or a tablet answers no, whatever its width, and so does the app
+// installed on one.
+const MOUSE = '(hover: hover) and (pointer: fine)';
+
+function useHasMouse(): boolean {
+  const [has, setHas] = useState(() => window.matchMedia?.(MOUSE).matches ?? false);
+  useEffect(() => {
+    const media = window.matchMedia?.(MOUSE);
+    if (!media) return;
+    const keep = () => setHas(media.matches);
+    keep();
+    media.addEventListener('change', keep);
+    return () => media.removeEventListener('change', keep);
+  }, []);
+  return has;
+}
 
 export function CharitySwitcher() {
   const { data: charities, isLoading } = useMyCharities();
   const { activeCharityId, setActiveCharityId } = useActiveCharity();
+  const hasMouse = useHasMouse();
 
   // Every screen reads the active charity when it starts and keeps its own
   // copy, and the top bar, the bottom tabs and the visit timer never start
@@ -33,6 +54,14 @@ export function CharitySwitcher() {
 
   if (charities.length === 1) {
     return <div className="text-sm font-semibold truncate">{charities[0].name}</div>;
+  }
+
+  // On a computer, a menu of our own (CharityMenu.tsx). By touch, the
+  // system's own menu below, which a phone draws well and a thumb knows.
+  // Both go through switchTo.
+  if (hasMouse) {
+    const items = charities.map((c) => ({ id: c.id, name: c.name, tag: c.is_sandbox ? 'Sandbox' : undefined }));
+    return <CharityMenu charities={items} activeId={activeCharityId} onPick={switchTo} />;
   }
 
   return (

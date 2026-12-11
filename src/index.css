@@ -118,6 +118,12 @@
 @keyframes tut-in {
   from { opacity: 0; transform: translateY(8px); }
 }
+.tut-fade {
+  animation: tut-fade 0.5s ease-out var(--d, 0s) both;
+}
+@keyframes tut-fade {
+  from { opacity: 0; }
+}
 .tut-gone {
   max-height: 0;
   opacity: 0;
@@ -234,4 +240,110 @@ main[data-shell='main']:has([data-sticky-header]) {
 }
 @media (prefers-reduced-motion: reduce) {
   .install-prompt { animation: none; }
+}
+
+/* ---- A slider with two handles (src/routes/ledger/RevenueRange.tsx) ---------
+   Two of the browser's own sliders share one track. The sliders themselves
+   let a press through and only their handles take it, so each handle can be
+   dragged though the two lie on top of each other. --lo and --hi are where
+   the handles are, from 0 to 1. A handle's centre runs from half a handle in
+   from the left to half a handle short of the right, hence the sums. */
+.range-2 {
+  position: relative;
+  height: 30px;
+}
+.range-2-track,
+.range-2-fill {
+  position: absolute;
+  top: 13px;
+  height: 4px;
+  border-radius: 9999px;
+}
+.range-2-track {
+  left: 0;
+  right: 0;
+  background: #e2e8f0;
+}
+.dark .range-2-track {
+  background: #334155;
+}
+.range-2-fill {
+  left: calc(15px + (100% - 30px) * var(--lo, 0));
+  right: calc(15px + (100% - 30px) * (1 - var(--hi, 1)));
+  background: #2563eb;
+}
+.range-2 input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  outline: none;
+}
+.range-2 input[type='range']::-webkit-slider-runnable-track {
+  -webkit-appearance: none;
+  height: 30px;
+  border: 0;
+  background: transparent;
+}
+.range-2 input[type='range']::-moz-range-track {
+  height: 30px;
+  border: 0;
+  background: transparent;
+}
+.range-2 input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #2563eb;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  cursor: grab;
+}
+.range-2 input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #2563eb;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  cursor: grab;
+}
+.range-2 input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.4);
+}
+.range-2 input[type='range']:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.4);
+}
+/* The powers of ten under the track, each under its own stop (--at). */
+.range-2-marks {
+  position: relative;
+  height: 14px;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dark .range-2-marks {
+  color: #94a3b8;
+}
+.range-2-marks span {
+  position: absolute;
+  left: calc(15px + (100% - 30px) * var(--at, 0));
+  transform: translateX(-50%);
+  white-space: nowrap;
 }

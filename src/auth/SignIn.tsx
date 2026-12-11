@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { BrandMark } from '@/components/BrandMark';
@@ -25,6 +25,11 @@ export function SignIn() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleError, setGoogleError] = useState<string | null>(readOAuthError);
+  // The emailed link is a line of text under the form, so it cannot sit
+  // greyed out until an address is typed the way a button can. Pressed with
+  // the Email box empty, it asks for the address and puts the cursor there.
+  const [needEmail, setNeedEmail] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   // Once the message is on screen, drop the error from the address bar so a
   // reload or a bookmark does not show it again.
@@ -103,6 +108,16 @@ export function SignIn() {
     }
   }
 
+  function emailMeALink() {
+    if (!email) {
+      setNeedEmail(true);
+      emailRef.current?.focus();
+      return;
+    }
+    setNeedEmail(false);
+    void sendMagicLink();
+  }
+
   async function signInWithPassword(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -130,7 +145,7 @@ export function SignIn() {
 
         {sent ? (
           <div className="card text-center">
-            <p className="text-base">Check your email for a magic link.</p>
+            <p className="text-base">Check your email for a sign-in link.</p>
             <p className="mt-2 text-sm text-ink-500 dark:text-ink-400">
               The link will sign you in to this device. It expires in one hour.
             </p>
@@ -146,6 +161,8 @@ export function SignIn() {
             </button>
           </div>
         ) : (
+          // One form: the address and password with one main button. The
+          // emailed link uses the same Email box and is a quiet line under it.
           <form className="card space-y-4" onSubmit={signInWithPassword}>
             <button
               type="button"
@@ -165,6 +182,7 @@ export function SignIn() {
                 Email
               </label>
               <input
+                ref={emailRef}
                 id="email"
                 type="email"
                 inputMode="email"
@@ -174,21 +192,18 @@ export function SignIn() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="you@example.org"
+                aria-describedby={needEmail && !email ? 'email-needed' : undefined}
               />
+              {needEmail && !email && (
+                <p id="email-needed" role="status" className="mt-1 text-sm text-ink-500 dark:text-ink-400">
+                  Type your email here first.
+                </p>
+              )}
             </div>
 
-            <button
-              type="button"
-              className="btn-primary w-full"
-              onClick={sendMagicLink}
-              disabled={submitting || !email}
-            >
-              {submitting ? 'Sending...' : 'Send magic link'}
-            </button>
-
-            <OrDivider />
-
-            <div>
+            {/* "Forgot password?" is drawn beside the label but comes after
+                the box in the page, so Tab goes from Email to Password. */}
+            <div className="relative">
               <label className="label" htmlFor="password">
                 Password
               </label>
@@ -200,6 +215,12 @@ export function SignIn() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <Link
+                to="/forgot-password"
+                className="absolute right-0 top-0 text-sm text-ink-500 dark:text-ink-400 hover:underline"
+              >
+                Forgot password?
+              </Link>
             </div>
 
             <button
@@ -210,25 +231,36 @@ export function SignIn() {
               {submitting ? 'Signing in...' : 'Sign in'}
             </button>
 
+            <div className="!mt-2.5 -mb-1.5 text-center">
+              <button
+                type="button"
+                className="px-2 py-1.5 text-sm text-ink-600 underline decoration-ink-300 underline-offset-4 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-60 dark:text-ink-300 dark:decoration-ink-600 dark:hover:text-ink-50"
+                onClick={emailMeALink}
+                disabled={submitting}
+              >
+                {submitting ? 'Sending...' : 'Email me a sign-in link instead'}
+              </button>
+            </div>
+
             {error && (
               <p className="text-sm text-red-600">
                 {error}
                 <br />
                 <span className="text-ink-500 dark:text-ink-400">
-                  Forgot your password? Reset it below. New here? Continue with Google, or ask your charity admin for an invite code.
+                  Forgot your password? Reset it with the link beside the Password box. New here? Continue with Google, or ask your charity admin for an invite code.
                 </span>
               </p>
             )}
-
-            <div className="flex items-center justify-between text-sm pt-1">
-              <Link to="/forgot-password" className="text-ink-500 dark:text-ink-400 hover:underline">Forgot password?</Link>
-              <Link to="/join" className="text-ink-500 dark:text-ink-400 hover:underline">Have an invite code?</Link>
-            </div>
           </form>
+        )}
+        {!sent && (
+          <p className="mt-4 text-center text-sm">
+            <Link to="/join" className="text-ink-500 dark:text-ink-400 hover:underline">Have an invite code?</Link>
+          </p>
         )}
         {/* For test accounts (to-do card #12). The app on the Home Screen has
             no address bar, so the way in has to be on this page. */}
-        <p className="mt-6 text-center text-xs">
+        <p className={`${sent ? 'mt-6' : 'mt-4'} text-center text-xs`}>
           <Link to="/test-sign-in" className="text-ink-400 dark:text-ink-500 hover:underline">Test device</Link>
         </p>
       </div>
