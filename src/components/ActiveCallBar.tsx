@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { endedLine, isLive, liveLine, prettyNumber } from '@/lib/phone';
 import { dismissActiveCall, endActiveCall, useActiveCall, useCall, useMyRepPhone, usePhoneLine } from '@/state/phone';
 import { hangUpTalk, toggleTalkMute, useTalk, useTalkStarting } from '@/state/talk';
+import { useMyCharities } from '@/state/charities';
 import { CallScreen } from './CallScreen';
 
 // Follows the call the rep placed through the app (card #7), from the press
@@ -27,6 +28,9 @@ export function ActiveCallBar() {
   // does not say which charity it is for, so its own row does.
   const charityId = active?.charityId ?? call.data?.charity_id ?? null;
   const line = usePhoneLine(charityId, !!active);
+  // The charity by name, for a rep who is in more than one.
+  const { data: myCharities } = useMyCharities();
+  const nameOf = (id: string | null) => myCharities?.find((c) => c.id === id)?.name ?? '';
   const mine = useMyRepPhone(user?.id ?? null, !!active);
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const talk = useTalk();
@@ -99,6 +103,7 @@ export function ActiveCallBar() {
         lineNumber={null}
         customerId={starting.customerId}
         charityId={starting.charityId}
+        charityName={nameOf(starting.charityId)}
         onHide={hide}
         onClose={dismissActiveCall}
       />
@@ -119,6 +124,7 @@ export function ActiveCallBar() {
         // A call picked up again after a reload does not say whose it is; its row does.
         customerId={active.customerId || call.data?.customer_id || null}
         charityId={charityId}
+        charityName={nameOf(charityId)}
         onHide={hide}
         onClose={dismissActiveCall}
       />
@@ -144,7 +150,7 @@ export function ActiveCallBar() {
           {talking && live && talk?.muted && <p className="text-xs text-ink-300">You are muted. They cannot hear you.</p>}
           {status === 'rep_missed' && (
             <p className="text-xs text-ink-300">
-              If your phone never rang, your phone company may be holding the call back.{' '}
+              If your phone never rang, it may be silencing callers it does not know.{' '}
               {lineNumber ? (
                 <>
                   Save <span className="whitespace-nowrap tabular-nums">{lineNumber}</span> as a contact and try again.
@@ -177,9 +183,20 @@ export function ActiveCallBar() {
           </div>
         )}
         {!live && (
-          <button type="button" className="shrink-0 text-xs text-ink-200 underline" onClick={dismissActiveCall}>
-            Close
-          </button>
+          <div className="flex shrink-0 items-center gap-3">
+            {status === 'rep_missed' && (
+              <button
+                type="button"
+                className="rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-900 hover:bg-ink-100"
+                onClick={() => setHiddenFor(null)}
+              >
+                What to try
+              </button>
+            )}
+            <button type="button" className="text-xs text-ink-200 underline" onClick={dismissActiveCall}>
+              Close
+            </button>
+          </div>
         )}
       </div>
     </div>

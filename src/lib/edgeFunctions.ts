@@ -122,6 +122,11 @@ export const edgeFunctions = {
   phoneStart(args: { charity_id: string; customer_id: string; contact_id?: string }) {
     return invoke<{ ok: true; call_id: string }>('phone-call', { action: 'start', ...args });
   },
+  // The rep's own phone is not ringing: stop the call now. `stopped` is false
+  // when there was nothing left to stop.
+  phoneNotRinging(args: { call_id: string }) {
+    return invoke<{ ok: true; stopped: boolean }>('phone-call', { action: 'not-ringing', ...args });
+  },
   // Saves the phone a rep answers on and calls it to read out a code.
   phoneVerifyStart(args: { charity_id: string; phone: string }) {
     return invoke<{ ok: true; phone_number: string; minutes: number }>('phone-call', {
