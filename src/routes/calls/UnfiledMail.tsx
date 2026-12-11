@@ -432,10 +432,14 @@ function FileMail({
               <p className="text-sm font-medium">
                 {suggested.length === 1 ? 'This sponsor has' : 'These sponsors have'} {address.slice(address.lastIndexOf('@') + 1)}:
               </p>
-              <ul className="space-y-1">
+              <ul className="divide-y divide-ink-100 dark:divide-ink-800">
                 {suggested.map((s) => (
                   <li key={s.id}>
-                    <button type="button" className="min-h-[44px] text-left text-sm text-accent hover:underline" onClick={() => setSponsorId(s.id)}>
+                    <button
+                      type="button"
+                      className="flex min-h-[44px] w-full items-center break-words py-2 text-left text-sm text-accent hover:underline"
+                      onClick={() => setSponsorId(s.id)}
+                    >
                       {s.name}
                     </button>
                   </li>
@@ -454,10 +458,14 @@ function FileMail({
             onChange={(e) => setText(e.target.value)}
             autoFocus={suggested.length === 0}
           />
-          <ul className="space-y-1">
+          <ul className="divide-y divide-ink-100 dark:divide-ink-800">
             {found.map((s) => (
               <li key={s.id}>
-                <button type="button" className="min-h-[44px] text-left text-sm text-accent hover:underline" onClick={() => setSponsorId(s.id)}>
+                <button
+                      type="button"
+                      className="flex min-h-[44px] w-full items-center break-words py-2 text-left text-sm text-accent hover:underline"
+                      onClick={() => setSponsorId(s.id)}
+                    >
                   {s.name}
                 </button>
               </li>
@@ -471,9 +479,11 @@ function FileMail({
         <>
           <p className="text-sm">
             File under <span className="font-medium">{sponsor.name}</span>.{' '}
+            {/* One word in a sentence: it carries an unseen press area of 44 px,
+                as "Change" does in the calls' filing panel. */}
             <button
               type="button"
-              className="text-accent hover:underline"
+              className="relative rounded text-accent hover:underline after:absolute after:-inset-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               onClick={() => {
                 setSponsorId(null);
                 setWho('new');
