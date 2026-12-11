@@ -11,8 +11,10 @@
 //
 // It proves the rule: which stars make a pair, that a pair works around,
 // before and after a fill-in, that an unmatched pair is shown as typed, and
-// that nothing typed into a step is ever written as markup. It cannot show
-// how bold looks on a screen, light or dark. That wants a look in a browser.
+// that nothing typed into a step is ever written as markup. It also tries
+// what the editor's Bold button writes into a box (`toggleBold`). It cannot
+// show how bold looks on a screen, light or dark. That wants a look in a
+// browser. The editor itself is tried by call-script-editor-check.mjs.
 
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -47,7 +49,7 @@ await build({
   define: { 'import.meta.env': '{}' },
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 });
-const { boldPieces, withoutBold, fillFields, draw } = await import(pathToFileURL(file).href);
+const { boldPieces, withoutBold, toggleBold, fillFields, draw } = await import(pathToFileURL(file).href);
 rmSync(out, { recursive: true, force: true });
 
 let checks = 0;
@@ -169,6 +171,59 @@ same(draw(fill('Rate it ** out of five.')), '<span>Rate it ** out of five.</span
   same((html.match(/<strong>/g) ?? []).length, 2, 'a gap in a pair sits in a strong element of its own');
   same(html.includes('EIN: not filled in yet'), true, 'and still says what is missing');
   same(html.includes('bg-amber-500/10'), true, 'and still reads in amber');
+}
+
+// --- The Bold button ---------------------------------------------------------
+
+// A box as short text: the selection between [ and ], a bare cursor as |.
+const box = (text) => {
+  const bar = text.indexOf('|');
+  if (bar >= 0) return { value: text.replace('|', ''), start: bar, end: bar };
+  const start = text.indexOf('[');
+  const end = text.indexOf(']') - 1;
+  return { value: text.replace('[', '').replace(']', ''), start, end };
+};
+const show = ({ value, start, end }) =>
+  start === end
+    ? `${value.slice(0, start)}|${value.slice(start)}`
+    : `${value.slice(0, start)}[${value.slice(start, end)}]${value.slice(end)}`;
+const press = (text) => {
+  const b = box(text);
+  return show(toggleBold(b.value, b.start, b.end));
+};
+
+same(press('Ask for [the grants officer] by name.'), 'Ask for **[the grants officer]** by name.', 'the button wraps the selected words');
+same(press('Ask for **[the grants officer]** by name.'), 'Ask for [the grants officer] by name.', 'pressed again, the pair comes off');
+same(press('Ask for [**the grants officer**] by name.'), 'Ask for [the grants officer] by name.', 'and comes off when the stars are inside the selection');
+same(press('Ask for [the grants officer ]by name.'), 'Ask for **[the grants officer]** by name.', 'a space at the end of the selection stays outside the pair');
+same(press('Ask for[ the grants officer] by name.'), 'Ask for **[the grants officer]** by name.', 'and one at its start');
+same(press('[Say {{charity.name}}] first'), '**[Say {{charity.name}}]** first', 'a fill-in is wrapped with the words round it');
+same(press('Say this: |'), 'Say this: **|**', 'with nothing selected, four stars and the cursor between them');
+same(press('Say this: **|**'), 'Say this: |', 'pressed again with nothing typed, they come out');
+same(press('Say **this|** now'), 'Say **this**|**** now', 'a cursor that is not between four stars gets four of its own');
+same(press('Say[  ]this'), 'Say  **|**this', 'a selection of spaces is a bare cursor at its end');
+same(press('[One line\n\nand another]'), '[**One line**\n\n**and another**]', 'a selection over a blank line gets a pair for each paragraph');
+same(press('|'), '**|**', 'an empty box');
+same(press('[**Ask** for **her**] by name'), '**[Ask for her]** by name', 'a selection with bold words in it becomes one bold run');
+same(press('**Ask**[ for her] by name'), '**Ask** **[for her]** by name', 'a space between the selection and a bold run keeps them two runs');
+same(press('**Ask for**[her]'), '**Ask for[her]**', 'bold words that touch the selection are joined with it, with no four stars in a row');
+same(press('[Ask]**for her**'), '**[Ask]for her**', 'and the same at the other end');
+same(press('**Ask for [her]**'), '**Ask for **[her]', 'words selected at the end of a bold run come out of it');
+same(press('**[Ask] for her**'), '[Ask]** for her**', 'and at its start');
+same(press('Ask [**] her'), 'Ask | her', 'a marker selected on its own is taken out');
+for (const text of ['Ask for [her] now', '**Ask for**[her]', '[Ask]**for her**', '**Ask for [her]**']) {
+  const once = box(text);
+  const on = toggleBold(once.value, once.start, once.end);
+  same(show(toggleBold(on.value, on.start, on.end)), text, `a second press undoes the first: ${text}`);
+  same(/\*{3,}/.test(on.value), false, 'and no press leaves three stars or more in a row');
+}
+{
+  // The button's wording reads bold by the rule above, and off again.
+  const on = toggleBold('Ask for the grants officer.', 8, 26);
+  same(read(on.value), 'Ask for [the grants officer].', 'what the button writes, the rule reads as bold');
+  same(toggleBold(on.value, on.start, on.end).value, 'Ask for the grants officer.', 'and a second press gives back the wording as it was');
+  const both = toggleBold('One line\n\nand another', 0, 21);
+  same(read(both.value), '[One line]\n\n[and another]', 'each paragraph of a long selection reads bold');
 }
 
 console.log(`bold-check: ${checks} checks passed`);

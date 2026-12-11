@@ -47,23 +47,112 @@ export function useCreateCallScriptItem() {
   });
 }
 
-export function useUpdateCallScriptItem() {
+// The editor's two writes (the call script editor, 2026-12-11). Each shows
+// its change on the screen at once and reads the list again when the write
+// ends, whether it worked or not. Each asks for the row back, so that a
+// write the database's rules turned away, which the API reports as no rows
+// and no error, is seen as a failure and the editor never says "Saved" for
+// it.
+
+const MOVE_KEY = ['call_script', 'move'];
+// Moves are written one after another, in the order they were pressed. Two
+// presses close together would otherwise race, and the later numbers could
+// land first.
+let moves: Promise<unknown> = Promise.resolve();
+
+function listKey(charityId: string) {
+  return ['call_script', charityId];
+}
+
+// Read the list again, unless a move is still being written: its numbers
+// are half in, and the move reads the list itself when it ends.
+function readAgain(qc: ReturnType<typeof useQueryClient>, charityId: string, ownMoves: number) {
+  if (qc.isMutating({ mutationKey: MOVE_KEY }) > ownMoves) return;
+  qc.invalidateQueries({ queryKey: listKey(charityId) });
+}
+
+export function useSaveCallScriptBody() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (args: {
-      id: string;
-      charity_id: string;
-      patch: Partial<Pick<CallScriptItemRow, 'body' | 'sort_order'>>;
-    }) => {
-      const { error } = await supabase
+    // Try at once, connection or none. Left to wait for one, a save would
+    // sit at "Saving..." with nothing said, and be lost if the app is shut.
+    networkMode: 'always',
+    mutationFn: async (args: { id: string; charity_id: string; body: string }) => {
+      const { data, error } = await supabase
         .from('call_script_items')
-        .update(args.patch)
-        .eq('id', args.id);
+        .update({ body: args.body })
+        .eq('id', args.id)
+        .select('id');
       if (error) throw error;
+      if ((data ?? []).length === 0) {
+        throw new Error('Only an admin of the charity can change the call script, and the item may have been deleted.');
+      }
     },
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ['call_script', vars.charity_id] });
+    onMutate: async (args) => {
+      const key = listKey(args.charity_id);
+      const stopped = qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<CallScriptItemRow[]>(key)?.find((r) => r.id === args.id)?.body;
+      qc.setQueryData<CallScriptItemRow[]>(key, (old) =>
+        old?.map((r) => (r.id === args.id ? { ...r, body: args.body } : r)),
+      );
+      await stopped;
+      return { before };
     },
+    // Put the old wording back in the list; the editor keeps what was typed.
+    onError: (_error, args, context) => {
+      if (context?.before === undefined) return;
+      qc.setQueryData<CallScriptItemRow[]>(listKey(args.charity_id), (old) =>
+        old?.map((r) => (r.id === args.id && r.body === args.body ? { ...r, body: context.before! } : r)),
+      );
+    },
+    onSettled: (_data, _error, args) => readAgain(qc, args.charity_id, 0),
+  });
+}
+
+// `next` is the whole list in its new order and `changes` the rows to write:
+// both from `moveItem` in `@/lib/callScriptOrder`.
+export function useMoveCallScriptItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: MOVE_KEY,
+    // As for a save: with no connection a move fails and says so.
+    networkMode: 'always',
+    mutationFn: (args: {
+      charity_id: string;
+      next: CallScriptItemRow[];
+      changes: { id: string; sort_order: number }[];
+    }) => {
+      const run = moves.then(async () => {
+        const results = await Promise.all(
+          args.changes.map((c) =>
+            supabase.from('call_script_items').update({ sort_order: c.sort_order }).eq('id', c.id).select('id'),
+          ),
+        );
+        const failed = results.find((r) => r.error);
+        if (failed?.error) throw failed.error;
+        if (results.some((r) => (r.data ?? []).length === 0)) {
+          throw new Error('Only an admin of the charity can reorder the call script.');
+        }
+      });
+      moves = run.catch(() => undefined);
+      return run;
+    },
+    onMutate: async (args) => {
+      const key = listKey(args.charity_id);
+      const stopped = qc.cancelQueries({ queryKey: key });
+      // Keep any wording saved since the press: only the order is the move's.
+      qc.setQueryData<CallScriptItemRow[]>(key, (old) => {
+        if (!old) return old;
+        const byId = new Map(old.map((r) => [r.id, r] as const));
+        return args.next.flatMap((n) => {
+          const row = byId.get(n.id);
+          return row ? [{ ...row, sort_order: n.sort_order }] : [];
+        });
+      });
+      await stopped;
+    },
+    // This move still counts as being written while this runs.
+    onSettled: (_data, _error, args) => readAgain(qc, args.charity_id, 1),
   });
 }
 
