@@ -15,9 +15,9 @@ summary: >
   another charity does not. Left: one receipt sent to an address typed on the review (the mail
   service refused example.com), the faults the walks found, a logo if the owner wants one, and
   the owner's word on the $7 receipt and on the test data.
-next: Start at "Pick up here", under "Next, in order": five things to ask the owner, the second being where walk B's one send may go now that the mail service has refused example.com.
+next: Start at "Pick up here", under "Next, in order": four things to ask the owner. Walk B's one send was made on 2026-12-11, to the mail service's own test address.
 size: S
-blocker: The owner's answers. A send to the mail service's own test address needs the owner's word, since it is not an example.com address.
+blocker: The owner's answers.
 ---
 
 # The first donation and receipt (#17)
@@ -29,7 +29,7 @@ Where card #17 stood on 2026-12-11 at 06:30 UTC. Every step marked merged below 
 **Next, in order.** Each needs the owner, so ask first:
 
 1. **Ask whether the $7 test receipt arrived** (#2612101957, step 8), how it reads in a mail program, and whether its reply-to shows the sandbox charity's made-up "giving@sandbox.example", which nobody reads.
-2. **Ask where walk B's one send may go.** The mail service refuses any example.com address (see "The walks of 2026-12-11"), so a receipt has not yet been seen going to an address typed under "Send to". The mail service keeps test addresses of its own that reach no person: `delivered@resend.dev` is logged as delivered. A send there needs the owner's own word, because it is not an example.com address. The $1 gift on "Test sponsor, card 17, no email" still holds `card17-walk@example.com` under "Send to": type the new address over it, press "Show my changes", read the "to" line, and only then send. Expect what item 6 of the walks expected: a number and a PDF on the gift, "Receipt #… sent for the gift of $1." in History with no "This replaces", and one row in the email log.
+2. **Done 2026-12-11 at 06:43 UTC: walk B's one send, to the mail service's own test address.** The owner typed the yes in the walker's thread. On the $1 gift of "Test sponsor, card 17, no email", `delivered@resend.dev` was typed over the example.com address under "Send to", "Show my changes" pressed, the To line read as that address, and "Save & send receipt" pressed. The form closed with no error. After a fresh load the gift reads "#2612110043 - edited" with PDF, Edit and Delete; History has a third line, "Receipt #2612110043 sent for the gift of $1.", with no "This replaces"; the sponsor still reads "Never contacted" and its person still has no email. Not read back: the row in the email log, and the stored PDF. **Left to ask:** nothing here.
 3. **Ask whether the receipt should carry a logo** (step 8). None is built.
 4. **Ask which of the faults the walks found should be mended** ("Found on the walks", below). None is mended: the walker fixes nothing. The two a donor's charity would meet first are the receipt drawn too large inside the review on an iPhone, and the "Date received" box running off the form on an iPhone.
 5. **Ask whether to delete the test data** listed under "On the live site".
@@ -157,7 +157,7 @@ This look, at 06:13 UTC, was of the build before a change merged at 06:28 UTC th
 **On the live site,** all in the sandbox charity (the one the browser pane remembers; `is_sandbox` is true on it), all test data, kept on the owner's word for step 9 and to be deleted through the app only on the owner's word. Find the sponsors by searching for their names.
 
 - **"Test sponsor, card 17":** one made-up person with the owner's own address, and two gifts: the first, $30, edited in the first walk, and the $7 gift of step 8, #2612101957, with its PDF and one line in History. Three receipt emails have gone to the owner from it in all. Any further receipt from it goes to the owner: ask before each send. A walk's send goes on "Test sponsor, card 17, no email" instead, to an address typed under "Send to": that sponsor's person has no address, so a box left empty sends nothing. Not an example.com address: the mail service refuses those.
-- **"Test sponsor, card 17, no email":** three gifts ($5, $30 and $1) whose receipts have not been sent, and two lines in its History. The $1 gift was given a new number, #2612110018, by walk B's refused send on 2026-12-11; it reads "edited" and holds `card17-walk@example.com` as its "Send to". One PDF for it sits in storage, with nothing pointing at it.
+- **"Test sponsor, card 17, no email":** three gifts ($5, $30 and $1) whose receipts have not been sent, and two lines in its History. The $1 gift was given a new number twice on 2026-12-11: #2612110018 by walk B's refused send, then #2612110043 when its receipt went to `delivered@resend.dev`, which it now holds as its "Send to". It reads "edited" and has its PDF. History has three lines.
 - **The sandbox charity's Settings** hold step 7's four made-up values: "(555) 010-0100", "sandbox.example", "giving@sandbox.example", and the tax-exempt line that starts "Sandbox test line".
 - **The first test account** was deactivated in this sandbox for a minute on 2026-12-11 and reactivated: it is a Rep in both sandboxes, as before. Each change left an audit row.
 - **Outside the sandbox charity** this card wrote no rows. Its migrations changed the live schema, as recorded above, and the SQL editor kept step 7's as a private saved query on the owner's dashboard.
