@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useUpdateQueue } from '@/state/queue';
 import { contactSortShortLabel, useProfile } from '@/state/profile';
-import { scrollAppToTop } from '@/lib/scrollToTop';
+import { releaseTopHold, scrollAppToTop } from '@/lib/scrollToTop';
 import {
   displayName,
   primaryContact,
@@ -455,6 +455,8 @@ function UpdateForm({
     if (!target) return;
     const el = document.getElementById(target);
     if (!el) return;
+    // The shell may still be holding the page at its top (iOS): let go first.
+    releaseTopHold();
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     window.setTimeout(() => {
       if (typeof (el as HTMLElement).focus === 'function') {
