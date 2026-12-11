@@ -111,10 +111,10 @@ supabase db push                   # applies every file under supabase/migration
 After the migrations run, set the bootstrap email used by `handle_new_user`:
 
 ```sql
-alter database postgres set app.bootstrap_admin_email = 'robert@douglasmining.com';
+alter database postgres set app.bootstrap_admin_email = 'you@example.com';  -- your own address
 ```
 
-(The trigger also has `'robert@douglasmining.com'` hard-coded as a fallback, so this step is optional if you don't change the email.)
+(Put your own address in place of `'you@example.com'`. The trigger also has a fallback address hard-coded, the first owner's, so set this before the first account is made.)
 
 When the account with the bootstrap email is first created, it is automatically promoted to `is_super_admin = true`. All other accounts are normal users.
 
@@ -158,7 +158,7 @@ supabase secrets set RESEND_WEBHOOK_SECRET=whsec_...  # delivery status (email-w
 # Phase 7
 supabase secrets set VAPID_PUBLIC_KEY=...
 supabase secrets set VAPID_PRIVATE_KEY=...
-supabase secrets set VAPID_SUBJECT=mailto:robert@douglasmining.com
+supabase secrets set VAPID_SUBJECT=mailto:you@example.com  # your own contact address
 # Phase 8
 supabase secrets set STRIPE_SECRET_KEY=sk_...
 supabase secrets set STRIPE_CLIENT_ID=ca_...
