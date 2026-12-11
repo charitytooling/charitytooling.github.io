@@ -45,7 +45,10 @@ function userName(r: UserOverviewRow): string {
 // Each row also says which charities the account is in, and opens a sheet to
 // change them (to-do card #11). The activity table does not wait on that: if
 // the memberships cannot be read, the rows show as they did before.
-export function UsersOverview() {
+//
+// Whether the Add a user dialog is open is held by the page, so the row at
+// the top of Admin can open the same dialog as the button here.
+export function UsersOverview({ adding, setAdding }: { adding: boolean; setAdding: (open: boolean) => void }) {
   const { user: me } = useAuth();
   const [range, setRange] = useState<ActivityRange>('30d');
   const { data, isLoading, error } = useUsersOverview(range);
@@ -53,7 +56,6 @@ export function UsersOverview() {
   const { data: flags } = useAccountFlags();
   const { data: charities } = useMyCharities();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<CharityFilter>('all');
 
   // The sheet locks the page behind it, which throws the page back to its
@@ -101,7 +103,7 @@ export function UsersOverview() {
     );
 
   return (
-    <section className="space-y-3">
+    <section id="admin-users" className="space-y-3 scroll-mt-20">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">

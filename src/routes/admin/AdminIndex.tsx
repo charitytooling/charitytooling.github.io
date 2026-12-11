@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useIsSuperAdmin } from '@/state/profile';
 import { useMyCharities } from '@/state/charities';
@@ -7,6 +8,8 @@ import { FactsCountBadge } from './FactsCountBadge';
 import { useVerificationMarks } from '@/state/verifications';
 import { VerificationMark } from './VerificationMark';
 import { UsersOverview } from './UsersOverview';
+import { useAllMemberships } from '@/state/usersOverview';
+import { JumpAction, JumpRow } from './JumpRow';
 import { TestSignInsCard } from './TestSignInsCard';
 
 export function AdminIndex() {
@@ -19,6 +22,13 @@ export function AdminIndex() {
   // Where each charity's verification stands (to-do card #16), for a super
   // admin. Nothing until the table of checks exists.
   const marks = useVerificationMarks();
+  // "Add a user" lives in the Users section, the last thing on this page. The
+  // row under the heading opens the same dialog from the first screen. It is
+  // offered when the Users section offers it: once the memberships and the
+  // charities have loaded (both are asked for a super admin alone).
+  const [addingUser, setAddingUser] = useState(false);
+  const { data: memberships } = useAllMemberships();
+  const canAddUser = isSuper && !!memberships && !!charities;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
@@ -28,6 +38,20 @@ export function AdminIndex() {
           {isSuper ? 'Super-admin: manage all charities and members.' : 'Manage charities you administer.'}
         </p>
       </header>
+
+      {isSuper && (
+        <JumpRow
+          action={
+            <JumpAction disabled={!canAddUser} onClick={() => setAddingUser(true)}>
+              + Add a user
+            </JumpAction>
+          }
+          jumps={[
+            { id: 'admin-reports', label: 'Reports' },
+            { id: 'admin-users', label: 'Users' },
+          ]}
+        />
+      )}
 
       {isSuper && (
         <Link
@@ -109,7 +133,7 @@ export function AdminIndex() {
       </section>
 
       {isSuper && (
-        <section className="space-y-3">
+        <section id="admin-reports" className="space-y-3 scroll-mt-20">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
             Reports
           </h2>
@@ -128,7 +152,7 @@ export function AdminIndex() {
         </section>
       )}
 
-      {isSuper && <UsersOverview />}
+      {isSuper && <UsersOverview adding={addingUser} setAdding={setAddingUser} />}
     </div>
   );
 }
