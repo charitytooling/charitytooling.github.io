@@ -8,11 +8,12 @@ summary: >
   and saved Google Mail joining it; an Activity page shows the same across the charity; the
   newest call, email and text each offer a next move; emails say whether they were delivered.
   All of it is live and none of it was built against real activity: the checks use made-up rows.
-  This card is the looks still to make, the one real send that proves delivery status, the picks
-  the owner has not confirmed, and three pieces that were named and not built.
-next: The owner tells the walker to make one real send from a sandbox charity (item 1). The read-only looks (items 3 to 6) need nobody's word.
-size: S for the looks · each piece under "Not built" is its own S or M
-blocker: Item 1 is a real email to a real address, so it waits on the owner's word. Nothing else is blocked.
+  This card is the looks still to make, the one real send that proves delivery status, the twelve
+  picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
+  not built: one is built, one waits by the owner's choice, one is costed and waits on a route.
+next: The owner picks a route for a sponsor's email replies (costed under "Not built"; route A is recommended). The walkers' looks (items 1 to 6) go on beside it.
+size: S for the looks · a sponsor's email replies are an L by either route
+blocker: Item 1 is a real email to a real address, so it waits on the owner's word. The email replies wait on the owner's route. Nothing else is blocked.
 ---
 
 # The sponsor's timeline: the punchlist (#22)
@@ -21,8 +22,22 @@ blocker: Item 1 is a real email to a real address, so it waits on the owner's wo
 
 Written 2026-12-11 by the session that built the timeline, at the owner's ask ("save this (what
 we need to do) to a punchlist card in case we run out of tokens"). Tick an item in a pull request
-when it is done, with the date and who saw it. Retire the card when the looks are made, the picks
-are confirmed or changed, and each piece under "Not built" is built or dropped.
+when it is done, with the date and who saw it. Retire the card when the looks are made and each
+piece under "Not built" is built or dropped. The picks are settled: the owner kept all twelve on
+2026-12-11.
+
+**Where this card stands, 2026-12-11 (the thread for card #22).**
+
+- The twelve picks are kept as built. No code changed for them.
+- The drawn check of the next moves on the sponsor's page is built and ticked under "Not built".
+  The drawing showed no layout fault in `src/routes/Contact.tsx`. It did show a fault in the
+  check itself, mended with it: the made-up rows were pinned to noon UTC on 2026-12-11, so from
+  three hours later `timeline-check` failed on `main` on a line that had nothing wrong with it.
+- A sponsor's email replies: both routes are costed under "Not built", route A is the pick, and
+  the question is with the owner. Nothing of either is built.
+- The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
+- Next for whoever picks this up: the walkers' faults on History and the Activity page, each
+  mended as a small pull request, and then the owner's route for email replies.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -40,7 +55,8 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (257 checks, made-up rows, both pages drawn),
+- **Checked:** `node scripts/timeline-check.mjs` (296 checks, made-up rows; History, the Activity
+  page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
 - **Seen on the live site:** the chip counts adding up, by the walker on 2026-12-11. Nothing else
@@ -90,9 +106,12 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
 - [ ] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
   phone width, with the bottom bar not covering the last line.
 
-## Picks the owner has not confirmed
+## The twelve picks, kept by the owner
 
-Each was built on the pick. A change is a small pull request.
+**Kept on 2026-12-11.** The run's main session put all twelve to the owner on one sheet, marked
+"keep all twelve as built", and the owner said to go ahead with the marked picks. So each of
+these stands as it was built, and none is waiting on a word any more. A change of mind later is
+still a small pull request.
 
 1. A call note typed by hand counts as a try, never as "answered". Only what the app knows was
    answered counts, plus a meeting note.
@@ -114,17 +133,122 @@ counts sum"), so a typed call note is under Calls and not under Notes as well.
 
 ## Not built
 
-- **A sponsor's email replies on the timeline (M).** The biggest gap. A reply shows only if a
-  rep saves the Google Mail conversation (card #21), so "Last answered" can understate. Two
-  routes, neither costed: save matching conversations without being asked, or receive replies
-  through the mail service's inbound mail. The owner picks the route first.
-- **The Activity page past 1,000 rows (M, needs a migration).** Each table is read to its newest
-  1,000 rows for the chosen range, and the page says so when it cuts off. When a charity sees
-  that notice on 7 days, the page needs one database view (`union all` over calls, emails, notes
-  and texts with one `order by ... limit`, `security_invoker` on) and paging over it.
-- **A drawn check of the next-move buttons on the sponsor's page (S).** The rules
-  (`followOns`, `mayFollowOn`) are checked; how `src/routes/Contact.tsx` draws them is not. A
-  layout fault of this kind on the Activity page was caught only by drawing it (268).
+- [x] **A drawn check of the next-move buttons on the sponsor's page (S).** Built 2026-12-11 by
+  the thread for card #22, as the last part of `node scripts/timeline-check.mjs`. It draws the
+  whole sponsor's page (`ContactPage` in `src/routes/Contact.tsx`) to text for a made-up sponsor
+  and reads the moves off History's lines, 39 checks over 15 drawings:
+  - the newest call, email and text each end in their move, and the older ones in none;
+  - each move is a row of its own at the end of its line, holding one control, drawn as a link
+    in the accent colour and never as one of the big buttons at the top;
+  - "Call again" and "Call back" are a button that rings the rep's proved phone, or a link to
+    the rep's own dialer where there is no proved phone, no line, or a number the line cannot
+    ring;
+  - "Reply" is not offered where the charity has no line, the line's text switch is off, or the
+    number on file is not the one that texted; "Call back" only at the number that rang, the
+    sponsor's front door included;
+  - "Write again" goes by the address of the person the email was to, and by the primary
+    person's for an email to nobody in particular; a bounce on top offers none;
+  - nothing is offered for a person no longer on the sponsor, for a sponsor with nothing on
+    file, or for an archived sponsor, and none of these leaves an empty row;
+  - React says nothing about any of the drawings.
+
+  **What it found.** No layout fault on the sponsor's page. Each rule above was also broken on
+  purpose once (the archived check taken out; the link look swapped for a big button) and the
+  check caught it. It found one fault in itself, mended in the same pull request: see "Where
+  this card stands". **What it cannot show:** where a move lands at a phone's width, and what a
+  press opens. Those are the walkers' item 5.
+- **The Activity page past 1,000 rows (M, needs a migration). Waiting, by the owner's choice on
+  2026-12-11: nothing is built until a charity sees the notice.** Each table is read to its
+  newest 1,000 rows for the chosen range, and the page says so when it cuts off. When a charity
+  sees that notice on 7 days, the page needs one database view (`union all` over calls, emails,
+  notes and texts with one `order by ... limit`, `security_invoker` on) and paging over it.
+- **A sponsor's email replies on the timeline. Costed 2026-12-11; the owner picks the route;
+  nothing is built.** The biggest gap. A reply shows only if a rep saves the Google Mail
+  conversation (card #21), so "Last answered" can understate. The two routes are costed below.
+
+### A sponsor's email replies: the two routes, costed
+
+Costed 2026-12-11 by the thread for card #22, from the code on `main` and the mail service's
+own documentation for receiving mail. Nothing was tried against a real mailbox or the mail
+service's account.
+
+**Where a reply goes today.** `send-email`, `send-payment-instructions` and
+`send-card-instructions` set no reply address, so a sponsor who presses Reply writes to the
+address the email came from: the charity's own sending address where it has one, else the
+app's default sending address. The app reads neither. Whether a person reads either one is not
+something the code can say; the owner knows. A receipt can carry its own reply address already.
+
+**Route A: save matching Google Mail without being asked. The pick.**
+
+- *What it is.* Once an hour the app looks in the mailbox of each rep who has switched it on,
+  finds mail to or from the addresses of that rep's charities' sponsors since the last look, and
+  saves those conversations as a rep's own Save does today. So that replies to the app's own
+  emails are in a mailbox it can read, the three senders above set the reply address to the rep
+  who sent the email.
+- *What it needs from the owner.* Nothing new at Google for the one Workspace that is set up:
+  it is the same read-only access. Four words: (1) each rep switches it on for themselves, off
+  to begin with (the pick), since mail saved this way is read by every member of the charity;
+  (2) replies to the app's emails come to the rep who sent them, not to the charity's address;
+  (3) the migration run in the SQL editor; (4) the function deploys. Any other organization's
+  Workspace needs its own administrator to grant the same access, as card #21 says.
+- *Tables and migrations.* One migration: a row per rep and charity with the switch and the
+  time of the last look; a mark on `sponsor_mail_threads` for "saved by the app" beside "saved
+  by a rep", so the page can say which; an hourly job, made as the two digest jobs are.
+- *Functions.* `sponsor-mail` gains the sweep (an action only the scheduled job may call) and
+  the switch, with the rule in `_shared/sponsor_mail.ts`, which only `sponsor-mail` imports: one
+  deploy. `send-email`, `send-payment-instructions` and `send-card-instructions` gain the reply
+  address: three deploys. The timeline needs no new source: saved mail already shows under the
+  Gmail chip and already counts for "Last answered". The switch goes on the rep's own settings,
+  which is card #21's item 16, and the sweep does what its item 15 asks for and more.
+- *Size.* L, as three pull requests: the switch and the migration (S), the sweep with its
+  replay checks against made-up Gmail answers (M), the reply address (S).
+- *What it cannot do.* It sees nothing for a rep whose mailbox the app cannot read: a personal
+  address, or a Workspace that has not granted access, which today is every one but one. It is
+  up to an hour behind. It knows a sponsor only by the addresses on file, so a reply from a new
+  address at the sponsor is missed (it shows as unfiled mail on the Calls page instead). It
+  reads real mailboxes with nobody watching, so it can be proved only with made-up answers and
+  by the owner's own look. A reply to an email sent before the reply address changed still
+  goes where it goes today.
+
+**Route B: receive replies through the mail service's inbound mail.**
+
+- *What it is.* Each email the app sends carries a reply address at a domain the mail service
+  receives for, with a code in it that names the email. The mail service tells a function when
+  a reply arrives; the function fetches its words, finds the email and so the sponsor, keeps
+  the reply, and sends it on to the rep who wrote, because it no longer reaches any mailbox by
+  itself.
+- *What it needs from the owner.* At the mail service: switch on receiving for a subdomain (its
+  documentation says to use a subdomain where the domain already receives mail elsewhere, and
+  that it then receives for every address at it); a webhook for the "received" event and its
+  signing secret set as a function secret, as was done for delivery status; a look at whether
+  the plan covers receiving, which the documentation read does not say; and whether the
+  function's key may read received mail. At the DNS provider: one MX record for that subdomain.
+  Then the migration run and the deploys. And one word: every reply to an app email goes through
+  the app first, for every charity, including a charity that sends from its own domain.
+- *Tables and migrations.* One migration: a table of replies (the charity, the sponsor, the
+  person, the email answered, who wrote, when, the subject, the plain words, attachment names,
+  the mail service's id kept unique so a message sent twice is kept once), read by the
+  charity's members and written only by the function; and a reply code on `email_log`.
+- *Functions.* A new `email-inbound` (signed messages only, as `email-webhook`), the three
+  senders above for the reply address and code, and a new timeline source for "Email in" under
+  the Emails chip. The page's read of a sponsor's emails grows by the replies.
+- *Size.* L, and the larger of the two: about four pull requests (the table, the function with
+  a replay check, the senders, the timeline source and the hand-on to the rep), plus the
+  owner's set-up, and a real reply from a sandbox charity to prove it.
+- *What it cannot do.* It sees only replies to emails the app sent: nothing a rep writes from
+  their own mailbox, and nothing a sponsor writes afresh. It changes where replies go, so a
+  fault in the function or the mail service is a reply the rep never sees in their mailbox;
+  today that cannot happen. Mail to any address at the subdomain arrives, so anything without
+  a good code is dropped, and the documentation read says nothing of spam filtering or size
+  limits. Attachments would be names only to begin with. Emails sent before it is switched on
+  are not followed.
+
+**Why A.** It only adds: it reads, and a fault in it loses nothing a rep has today. It covers
+mail in both directions, including mail that never went through the app, which is what the
+owner asked the timeline to hold. It needs no new account set-up. B reaches every charity
+whatever its mail, and that is its one real advantage: if most reps turn out to be outside a
+Workspace the app can read, B is the route and A does little. The reply address to the rep is
+worth having by either route, and is the smallest first step.
 
 ## Where it plugs in
 
@@ -133,6 +257,8 @@ counts sum"), so a typed call note is under Calls and not under Notes as well.
 - `src/routes/contact/timeline/`: `Timeline.tsx` (History), `source.ts` and `sources.ts` (the
   slot a new channel joins through), `textSource.tsx` (card #7), `gmailSource.tsx` (card #21).
 - `src/routes/Activity.tsx`, `src/state/timeline.ts`.
+- `src/routes/Contact.tsx`: `renderFollowOn` draws a line's next move with the page's own call
+  button and its two windows. `scripts/timeline-check.mjs` draws it, in its last part.
 - `supabase/functions/email-webhook/`, `supabase/functions/_shared/email_status.ts`,
   `docs/email-delivery-status.md` (how it was switched on, and how to switch it off).
 - Tables read: `calls`, `email_log`, `notes`, `follow_ups`. Table written: `email_log.status`,
