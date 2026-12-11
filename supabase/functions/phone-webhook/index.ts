@@ -326,9 +326,26 @@ async function onTalkStatus(svc: Service, accountSid: string, callSid: string, c
 // Asked for by Twilio when the sponsor's side picks up, and played to them
 // before the two sides are joined. The time this was asked for is kept: it is
 // what the transcript screen means by "heard the notice".
+//
+// A charity's admins can switch the notice off for their line (the
+// phone_notice_switch migration). Then nothing is said, the two sides are
+// joined at once, and the call's row says so. The call is recorded either
+// way. The switch is read on its own: where it cannot be read, for any
+// reason, the notice is played.
 async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise<Response> {
+  const now = new Date().toISOString();
+  const waiting = ['starting', 'ringing_rep', 'rep_answered', 'dialing'];
   let notice = '';
   if (call.line_id) {
+    const { data: its } = await svc.from('phone_lines').select('notice_enabled').eq('id', call.line_id).maybeSingle();
+    if ((its as { notice_enabled?: boolean | null } | null)?.notice_enabled === false) {
+      await svc
+        .from('calls')
+        .update({ status: 'answered', answered_at: now, notice_off: true, twilio_dial_sid: childSid || null })
+        .eq('id', call.id)
+        .in('status', waiting);
+      return twiml('');
+    }
     const { data } = await svc.from('phone_lines').select('recording_notice').eq('id', call.line_id).maybeSingle();
     notice = (data?.recording_notice ?? '').trim();
   }
@@ -338,12 +355,11 @@ async function onWhisper(svc: Service, call: CallRow, childSid: string): Promise
     notice = charityName ? `This call from ${charityName} is recorded.` : 'This call is recorded.';
   }
 
-  const now = new Date().toISOString();
   await svc
     .from('calls')
     .update({ status: 'answered', answered_at: now, notice_played_at: now, twilio_dial_sid: childSid || null })
     .eq('id', call.id)
-    .in('status', ['starting', 'ringing_rep', 'rep_answered', 'dialing']);
+    .in('status', waiting);
 
   return twiml(`<Say>${xml(notice.slice(0, 300))}</Say>`);
 }

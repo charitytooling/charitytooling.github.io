@@ -569,6 +569,42 @@ await check('an answered call, start to finish', async () => {
   assert.equal(await transcriptHook(payload), 204, 'a repeat finds nothing to do');
 });
 
+await check('a line with its recording notice switched off: nothing is said, and the call is still recorded', async () => {
+  reset();
+  table('phone_lines')[0].notice_enabled = false;
+  const RE = 'RE' + 'f'.repeat(32);
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  const r = await hook('whisper', id, { CallSid: 'CAchild' });
+  assert.equal(r.status, 200);
+  assert.ok(!r.text.includes('<Say>'), 'nothing is spoken to the other side');
+  assert.match(r.text, /<Response>\s*<\/Response>|<Response\/>/);
+  let c = theCall(id);
+  assert.equal(c.status, 'answered');
+  assert.ok(c.answered_at);
+  assert.equal(c.notice_off, true, 'the row says the notice was off');
+  assert.equal(c.notice_played_at ?? null, null, 'and does not say it was played');
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  c = theCall(id);
+  assert.equal(c.status, 'completed');
+  assert.equal(c.recording_status, 'stored');
+  assert.equal(notesFor().length, 1);
+
+  // Switched back on, the next call hears it.
+  reset();
+  table('phone_lines')[0].notice_enabled = true;
+  const next = await startCall();
+  await hook('answer', next, { CallSid: 'CAx' });
+  await hook('go', next, { Digits: '1' });
+  const said = await hook('whisper', next, { CallSid: 'CAchild' });
+  assert.match(said.text, /<Say>This call from Brightside Fund is recorded\.<\/Say>/);
+  assert.ok(theCall(next).notice_played_at);
+  assert.ok(!theCall(next).notice_off);
+});
+
 await check('no answer: a note, and nothing recorded', async () => {
   reset();
   const id = await startCall();
