@@ -342,7 +342,7 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   what is listed" was the marked pick: take the picks. Mended the same day: the chips count
   the picked rep's lines of the picked outcome, and add up to All for what is listed. The drawn
   check had asserted the old count; it now asks for the new one, under two outcomes.
-  Seen mended 2026-12-11 18:31 UTC by the browser walker, 1050 wide, light, on the build with
+  Seen mended 2026-12-11 18:30 UTC by the browser walker, 1050 wide, light, on the build with
   pull request 301: with Answered picked, "All 10" over 10 lines (Calls 10); with "Calls not
   answered" over 30 days, "All 6" over 6 lines; with no outcome, "All 26" as before.
 - [x] **4. At 375 wide, History's "Last answered" broke over two lines** beside a one-line
