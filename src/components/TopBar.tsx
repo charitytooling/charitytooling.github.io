@@ -117,7 +117,7 @@ export function TopBar() {
           </div>
         </div>
         {touring ? (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {/* Not named by the tutorial's last card, so not lit on it; like
                 its neighbours it opens nothing while the tutorial is up. */}
             <button
@@ -146,7 +146,7 @@ export function TopBar() {
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <NavLink
               to="/activity"
               className={({ isActive }) => [iconLook, iconTone(isActive)].join(' ')}

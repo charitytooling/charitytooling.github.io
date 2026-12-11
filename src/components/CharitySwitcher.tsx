@@ -69,9 +69,12 @@ export function CharitySwitcher() {
     return <CharityMenu charities={items} activeId={activeCharityId} onPick={switchTo} />;
   }
 
+  // `min-w-0`: the picker gives way to the icons on its right. A select does
+  // not shrink below its own width without it, and at 375 px, once the top
+  // bar had a third icon, it ran 17 px under the first of them.
   return (
     <select
-      className="bg-transparent text-sm font-semibold focus:outline-none truncate max-w-[200px]"
+      className="bg-transparent text-sm font-semibold focus:outline-none truncate min-w-0 max-w-[200px]"
       value={activeCharityId ?? ''}
       onChange={(e) => switchTo(e.target.value || null)}
       aria-label="Active charity"
