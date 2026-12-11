@@ -2,19 +2,49 @@
 name: "Add a person from Admin, Users, and set which charities their account is in"
 number: 11
 group: building
-status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, merged as pull request 102 the same day, and `invite-user` was deployed on the owner's word (version 11) · all three steps are live · nothing was written or sent from the new screens on the live site until 2026-12-10 · the owner took the recommended answer to all four questions on 2026-12-08 · the one that needs code, a filter for accounts in no charity, merged as pull request 109 the same day and is live · everything this card set out to build is built · first use began 2026-12-10, on the owner's word: the first add from the sheet and the first take out passed in a sandbox charity · no invite has been sent yet, from Add a user or through the mended function
+status: asked 2026-12-07 by the owner · what exists was read in the code the same day · two options put to the owner, who chose one account in several charities the same day · step 1 merged as pull request 97 the same evening and is live · step 2, Add a user, merged as pull request 100 on 2026-12-08 and is live · step 3, the mend to the invite function, merged as pull request 102 the same day, and `invite-user` was deployed on the owner's word (version 11) · all three steps are live · nothing was written or sent from the new screens on the live site until 2026-12-10 · the owner took the recommended answer to all four questions on 2026-12-08 · the one that needs code, a filter for accounts in no charity, merged as pull request 109 the same day and is live · everything this card set out to build is built · first use began 2026-12-10, on the owner's word: the first add from the sheet and the first take out passed in a sandbox charity · no invite has been sent yet, from Add a user or through the mended function · the live `invite-user` read back the same day: it runs the mend
 summary: >
   Admin, Users lists every account and says nothing about which charities each one is in, and the
   only place to add a person is one charity's own admin page. The owner wants to add a person from
   Users and put them on the right charity, or on several; or, failing that, let a person who holds
   several accounts switch between them. The app already lets one account be in several charities,
   so the recommended build is small and needs no change to the database.
-next: The owner gives a new address for the first invite from Add a user, and names an account that already signs in and a charity it is not in for the first invite through the mended function; each is the first proof of its path on the live site. Then the owner says, one person at a time, which account each person keeps and which spare accounts to take out.
+next: Start at "Pick up here": the first invite through the mended function and the first from Add a user, each on an account or address the owner names in chat; then, one person at a time, which account each person keeps.
 size: M as a train of three (S · S · S)
 blocker: none. The two first invites on the live site are the owner's to press or to ask for, and every account moved or taken out waits for the owner to name it.
 ---
 
 # Users and their charities (#11)
+
+## Pick up here
+
+Saved 2026-12-10, at a wind-down. All the code is on `main` and live, and nothing is owed for this card: no migration to run and no function to deploy. This section and "First use on the live site" came in with pull request 170, docs only. A session on another computer needs only this repo and the owner.
+
+**Where it stands.**
+
+- **Built, merged and live:** charities on each row and the sheet (pull request 97), Add a user (100), the mend to `invite-user` (102), and the filter for accounts in no charity (109).
+- **`invite-user` runs the mend.** Read back on 2026-12-10: it is at version 13, deployed 2026-12-08, and its three files are byte for byte `main`'s at `602cd2b`. Versions 12 and 13 are not in this card's record; they carry the same code. `main` has two later changes to those files that are not deployed, neither of them this card's: pull request 104 (a refusal answers with CORS headers) and pull request 101 (an addition to `_shared/supabase.ts`). A deploy from an up-to-date `main` keeps the mend.
+- **Proved on the live site:** the first add from the sheet and the first take out, on 2026-12-10, in a sandbox charity.
+- **Not yet true:** no invite has gone from Add a user; the mended function has not run for a real invite; nobody's kept account has been named; no spare account has been taken out.
+- **Left on the live site:** one turned-off membership in a sandbox charity, from that first add. It is the only "taken out" line on Users. It is test data and does no harm.
+
+**What is left, in order.** Each is a write or a send on the live site, on the owner's word for that very record, named in chat.
+
+1. **The first real invite through the mended function.** A charity's admin page, Members, Invite a new member, with an address that already signs in, on a charity it is not in. Expect "Added", the person under Members, and nothing new under Pending invitations. On a sandbox charity it can be taken out again from the sheet. The owner picks the account: Users does not show who has ever signed in, and an account that never has gets the invite email again and reads "Invited". Neither test account can be used: each is in both sandbox charities and can go in no other.
+2. **The first invite from Add a user.** A new address the owner gives in chat, the charities to tick, and a role. It sends a real email. Expect a new row with each charity "not signed in yet", and the person under Pending invitations of each charity ticked. An address the owner reads, on sandbox charities only, keeps it a test.
+3. **The clean-up, one person at a time.** The owner says which account a person keeps. A session adds it to that person's other charities from the sheet and takes the spare accounts out of theirs; their notes and donations stay.
+4. **Retire the card** when the owner says the clean-up is done or not wanted: delete this file, take its rows out of the two tables in `to-dos/README.md`, and add #11 to the Retired line. Card #19, joining two accounts, waits on the clean-up being lived with.
+
+Steps 1 and 2 can go in either order. Step 1 sends no email when the account does sign in.
+
+**For a session that picks this up.**
+
+- Read "First use on the live site" and "How to verify" before pressing anything.
+- **Read the top bar and the sheet before each press.** The top bar's charity is shared with every session's pane. After an add, the sheet's Charity choice moves on to the next charity the account is not in, which can be the real one.
+- **Take out asks inside the sheet,** not in the app's own dialog: press Take out on the line, then the red Take out in the question under it.
+- **The sheet's add is a plain insert** into `charity_members` under the owner's sign-in (`useAddToCharity` in `src/state/usersOverview.ts`) and calls no function. Only Add a user calls `invite-user` (`useAddUser`).
+- **The screen shows addresses.** Name a row in a card, commit, pull request or chat by its marks and charities, never by its address.
+- **To read what `invite-user` runs:** `supabase functions download invite-user --project-ref <ref> --use-api` from an empty folder outside the repo, since it writes `supabase/functions/` where it is run; then compare each file with `git show <commit>:supabase/functions/<file>`. It changes nothing live.
 
 ## The ask
 
