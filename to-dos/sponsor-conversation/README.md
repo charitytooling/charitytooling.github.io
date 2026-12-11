@@ -94,8 +94,15 @@ and tick each here with its number.
     between the top bar and the tab bar. On a stand-in with made-up records, in headless Chrome
     at 1024 and at 1440 wide: the top bar ends at 57, the panel starts at 65 and its heading at
     82, with the page at its foot and halfway up; at the page's top the panel is where the page
-    puts it. Two checks hold it. Not yet seen on the live site. The band under the composer and
-    Details-and-back, below, are left as they are.
+    puts it. Two checks hold it. The band under the composer and Details-and-back, below, are
+    left as they are.
+    **Seen mended on the live site, 2026-12-11, 22:28 to 22:29 UTC,** by the browser walker, on
+    the build `index-DJJKlmli.js`, light, the long test sponsor opened by address after two
+    reloads. At 1024 by 768: the top bar ends at 57, the panel runs 65 to 688 and its heading
+    is in view at 82, with the page at its foot and halfway up; the tab bar starts at 704; the
+    panel is 623 tall, holds 655 and scrolls on its own. At the page's top the heading is in
+    view at 200. At 1440 by 900: panel 65 to 720, heading at 82, tab bar at 831. At 375 as a
+    touch device the Conversation / Details switch is as it was.
   - **Seen on a phone:** the long sponsor (18 lines) and a short one (4) rest with the newest
     line whole and 33 points clear of the composer, opened by address, from a Ledger row and
     from a name on Activity. Back puts the Ledger where it was (656); Forward comes to the same
