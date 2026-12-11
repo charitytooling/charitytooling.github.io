@@ -78,6 +78,34 @@ and tick each here with its number.
     none); a text or a saved Google Mail conversation on Activity (none exists there). **Not
     pressed:** "Play the recording", which fetches a file and waits on the owner's typed word in
     the walker's thread; the two Call buttons; Save. Carriage 5's switch was left off.
+  **Carriage 5, as the default, had one on 2026-12-11, 22:16 to 22:22 UTC,** by the browser
+  walker, as the owner, in the first sandbox charity, read-only, on the build
+  `index-F4l3Zlk-.js`, at 375 by 812 as a touch device and at 1024 wide, light and dark.
+  **One fault, at a computer's width; the rest passes.**
+  - **The fault: at a computer's width the top bar covers the head of the details panel.** With
+    the page at its foot the panel sticks 8 points from the top of the window
+    (`lg:top-2`, `src/routes/Contact.tsx`), and the app's top bar is 57 points tall and sticks
+    there too. The heading "About this sponsor" sits under the bar, and the first thing read is
+    "Last tried". The panel is as tall as its words, so it does not scroll on its own, and the
+    heading is seen only by scrolling the page to its top. Expected: the panel's top just under
+    the top bar.
+  - **Seen on a phone:** the long sponsor (18 lines) and a short one (4) rest with the newest
+    line whole and 33 points clear of the composer, opened by address, from a Ledger row and
+    from a name on Activity. Back puts the Ledger where it was (656); Forward comes to the same
+    foot with the top bar and the four tabs drawn. A scroll up by hand stayed where it was put,
+    three seconds on, and the composer then sticks. The lines run oldest first, newest last.
+  - **The band under the composer, measured:** at rest the composer sits 32 points above the
+    tab bar; stuck, 5. That is the 28 points of looseness written under the third iPhone look.
+    Here it was the same on every way in, a first open after two reloads among them, at both
+    widths.
+  - **Details and back, on a phone:** Details shows the details and no composer; Conversation
+    again leaves the page at its top, where the switch is, and not at the foot, four seconds
+    on. The composer is stuck at the foot of the screen there. Written down, not judged.
+  - **The way back:** `?foot=0` gave the page as it was (composer first, History newest first,
+    at its top) and kept it for another sponsor opened with nothing asked; `?foot=1` put it
+    back, and the device keeps nothing. Left on the default.
+  - **Not seen:** "Show earlier" (no test sponsor has more than a hundred lines); a finger's
+    drag (the pane scrolls by wheel); a width over 1024.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
   whole page as HTML. With the site's stylesheet beside them
   (`npx tailwindcss -i src/index.css -o <folder>/site.css`) they can be looked at in a browser at
