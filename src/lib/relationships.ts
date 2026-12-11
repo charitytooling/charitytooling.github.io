@@ -131,6 +131,17 @@ export function teammateLabel(t: Teammate): string {
   return 'Teammate';
 }
 
+// A teammate as a "whose" picker names them: "Rep Two (rep.two)", the saved
+// name and then the part of their address before the @, which tells two
+// people of one name apart. With no saved name the address part stands alone:
+// it used to be given twice, as "rep.two (rep.two)".
+export function teammatePickerName(t: Teammate): string {
+  const name = t.full_name?.trim() || null;
+  const local = t.email && t.email.includes('@') ? t.email.split('@')[0] : null;
+  if (name) return local ? `${name} (${local})` : name;
+  return local ?? 'Teammate';
+}
+
 // Who a follow-up belongs to, in words. "Nobody" for an unassigned one, and
 // "A former teammate" when the owner is no longer in the charity's list.
 export function ownerLabel(
