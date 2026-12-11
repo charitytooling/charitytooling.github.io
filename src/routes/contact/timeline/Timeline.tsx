@@ -1,19 +1,21 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
-import { ownerLabel, personName, shortDate, toYmd, type Teammate } from '@/lib/relationships';
+import { ownerLabel, personName, shortDate, teammateLabel, toYmd, type Teammate } from '@/lib/relationships';
 import {
   agoWords,
   chipsFor,
   coreTimeline,
   emailNoteWords,
   followOns,
+  forRep,
   inChip,
   inWords,
   isMachineCallNote,
   lastAnswered,
   lastTried,
   mergeTimeline,
+  pickedRep,
   type CallDetail,
   type EmailDetail,
   type FollowOn,
@@ -52,6 +54,7 @@ export function SponsorTimeline({
   people,
   teammates,
   renderFollowOn,
+  startBy = 'all',
 }: {
   customerId: string;
   charityId: string;
@@ -68,8 +71,12 @@ export function SponsorTimeline({
   // where the page cannot offer it. The page owns the call button and the
   // composers, so it draws them; which lines offer one is followOns' say.
   renderFollowOn?: (next: FollowOn) => ReactNode;
+  // Whose lines the list starts on: 'all', 'me', or a teammate's id.
+  startBy?: string;
 }) {
   const [chip, setChip] = useState<TimelineChip>('all');
+  // Whose lines are listed: 'all', 'me', or a teammate's id (admins only).
+  const [by, setBy] = useState<string>(startBy);
   const [shown, setShown] = useState(PAGE);
   const [editingKey, setEditingKey] = useState<string | null>(null);
 
@@ -94,11 +101,25 @@ export function SponsorTimeline({
   if (loading || emails.isLoading) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
   if (items.length === 0) return <p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>;
 
-  const chips = chipsFor(items);
+  // The "By" picker: everyone's lines, the reader's own, or, for an admin,
+  // one teammate's, by the Activity page's own rule (pickedRep). It is
+  // offered only where somebody other than the reader has a line here, and it
+  // names only the teammates who have one. A choice that no longer stands (a
+  // teammate's last line was taken away) falls back to everyone.
+  const offerBy = items.some((i) => !!i.repId && i.repId !== userId);
+  const mates = isAdmin ? teammates.filter((t) => t.user_id !== userId && items.some((i) => i.repId === t.user_id)) : [];
+  const repId = offerBy ? pickedRep(by, { userId, isAdmin, mates: mates.map((t) => t.user_id) }) : null;
+  const picked = offerBy && (by === 'me' || (by !== 'all' && repId === by)) ? by : 'all';
+  // The lines listed, and so the lines the chips count: they add up to All
+  // for whoever is picked.
+  const theirs = forRep(items, repId);
+
+  const chips = chipsFor(theirs);
   // A chip that has gone (its last item was taken away) falls back to All.
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
-  const filtered = items.filter((i) => inChip(i, active));
+  const filtered = theirs.filter((i) => inChip(i, active));
   const visible = filtered.slice(0, shown);
+  // Said of the sponsor, whoever is picked: when anyone last tried them.
   const tried = lastTried(items);
   const answered = lastAnswered(items);
 
@@ -117,29 +138,65 @@ export function SponsorTimeline({
         </div>
       </dl>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Show in History">
-        {chips.map((c) => (
-          <button
-            key={c.chip}
-            type="button"
-            aria-pressed={active === c.chip}
-            onClick={() => {
-              setChip(c.chip);
-              setShown(PAGE);
-            }}
-            className={[
-              'rounded-full px-3 py-1 text-xs font-medium border',
-              active === c.chip
-                ? 'bg-accent text-white border-accent'
-                : 'bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-800',
-            ].join(' ')}
-          >
-            {c.label} <span className={active === c.chip ? 'opacity-80' : 'text-ink-400 dark:text-ink-500'}>{c.count}</span>
-          </button>
-        ))}
+      {/* On a phone the picker is a row of its own, full width and a thumb
+          high; from a tablet up it is as small as the chips and shares their
+          row, as on the Activity page. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {offerBy && (
+          <div className="flex grow items-center gap-2 sm:grow-0">
+            <label className="text-xs text-ink-500 dark:text-ink-400" htmlFor="history-by">
+              By
+            </label>
+            <select
+              id="history-by"
+              className="field min-w-0 flex-1 sm:w-auto sm:flex-none sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm"
+              value={picked}
+              onChange={(e) => {
+                setBy(e.target.value);
+                setShown(PAGE);
+                setEditingKey(null);
+              }}
+            >
+              <option value="all">Everyone</option>
+              <option value="me">Me</option>
+              {mates.map((t) => (
+                <option key={t.user_id} value={t.user_id}>
+                  {t.full_name?.trim() || teammateLabel(t)}
+                  {t.email ? ` (${t.email.split('@')[0]})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {theirs.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Show in History">
+            {chips.map((c) => (
+              <button
+                key={c.chip}
+                type="button"
+                aria-pressed={active === c.chip}
+                onClick={() => {
+                  setChip(c.chip);
+                  setShown(PAGE);
+                }}
+                className={[
+                  'rounded-full px-3 py-1 text-xs font-medium border',
+                  active === c.chip
+                    ? 'bg-accent text-white border-accent'
+                    : 'bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-800',
+                ].join(' ')}
+              >
+                {c.label} <span className={active === c.chip ? 'opacity-80' : 'text-ink-400 dark:text-ink-500'}>{c.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {filtered.length === 0 ? (
+      {theirs.length === 0 ? (
+        // Only "Me" can come to nothing: a teammate is offered for the lines they have.
+        <p className="text-sm text-ink-500 dark:text-ink-400">Nothing here is by you yet.</p>
+      ) : filtered.length === 0 ? (
         <p className="text-sm text-ink-500 dark:text-ink-400">Nothing under this yet.</p>
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800">

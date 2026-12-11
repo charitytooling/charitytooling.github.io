@@ -505,6 +505,62 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   const asOther = draw({ ...props, userId: OTHER_REP }, emails);
   same([(asOther.match(/>Edit</g) ?? []).length, (asOther.match(/>Delete</g) ?? []).length], [0, 0], 'another rep may change nothing here');
 
+  // The "By" picker: everyone's lines, the reader's own or, for an admin, one teammate's.
+  {
+    const who = (over = {}) => ({ userId: REP, isAdmin: false, mates: [OTHER_REP], ...over });
+    same([tl.pickedRep('all', who()), tl.pickedRep('me', who())], [null, REP], 'everyone is nobody in particular, and "me" is the reader');
+    same(tl.pickedRep(OTHER_REP, who()), null, 'a teammate is picked out for no rep who is not an admin');
+    same(tl.pickedRep(OTHER_REP, who({ isAdmin: true })), OTHER_REP, 'and for an admin');
+    same(tl.pickedRep('somebody-else', who({ isAdmin: true })), null, 'but only one the picker offers');
+    same(tl.pickedRep('me', who({ userId: null })), null, 'with nobody signed in, "me" is everyone');
+
+    const full = tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps });
+    const count = (h) => (h.match(/<li /g) ?? []).length;
+    const picker = (h) => h.match(/<select id="history-by".*?<\/select>/s)?.[0] ?? null;
+    const offered = (h) => [...(picker(h) ?? '').matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+    const chosen = (h) => picker(h)?.match(/<option value="([^"]*)" selected="">/)?.[1] ?? null;
+    const THIRD = 'a0000000-0000-4000-8000-000000000003';
+    const withThird = [...props.teammates, { user_id: THIRD, full_name: 'Rep Three', email: 'rep.three@example.com' }];
+
+    same([offered(html), chosen(html), count(html)], [['all', 'me'], 'all', full.length], 'History offers a rep Everyone and Me, starts on Everyone, and lists every line');
+    ok(/<label[^>]*for="history-by"[^>]*>By<\/label>/.test(html), 'the picker is labelled "By"');
+    ok(/<select id="history-by" class="field min-w-0 flex-1 sm:w-auto sm:flex-none[^"]*"/.test(html), 'it fills its row on a phone and is small beside the chips from a tablet up');
+    same(offered(draw({ ...props, isAdmin: true, teammates: withThird }, emails)), ['all', 'me', OTHER_REP], 'an admin is also offered each teammate with a line here, and none without');
+    ok(text(draw({ ...props, isAdmin: true }, emails)).includes('rep.two (rep.two)') || /<option value="[^"]*">[^<]*\(rep\.two\)<\/option>/.test(draw({ ...props, isAdmin: true }, emails)), 'named as the Activity page names them');
+
+    const mine = draw({ ...props, startBy: 'me' }, emails);
+    const byMe = full.filter((i) => i.repId === REP);
+    ok(byMe.length > 0 && byMe.length < full.length, 'the made-up History has lines by the reader and lines by others');
+    same([chosen(mine), count(mine)], ['me', byMe.length], 'on Me, only the reader’s own lines are listed');
+    ok(chipsSum(mine) && drawnChips(mine).All === byMe.length, `and the chips add up to All for those lines: ${JSON.stringify(drawnChips(mine))}`);
+    ok(!text(mine).includes('Missed: nobody took it') && text(html).includes('Missed: nobody took it'), 'a call nobody took is nobody’s, so it is under Everyone alone');
+    const said = (h) => h.match(/<dl.*?<\/dl>/s)?.[0];
+    same(said(mine), said(html), '"Last tried" and "Last answered" are said of the sponsor, whoever is picked');
+
+    const theirs = draw({ ...props, isAdmin: true, startBy: OTHER_REP }, emails);
+    same([chosen(theirs), count(theirs), drawnChips(theirs).All], [OTHER_REP, 1, 1], 'an admin on a teammate sees that teammate’s one line, and All says 1');
+    ok(chipsSum(theirs) && text(theirs).includes('rep.two') && !text(theirs).includes('Coffee with Dana.'), 'with the chips adding up and nobody else’s words');
+    const refused = draw({ ...props, startBy: OTHER_REP }, emails);
+    same([chosen(refused), count(refused)], ['all', full.length], 'a rep who is no admin cannot start on a teammate: everyone is shown');
+
+    // Moves are worked out over everyone's lines, then shown on the lines listed.
+    {
+      const drawn = [];
+      draw({ ...props, startBy: 'me', renderFollowOn: (m) => { drawn.push(m.label); return m.label; } }, emails);
+      const all = [];
+      draw({ ...props, renderFollowOn: (m) => { all.push(m.label); return m.label; } }, emails);
+      ok(drawn.every((m) => all.includes(m)), 'picking a rep adds no next move that everyone’s lines did not offer');
+    }
+
+    const asThird = draw({ ...props, userId: THIRD, teammates: withThird, startBy: 'me' }, emails);
+    ok(text(asThird).includes('Nothing here is by you yet.') && chosen(asThird) === 'me' && count(asThird) === 0, 'a rep with no line here, on Me, is told so and keeps the picker');
+    same(drawnChips(asThird), {}, 'with no chips over nothing');
+
+    const alone = { ...props, notes: props.notes.filter((n) => n.created_by === REP) };
+    ok(!picker(draw(alone, emails)) && chipsSum(draw(alone, emails)), 'where every line is the reader’s or nobody’s, there is no picker');
+    ok(!picker(draw({ ...alone, startBy: 'me' }, emails)) && count(draw({ ...alone, startBy: 'me' }, emails)) === count(draw(alone, emails)), 'and a start on Me shows everything');
+  }
+
   // Nothing at all, and still loading.
   ok(text(draw({ ...props, notes: [], calls: [], followUps: [] }, [])).includes('No notes yet.'));
   ok(text(draw({ ...props, loading: true }, emails)).includes('Loading...'));
@@ -538,6 +594,15 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
         import { StaticRouter } from 'react-router-dom/server';
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
         import { ActivityList } from '@/routes/Activity';
+        import { MembersSection } from '@/routes/admin/MembersPanel';
+        export const drawMembers = (props, cache) => {
+          const qc = new QueryClient();
+          for (const [key, data] of cache) qc.setQueryData(key, data);
+          return renderToStaticMarkup(
+            createElement(QueryClientProvider, { client: qc },
+              createElement(StaticRouter, { location: '/admin/charities/ch' }, createElement(MembersSection, props))),
+          );
+        };
         export const drawActivity = (charityId, cache, location = '/activity') => {
           const qc = new QueryClient();
           for (const [key, data] of cache) qc.setQueryData(key, data);
@@ -575,7 +640,7 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     ],
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   });
-  const { drawActivity } = await import(pathToFileURL(file3).href);
+  const { drawActivity, drawMembers } = await import(pathToFileURL(file3).href);
   rmSync(out3, { recursive: true, force: true });
   const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
@@ -674,6 +739,38 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     const odd = drawActivity('ch', cacheFor(7), '/activity?days=14&outcome=nonsense');
     same([pressed(odd), picked(odd, 'activity-outcome'), lines(odd)], ['7', 'all', everything.length], 'an address the page does not know draws the page as it starts');
     ok(text(drawActivity('ch', [[['charity_activity', 'ch', sinceFor(90), false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]], '/activity?days=90')).includes('Nothing in the last 90 days.'), 'the range in the address is the one that is read');
+
+    // A link from a page about one charity names the charity as well.
+    same(tl.activityAddress({ rep: OTHER_REP }, 'ch'), `/activity?charity=ch&rep=${OTHER_REP}`, 'a link from a charity’s own page names the charity and the rep');
+    same(tl.activityAddress({}, 'ch'), '/activity?charity=ch', 'or the charity alone');
+    same(asked(`charity=ch&rep=${OTHER_REP}`), { rep: OTHER_REP, days: 7, outcome: 'all' }, 'and the charity in an address changes none of the three filters');
+    same(tl.activityQuery({ rep: 'me' }, new URLSearchParams(`charity=ch&rep=${OTHER_REP}`)), '?charity=ch&rep=me', 'nor is it lost when a filter changes');
+
+    // The charity's admin page: each member's row links to their Activity.
+    const member = (id, over) => ({ user_id: id, email: 'rep.one@example.com', full_name: 'Rep One', role: 'rep', accepted_at: at(40), deactivated_at: null, must_change_password: false, suspended_at: null, ...over });
+    const GONE_REP = 'a0000000-0000-4000-8000-000000000009';
+    const roster = [
+      member(REP, { role: 'admin' }),
+      member(OTHER_REP, { email: 'rep.two@example.com', full_name: null }),
+      member(GONE_REP, { email: 'rep.nine@example.com', full_name: 'Rep Nine', deactivated_at: at(3) }),
+    ];
+    const links = (h) => [...h.matchAll(/<a [^>]*>Activity<\/a>/g)].map((m) => [m[0].match(/href="([^"]*)"/)?.[1].replace(/&amp;/g, '&'), m[0].match(/aria-label="([^"]*)"/)?.[1]]);
+    const asAdminOf = drawMembers({ charityId: 'ch', canAdmin: true, isSuper: false }, [[['members', 'ch'], roster]]);
+    same((asAdminOf.match(/<li /g) ?? []).length, 3, 'the charity’s admin page lists its three members');
+    same(
+      links(asAdminOf),
+      [
+        ['/activity?charity=ch&rep=me', 'Activity of Rep One'],
+        [`/activity?charity=ch&rep=${OTHER_REP}`, 'Activity of rep.two@example.com'],
+      ],
+      'an admin’s own row opens their Activity as "me", a teammate’s row opens that teammate’s, in this charity; a deactivated member has no link',
+    );
+    for (const [href] of links(asAdminOf)) {
+      const q = new URLSearchParams(href.split('?')[1]);
+      ok(q.get('charity') === 'ch' && ['me', OTHER_REP].includes(tl.activityFilters(q).rep), 'each link is an address the Activity page reads');
+    }
+    ok(!/<button[^>]*>(?:(?!<\/button>).)*<a /s.test(asAdminOf), 'no link sits inside the row’s own button');
+    same(links(drawMembers({ charityId: 'ch', canAdmin: false, isSuper: false }, [[['members', 'ch'], roster]])), [], 'a member who is no admin is offered no such link: they could not pick out a teammate there');
   }
 }
 

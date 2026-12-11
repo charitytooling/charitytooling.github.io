@@ -38,11 +38,11 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   the question is with the owner. Nothing of either is built.
 - The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
-  page's filters in its address (built), a "By" picker on History (next), and links into
-  Activity from members' rows and the digest email (the digest part waits on an answer).
-- Next for whoever picks this up: tie-ins 2 and 3, then the walkers' faults on History and the
-  Activity page, each mended as a small pull request, and then the owner's route for email
-  replies.
+  page's filters in its address (built), a "By" picker on History (built), and links into
+  Activity from members' rows (built) and the digest email (waits on the owner's answer).
+- Next for whoever picks this up: the digest half of tie-in 3 once it is answered, then the
+  walkers' faults on History and the Activity page, each mended as a small pull request, and
+  then the owner's route for email replies.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -61,7 +61,7 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (319 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (352 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
@@ -234,17 +234,40 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
   `activityQuery` and `activityAddress` in `src/lib/timeline.ts`; a link to a filtered view is
   made with `activityAddress`. `timeline-check` tries the rules and draws the page at five
   addresses (23 checks).
-- [ ] **2. A "By" picker on a sponsor's History (S).** Everyone, Me, and each teammate for an
-  admin, by the Activity page's own rule for who may pick out a teammate (pick 9). The chips
-  must still add up to All for what is shown. `timeline-check` is extended with it.
-- [ ] **3. Links into Activity from where people are named (S).** Each member's row on the
-  charity's admin page opens Activity filtered to that rep. The sheet's second half, "each day
-  heading in the super admin's activity digest email opens that day", has nothing to hang on:
-  the digest email (`supabase/functions/_shared/activity_report.ts`) has no day headings, only
-  a row for each user under trailing windows, over one charity or several, and the Activity
-  page has no one-day view. What the digest should link instead was put to the owner through
-  the main session on 2026-12-11, with a pick marked; the digest is untouched until the answer.
-  Any change to it owes a deploy of `activity-digest`, the one function that imports the file.
+- [x] **2. A "By" picker on a sponsor's History (S).** Built 2026-12-11 (pull request 294) by
+  the thread for card #22. Everyone, Me, and for an admin each teammate, by the Activity page's own rule for who
+  may pick out a teammate (pick 9): both pages now ask the one function, `pickedRep` in
+  `src/lib/timeline.ts`. What was built on a pick of the thread's own, each a small change:
+  - the picker shows only where somebody other than the reader has a line on the sponsor, and
+    names only the teammates who have one, so a sponsor one rep works alone looks as before;
+  - the chips count the lines listed, so they add up to All for whoever is picked;
+  - a call or a text that came in and nobody took is nobody's: it is under Everyone alone;
+  - "Last tried" and "Last answered" are still said of the sponsor, whoever is picked, and a
+    line's next move is still worked out over everyone's lines, as on the Activity page;
+  - Me with no line here says "Nothing here is by you yet." and keeps the picker;
+  - the choice is the page's own and starts on Everyone at each visit. It is not in the
+    address, so nothing links to "this rep on this sponsor" yet (`startBy` is the way in).
+  `timeline-check` tries the rule and draws History for a rep, an admin, a teammate and a rep
+  with no line here (23 checks).
+- **3. Links into Activity from where people are named (S).** In two halves:
+  - [x] **Each member's row on the charity's admin page.** Built 2026-12-11 (pull request 295)
+    by the thread for card #22. For an admin of the charity, each member's row in Members has an "Activity" link
+    under the name: their own row opens Activity on Me, a teammate's row on that teammate. A
+    deactivated member has no link, because the Activity page lists only current members, and a
+    member who is no admin sees none, because they could not pick out a teammate there. The
+    link names the charity (`charity=`), since the Activity page shows the charity in the top
+    bar and an admin's page may be about another: the page moves the top bar to the named
+    charity where the reader has it (not during a call, when it says so instead) and then
+    drops the name from the address. `timeline-check` draws the Members list and reads the
+    links (10 checks).
+  - [ ] **The super admin's activity digest email.** Waiting on the owner. The sheet's words,
+    "each day heading ... opens that day", have nothing to hang on: the digest email
+    (`supabase/functions/_shared/activity_report.ts`) has no day headings, only a row for each
+    user under trailing windows, over one charity or several, and the Activity page has no
+    one-day view. What it should link instead was put to the owner through the main session on
+    2026-12-11 with a pick marked (rep names where a digest covers one charity; one link per
+    charity where it covers several). The digest is untouched until the answer. Any change to
+    it owes a deploy of `activity-digest`, the one function that imports the file.
 
 ### A sponsor's email replies: the two routes, costed
 

@@ -522,6 +522,16 @@ export function forRep(items: TimelineItem[], repId: string | null): TimelineIte
   return repId ? items.filter((i) => i.repId === repId) : items;
 }
 
+// Whose lines a "whose" picker's choice stands for, on the Activity page and
+// in a sponsor's History alike: null for everyone. `by` is 'all', 'me', or a
+// teammate's id. Every member may see everyone's lines or their own; a
+// teammate is picked out for an admin alone, and only while that teammate is
+// among `mates`, the ones the picker offers. Anything else is everyone.
+export function pickedRep(by: string, who: { userId: string | null; isAdmin: boolean; mates: string[] }): string | null {
+  if (by === 'me') return who.userId;
+  return by !== 'all' && who.isAdmin && who.mates.includes(by) ? by : null;
+}
+
 // --- The Activity page's filters, as its address holds them ---------------------------
 //
 // #/activity?rep=me&days=30&outcome=unanswered. The address holds whose lines,
@@ -562,9 +572,12 @@ export function activityQuery(filters: Partial<ActivityFilters>, keep?: URLSearc
   return q ? `?${q}` : '';
 }
 
-// Where a link to a filtered Activity page goes.
-export function activityAddress(filters: Partial<ActivityFilters> = {}): string {
-  return `/activity${activityQuery(filters)}`;
+// Where a link to a filtered Activity page goes. The page shows one charity,
+// the one in the top bar, so a link from a page about a charity names it
+// (`charity=`): the Activity page moves the top bar to it, where the reader
+// has it, and then drops it from the address.
+export function activityAddress(filters: Partial<ActivityFilters> = {}, charityId?: string | null): string {
+  return `/activity${activityQuery(filters, charityId ? new URLSearchParams({ charity: charityId }) : undefined)}`;
 }
 
 // The day a line is listed under, on this device's clock: "Today",

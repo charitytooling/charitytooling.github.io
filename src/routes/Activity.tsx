@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { teammateLabel } from '@/lib/relationships';
@@ -15,6 +15,7 @@ import {
   hasOutcome,
   inChip,
   mergeTimeline,
+  pickedRep,
   type ActivityFilters,
   type ActivityOutcome,
   type NoteDetail,
@@ -23,10 +24,10 @@ import {
   type TimelineScope,
   type TimelineTone,
 } from '@/lib/timeline';
-import { useActiveCharity } from '@/state/activeCharity';
+import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useMyCharities } from '@/state/charities';
 import type { NoteRow } from '@/state/notes';
-import { usePhoneTables } from '@/state/phone';
+import { useActiveCall, usePhoneTables } from '@/state/phone';
 import { useIsCharityAdmin } from '@/state/profile';
 import { useTeammates } from '@/state/relationships';
 import { ACTIVITY_LIMIT, useCharityActivity } from '@/state/timeline';
@@ -42,6 +43,55 @@ export function ActivityPage() {
   const { activeCharityId } = useActiveCharity();
   const { data: charities } = useMyCharities();
   const name = charities?.find((c) => c.id === activeCharityId)?.name ?? null;
+
+  // A link from a page about one charity names it (`charity=`), because this
+  // page shows the charity in the top bar and that may be another one. Where
+  // the reader has the named charity, the top bar is moved to it the way
+  // picking it there does: remember it and start the app again. Not while a
+  // call is going, which a fresh start would cut. Either way the name comes
+  // out of the address, so a charity picked in the top bar afterwards stays.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('charity');
+  const theirs = asked && asked !== activeCharityId ? charities?.find((c) => c.id === asked) ?? null : null;
+  const theirId = theirs?.id ?? null;
+  const activeCall = useActiveCall();
+  const callGoing = !!activeCall && !activeCall.over;
+  const [stays, setStays] = useState(false);
+  useEffect(() => {
+    if (!asked || !charities) return;
+    const drop = () => {
+      const next = new URLSearchParams(params);
+      next.delete('charity');
+      setParams(next, { replace: true });
+    };
+    // Already there, or not a charity this reader has: nothing to move to.
+    if (!theirId) return drop();
+    if (callGoing) return;
+    if (rememberCharity(theirId)) {
+      drop();
+      window.location.reload();
+    } else {
+      setStays(true);
+    }
+  }, [asked, charities, theirId, callGoing, params, setParams]);
+
+  if (theirs) {
+    return (
+      <div className="space-y-4">
+        <header className="card space-y-1">
+          <h1 className="text-xl font-semibold">Activity</h1>
+        </header>
+        {callGoing || stays ? (
+          <p className="card text-sm text-ink-700 dark:text-ink-200" role="status">
+            This link is for {theirs.name}, not the charity in the top bar.{' '}
+            {callGoing ? 'It opens when the call is over.' : 'Pick it in the top bar to see it.'}
+          </p>
+        ) : (
+          <p className="card text-sm text-ink-400 dark:text-ink-500">Loading...</p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -128,7 +178,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
 
   const team = teammates.data ?? [];
   // A teammate picked before the list of them changed falls back to everyone.
-  const repId = rep === 'all' ? null : rep === 'me' ? user?.id ?? null : isAdmin && team.some((t) => t.user_id === rep) ? rep : null;
+  const repId = pickedRep(rep, { userId: user?.id ?? null, isAdmin, mates: team.map((t) => t.user_id) });
   const mine = forRep(all, repId);
   const chips = chipsFor(mine);
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
