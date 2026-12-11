@@ -281,6 +281,13 @@ function Line({
       {item.source === 'calls' && (
         <CallFold item={item as TimelineItem<CallDetail<NoteRow>>} repLabel={mine ? 'You' : who ?? 'The rep'} person={person} />
       )}
+      {item.source === 'email_log' && item.tone === 'bad' && (
+        // The mail service said it did not arrive, or was marked as spam: say
+        // where it was sent, since that is the thing to check.
+        <p className="text-xs text-red-600 dark:text-red-400 break-words">
+          Sent to {(item.detail as EmailDetail).email.to_email}. Check the address before writing again.
+        </p>
+      )}
       {item.source === 'email_log' && <EmailFold item={item as TimelineItem<EmailDetail<NoteRow>>} />}
       {item.source === 'follow_ups' && <FollowUpFacts item={item as TimelineItem<FollowUpDetail>} ctx={ctx} />}
       {MORE_SOURCES.map((s) =>

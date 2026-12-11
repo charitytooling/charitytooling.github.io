@@ -577,7 +577,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   };
 
   const path = `${args.charity_id}/${donationId}.pdf`;
-  let sentSubject: string;
+  let sent: { subject: string; html: string; id: string | null };
   try {
     const pdf = await renderFor(parties, onPaper);
 
@@ -587,7 +587,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     });
     if (upErr) throw upErr;
 
-    sentSubject = await sendResendReceipt({
+    sent = await sendResendReceipt({
       ...senderOf(parties.charity),
       toEmail: donorEmail,
       pdf,
@@ -603,7 +603,11 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   await supabase.from('email_log').insert({
     charity_id: args.charity_id,
     customer_id: args.customer_id,
-    subject: sentSubject,
+    subject: sent.subject,
+    // The words as they went, and the mail service's name for the email, so
+    // History can show the receipt's email and what became of it.
+    body_html: sent.html,
+    resend_id: sent.id,
     to_email: donorEmail,
     status: 'sent',
     sent_by: args.created_by ?? null,
@@ -709,7 +713,7 @@ async function sendResendReceipt(args: {
   receiptNumber: string;
   subject: string;
   html: string;
-}): Promise<string> {
+}): Promise<{ subject: string; html: string; id: string | null }> {
   if (!args.toEmail) throw new Error('customer-missing-email');
   const resendKey = Deno.env.get('RESEND_API_KEY');
   if (!resendKey) throw new Error('resend-not-configured');
@@ -739,5 +743,14 @@ async function sendResendReceipt(args: {
     const payload = await r.text();
     throw new Error(`resend-failed: ${payload}`);
   }
-  return subject;
+  // The receipt has gone. Its id is only for following what became of it, so
+  // an answer that cannot be read is no failure.
+  let id: string | null = null;
+  try {
+    const answer = await r.json();
+    if (typeof answer?.id === 'string') id = answer.id;
+  } catch {
+    // No id: the receipt's line in History stays at "Sent".
+  }
+  return { subject, html, id };
 }

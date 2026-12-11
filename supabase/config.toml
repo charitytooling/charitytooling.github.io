@@ -91,6 +91,11 @@ verify_jwt = true
 [functions.stripe-webhook]
 verify_jwt = false
 
+[functions.email-webhook]
+# The mail service (Resend) calls it with no sign-in; each message is signed with RESEND_WEBHOOK_SECRET,
+# and the function does nothing until that secret is set.
+verify_jwt = false
+
 [functions.cron-digest]
 # The platform verifies the JWT signature; our code additionally requires
 # the role claim to be `service_role`. pg_cron sends a service-role JWT

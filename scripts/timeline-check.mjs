@@ -391,7 +391,8 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   ]) {
     ok(page.includes(words), `History says "${words}"`);
   }
-  ok(!page.includes('Call through the app, 14 min. Recorded.'), 'the phone’s own note is not said twice');
+  same(page.split('Check the address before writing again.').length - 1, 1, 'the bounced email, and only that one, says where it was sent');
+  ok(!page.includes('Call through the app, 14 min. Recorded.'),'the phone’s own note is not said twice');
   ok(!page.includes('Email sent: Our gala') && !page.includes('Payment instructions sent: check'), 'nor the sender’s');
   same(page.split('Email sent: Thank you for meeting').length - 1, 1, 'the other rep’s own note of the same words is still a line');
   ok(!/Texts|Gmail/.test(page), 'no chip for a channel with nothing in it');
