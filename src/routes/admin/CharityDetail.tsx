@@ -23,6 +23,7 @@ import { StarterSetCard } from './StarterSetCard';
 import { BulkAcceptCard } from './BulkAcceptCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { MaterialsSection } from './MaterialsSection';
+import { ReceiptLogoBox } from './ReceiptLogoBox';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
 import { OpenApproachesCard } from './OpenApproachesCard';
 import { JumpAction, JumpRow, jumpTo } from './JumpRow';
@@ -401,6 +402,10 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
   // show once their columns are in the database. Before that the row has no
   // such keys, the boxes are not drawn, and a save does not name them.
   const hasReceiptBoxes = 'receipt_tax_exempt_line' in charity;
+  // The logo's box shows once its column is there (the receipt_logo
+  // migration). It keeps its own file and saves by itself; the form's Save
+  // never names the column.
+  const hasLogoBox = 'receipt_logo_path' in charity;
 
   const update = useMutation({
     mutationFn: async (values: Record<string, string>) => {
@@ -563,6 +568,12 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
           <button type="submit" className="btn-primary w-full" disabled={!isDirty || isSubmitting}>
             {isSubmitting ? 'Saving...' : 'Save'}
           </button>
+          {hasLogoBox && (
+            <ReceiptLogoBox
+              charityId={charity.id as string}
+              path={typeof charity.receipt_logo_path === 'string' && charity.receipt_logo_path ? charity.receipt_logo_path : null}
+            />
+          )}
         </div>
       )}
     </form>
