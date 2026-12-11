@@ -184,7 +184,24 @@ function cell(value: number, metric: MetricKey): string {
   return value ? String(value) : '—';
 }
 
-function renderTable(t: MetricTable): string {
+// Where a link in the email goes: the app's Activity page for one charity,
+// its last 7 days, for everyone or for one rep. The page shows the charity in
+// its top bar, so the link names the charity and the page moves to it.
+//
+// Keep in step with `activityAddress` in src/lib/timeline.ts, which is how
+// the app itself makes this address: scripts/timeline-check.mjs holds the two
+// to the same answer.
+const APP = 'https://charitytooling.com';
+export function activityLink(charityId: string, repId?: string | null): string {
+  const q = new URLSearchParams({ charity: charityId });
+  if (repId) q.set('rep', repId);
+  return `${APP}/#/activity?${q.toString()}`;
+}
+
+const LINK_STYLE = 'color:#2563eb;text-decoration:none';
+
+// `repLink` answers where a user's name goes, or null for a plain name.
+function renderTable(t: MetricTable, repLink?: (userId: string) => string | null): string {
   const headCells = ['', ...WINDOWS.map((w) => w.label)]
     .map(
       (h, i) =>
@@ -200,7 +217,9 @@ function renderTable(t: MetricTable): string {
             `<td style="padding:6px 10px;text-align:right;font-variant-numeric:tabular-nums">${cell(v, t.metric)}</td>`,
         )
         .join('');
-      return `<tr><td style="padding:6px 10px;text-align:left">${escapeHtml(r.name)}</td>${tds}</tr>`;
+      const to = repLink?.(r.userId) ?? null;
+      const name = to ? `<a href="${escapeHtml(to)}" style="${LINK_STYLE}">${escapeHtml(r.name)}</a>` : escapeHtml(r.name);
+      return `<tr><td style="padding:6px 10px;text-align:left">${name}</td>${tds}</tr>`;
     })
     .join('');
 
@@ -227,10 +246,29 @@ export interface RenderArgs {
   frequency: 'daily' | 'weekly';
   generatedAtLabel: string; // human date string in the reference tz
   appWideTimeNote: boolean; // true when scope is specific (time is app-wide)
+  // The charities the digest covers, for its links into the app's Activity
+  // page, which shows one charity at a time. Left out, the email has no links.
+  //   one charity:  each name under "People contacted" opens that rep's
+  //                 Activity there.
+  //   several:      the names stay plain, since a rep may be in several and
+  //                 the link could not say which; one line offers each
+  //                 charity's Activity instead.
+  charities?: { id: string; name: string }[];
 }
 
 export function renderDigestHtml(args: RenderArgs): string {
-  const tables = args.tables.map(renderTable).join('');
+  const covered = args.charities ?? [];
+  const only = covered.length === 1 ? covered[0] : null;
+  const tables = args.tables
+    .map((t) => renderTable(t, only && t.metric === 'contacted' ? (userId) => activityLink(only.id, userId) : undefined))
+    .join('');
+  const activityLine = only
+    ? `<p style="margin:8px 0 0;font-size:13px;color:#64748b">A name under “People contacted” opens that person’s activity in the app, last 7 days.</p>`
+    : covered.length > 1
+      ? `<p style="margin:8px 0 0;font-size:13px;color:#64748b">Open Activity: ${covered
+          .map((c) => `<a href="${escapeHtml(activityLink(c.id))}" style="${LINK_STYLE}">${escapeHtml(c.name)}</a>`)
+          .join(' · ')}</p>`
+      : '';
   const freqWord = args.frequency === 'daily' ? 'Daily' : 'Weekly';
   const timeNote = args.appWideTimeNote
     ? `<p style="margin:8px 0 0;font-size:12px;color:#94a3b8">Time in app is measured across the whole app, not split by charity.</p>`
@@ -240,6 +278,7 @@ export function renderDigestHtml(args: RenderArgs): string {
     <h2 style="margin:0 0 4px;font-size:18px">${freqWord} activity digest</h2>
     <p style="margin:0;font-size:13px;color:#64748b">Coverage: ${escapeHtml(args.scopeLabel)} · ${escapeHtml(args.generatedAtLabel)}</p>
     <p style="margin:8px 0 0;font-size:13px;color:#64748b">Each column is a trailing window: 24h, 3 days, 7 days, 2 weeks, 30 days.</p>
+    ${activityLine}
     ${tables}
     <p style="margin:16px 0 0;font-size:12px;color:#94a3b8">“People contacted” per user counts contact actions (emails + call/email/meeting notes); the totals row counts distinct people contacted.</p>
     ${timeNote}

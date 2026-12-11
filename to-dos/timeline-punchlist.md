@@ -40,13 +40,15 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
   page's filters in its address (built), a "By" picker on History (built), and links into
-  Activity from members' rows (built) and the digest email (waits on the owner's answer).
+  Activity from members' rows (built) and the digest email (built; its deploy is owed).
 - The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
   it stands.
 - All six are mended and merged (pull requests 297, 298, 300, and 301 for the chips under an
   outcome, which the owner answered). Each mend wants the walker's look.
 - The owner answered the digest email's links the same day: rep names where a digest covers
-  one charity, one link per charity where it covers several. See tie-in 3.
+  one charity, one link per charity where it covers several. It is built and merged, and
+  **owes a deploy of `activity-digest`**, which the owner says yes to in the thread that makes
+  it. See tie-in 3.
 - Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
   a second person has a line on a sandbox sponsor; and route A for email replies, after card
   #21's look 1.
@@ -68,7 +70,7 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (368 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (378 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
@@ -300,14 +302,19 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     and the address drops the charity's name; the first sandbox charity then picked in the top
     bar stays. The pane was left on the first sandbox charity. Small: the link is a 24 px press
     at phone width (fault 6).
-  - [ ] **The super admin's activity digest email.** Waiting on the owner. The sheet's words,
-    "each day heading ... opens that day", have nothing to hang on: the digest email
-    (`supabase/functions/_shared/activity_report.ts`) has no day headings, only a row for each
-    user under trailing windows, over one charity or several, and the Activity page has no
-    one-day view. What it should link instead was put to the owner through the main session on
-    2026-12-11 with a pick marked (rep names where a digest covers one charity; one link per
-    charity where it covers several). The digest is untouched until the answer. Any change to
-    it owes a deploy of `activity-digest`, the one function that imports the file.
+  - [x] **The super admin's activity digest email.** Built 2026-12-11 (pull request 302) by
+    the thread for card #22; **the deploy of `activity-digest` is owed**, and until it is made the email is as it
+    was. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
+    email has no day headings, only a row for each user under trailing windows. So it was put
+    to the owner, who took the marked pick the same day: where a digest covers one charity,
+    each name under "People contacted" opens Activity for that rep, last 7 days; where it
+    covers several, the names stay plain, since a rep may be in several, and the email gains
+    one "Open Activity" line with a link for each charity. The function cannot ask the app's
+    own `activityAddress`, so `activityLink` in `supabase/functions/_shared/activity_report.ts`
+    is a copy of the rule, and `timeline-check` holds the two to the same answer (10 checks).
+    A rep named by their own id in an address is read by the Activity page as Me. A reader who
+    is no admin of the charity sees everyone, as with any link to a teammate (pick 9).
+    `activity-digest` is the one function that imports the file.
 
 ### The walker's faults, 2026-12-11
 

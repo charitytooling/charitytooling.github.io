@@ -137,7 +137,12 @@ export function ActivityList({ charityId }: { charityId: string }) {
   // to a filtered view and Back from a sponsor returns to the same one.
   // `rep` is 'all', 'me', or a teammate's id (admins only).
   const [params, setParams] = useSearchParams();
-  const { rep, days, outcome } = activityFilters(params);
+  const asked = activityFilters(params);
+  const { days, outcome } = asked;
+  // The reader's own id is "me": a link made where nobody knows who will
+  // read it (the digest email) names a rep by id, and the picker has no
+  // entry for the reader by id.
+  const rep = user?.id && asked.rep === user.id ? 'me' : asked.rep;
   const [chip, setChip] = useState<TimelineChip>('all');
   const [shown, setShown] = useState(PAGE);
   // A change of filter takes the place of the address as it was, so Back
@@ -191,9 +196,9 @@ export function ActivityList({ charityId }: { charityId: string }) {
   const memberships = useMyMemberships();
   const known = teammates.isSuccess && profile.isSuccess && memberships.isSuccess;
   useEffect(() => {
-    if (!known || standing === rep) return;
+    if (!known || standing === asked.rep) return;
     setParams(new URLSearchParams(activityQuery({ rep: standing, days, outcome }, params)), { replace: true });
-  }, [known, standing, rep, days, outcome, params, setParams]);
+  }, [known, standing, asked.rep, days, outcome, params, setParams]);
   // The lines listed before a chip is pressed: the picked rep's, of the
   // picked outcome. The chips count these, so they add up to All for what is
   // listed. They used to count the rep's lines before the outcome was

@@ -1090,4 +1090,48 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
   same(warnings, [], 'React had nothing to say about any of these drawings');
 }
 
+// --- The activity digest email's links into Activity --------------------------------------
+
+// The email is written by a function, which cannot ask the app's own
+// `activityAddress`; it has a copy of the rule (`activityLink` in
+// supabase/functions/_shared/activity_report.ts). This holds the two to the
+// same answer, and reads the links off the email as it is written.
+{
+  const out5 = mkdtempSync(join(tmpdir(), 'timeline-check-'));
+  const file5 = join(out5, 'report.mjs');
+  await build({ entryPoints: [join(root, 'supabase/functions/_shared/activity_report.ts')], bundle: true, format: 'esm', platform: 'node', outfile: file5, logLevel: 'silent' });
+  const report = await import(pathToFileURL(file5).href);
+  rmSync(out5, { recursive: true, force: true });
+
+  const SITE = 'https://charitytooling.com/#';
+  same(report.activityLink('ch', OTHER_REP), SITE + tl.activityAddress({ rep: OTHER_REP }, 'ch'), 'the email’s link to one rep is the address the app itself makes for that rep in that charity');
+  same(report.activityLink('ch'), SITE + tl.activityAddress({}, 'ch'), 'and its link to a charity is the app’s own for that charity');
+  same(tl.activityFilters(new URLSearchParams(report.activityLink('ch', OTHER_REP).split('?')[1])), { rep: OTHER_REP, days: 7, outcome: 'all' }, 'which the Activity page reads as that rep, the last 7 days, any outcome');
+
+  const data = {
+    users: new Map([[REP, 'Rep One'], [OTHER_REP, 'Rep & Two']]),
+    added: [], archived: [], contactedCustomers: [], sessions: [],
+    events: [{ by: REP, at: at(0, -3600) }, { by: OTHER_REP, at: at(2) }],
+    nowMs: NOW,
+  };
+  const email = (charities) => report.renderDigestHtml({ tables: report.computeMetrics(data), scopeLabel: 'made up', frequency: 'daily', generatedAtLabel: 'today', appWideTimeNote: false, charities });
+  const hrefs = (h) => [...h.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[1].replace(/&amp;/g, '&'), m[2].replace(/&amp;/g, '&')]);
+
+  const one = email([{ id: 'ch', name: 'Example Charity' }]);
+  same(
+    hrefs(one).sort(),
+    [[report.activityLink('ch', REP), 'Rep One'], [report.activityLink('ch', OTHER_REP), 'Rep & Two']].sort(),
+    'a digest over one charity: each name under "People contacted" opens that rep’s Activity there, and nothing else is a link',
+  );
+  same((one.match(/>Rep One</g) ?? []).length, 4, 'the name is in all four tables, and a link in the first alone');
+  ok(one.includes('opens that person’s activity in the app') && !one.includes('Open Activity:'), 'the email says the names are links');
+
+  const several = email([{ id: 'ch-a', name: 'Example Charity' }, { id: 'ch-b', name: 'Other & Sons Fund' }]);
+  same(hrefs(several), [[report.activityLink('ch-a'), 'Example Charity'], [report.activityLink('ch-b'), 'Other & Sons Fund']], 'a digest over several charities: one line with a link for each charity, and the names stay plain');
+  same((several.match(/Open Activity: /g) ?? []).length, 1, 'on one line');
+
+  same([hrefs(email([])), hrefs(email(undefined))], [[], []], 'a digest over no charity, or one that is told of none, has no links');
+  ok(!/<a href="[^"]*[<>]/.test(one + several) && several.includes('Other &amp; Sons Fund'), 'names and addresses are written safely into the email');
+}
+
 console.log(`timeline-check: ${checks} checks passed`);
