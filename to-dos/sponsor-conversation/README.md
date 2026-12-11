@@ -346,6 +346,24 @@ move things also name a look.
   note box and the text box with the keyboard up; a call going; Back from a sponsor to the
   Ledger and forward again; "Show earlier" on a sponsor with more than a hundred lines; the
   Details switch and back.
+  **First iPhone look, 2026-12-11, on the simulator through the stand-in backend: not passed.**
+  Two faults, in Safari and in the Home Screen copy alike. (A) The page rested at its top,
+  never its foot, however it was reached, Forward included. (B) The composer did not stay above
+  the tab bar: it scrolled away with the page. Passed: the composer folds and opens; a saved
+  note lands as the last line with no jump and no zoom; "Show earlier" keeps the line being
+  read at the same height to the pixel; Back puts the Ledger where it was; Details and back.
+  Not seen: the boxes with the keyboard up (the simulator showed no on-screen keyboard).
+  **Both mended the same day (pull request 324), and wanting a second iPhone look.** (A) The
+  page was sent to its foot again only when `<body>` changed size, and the shell holds the body
+  to the screen's height, so it never did; now the shell's `<main>` is watched, and lines
+  arriving are watched for directly as well. (B) `position: sticky` holds to the nearest box
+  that scrolls, and the shell writes `<main>` as one though it is the page that scrolls; while
+  a sponsor's page is open with the switch on, `<main>` is told it does not scroll, and is put
+  back when the page is left. Seen in headless Chrome in the app's own shell on the stand-in,
+  390 by 760: a sponsor with 130 lines and one with 5 each come to rest with the foot mark 81
+  points above the screen's bottom, seven openings of seven; and the composer sits right above
+  the tab bar at the foot, a third of the way down and at the top. The drawings of the check
+  could not have shown either fault: they are not in the shell, and nothing in them scrolls.
 - [x] **6. Activity reads every channel (S).** Built 2026-12-11. `textSource` and `gmailSource`
   answer the charity-wide scope as well as a sponsor's: the charity's texts since the day asked
   for (`useCharityTexts`) and the mail saved on any of its sponsors since then

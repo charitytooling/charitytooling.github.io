@@ -215,16 +215,31 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
     const go = () => foot.current?.scrollIntoView({ block: 'end' });
     go();
     let over = false;
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => !over && go());
+    const again = () => {
+      if (!over) go();
+    };
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again);
+    // Lines arriving are also watched for directly. A change of size is only
+    // told when the browser next draws, and a browser that is busy or drawing
+    // little may tell it late or, as seen in a headless one, not at all.
+    const arrivals = typeof MutationObserver === 'undefined' ? null : new MutationObserver(again);
     const end = () => {
       if (over) return;
       over = true;
       window.clearTimeout(timer);
       watch?.disconnect();
+      arrivals?.disconnect();
       for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
     };
     const timer = window.setTimeout(end, FOOT_SETTLE_MS);
-    watch?.observe(document.body);
+    // What is watched is the shell's <main>, which is there from the start
+    // and grows with the page. Not the body: the shell holds it to the
+    // screen's height (index.css), so it never changes however long the page
+    // gets. And not the mark's own box: the mark may not be drawn yet when
+    // the sponsor arrives, and is looked for afresh each time the page grows.
+    const page = document.querySelector('main') ?? document.body;
+    watch?.observe(page);
+    arrivals?.observe(page, { childList: true, subtree: true });
     for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
     return end;
   }, [key, foot]);
