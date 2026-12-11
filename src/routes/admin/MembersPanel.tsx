@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { activityAddress } from '@/lib/timeline';
 import { supabase } from '@/lib/supabase';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { useAuth } from '@/auth/AuthProvider';
@@ -123,16 +125,31 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
             return (
               <li key={m.user_id} className={`py-3 space-y-2 ${inactive ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <button type="button" className="min-w-0 text-left flex-1" onClick={() => canAdmin && setOpen(expanded ? null : m.user_id)}>
-                    <div className="font-medium truncate">{m.full_name ?? m.email ?? m.user_id}{isMe ? ' (you)' : ''}</div>
-                    <div className="text-xs text-ink-500 dark:text-ink-400">
-                      <span className="capitalize">{m.role}</span>
-                      {m.email && m.full_name ? ` · ${m.email}` : ''}
-                      {inactive ? ` · deactivated ${fmtDate(m.deactivated_at)}` : m.accepted_at ? ` · joined ${fmtDate(m.accepted_at)}` : ''}
-                      {m.suspended_at ? ' · suspended' : ''}
-                      {m.must_change_password ? ' · must set a password' : ''}
-                    </div>
-                  </button>
+                  <div className="min-w-0 flex-1">
+                    <button type="button" className="block w-full min-w-0 text-left" onClick={() => canAdmin && setOpen(expanded ? null : m.user_id)}>
+                      <div className="font-medium truncate">{m.full_name ?? m.email ?? m.user_id}{isMe ? ' (you)' : ''}</div>
+                      <div className="text-xs text-ink-500 dark:text-ink-400">
+                        <span className="capitalize">{m.role}</span>
+                        {m.email && m.full_name ? ` · ${m.email}` : ''}
+                        {inactive ? ` · deactivated ${fmtDate(m.deactivated_at)}` : m.accepted_at ? ` · joined ${fmtDate(m.accepted_at)}` : ''}
+                        {m.suspended_at ? ' · suspended' : ''}
+                        {m.must_change_password ? ' · must set a password' : ''}
+                      </div>
+                    </button>
+                    {/* This member's calls, emails, texts and notes in this
+                        charity: the Activity page, cut to them. For an admin,
+                        who alone may pick out a teammate there, and not for a
+                        deactivated member, whom that page no longer lists. */}
+                    {canAdmin && !inactive && (
+                      <Link
+                        to={activityAddress({ rep: isMe ? 'me' : m.user_id }, charityId)}
+                        className="inline-block py-1 text-xs font-medium text-accent hover:underline"
+                        aria-label={`Activity of ${m.full_name ?? m.email ?? 'this member'}`}
+                      >
+                        Activity
+                      </Link>
+                    )}
+                  </div>
                   {canAdmin && (
                     // The role picker and "More" are two controls: a gap between
                     // them, the picker's arrow inside its box (`select-own`),

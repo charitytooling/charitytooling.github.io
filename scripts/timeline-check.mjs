@@ -594,6 +594,15 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
         import { StaticRouter } from 'react-router-dom/server';
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
         import { ActivityList } from '@/routes/Activity';
+        import { MembersSection } from '@/routes/admin/MembersPanel';
+        export const drawMembers = (props, cache) => {
+          const qc = new QueryClient();
+          for (const [key, data] of cache) qc.setQueryData(key, data);
+          return renderToStaticMarkup(
+            createElement(QueryClientProvider, { client: qc },
+              createElement(StaticRouter, { location: '/admin/charities/ch' }, createElement(MembersSection, props))),
+          );
+        };
         export const drawActivity = (charityId, cache, location = '/activity') => {
           const qc = new QueryClient();
           for (const [key, data] of cache) qc.setQueryData(key, data);
@@ -631,7 +640,7 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     ],
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   });
-  const { drawActivity } = await import(pathToFileURL(file3).href);
+  const { drawActivity, drawMembers } = await import(pathToFileURL(file3).href);
   rmSync(out3, { recursive: true, force: true });
   const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
@@ -730,6 +739,38 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     const odd = drawActivity('ch', cacheFor(7), '/activity?days=14&outcome=nonsense');
     same([pressed(odd), picked(odd, 'activity-outcome'), lines(odd)], ['7', 'all', everything.length], 'an address the page does not know draws the page as it starts');
     ok(text(drawActivity('ch', [[['charity_activity', 'ch', sinceFor(90), false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]], '/activity?days=90')).includes('Nothing in the last 90 days.'), 'the range in the address is the one that is read');
+
+    // A link from a page about one charity names the charity as well.
+    same(tl.activityAddress({ rep: OTHER_REP }, 'ch'), `/activity?charity=ch&rep=${OTHER_REP}`, 'a link from a charity’s own page names the charity and the rep');
+    same(tl.activityAddress({}, 'ch'), '/activity?charity=ch', 'or the charity alone');
+    same(asked(`charity=ch&rep=${OTHER_REP}`), { rep: OTHER_REP, days: 7, outcome: 'all' }, 'and the charity in an address changes none of the three filters');
+    same(tl.activityQuery({ rep: 'me' }, new URLSearchParams(`charity=ch&rep=${OTHER_REP}`)), '?charity=ch&rep=me', 'nor is it lost when a filter changes');
+
+    // The charity's admin page: each member's row links to their Activity.
+    const member = (id, over) => ({ user_id: id, email: 'rep.one@example.com', full_name: 'Rep One', role: 'rep', accepted_at: at(40), deactivated_at: null, must_change_password: false, suspended_at: null, ...over });
+    const GONE_REP = 'a0000000-0000-4000-8000-000000000009';
+    const roster = [
+      member(REP, { role: 'admin' }),
+      member(OTHER_REP, { email: 'rep.two@example.com', full_name: null }),
+      member(GONE_REP, { email: 'rep.nine@example.com', full_name: 'Rep Nine', deactivated_at: at(3) }),
+    ];
+    const links = (h) => [...h.matchAll(/<a [^>]*>Activity<\/a>/g)].map((m) => [m[0].match(/href="([^"]*)"/)?.[1].replace(/&amp;/g, '&'), m[0].match(/aria-label="([^"]*)"/)?.[1]]);
+    const asAdminOf = drawMembers({ charityId: 'ch', canAdmin: true, isSuper: false }, [[['members', 'ch'], roster]]);
+    same((asAdminOf.match(/<li /g) ?? []).length, 3, 'the charity’s admin page lists its three members');
+    same(
+      links(asAdminOf),
+      [
+        ['/activity?charity=ch&rep=me', 'Activity of Rep One'],
+        [`/activity?charity=ch&rep=${OTHER_REP}`, 'Activity of rep.two@example.com'],
+      ],
+      'an admin’s own row opens their Activity as "me", a teammate’s row opens that teammate’s, in this charity; a deactivated member has no link',
+    );
+    for (const [href] of links(asAdminOf)) {
+      const q = new URLSearchParams(href.split('?')[1]);
+      ok(q.get('charity') === 'ch' && ['me', OTHER_REP].includes(tl.activityFilters(q).rep), 'each link is an address the Activity page reads');
+    }
+    ok(!/<button[^>]*>(?:(?!<\/button>).)*<a /s.test(asAdminOf), 'no link sits inside the row’s own button');
+    same(links(drawMembers({ charityId: 'ch', canAdmin: false, isSuper: false }, [[['members', 'ch'], roster]])), [], 'a member who is no admin is offered no such link: they could not pick out a teammate there');
   }
 }
 
