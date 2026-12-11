@@ -11,9 +11,9 @@ summary: >
   This card is the looks still to make, the one real send that proves delivery status, the twelve
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
   not built: one is built, one waits by the owner's choice, one is costed and waits on a route.
-next: The owner picks a route for a sponsor's email replies (costed under "Not built"; route A is recommended). The walkers' looks (items 1 to 6) go on beside it.
+next: The walkers' looks (items 1 to 6, and the mends of 2026-12-11). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
 size: S for the looks · a sponsor's email replies are an L by either route
-blocker: Item 1 is a real email to a real address, so it waits on the owner's word. The email replies wait on the owner's route. Nothing else is blocked.
+blocker: Item 1 is a real email to a real address, so it waits on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
 
 # The sponsor's timeline: the punchlist (#22)
@@ -34,19 +34,22 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   The drawing showed no layout fault in `src/routes/Contact.tsx`. It did show a fault in the
   check itself, mended with it: the made-up rows were pinned to noon UTC on 2026-12-11, so from
   three hours later `timeline-check` failed on `main` on a line that had nothing wrong with it.
-- A sponsor's email replies: both routes are costed under "Not built", route A is the pick, and
-  the question is with the owner. Nothing of either is built.
+- A sponsor's email replies: both routes are costed under "Not built". The owner chose route A
+  on 2026-12-11 and that nothing of it is built until their first real look at real mail (card
+  #21's look 1). Nothing of either route is built.
 - The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
   page's filters in its address (built), a "By" picker on History (built), and links into
   Activity from members' rows (built) and the digest email (waits on the owner's answer).
 - The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
   it stands.
-- Of the six, five are mended and merged (pull requests 297, 298 and 300) and
-  one, the chips under an outcome, is the owner's to say. Each mend wants the walker's look.
-- Next for whoever picks this up: the owner's three answers (the chips under an outcome, what
-  the digest email links, the route for email replies), and the walker's look at the "By"
-  picker once a second person has a line on a sandbox sponsor.
+- All six are mended and merged (pull requests 297, 298, 300, and 301 for the chips under an
+  outcome, which the owner answered). Each mend wants the walker's look.
+- The owner answered the digest email's links the same day: rep names where a digest covers
+  one charity, one link per charity where it covers several. See tie-in 3.
+- Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
+  a second person has a line on a sandbox sponsor; and route A for email replies, after card
+  #21's look 1.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -65,7 +68,7 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (365 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (368 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
@@ -172,8 +175,10 @@ counts sum"), so a typed call note is under Calls and not under Notes as well.
   newest 1,000 rows for the chosen range, and the page says so when it cuts off. When a charity
   sees that notice on 7 days, the page needs one database view (`union all` over calls, emails,
   notes and texts with one `order by ... limit`, `security_invoker` on) and paging over it.
-- **A sponsor's email replies on the timeline. Costed 2026-12-11; the owner picks the route;
-  nothing is built.** The biggest gap. A reply shows only if a rep saves the Google Mail
+- **A sponsor's email replies on the timeline. Route A, chosen by the owner on 2026-12-11;
+  nothing is built, and nothing is to be built until the owner's first real look at real mail,
+  which is card #21's look 1.** The owner's answer was to the main session's sheet, where the
+  marked pick read "A, not built until your first real look at real mail". The biggest gap. A reply shows only if a rep saves the Google Mail
   conversation (card #21), so "Last answered" can understate. The two routes are costed below.
 
 ### Three tie-ins, asked 2026-12-11
@@ -248,11 +253,12 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   ("rep.two (rep.two)"). Mended 2026-12-11; History's "By" picker had the same fault and is
   mended with it. Both ask `teammatePickerName` in `src/lib/relationships.ts`. The drawn check
   had drawn the fault and passed it; it now asks for the name once.
-- **3. With an outcome picked, Activity's chips still count every line** ("All 26" over 10
-  shown). Not changed. Neither this card nor the code says it was meant: it is as first built
-  (pull request 242), where the chips count the picked rep's lines before the outcome is
-  applied. Whether the chips should count only what the outcome leaves is the owner's to say;
-  it was put to them through the main session on 2026-12-11. The change is two lines.
+- [x] **3. With an outcome picked, Activity's chips still counted every line** ("All 26" over
+  10 shown). It was as first built (pull request 242), and nothing said it was meant, so it
+  was put to the owner. Their answer on 2026-12-11, to the main session's sheet where "count
+  what is listed" was the marked pick: take the picks. Mended the same day: the chips count
+  the picked rep's lines of the picked outcome, and add up to All for what is listed. The drawn
+  check had asserted the old count; it now asks for the new one, under two outcomes.
 - [x] **4. At 375 wide, History's "Last answered" broke over two lines** beside a one-line
   "Last tried". Mended 2026-12-11: each label keeps to one line and a long answer wraps under
   itself. A drawing to text cannot show a width, so the check only reads that both labels
@@ -283,7 +289,8 @@ address the email came from: the charity's own sending address where it has one,
 app's default sending address. The app reads neither. Whether a person reads either one is not
 something the code can say; the owner knows. A receipt can carry its own reply address already.
 
-**Route A: save matching Google Mail without being asked. The pick.**
+**Route A: save matching Google Mail without being asked. The route the owner chose on
+2026-12-11. It waits on card #21's look 1.**
 
 - *What it is.* Once an hour the app looks in the mailbox of each rep who has switched it on,
   finds mail to or from the addresses of that rep's charities' sponsors since the last look, and

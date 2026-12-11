@@ -194,10 +194,14 @@ export function ActivityList({ charityId }: { charityId: string }) {
     if (!known || standing === rep) return;
     setParams(new URLSearchParams(activityQuery({ rep: standing, days, outcome }, params)), { replace: true });
   }, [known, standing, rep, days, outcome, params, setParams]);
-  const mine = forRep(all, repId);
-  const chips = chipsFor(mine);
+  // The lines listed before a chip is pressed: the picked rep's, of the
+  // picked outcome. The chips count these, so they add up to All for what is
+  // listed. They used to count the rep's lines before the outcome was
+  // applied, and said "All 26" over a list of 10.
+  const listed = forRep(all, repId).filter((i) => hasOutcome(i, outcome));
+  const chips = chipsFor(listed);
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
-  const filtered = mine.filter((i) => inChip(i, active) && hasOutcome(i, outcome));
+  const filtered = listed.filter((i) => inChip(i, active));
   const visible = filtered.slice(0, shown);
   const restart = () => setShown(PAGE);
 
