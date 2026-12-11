@@ -1,20 +1,33 @@
 import { useEffect, useState } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { refusalWords, senderLabel, type MailThread } from '@/lib/sponsorMail';
-import { refusalWord, useMyMailAvailable, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
+import { refusalWord, useMyMailList, useMyMailState, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
 import { MailMessages } from './MailMessages';
 
 // "My email with this sponsor": the signed-in rep's own Google Mail to and
 // from this sponsor's people, read live. Drawn only for a rep whose
 // organization's Google Workspace has been set up for it; for everyone else
-// there is nothing here at all, and no error.
+// there is nothing here at all, and no error. A rep on such a Workspace who
+// signed in some other way than with Google is told to sign in with Google.
 //
 // Only the rep sees this list. Nothing is kept until they save a
 // conversation, which puts it in the sponsor's History for the whole charity.
 export function MyMail({ charityId, customerId, userId }: { charityId: string; customerId: string; userId: string | null }) {
-  const available = useMyMailAvailable(userId);
+  const state = useMyMailState(userId);
   const [open, setOpen] = useState(false);
-  if (!available) return null;
+  if (state === 'no') return null;
+  if (state === 'sign-in') {
+    // Their mailbox could be read, but not by this session: an admin's
+    // sign-in link or a password does not prove whose mailbox it is.
+    return (
+      <section className="card space-y-1">
+        <h2 className="font-semibold">My email with this sponsor</h2>
+        <p className="text-sm text-ink-500 dark:text-ink-400">
+          To see your own Google Mail with this sponsor here, sign out and sign in again with the Google button.
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="card space-y-3">
       <button

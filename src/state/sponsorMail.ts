@@ -11,11 +11,14 @@ import {
 } from '@/lib/sponsorMail';
 
 // Whether the signed-in rep's own mailbox can be read: their organization's
-// Google Workspace has been set up for it. For everyone else this is false,
-// and stays false however the question fails: the function not there yet, a
+// Google Workspace has been set up for it. For everyone else this is 'no',
+// and stays 'no' however the question fails: the function not there yet, a
 // rep on another mail provider, Google saying no. Nothing is shown then, and
-// no error either.
-export function useMyMailAvailable(userId: string | null | undefined): boolean {
+// no error either. 'sign-in': it could be read, but only by a session made
+// by signing in with Google, and this one was not.
+export type MyMailState = 'yes' | 'no' | 'sign-in';
+
+export function useMyMailState(userId: string | null | undefined): MyMailState {
   const q = useQuery({
     queryKey: ['sponsor_mail_status', userId],
     enabled: !!userId,
@@ -23,16 +26,17 @@ export function useMyMailAvailable(userId: string | null | undefined): boolean {
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
     retry: false,
-    queryFn: async (): Promise<boolean> => {
+    queryFn: async (): Promise<MyMailState> => {
       try {
         const r = await edgeFunctions.sponsorMailStatus();
-        return r?.ok === true && r.available === true;
+        if (r?.ok !== true) return 'no';
+        return r.available === true ? 'yes' : r.sign_in_with_google === true ? 'sign-in' : 'no';
       } catch {
-        return false;
+        return 'no';
       }
     },
   });
-  return q.data === true;
+  return q.data ?? 'no';
 }
 
 // The function's one word for why it refused, for refusalWords().

@@ -265,7 +265,9 @@ export const edgeFunctions = {
   // their mailbox can be read at all; nothing is shown while it cannot. The
   // function reads only the caller's own mailbox: none of these names one.
   sponsorMailStatus() {
-    return invoke<{ ok: true; available: boolean }>('sponsor-mail', { action: 'status' });
+    // `sign_in_with_google`: the mailbox could be read, but this session was
+    // not made by signing in with Google, so it is not.
+    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean }>('sponsor-mail', { action: 'status' });
   },
   sponsorMailList(args: { charity_id: string; customer_id: string; page_token?: string }) {
     return invoke<MailList>('sponsor-mail', { action: 'list', ...args });
