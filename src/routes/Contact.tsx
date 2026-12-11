@@ -38,7 +38,7 @@ import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
 import { SponsorTimeline } from './contact/timeline/Timeline';
-import { mayFollowOn, type FollowOn } from '@/lib/timeline';
+import { composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
@@ -82,6 +82,9 @@ export function ContactPage() {
   // Who the composer starts on when it was opened from a Calendar row
   // (/contact/<id>?compose=<person id>); null means the primary person.
   const [composeTo, setComposeTo] = useState<string | null>(null);
+  // The address asked for the email window and the sponsor has no address to
+  // write to: said on the page, where the window would have been.
+  const [noAddress, setNoAddress] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [donationOpen, setDonationOpen] = useState(false);
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
@@ -141,15 +144,36 @@ export function ContactPage() {
   // back button does not open it again.
   // The Activity page's "Write again" lands here the same way; "primary"
   // stands for the sponsor's primary person.
-  const composeParam = searchParams.get('compose');
+  //
+  // A window belongs to the sponsor it was opened for. This page stays up
+  // while the sponsor in the address changes (Next, a link), so whatever was
+  // open or asked for is put away first: an email window asked for on a
+  // sponsor with no address used to wait, unseen, and open on the next one.
   useEffect(() => {
-    if (!loadedId || !composeParam) return;
-    setComposeTo(composeParam === 'primary' ? null : composeParam);
-    setComposerOpen(true);
+    setComposerOpen(false);
+    setComposeTo(null);
+    setTextOpen(false);
+    setTextTo(null);
+    setNoAddress(false);
+  }, [id]);
+  const composeParam = searchParams.get('compose');
+  const loaded = customer.data ?? null;
+  useEffect(() => {
+    if (!loaded || loaded.id !== id || !composeParam) return;
+    const asked = composeFromAddress(composeParam, {
+      primaryEmail: primaryContact(loaded)?.email,
+      archived: loaded.archived_at != null,
+    });
+    if (asked.open) {
+      setComposeTo(asked.to);
+      setComposerOpen(true);
+    } else {
+      setNoAddress(asked.noAddress);
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
     setSearchParams(next, { replace: true });
-  }, [loadedId, composeParam, searchParams, setSearchParams]);
+  }, [loaded, id, composeParam, searchParams, setSearchParams]);
 
   // A sponsor belongs to one charity. Opened by a link while the top bar is on
   // another of the rep's charities, this page used to show the sponsor under
@@ -467,6 +491,12 @@ export function ContactPage() {
           {/* Three groups (card #7): the ways to reach the sponsor, what to
               read from during a call, and what to record. A donation is not
               a way to reach anyone, so it sits apart and looks different. */}
+          {noAddress && !primaryEmail && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" role="status">
+              There is no email address on file for {name}, so there is nobody to write to. Add one under People, then
+              press Email.
+            </p>
+          )}
           {elsewhere && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" role="status">
               This sponsor belongs to {charityName}, not the charity in the top bar. A call, an email or a note from this
