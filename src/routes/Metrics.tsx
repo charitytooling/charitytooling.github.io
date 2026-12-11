@@ -7,11 +7,11 @@ import { metricsCsv, metricsCsvName, pageOf } from '@/lib/metricsCsv';
 import { ledgerView } from '@/lib/searchLedgerView';
 import { hasStatusData, HIDEABLE_STATUSES, sponsorFlags, statusCounts } from '@/lib/sponsorFlags';
 import { InLedgerSwitch, LEDGER_WASH } from '@/components/InLedgerSwitch';
+import { SponsorFlagBadge } from '@/components/SponsorFlags';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useDafMetrics, useLedgerEinSet } from '@/state/orgs';
 import { BubbleChart, HistogramStrip } from './metrics/charts';
 import { MetricDetailModal } from './metrics/MetricDetailModal';
-import { SponsorFlagBadge } from './metrics/SponsorFlagBadge';
 import {
   ASSET_TIERS,
   applyMetricFilters,

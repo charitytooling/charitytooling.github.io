@@ -80,6 +80,14 @@ export function sponsorFlags(r: StatusRow): SponsorFlag[] {
   return flags;
 }
 
+// A sponsor's status, from its years: the most recent year's, whatever order
+// the years come in. Null for a sponsor with no years.
+export function latestStatus<T extends StatusRow & { year: number }>(years: readonly T[]): T | null {
+  let latest: T | null = null;
+  for (const y of years) if (!latest || y.year > latest.year) latest = y;
+  return latest;
+}
+
 // Whether any loaded row carries a status at all. False on a database whose
 // status columns were never filled: the page then shows nothing about status.
 export function hasStatusData(rows: readonly StatusRow[]): boolean {

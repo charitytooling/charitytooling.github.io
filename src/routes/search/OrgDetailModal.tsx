@@ -15,6 +15,8 @@ import { bmfOrgToLedgerInput, type BmfOrg } from '@/state/orgs';
 import { AddToLedgerPanel } from '@/components/AddToLedgerPanel';
 import type { Database } from '@/lib/database.types';
 import { ResearchChips } from '@/components/ResearchChips';
+import { SponsorFlagBadge, SponsorStatusNote } from '@/components/SponsorFlags';
+import { latestStatus, sponsorFlags } from '@/lib/sponsorFlags';
 import type { ResearchSubject } from '@/lib/researchLinks';
 
 type DafHistRow = Database['public']['Tables']['daf_history']['Row'];
@@ -54,6 +56,13 @@ export function OrgDetailModal({
     customer_contacts: [],
   };
   const ratioTier = assetRevenueTier(org.revenue, org.assets);
+  // A DAF sponsor's status, from the history rows this window already loads:
+  // thought to have closed, never confirmed, or a gap in its figures. The
+  // same badges and words as its window on DAF Metrics. Empty, and nothing
+  // drawn, for an organization that is not a DAF sponsor and for a database
+  // whose statuses are not loaded.
+  const status = org.is_daf_sponsor && history ? latestStatus(history) : null;
+  const flags = status ? sponsorFlags(status) : [];
 
   return (
     <Modal title={org.name} onClose={onClose}>
@@ -67,7 +76,12 @@ export function OrgDetailModal({
           )}
           {org.is_daf_sponsor && <Badge tone="accent">DAF sponsor</Badge>}
           <Badge>EIN {org.ein}</Badge>
+          {flags.map((f) => (
+            <SponsorFlagBadge key={f.kind} flag={f} size="window" />
+          ))}
         </div>
+
+        <SponsorStatusNote row={status} />
 
         <Section title="Financials (most recent filing)">
           <Row label="Revenue" value={org.revenue != null ? formatWholeUSD(org.revenue) : '—'} />
