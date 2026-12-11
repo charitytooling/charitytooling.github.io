@@ -50,7 +50,7 @@ import { AddCustomerModal } from './ledger/AddCustomerModal';
 import { CsvImportModal } from './ledger/CsvImportModal';
 import { ActiveFilterChips, FilterPanel } from './ledger/FilterPanel';
 import { SortMenu } from './ledger/SortMenu';
-import { useScrollToTopAfterDraw } from '@/lib/scrollToTop';
+import { scrollAppToTop, useScrollToTopAfterDraw } from '@/lib/scrollToTop';
 
 const NO_APPROACHES: Approach[] = [];
 
@@ -285,7 +285,16 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
   // place and the Ledger opened partway down. The router numbers every entry
   // it has seen (`idx` in the entry's state); a typed address has no state.
   const seenEntry = (window.history.state as { idx?: number } | null)?.idx != null;
-  const cameBack = useNavigationType() === 'POP' && seenEntry;
+  const reachedByPop = useNavigationType() === 'POP';
+  const cameBack = reachedByPop && seenEntry;
+  // And a typed address opens the Ledger at its top. The page does not load
+  // again for it, so without this the Ledger stood wherever the last page had
+  // been left: 584 down, from a sponsor's page scrolled that far. Worked out
+  // once, as the place to start from is.
+  const [byAddress] = useState(() => reachedByPop && !seenEntry);
+  useLayoutEffect(() => {
+    if (byAddress) scrollAppToTop();
+  }, [byAddress]);
   const [startAt] = useState<number | undefined>(() =>
     cameBack && filtered.length > 0 ? keptScroll.get(entryKey) : undefined,
   );
