@@ -250,7 +250,12 @@ try {
     assert.equal(r.mail.to, 'super@standin.invalid');
     const html = r.mail.html;
     assert.match(html, />Verification<\/h3>/);
-    const order = ['Birch Example Fund', 'Dogwood &lt;b&gt;Example&lt;/b&gt; Fund', 'Cedar Example Fund', 'Fir Example Fund'].map((n) => html.indexOf(n));
+    // Read within the Verification block: the digest also names each charity
+    // it covers on its "Open Activity" line, higher up and by name.
+    const blockAt = html.indexOf('>Verification</h3>');
+    const order = ['Birch Example Fund', 'Dogwood &lt;b&gt;Example&lt;/b&gt; Fund', 'Cedar Example Fund', 'Fir Example Fund'].map((n) => html.indexOf(n, blockAt));
+    assert.ok(html.indexOf('Open Activity: ') > 0 && html.indexOf('Open Activity: ') < blockAt, 'the links into Activity come before the block');
+    assert.match(html, /<a href="https:\/\/charitytooling\.com\/#\/activity\?charity=[^"&]+"[^>]*>Birch Example Fund<\/a>/, 'one link for each charity the digest covers');
     assert.ok(order.every((i) => i > 0), 'every due charity is named');
     assert.deepEqual([...order].sort((a, b) => a - b), order, 'worst first');
     assert.ok(!html.includes('<b>Example</b>'), 'a name cannot carry markup');
