@@ -2,14 +2,14 @@
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
 group: gated
-status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built
+status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13
 summary: >
   The MCP server at mcp.charitytooling.com started with 18 verbs, all about charities and
   accounts. This card added what was left out: a screen where a person sees and takes back
   the agents they approved, and verbs for a rep's daily work (sponsors, notes, follow-ups,
   donations) and for card #11's ways of adding a person. All of it is built, merged and
   deployed. None of it has been used on real data yet.
-next: Card #13's live check, which is also the first sight of Settings, Agents with a real agent on it and the first call of a verb on the real database. Then, in a sandbox charity only, the reading verbs, the three writing verbs and `add_member`; `add_user` with an address the owner gives. "Pick up from here" has the order and what another computer needs.
+next: Card #13's live check, which is also the first sight of Settings, Agents with a real agent on it and the first call of a verb on the real database. Then, in a sandbox charity only, the reading verbs, the three writing verbs and `add_member`; `add_user` with an address the owner gives. "Pick up from here" has the order, whose sign-in each step needs, and what another computer needs.
 size: L as a train of four (M · M · M · S); all four are merged
 blocker: Card #13's live check, which is the owner's and has not passed, so nothing here has a proven base yet.
 ---
@@ -20,17 +20,23 @@ blocker: Card #13's live check, which is the owner's and has not passed, so noth
 
 Written 2026-12-10, for whoever picks this card up next, on any computer. Everything is in the repo: nothing about this card lives only on the computer it was built on.
 
-**Where it is.** All four steps are built, merged to `main` and live. The site has Settings, Agents. The Worker at mcp.charitytooling.com runs version 0.4.0 with 28 verbs, deployed from `main` at `1a3374c`, with notes and follow-ups switched on. Nothing is waiting to be merged or deployed. **No agent has signed in yet, so not one verb has been called on real data.**
+**Where it is.** All four steps are built, merged to `main` and live. The site has Settings, Agents. The Worker at mcp.charitytooling.com runs version 0.4.0 with 28 verbs, deployed from `main` at `1a3374c`, with notes and follow-ups switched on. Nothing is waiting to be merged or deployed: the one later commit under `mcp/` on `main` changes `mcp/README.md` only. **No agent has signed in yet, so not one verb has been called on real data.** Checked again at the end of 2026-12-10: the check below said 0.4.0, `npm test` in `mcp/` passed 19 of 19, and card #13's check had not been done.
 
-**Check it in one line:** `curl https://mcp.charitytooling.com/` should answer "version 0.4.0. Notes and follow-ups: read and write." If the version is older, `main` has something not yet deployed.
+**Check it in one line:** `curl https://mcp.charitytooling.com/` should answer "version 0.4.0. Notes and follow-ups: read and write." If the version is older, `main` has something not yet deployed. A change of code that kept the version shows here: `git log --oneline 1a3374c..origin/main -- mcp/src mcp/wrangler.jsonc mcp/package.json` should list nothing.
 
 **What comes next, in order.** Each is the owner's to do or to ask for. "How to verify" below has the steps for each.
 
 1. **Card #13's live check** (`to-dos/mcp-live-check.md`). Connect an agent to `https://mcp.charitytooling.com/mcp`, sign in to charitytooling.com, approve it, call `whoami`. This is also the first sight of Settings, Agents with a real agent and of Take back. Until it passes, nothing here has a proven base.
-2. **The reading verbs on real data,** as a rep in a sandbox charity (card #12 has the two).
+2. **The reading verbs on real data,** as a rep in a sandbox charity. "Test accounts" in `to-dos/README.md` has the two sandbox charities and the two test accounts, each a Rep in both.
 3. **The three writing verbs,** in a sandbox charity only. They are live now, offered to every approved agent.
-4. **`add_member`,** with a test account in a sandbox charity. Ask card #6 and card #12 before touching one of their test accounts.
+4. **`add_member`,** with a test account in a sandbox charity. Several cards use the test accounts: ask the owner before touching one, and leave it as it was found.
 5. **`add_user`.** With a new address it sends a real invitation email, so it waits for an address the owner gives in chat.
+
+**Whose sign-in, for which step.** A verb runs as whoever approved the agent that calls it, and the agent is the one in the session doing the check. That session needs the server added (`claude mcp add --transport http charitytooling https://mcp.charitytooling.com/mcp`, then a new session) and signed in through `/mcp`. A session never signs in or approves an agent itself.
+
+- **Step 1:** the owner's own agent, the one from card #13's check. It ends with Take back, so the agent has no sign-in after it.
+- **Steps 2 and 3:** `/mcp` again, approved as a test account, so the agent is held to what a rep is held to. An owner's agent sees more and proves less. Card #13's step 5 says how an agent is approved as a test account. Not tried: the Test device page sends a visitor who is already signed in to the Ledger, so sign the test account in first in a browser window nobody is signed in to, such as a private window, and open the agent's sign-in there.
+- **Steps 4 and 5:** `/mcp` again, as the owner.
 
 If a verb fails on real data, the cause is most likely a column name the stand-in has and the database does not, or a database rule the stand-in plays differently. The fix goes under `mcp/`, with a case in `mcp/test/`, then a deploy.
 
@@ -128,7 +134,7 @@ A merge deploys the site and not the Worker. The Worker is deployed by hand: `mc
 
 - The switch is on, so once card #13's check has passed, in a sandbox charity only, as a rep: `add_note` with kind research, read it on the sponsor's page and see its first line; `add_note` with kind call on a sponsor nobody holds, and see the lock and "last contacted" in the app; `add_follow_up`, see it on the Calendar; `complete_follow_up` on it; then `complete_follow_up` on an admin's follow-up, which is refused. Delete the test notes in the app afterwards, within 24 hours or as an admin.
 
-- Version 0.4.0 is deployed, so once card #13's check has passed, as the owner: `find_user` for a test account, `add_member` to put it in a sandbox charity as a rep, see it under that charity's Members with today's date and on Admin, Users; then `set_member_active` to take it out. Ask card #6 and card #12 before touching one of their test accounts. `add_user` is tried with an address the owner gives in chat: it sends a real invitation email.
+- Version 0.4.0 is deployed, so once card #13's check has passed, as the owner: `find_user` for a test account, `add_member` to put it in a sandbox charity as a rep, see it under that charity's Members with today's date and on Admin, Users; then `set_member_active` to take it out. Ask the owner before touching a test account. `add_user` is tried with an address the owner gives in chat: it sends a real invitation email.
 
 Gotchas:
 
@@ -140,6 +146,6 @@ Gotchas:
 
 - **`add_user` changes more in the first charity than in the others.** The first goes through `invite-user`, which for an account that already signs in sets the role to the one asked for and puts a taken-out member back. The others are plain inserts, so a membership already there is left as it is. The verb says so to the agent.
 - **Wrangler needs Node 22.12 or newer.** On a computer with an older `node`, put a newer one first on the path for the deploy.
-- **Two Nodes of different kinds on one Mac do not share packages.** One for Apple silicon and one for Intel under Rosetta install different builds of esbuild, so `npm ci` and `npm test` in `mcp/` go with the same Node. The test used to hang on that; it now stops with esbuild's own message. The Mac this card was built on was such a Mac: `node` 20.0.0 for Apple silicon and Homebrew's Node 23 for Intel at `/usr/local/opt/node@23/bin`, which ran the deploys.
+- **Two Nodes of different kinds on one Mac do not share packages.** One for Apple silicon and one for Intel under Rosetta install different builds of esbuild, so `npm ci` and `npm test` in `mcp/` go with the same Node. The test used to hang on that; it now stops with esbuild's own message. The Mac this card was built on was such a Mac: `node` 20.0.0 for Apple silicon and Homebrew's Node 23 for Intel at `/usr/local/opt/node@23/bin`, which ran the deploys. Its `/usr/local/opt/node@22` is a link to the same Node 23.7.0: there is no Node 22 on it.
 - **An approved agent holds its person's own sign-in.** The verbs are a short list, the token is not. Nothing built here should hand out a way into another account: see `isOAuthClientToken` in `supabase/functions/_shared/supabase.ts`.
-- **Writes on the live site go in a sandbox charity only** (card #12 has the two).
+- **Writes on the live site go in a sandbox charity only** ("Test accounts" in `to-dos/README.md` has the two).
