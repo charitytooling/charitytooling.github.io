@@ -37,8 +37,12 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - A sponsor's email replies: both routes are costed under "Not built", route A is the pick, and
   the question is with the owner. Nothing of either is built.
 - The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
-- Next for whoever picks this up: the walkers' faults on History and the Activity page, each
-  mended as a small pull request, and then the owner's route for email replies.
+- Three tie-ins were asked for the same day and are listed under "Not built": the Activity
+  page's filters in its address (built), a "By" picker on History (next), and links into
+  Activity from members' rows and the digest email (the digest part waits on an answer).
+- Next for whoever picks this up: tie-ins 2 and 3, then the walkers' faults on History and the
+  Activity page, each mended as a small pull request, and then the owner's route for email
+  replies.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -52,11 +56,12 @@ build the basis of a timeline in the app for all communication?"
   - **Delivery status** on emails the app sends: Delivered, Delayed, Bounced, Not sent, Marked as
     spam (239). The function `email-webhook` is deployed; the webhook is set at the mail service
     and its signing secret is a function secret, both since 2026-12-11.
-  - The **Activity** page at `#/activity`, linked from My activity (242, 268).
+  - The **Activity** page at `#/activity`, linked from My activity (242, 268), with its filters
+    in its address since 2026-12-11.
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (296 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (319 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
@@ -166,6 +171,36 @@ counts sum"), so a typed call note is under Calls and not under Notes as well.
 - **A sponsor's email replies on the timeline. Costed 2026-12-11; the owner picks the route;
   nothing is built.** The biggest gap. A reply shows only if a rep saves the Google Mail
   conversation (card #21), so "Last answered" can understate. The two routes are costed below.
+
+### Three tie-ins, asked 2026-12-11
+
+The owner asked how the Activity page and a sponsor's History should be tied into the app, so
+that one rep's calls, texts and emails with one sponsor can be seen. The run's main session put
+three small pull requests on a sheet, in this order, and the owner answered "Yes, build them".
+A tab in the bottom bar was not asked for and is not to be built (pick 8 stands).
+
+- [x] **1. The Activity page's filters in its address (S).** Built 2026-12-11 (pull request 292) by the thread for
+  card #22. Whose lines, how far back and which outcome are read from the address and written
+  to it: `#/activity?rep=me&days=30&outcome=unanswered`. What the page starts on (everyone, 7
+  days, any outcome) is left out, so the plain address is unchanged. A change of filter takes
+  the place of the address as it was, so Back leaves the page. Nothing else visible changes:
+  the chip (All, Calls, Emails...) is still the page's own. A teammate's id in the address is
+  honoured for an admin alone, as the picker is (pick 9); for anyone else, and for an id that is
+  nobody in the charity, the page shows everyone. The rules are `activityFilters`,
+  `activityQuery` and `activityAddress` in `src/lib/timeline.ts`; a link to a filtered view is
+  made with `activityAddress`. `timeline-check` tries the rules and draws the page at five
+  addresses (23 checks).
+- [ ] **2. A "By" picker on a sponsor's History (S).** Everyone, Me, and each teammate for an
+  admin, by the Activity page's own rule for who may pick out a teammate (pick 9). The chips
+  must still add up to All for what is shown. `timeline-check` is extended with it.
+- [ ] **3. Links into Activity from where people are named (S).** Each member's row on the
+  charity's admin page opens Activity filtered to that rep. The sheet's second half, "each day
+  heading in the super admin's activity digest email opens that day", has nothing to hang on:
+  the digest email (`supabase/functions/_shared/activity_report.ts`) has no day headings, only
+  a row for each user under trailing windows, over one charity or several, and the Activity
+  page has no one-day view. What the digest should link instead was put to the owner through
+  the main session on 2026-12-11, with a pick marked; the digest is untouched until the answer.
+  Any change to it owes a deploy of `activity-digest`, the one function that imports the file.
 
 ### A sponsor's email replies: the two routes, costed
 

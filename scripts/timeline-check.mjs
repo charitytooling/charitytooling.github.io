@@ -538,12 +538,12 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
         import { StaticRouter } from 'react-router-dom/server';
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
         import { ActivityList } from '@/routes/Activity';
-        export const drawActivity = (charityId, cache) => {
+        export const drawActivity = (charityId, cache, location = '/activity') => {
           const qc = new QueryClient();
           for (const [key, data] of cache) qc.setQueryData(key, data);
           return renderToStaticMarkup(
             createElement(QueryClientProvider, { client: qc },
-              createElement(StaticRouter, { location: '/activity' }, createElement(ActivityList, { charityId }))),
+              createElement(StaticRouter, { location }, createElement(ActivityList, { charityId }))),
           );
         };
       `,
@@ -589,7 +589,8 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     sponsors: new Map([[SPONSOR, 'Harlow Example Foundation']]),
     cut: false,
   };
-  const since = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6); return d.toISOString(); })();
+  const sinceFor = (days) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1)); return d.toISOString(); };
+  const since = sinceFor(7);
   const team = [
     { user_id: REP, full_name: 'Rep One', email: 'rep.one@example.com' },
     { user_id: OTHER_REP, full_name: 'Rep Two', email: 'rep.two@example.com' },
@@ -629,6 +630,51 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
   ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]])).includes('Nothing in the last 7 days.'));
   ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, cut: true }], [['teammates', 'ch'], team]])).includes('There is more in these 7 days than is shown'));
   ok(text(drawActivity('ch', [])).includes('Loading...'));
+
+  // The filters are the address's: whose lines, how far back, which outcome.
+  {
+    const asked = (q) => tl.activityFilters(new URLSearchParams(q));
+    same(asked(''), { rep: 'all', days: 7, outcome: 'all' }, 'a plain address is the page as it starts: everyone, 7 days, any outcome');
+    same(asked('rep=me&days=30&outcome=unanswered'), { rep: 'me', days: 30, outcome: 'unanswered' }, 'an address says whose, how far back and which outcome');
+    same(asked(`rep=${OTHER_REP}&days=90`), { rep: OTHER_REP, days: 90, outcome: 'all' }, 'a teammate by their id');
+    same(asked('rep=&days=14&outcome=toString&chip=calls'), { rep: 'all', days: 7, outcome: 'all' }, 'what the page does not know is as it starts');
+    same(tl.activityAddress(), '/activity', 'the page as it starts has a plain address');
+    same(tl.activityAddress({ rep: 'all', days: 7, outcome: 'all' }), '/activity', 'and saying so adds nothing to it');
+    same(tl.activityAddress({ rep: OTHER_REP }), `/activity?rep=${OTHER_REP}`, 'a link to one rep names only the rep');
+    same(tl.activityAddress({ rep: 'me', days: 30, outcome: 'undelivered' }), '/activity?rep=me&days=30&outcome=undelivered');
+    same(tl.activityQuery({ days: 30 }, new URLSearchParams('days=90&rep=me&from=digest')), '?days=30&from=digest', 'a change writes the three filters afresh and keeps whatever else the address holds');
+    for (const f of [{ rep: 'me', days: 90, outcome: 'answered' }, { rep: OTHER_REP, days: 30, outcome: 'all' }, { rep: 'all', days: 7, outcome: 'unanswered' }]) {
+      same(asked(tl.activityQuery(f).slice(1)), f, 'what is written is read back the same');
+    }
+
+    // Drawn at an address: the controls show what it asks for, and the list is cut to it.
+    const lines = (html) => (html.match(/<li class="py-2\.5">/g) ?? []).length;
+    const pressed = (html) => html.match(/aria-pressed="true"[^>]*>(\d+) days</)?.[1];
+    const picked = (html, id) => html.match(new RegExp(`<select id="${id}".*?</select>`, 's'))?.[0].match(/<option value="([^"]*)" selected="">/)?.[1];
+    const everything = tl.coreTimeline({ notes: data.notes, calls: data.calls, emails: data.emails, followUps: [] });
+    const cacheFor = (days, extra = []) => [[['charity_activity', 'ch', sinceFor(days), false], data], [['teammates', 'ch'], team], ...extra];
+    const admin = [[['memberships', REP], [{ charity_id: 'ch', role: 'admin' }]]];
+
+    same([pressed(asRep), picked(asRep, 'activity-rep'), picked(asRep, 'activity-outcome'), lines(asRep)], ['7', 'all', 'all', everything.length], 'at the plain address: 7 days, Everyone, Any outcome, every line');
+
+    const mine = drawActivity('ch', cacheFor(30), '/activity?rep=me&days=30&outcome=unanswered');
+    same([pressed(mine), picked(mine, 'activity-rep'), picked(mine, 'activity-outcome')], ['30', 'me', 'unanswered'], 'an address asking for my unanswered calls over 30 days draws its three controls so');
+    const want = tl.forRep(everything, REP).filter((i) => tl.hasOutcome(i, 'unanswered'));
+    ok(want.length > 0 && want.length < everything.length, 'the made-up rows have some such lines and others besides');
+    same(lines(mine), want.length, 'and lists those lines and no others');
+    ok(chipsSum(mine) && drawnChips(mine).All === tl.forRep(everything, REP).length, `the chips still add up, over my lines: ${JSON.stringify(drawnChips(mine))}`);
+    ok(text(drawActivity('ch', cacheFor(30), '/activity?rep=me&days=30&outcome=unanswered')).includes('No answer') && !text(mine).includes('Bounced'), 'a call nobody answered is there and a bounced email is not');
+
+    const theirs = drawActivity('ch', cacheFor(7, admin), `/activity?rep=${OTHER_REP}`);
+    same([picked(theirs, 'activity-rep'), lines(theirs)], [OTHER_REP, tl.forRep(everything, OTHER_REP).length], 'an admin following a link to a teammate sees that teammate picked, and their lines alone');
+    const refused = drawActivity('ch', cacheFor(7), `/activity?rep=${OTHER_REP}`);
+    same([picked(refused, 'activity-rep'), lines(refused)], ['all', everything.length], 'a rep who is no admin following the same link sees everyone: the address picks out no teammate for them');
+    const stranger = drawActivity('ch', cacheFor(7, admin), '/activity?rep=a0000000-0000-4000-8000-00000000dead');
+    same([picked(stranger, 'activity-rep'), lines(stranger)], ['all', everything.length], 'an id that is nobody in the charity shows everyone, for an admin too');
+    const odd = drawActivity('ch', cacheFor(7), '/activity?days=14&outcome=nonsense');
+    same([pressed(odd), picked(odd, 'activity-outcome'), lines(odd)], ['7', 'all', everything.length], 'an address the page does not know draws the page as it starts');
+    ok(text(drawActivity('ch', [[['charity_activity', 'ch', sinceFor(90), false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]], '/activity?days=90')).includes('Nothing in the last 90 days.'), 'the range in the address is the one that is read');
+  }
 }
 
 // --- A sponsor's page, with its next moves ---------------------------------------------

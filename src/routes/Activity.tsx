@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { teammateLabel } from '@/lib/relationships';
 import {
+  ACTIVITY_RANGES,
   OUTCOME_LABEL,
+  activityFilters,
+  activityQuery,
   chipsFor,
   coreTimeline,
   dayHeading,
@@ -12,6 +15,7 @@ import {
   hasOutcome,
   inChip,
   mergeTimeline,
+  type ActivityFilters,
   type ActivityOutcome,
   type NoteDetail,
   type TimelineChip,
@@ -29,8 +33,6 @@ import { ACTIVITY_LIMIT, useCharityActivity } from '@/state/timeline';
 import { MORE_SOURCES } from './contact/timeline/sources';
 
 const PAGE = 100;
-const RANGES = [7, 30, 90] as const;
-type Range = (typeof RANGES)[number];
 
 // The charity's Activity: every call, email and note with every sponsor,
 // newest first, for the last week, month or three months. Any member of the
@@ -51,7 +53,9 @@ export function ActivityPage() {
         </p>
       </header>
       {activeCharityId ? (
-        // A different charity starts again, on its own filters.
+        // A different charity starts again at the top of its own list. The
+        // filters are the address's, so they stay; a teammate who is not in
+        // the new charity shows as everyone.
         <ActivityList key={activeCharityId} charityId={activeCharityId} />
       ) : (
         <p className="card text-sm text-ink-500 dark:text-ink-400">Pick a charity first.</p>
@@ -77,12 +81,20 @@ export function ActivityList({ charityId }: { charityId: string }) {
   const isAdmin = useIsCharityAdmin(charityId);
   const hasPhone = usePhoneTables();
   const teammates = useTeammates(charityId);
-  const [days, setDays] = useState<Range>(7);
-  // 'all', 'me', or a teammate's id (admins only).
-  const [rep, setRep] = useState<string>('all');
+  // Whose lines, how far back and which outcome are the address's
+  // (#/activity?rep=me&days=30&outcome=unanswered), so another page can link
+  // to a filtered view and Back from a sponsor returns to the same one.
+  // `rep` is 'all', 'me', or a teammate's id (admins only).
+  const [params, setParams] = useSearchParams();
+  const { rep, days, outcome } = activityFilters(params);
   const [chip, setChip] = useState<TimelineChip>('all');
-  const [outcome, setOutcome] = useState<ActivityOutcome>('all');
   const [shown, setShown] = useState(PAGE);
+  // A change of filter takes the place of the address as it was, so Back
+  // leaves the page and does not walk through every filter tried.
+  const filter = (change: Partial<ActivityFilters>) => {
+    setParams(new URLSearchParams(activityQuery({ rep, days, outcome, ...change }, params)), { replace: true });
+    setShown(PAGE);
+  };
 
   // From the start of the day, so the question stays the same all day long.
   const since = useMemo(() => {
@@ -146,15 +158,12 @@ export function ActivityList({ charityId }: { charityId: string }) {
           tablet up they are as small as the chips, so all three share a row. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="How far back">
-          {RANGES.map((r) => (
+          {ACTIVITY_RANGES.map((r) => (
             <button
               key={r}
               type="button"
               aria-pressed={days === r}
-              onClick={() => {
-                setDays(r);
-                restart();
-              }}
+              onClick={() => filter({ days: r })}
               className={[CHIP_LOOK, days === r ? CHIP_ON : CHIP_OFF].join(' ')}
             >
               {r} days
@@ -169,10 +178,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
             id="activity-rep"
             className="field sm:w-auto sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm"
             value={rep === 'all' || rep === 'me' || repId === rep ? rep : 'all'}
-            onChange={(e) => {
-              setRep(e.target.value);
-              restart();
-            }}
+            onChange={(e) => filter({ rep: e.target.value })}
           >
             <option value="all">Everyone</option>
             <option value="me">Me</option>
@@ -195,10 +201,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
             id="activity-outcome"
             className="field sm:w-auto sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm"
             value={outcome}
-            onChange={(e) => {
-              setOutcome(e.target.value as ActivityOutcome);
-              restart();
-            }}
+            onChange={(e) => filter({ outcome: e.target.value as ActivityOutcome })}
           >
             {(Object.keys(OUTCOME_LABEL) as ActivityOutcome[]).map((o) => (
               <option key={o} value={o}>
