@@ -57,6 +57,9 @@ export interface MetricsCsvOptions {
   // Whether a sponsor is in the charity's ledger. Left out when no charity is
   // chosen, and the file then has no "In ledger" column.
   inLedger?: (ein: string) => boolean;
+  // Whether the data carries the sponsors' statuses. Where it does, the page
+  // shows them and the file has the two columns; where it does not, neither.
+  status?: boolean;
 }
 
 // Every filtered row, in the order the table has them, not only the page on
@@ -80,6 +83,7 @@ export function metricsCsv(rows: readonly DafMetricRow[], opts: MetricsCsvOption
     'Net flow',
     'Velocity',
   ];
+  if (opts.status) header.push('Operating status', 'Vetted status');
   if (opts.inLedger) header.push('In ledger');
 
   const body = rows.map((r) => {
@@ -102,6 +106,7 @@ export function metricsCsv(rows: readonly DafMetricRow[], opts: MetricsCsvOption
       round(r.net_flow, 2),
       round(r.velocity, 4),
     ];
+    if (opts.status) cells.push(r.operating_status ?? '', r.vetted_status ?? '');
     if (opts.inLedger) cells.push(opts.inLedger(r.ein));
     return cells;
   });

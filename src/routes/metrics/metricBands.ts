@@ -1,4 +1,5 @@
 import { compactMoney } from '@/lib/format';
+import { hiddenByStatus } from '@/lib/sponsorFlags';
 import type { DafMetricRow } from '@/state/orgs';
 
 export const fmtPct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(1)}%`);
@@ -109,6 +110,8 @@ export type MetricFilters = {
   states: string[];
   nteeMajors: string[];
   assetTiers: string[];
+  // Kinds of sponsor to leave out: 'closed', 'unconfirmed' (sponsorFlags.ts).
+  hideStatus: string[];
 };
 
 export const DEFAULT_METRIC_FILTERS: MetricFilters = {
@@ -118,6 +121,7 @@ export const DEFAULT_METRIC_FILTERS: MetricFilters = {
   states: [],
   nteeMajors: [],
   assetTiers: [],
+  hideStatus: [],
 };
 
 export function applyMetricFilters(rows: DafMetricRow[], f: MetricFilters): DafMetricRow[] {
@@ -128,6 +132,7 @@ export function applyMetricFilters(rows: DafMetricRow[], f: MetricFilters): DafM
     if (f.types.length && (!r.type || !f.types.includes(r.type))) return false;
     if (f.states.length && (!r.state || !f.states.includes(r.state))) return false;
     if (f.nteeMajors.length && (!r.ntee_major || !f.nteeMajors.includes(r.ntee_major))) return false;
+    if (hiddenByStatus(r, f.hideStatus)) return false;
     if (tiers.length) {
       const a = r.eoy_assets ?? 0;
       if (!tiers.some((t) => a >= t.min && a < t.max)) return false;

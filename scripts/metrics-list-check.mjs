@@ -1,4 +1,5 @@
-// Checks the DAF Metrics page's export, pager and filters without a browser.
+// Checks the DAF Metrics page's export, pager, filters and sponsor flags
+// without a browser, and the script that loads the flags' data.
 //
 //   node scripts/metrics-list-check.mjs
 //
@@ -7,8 +8,10 @@
 // sponsor in here is made up.
 //
 // It proves what is in the file, that a cell cannot run as a formula, which
-// rows a page holds and which rows a filter leaves. It cannot prove that a
-// browser saves the file or how the page looks: a browser does that.
+// rows a page holds, which rows a filter leaves, what a status is read as,
+// and what the status loader would send to the database. It cannot prove that
+// a browser saves the file or how the page looks: a browser does that. It
+// reaches no database.
 
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -376,6 +379,183 @@ try {
     }
     assert.equal(new Set(tones.map(onLedgerWash)).size, 6);
     assert.equal(onLedgerWash(''), '');
+  });
+
+  // --- Closed and unconfirmed sponsors --------------------------------------
+
+  const flags = await load('src/lib/sponsorFlags.ts', 'sponsorFlags');
+  const { sponsorFlags, hasStatusData, hiddenByStatus, statusCounts, HIDEABLE_STATUSES } = flags;
+  const st = (operating_status, vetted_status) => ({ operating_status, vetted_status });
+  const kinds = (r) => sponsorFlags(r).map((x) => x.kind);
+
+  check('a sponsor with no status has no flag: the page as it is before the data is loaded', () => {
+    assert.deepEqual(sponsorFlags(st(null, null)), []);
+    assert.deepEqual(sponsorFlags(st('', '  ')), []);
+    assert.equal(hasStatusData([st(null, null), st('', null)]), false);
+    assert.equal(hasStatusData([]), false);
+  });
+
+  check('an operating, confirmed sponsor has no flag, but the data is there', () => {
+    const r = st('Assume Operating Sponsor', 'Yes, DAF Sponsor');
+    assert.deepEqual(sponsorFlags(r), []);
+    assert.equal(hasStatusData([st(null, null), r]), true);
+  });
+
+  check('a closed sponsor is flagged with its year', () => {
+    for (const y of ['2020', '2021', '2022', '2023']) {
+      const [f] = sponsorFlags(st(`Assume Sponsor Closed ${y}`, 'Yes, DAF Sponsor'));
+      assert.equal(f.kind, 'closed');
+      assert.equal(f.label, `Closed ${y}`);
+      assert.match(f.detail, new RegExp(y));
+    }
+    assert.equal(sponsorFlags(st('Sponsor closed', null))[0].label, 'Closed');
+  });
+
+  check('a gap in the figures is a flag of its own, not a closure', () => {
+    assert.deepEqual(kinds(st('Assume Operating Sponsor, No 2024 Data', 'Yes, DAF Sponsor')), ['gap']);
+    assert.equal(sponsorFlags(st('Assume Operating Sponsor, No 2024 Data', null))[0].label, 'No 2024 data');
+    assert.equal(sponsorFlags(st('Assume Operating Sponsor, Skipped a Year', null))[0].label, 'Skipped a year');
+  });
+
+  check('anything but a yes is unconfirmed', () => {
+    assert.deepEqual(kinds(st('Assume Operating Sponsor', 'Included but Unsure (No Response)')), ['unconfirmed']);
+    assert.deepEqual(kinds(st(null, 'Some new wording')), ['unconfirmed']);
+    assert.deepEqual(kinds(st(null, 'yes, DAF sponsor')), []);
+  });
+
+  check('a sponsor can be both closed and unconfirmed', () => {
+    assert.deepEqual(kinds(st('Assume Sponsor Closed 2022', 'Included but Unsure (No Response)')), ['closed', 'unconfirmed']);
+  });
+
+  check('only closed and unconfirmed can be left out, and only when asked', () => {
+    assert.deepEqual(HIDEABLE_STATUSES.map((h) => h.id), ['closed', 'unconfirmed']);
+    const closed = st('Assume Sponsor Closed 2022', 'Yes, DAF Sponsor');
+    const unsure = st('Assume Operating Sponsor', 'Included but Unsure (No Response)');
+    const gap = st('Assume Operating Sponsor, Skipped a Year', 'Yes, DAF Sponsor');
+    assert.equal(hiddenByStatus(closed, []), false);
+    assert.equal(hiddenByStatus(closed, ['closed']), true);
+    assert.equal(hiddenByStatus(closed, ['unconfirmed']), false);
+    assert.equal(hiddenByStatus(unsure, ['unconfirmed']), true);
+    assert.equal(hiddenByStatus(gap, ['closed', 'unconfirmed']), false);
+    assert.equal(hiddenByStatus(st(null, null), ['closed', 'unconfirmed']), false);
+  });
+
+  const withStatus = [
+    row({ ein: '111111111', operating_status: 'Assume Sponsor Closed 2023', vetted_status: 'Yes, DAF Sponsor' }),
+    row({ ein: '111111111', year: 2023, is_latest: false, operating_status: 'Assume Sponsor Closed 2023', vetted_status: 'Yes, DAF Sponsor' }),
+    row({ ein: '222222222', operating_status: 'Assume Operating Sponsor', vetted_status: 'Included but Unsure (No Response)' }),
+    row({ ein: '333333333', operating_status: 'Assume Operating Sponsor', vetted_status: 'Yes, DAF Sponsor' }),
+  ];
+
+  check('the chips count sponsors, not sponsor-years', () => {
+    assert.deepEqual(statusCounts(withStatus), { closed: 1, gap: 0, unconfirmed: 1 });
+  });
+
+  check('the Leave out chips take those sponsors off the list, and nothing else', () => {
+    assert.equal(applyMetricFilters(withStatus, DEFAULT_METRIC_FILTERS).length, 3);
+    assert.deepEqual(eins(applyMetricFilters(withStatus, f({ hideStatus: ['closed'] }))), ['222222222/2024', '333333333/2024']);
+    assert.deepEqual(eins(applyMetricFilters(withStatus, f({ hideStatus: ['closed', 'unconfirmed'] }))), ['333333333/2024']);
+  });
+
+  check('with no status in the data the chips, if they could be pressed, would hide nothing', () => {
+    assert.equal(applyMetricFilters(all, f({ hideStatus: ['closed', 'unconfirmed'] })).length, 4);
+  });
+
+  check('the file has the two status columns only where the data has statuses', () => {
+    const without = parseCsv(metricsCsv(withStatus, { categoryLabel: label }).slice(1));
+    assert.ok(!without[0].includes('Operating status'));
+    const withCols = parseCsv(metricsCsv(withStatus, { categoryLabel: label, status: true, inLedger: () => false }).slice(1));
+    assert.deepEqual(withCols[0].slice(-3), ['Operating status', 'Vetted status', 'In ledger']);
+    assert.deepEqual(withCols[1].slice(-3), ['Assume Sponsor Closed 2023', 'Yes, DAF Sponsor', 'no']);
+    assert.deepEqual(withCols[3].slice(-3), ['Assume Operating Sponsor', '"Included but Unsure (No Response)"'.slice(1, -1), 'no']);
+  });
+
+  // --- The loader for the statuses (scripts/load-daf-status.mjs) -----------
+
+  const loader = await import(pathToFileURL(join(root, 'scripts/load-daf-status.mjs')).href);
+  const { extractData, readStatuses, tally, buildSql, buildUndoSql } = loader;
+  const header = ['ein', 'name', 'fiscal_year_end', 'end_of_tax_period', 'type', 'subtype', 'operating_status', 'vetted_status'];
+  const src = (rows) => ({ header, rows });
+  const srcRow = (ein, year, op, vet) => [ein, 'Made-up Fund', year, null, 'National', 'Standard', op, vet];
+  const good = src([
+    srcRow('111111111', 2023, 'Assume Sponsor Closed 2023', 'Yes, DAF Sponsor'),
+    srcRow('111111111', 2022, 'Assume Sponsor Closed 2023', 'Yes, DAF Sponsor'),
+    srcRow('222222222', 2024, 'Assume Operating Sponsor', 'Included but Unsure (No Response)'),
+    srcRow('333333333', 2024, 'Assume Operating Sponsor', 'Yes, DAF Sponsor'),
+    srcRow('444444444', 2024, null, null),
+  ]);
+
+  check('the loader finds the data inside the page, braces in names and all', () => {
+    const tricky = { header: ['ein', 'name'], rows: [['111111111', 'Fund {with} "quotes" \\ and }']] };
+    const page = `<script>\nconst OTHER = {};\nconst DATA = ${JSON.stringify(tricky)};\n\nconst colIndex = {};\n</script>`;
+    assert.deepEqual(extractData(page), tricky);
+    assert.deepEqual(extractData(JSON.stringify(tricky)), tricky);
+    assert.throws(() => extractData('<html>no data here</html>'), /No `const DATA/);
+    assert.throws(() => extractData('const DATA = {"header": ["ein"'), /never closes/);
+  });
+
+  check('it reads one status per sponsor and counts the years', () => {
+    const { sponsors, sponsorYears } = readStatuses(good);
+    assert.equal(sponsorYears, 5);
+    assert.deepEqual(sponsors, [
+      { ein: '111111111', operating: 'Assume Sponsor Closed 2023', vetted: 'Yes, DAF Sponsor', years: 2 },
+      { ein: '222222222', operating: 'Assume Operating Sponsor', vetted: 'Included but Unsure (No Response)', years: 1 },
+      { ein: '333333333', operating: 'Assume Operating Sponsor', vetted: 'Yes, DAF Sponsor', years: 1 },
+      { ein: '444444444', operating: null, vetted: null, years: 1 },
+    ]);
+    assert.deepEqual(tally(sponsors).map((g) => [g.sponsors, g.sponsorYears]), [[1, 2], [1, 1], [1, 1], [1, 1]]);
+  });
+
+  check('it stops on a bad EIN, a bad year, a row twice, or a status that is not plain words', () => {
+    assert.throws(() => readStatuses(src([srcRow('12345678', 2024, null, null)])), /EIN/);
+    assert.throws(() => readStatuses(src([srcRow('123456789', '2024', null, null)])), /year/);
+    assert.throws(() => readStatuses(src([srcRow('123456789', 2024, null, null), srcRow('123456789', 2024, null, null)])), /twice/);
+    assert.throws(() => readStatuses(src([srcRow('123456789', 2024, "x'; drop table customers; --", null)])), /plain words/);
+    assert.throws(() => readStatuses(src([srcRow('123456789', 2024, null, 'x'.repeat(81))])), /plain words/);
+    assert.throws(() => readStatuses({ header: ['ein'], rows: [] }), /fiscal_year_end/);
+  });
+
+  check('it stops if a sponsor has two different statuses', () => {
+    const two = src([srcRow('111111111', 2023, 'Assume Operating Sponsor', null), srcRow('111111111', 2024, 'Assume Sponsor Closed 2024', null)]);
+    assert.throws(() => readStatuses(two), /different status in different years/);
+  });
+
+  const sql = buildSql(readStatuses(good), { source: 'made-up.html', madeAt: '2026-12-11 07:00 UTC', undoName: 'x.undo.sql' });
+
+  check('the SQL writes two columns of one table, by EIN, and nothing else', () => {
+    const code = sql.split('\n').filter((l) => !l.startsWith('--')).join('\n');
+    // "on commit drop" is the scratch table tidying itself away, not a drop.
+    const writes = code
+      .replace(/\) on commit drop;/g, ');')
+      .match(/\b(insert into|update|delete from|drop|alter|truncate|create)\b[^\n]*/gi);
+    assert.deepEqual(writes, [
+      'create temporary table daf_status_load (',
+      'insert into daf_status_load (ein, o, v) values',
+      'update public.daf_history h',
+    ]);
+    assert.match(code, /set operating_status = \(array\[.*\]::text\[\]\)\[s\.o\],\n\s+vetted_status\s+= \(array\[.*\]::text\[\]\)\[s\.v\]\n\s+from daf_status_load s\n where h\.ein = s\.ein;/);
+    // No transaction of its own: the editor runs the file as one.
+    const plain = code.replace(/do \$\$[\s\S]*?\$\$;/, '').replace(/on commit drop/g, '');
+    assert.ok(!/\b(begin|commit|rollback)\b/i.test(plain));
+  });
+
+  check('it refuses to run over statuses that are already there', () => {
+    assert.match(sql, /if exists \(select 1 from public\.daf_history\s+where operating_status is not null or vetted_status is not null\) then\s+raise exception/);
+    assert.ok(sql.indexOf('raise exception') < sql.indexOf('update public.daf_history'));
+  });
+
+  check('one line per sponsor, each status by its place in the list, an empty one as null', () => {
+    assert.ok(sql.includes("('111111111',1,1),\n('222222222',2,2),\n('333333333',2,1),\n('444444444',3,3);"));
+    assert.ok(sql.includes("array['Assume Sponsor Closed 2023', 'Assume Operating Sponsor', null]::text[]"));
+    assert.ok(sql.includes("array['Yes, DAF Sponsor', 'Included but Unsure (No Response)', null]::text[]"));
+  });
+
+  check('it ends by reading back, and the undo empties the two columns and reads back', () => {
+    assert.match(sql.trimEnd(), /select operating_status, vetted_status,[\s\S]*order by 3 desc;$/);
+    const undo = buildUndoSql({ madeAt: '2026-12-11 07:00 UTC' });
+    const code = undo.split('\n').filter((l) => !l.startsWith('--')).join('\n');
+    assert.match(code, /^\s*update public\.daf_history\s+set operating_status = null, vetted_status = null\s+where operating_status is not null or vetted_status is not null;\s+select count/);
+    assert.equal((code.match(/\bupdate\b/g) ?? []).length, 1);
   });
 
   console.log(`\n${checks} checks passed.`);
