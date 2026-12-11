@@ -8,9 +8,18 @@ type Props = {
   // A wider panel on a tablet or a computer, for a window with a wide table
   // (a sponsor's years on DAF Metrics). On a phone it is as wide as any other.
   wide?: boolean;
+  // On a phone, the panel is as tall as it may be from the start, for a
+  // window whose rows open and shut (the FAQ). The panel sits on the foot of
+  // the screen there, so one that grows, grows upward: with three questions,
+  // opening the second was seen to move its own heading and the row above it
+  // 210px up the screen, and the row below came under the finger. A list
+  // still loading did the same to the whole dialog as it drew. At its full
+  // height nothing above an opening row moves. On a wider screen the panel
+  // is in the middle and is as tall as what it holds, as before.
+  tall?: boolean;
 };
 
-export function Modal({ title, children, onClose, wide = false }: Props) {
+export function Modal({ title, children, onClose, wide = false, tall = false }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -61,6 +70,7 @@ export function Modal({ title, children, onClose, wide = false }: Props) {
         className={[
           'w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom',
           wide ? 'sm:max-w-2xl' : '',
+          tall ? 'h-[min(90vh,100%)] sm:h-auto' : '',
         ].join(' ')}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
