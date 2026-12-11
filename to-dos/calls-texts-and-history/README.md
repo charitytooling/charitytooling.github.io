@@ -555,7 +555,7 @@ Written for the sessions building texts and the timeline on top of `calls`.
 - **`calls` and `phone_lines` use grants by column.** A new column needs its own `grant select`. A page that asks for a column it may not read is refused whole, and the Calls page treats a refusal as "not built yet" and hides itself without an error.
 - **`file_call` and `set_call_aside` act only on a call that came in and has no sponsor.** Filing is how `customer_id` gets set on such a row; nothing else should set it.
 - **`phone_lines.inbound_enabled` stays off** until the owner turns it on. While it is off, or cannot be read, `phone-webhook` turns every incoming call away.
-- **`phone-webhook` checks who sent a message before it reads the database**, on every step. `incoming` and `in-status` carry no call id and are checked against the account. A new step, for texts say, keeps that order, and `node scripts/phone-replay.mjs` (29 checks) must still pass.
+- **`phone-webhook` changes nothing until it has checked Twilio's signature on the message.** `incoming`, `in-status` and the transcript step check it before any read. The steps that carry a call id read that one call first, to know whose token to check with, and write nothing until it passes. A new step, for texts say, keeps that rule, and `node scripts/phone-replay.mjs` (29 checks) must still pass.
 - **The step names are in use at Twilio's end of a live call:** `incoming`, `in-screen`, `in-take`, `in-after`, `in-voicemail`, `in-status`. Do not rename one.
 
 ### What a session may not do here
