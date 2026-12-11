@@ -9,9 +9,9 @@ summary: >
   the agents they approved, and verbs for a rep's daily work (sponsors, notes, follow-ups,
   donations) and for card #11's ways of adding a person. All of it is built, merged and
   deployed. None of it has been used on real data yet.
-next: Card #13's live check, which is also the first sight of Settings, Agents with a real agent on it and the first call of a verb on the real database. Then, in a sandbox charity only, the reading verbs, the three writing verbs and `add_member`; `add_user` with an address the owner gives. "Pick up from here" has the order, whose sign-in each step needs, and what another computer needs.
+next: Card #13's live check passed on 2026-12-11 and that card is retired, so the wait is over. The owner signs an agent in again with `/mcp`. Then, in a sandbox charity only, the reading verbs, the three writing verbs and `add_member`; `add_user` with an address the owner gives. "Pick up from here" has the order, whose sign-in each step needs, and what another computer needs.
 size: L as a train of four (M · M · M · S); all four are merged
-blocker: Card #13's live check, which is the owner's and has not passed, so nothing here has a proven base yet.
+blocker: The owner's sign-in with `/mcp`, as the owner and then as a test account. Card #13's live check, which this card waited on, passed on 2026-12-11.
 ---
 
 # MCP server: agents and verbs (#15)
@@ -26,7 +26,7 @@ Written 2026-12-10, for whoever picks this card up next, on any computer. Everyt
 
 **What comes next, in order.** Each is the owner's to do or to ask for. "How to verify" below has the steps for each.
 
-1. **Card #13's live check** (`to-dos/mcp-live-check.md`). Connect an agent to `https://mcp.charitytooling.com/mcp`, sign in to charitytooling.com, approve it, call `whoami`. This is also the first sight of Settings, Agents with a real agent and of Take back. Until it passes, nothing here has a proven base.
+1. **Card #13's live check: passed on 2026-12-11, and the card is retired.** An agent in Claude Code signed in as the owner and called `whoami`, six reading verbs and two settings verbs in a sandbox charity; the owner took it back in Settings, Agents and its next call was refused. `mcp/README.md`, "Proven on the live site", has what passed. Not written down that day: what the Agents row and the approval screen showed. Not tried: anything as a rep, and none of this card's own verbs. The server is still in Claude Code's config on the owner's Mac, so the next sign-in is `/mcp` in a new session.
 2. **The reading verbs on real data,** as a rep in a sandbox charity. "Test accounts" in `to-dos/README.md` has the two sandbox charities and the two test accounts, each a Rep in both.
 3. **The three writing verbs,** in a sandbox charity only. They are live now, offered to every approved agent.
 4. **`add_member`,** with a test account in a sandbox charity. Several cards use the test accounts: ask the owner before touching one, and leave it as it was found.
@@ -34,8 +34,8 @@ Written 2026-12-10, for whoever picks this card up next, on any computer. Everyt
 
 **Whose sign-in, for which step.** A verb runs as whoever approved the agent that calls it, and the agent is the one in the session doing the check. That session needs the server added (`claude mcp add --transport http charitytooling https://mcp.charitytooling.com/mcp`, then a new session) and signed in through `/mcp`. A session never signs in or approves an agent itself.
 
-- **Step 1:** the owner's own agent, the one from card #13's check. It ends with Take back, so the agent has no sign-in after it.
-- **Steps 2 and 3:** `/mcp` again, approved as a test account, so the agent is held to what a rep is held to. An owner's agent sees more and proves less. Card #13's step 5 says how an agent is approved as a test account. Not tried: the Test device page sends a visitor who is already signed in to the Ledger, so sign the test account in first in a browser window nobody is signed in to, such as a private window, and open the agent's sign-in there.
+- **Step 1:** done on 2026-12-11 with the owner's own agent. It ended with Take back; the owner has approved an agent as themselves again since.
+- **Steps 2 and 3:** `/mcp` again, approved as a test account, so the agent is held to what a rep is held to. An owner's agent sees more and proves less. `mcp/README.md`, under "Not yet proven", says how an agent is approved as a test account. Not tried: the Test device page sends a visitor who is already signed in to the Ledger, so sign the test account in first in a browser window nobody is signed in to, such as a private window, and open the agent's sign-in there.
 - **Steps 4 and 5:** `/mcp` again, as the owner.
 
 If a verb fails on real data, the cause is most likely a column name the stand-in has and the database does not, or a database rule the stand-in plays differently. The fix goes under `mcp/`, with a case in `mcp/test/`, then a deploy.
@@ -62,11 +62,11 @@ Kept so the reasons are not worked out again. Each point is now out of date; "Wh
 - **The approval screen** is `src/routes/OAuthConsent.tsx`, at `#/oauth/consent`. It uses `supabase.auth.oauth.getAuthorizationDetails`, `approveAuthorization` and `denyAuthorization`.
 - **Taking an approval back** was done only in the Supabase dashboard, under Authentication, OAuth Apps, or by switching the OAuth server off for everyone. Settings, Agents now does it for one person's own agents; the dashboard still works.
 - **The sign-in library** mentioned `listGrants` and `revokeGrant`. They are what Settings, Agents is built on: see "Where it stands".
-- **Card #13 is the live check** of what is built. Nobody has signed in through the server yet.
+- **Card #13 was the live check** of what was built before this card. It passed on 2026-12-11, signed in as the owner, and is retired.
 
 ## What waits on the owner
 
-1. **Card #13's live check:** connect an agent, sign in, approve it, call `whoami`. Nobody has signed in through the server yet. The same sitting is the first sight of Settings, Agents with a real agent on it, and of Take back. It is now also the first call of the reading verbs on the real database.
+1. **Card #13's live check:** done on 2026-12-11. An agent signed in as the owner and called `whoami`; Take back was pressed in Settings, Agents and bit on the next call. This card's five reading verbs were not among the verbs called, so their first call on the real database is still to come.
 2. **The first try of the three writing verbs,** after that check, as a rep in a sandbox charity only: "How to verify" has the recipe. They are offered to every approved agent from the deploy on, so until this is done they are live and unproven.
 3. **The first try of step 4's two verbs,** after card #13's check: `add_member` with a test account in a sandbox charity; `add_user` with a new address sends a real email, so the address comes from the owner, in chat.
 
