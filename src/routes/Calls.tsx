@@ -71,6 +71,10 @@ function useTextNumbersToFile(charityId: string | null | undefined): { groups: T
   return { groups, loading: texts.isLoading };
 }
 
+function numbersWords(count: number): string {
+  return count === 1 ? '1 number' : `${count} numbers`;
+}
+
 // One line at the top of the Calendar, only when there is something to do.
 export function CallsInBanner({ charityId }: { charityId: string | null | undefined }) {
   const { toReturn, toFile } = useCallsInLists(charityId);
@@ -79,7 +83,8 @@ export function CallsInBanner({ charityId }: { charityId: string | null | undefi
   const parts: string[] = [];
   if (toReturn.length > 0) parts.push(`${toReturn.length} to return`);
   if (toFile.length > 0) parts.push(`${toFile.length} to file`);
-  if (textsToFile.length > 0) parts.push(textsToFile.length === 1 ? '1 text to file' : `${textsToFile.length} texts to file`);
+  // One entry for each number, however many texts it sent.
+  if (textsToFile.length > 0) parts.push(`texts from ${numbersWords(textsToFile.length)} to file`);
   const onlyTexts = toReturn.length === 0 && toFile.length === 0;
   return (
     <Link to="/calls" className="card flex items-center justify-between text-sm hover:border-accent">
@@ -109,9 +114,13 @@ export function CallsPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Calls that came in</h1>
+        <h1 className="text-xl font-semibold">
+          {textsToFile.length > 0 ? 'Calls and texts that came in' : 'Calls that came in'}
+        </h1>
         <p className="text-sm text-ink-500 dark:text-ink-400">
-          Calls to the charity&rsquo;s number that nobody took, from the last thirty days.
+          Calls to the charity&rsquo;s number that nobody took
+          {textsToFile.length > 0 ? ', and texts to it from a number no one sponsor has' : ''}, from the last thirty
+          days.
         </p>
       </div>
 
@@ -168,7 +177,7 @@ export function CallsPage() {
 
       {textsToFile.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-semibold">Texts to file ({textsToFile.length})</h2>
+          <h2 className="font-semibold">Texts to file (from {numbersWords(textsToFile.length)})</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
             Texts to the charity&rsquo;s number from a number no sponsor has, or more than one does, from the
             last thirty days. Filing one files every text from that number, and can save the number on a
