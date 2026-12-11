@@ -6,6 +6,7 @@ import { CharityNew } from './admin/CharityNew';
 import { CharityDetail } from './admin/CharityDetail';
 import { Digests } from './admin/Digests';
 import { AccessRequests } from './admin/AccessRequests';
+import { PhoneLines } from './admin/PhoneLines';
 
 export function AdminPage() {
   const isAdmin = useIsAnyCharityAdmin();
@@ -36,6 +37,10 @@ export function AdminPage() {
       <Route
         path="requests"
         element={isSuper ? <AccessRequests /> : <Navigate to="/admin" replace />}
+      />
+      <Route
+        path="lines"
+        element={isSuper ? <PhoneLines /> : <Navigate to="/admin" replace />}
       />
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

@@ -1125,6 +1125,52 @@ export interface Database {
         Args: { p_line_id: string; p_on: boolean };
         Returns: boolean;
       };
+      // phone_line_admin migration (card #7). A super admin adds, moves or
+      // retires a charity's phone line, turns its other two switches, and
+      // lists every line. Each refuses anyone else as "forbidden".
+      add_phone_line: {
+        Args: { p_charity_id: string; p_phone_number: string; p_account_sid: string; p_number_sid?: string | null };
+        Returns: string;
+      };
+      move_phone_line: {
+        Args: { p_line_id: string; p_to_charity_id: string };
+        Returns: string;
+      };
+      retire_phone_line: {
+        Args: { p_line_id: string };
+        Returns: boolean;
+      };
+      set_line_talk: {
+        Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
+      };
+      set_line_inbound: {
+        Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
+      };
+      list_phone_lines: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          charity_id: string;
+          charity_name: string;
+          charity_is_sandbox: boolean;
+          phone_number: string;
+          active: boolean;
+          talk_enabled: boolean | null;
+          inbound_enabled: boolean | null;
+          texts_enabled: boolean | null;
+          notice_enabled: boolean | null;
+          account_tail: string;
+          has_number_id: boolean;
+          created_at: string;
+          added_by_name: string | null;
+          retired_at: string | null;
+          retired_by_name: string | null;
+          moved_from: string | null;
+          moved_to_charity_name: string | null;
+        }[];
+      };
       file_text: {
         Args: { p_text_id: string; p_customer_id: string; p_contact_id: string | null };
         Returns: string;

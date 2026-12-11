@@ -758,4 +758,52 @@ await check('anything that is not a text step is turned away', async () => {
   assert.equal(got.status, 405);
 });
 
+// What move_phone_line() does to the rows (scripts/phone-line-admin-check.sh
+// tries the function itself): the old row is retired and kept, and a new row
+// for the same number is made on the other charity with its switch off.
+await check('after the line is moved to another charity, texts follow the number and what was filed stays', async () => {
+  reset();
+  const before = await sentText();
+  const NEW_CHARITY = randomUUID(), NEW_LINE = randomUUID(), NEW_REP = randomUUID(), NEW_SPONSOR = randomUUID();
+  table('profiles').push({ id: NEW_REP, is_super_admin: false });
+  table('charities').push({ id: NEW_CHARITY, name: 'Larkspur Relief' });
+  table('charity_members').push({ charity_id: NEW_CHARITY, user_id: NEW_REP, role: 'rep' });
+  table('customers').push({ id: NEW_SPONSOR, charity_id: NEW_CHARITY, display_name: 'Harlow Community Foundation', archived_at: null, website_phone: null, filing_phone: null });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: NEW_SPONSOR, charity_id: NEW_CHARITY, phone: '(555) 301-0177', is_primary: true });
+  const old = table('phone_lines')[0];
+  Object.assign(old, { active: false, retired_at: new Date().toISOString() });
+  table('phone_lines').push({ id: NEW_LINE, charity_id: NEW_CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: SUB.sid, active: true, texts_enabled: false, moved_from: LINE });
+  const asNew = (body) => send({ charity_id: NEW_CHARITY, customer_id: NEW_SPONSOR, ...body }, { user: NEW_REP });
+
+  // phone-text: the charity it left has no line; the one it went to has it, switched off.
+  later();
+  assert.equal((await send({ body: 'Hello', agreed: true })).body.error, 'no-line');
+  assert.equal((await asNew({ body: 'Hello', agreed: true })).body.error, 'texts-off', 'the switch came back off');
+  assert.equal(sends().length, 1, 'Twilio was not asked again');
+
+  // text-webhook: a text to the number is filed under the charity that holds it now.
+  assert.equal((await comesIn(SPONSOR_NUMBER, 'Is this still your number?')).status, 200);
+  const cameIn = texts().at(-1);
+  assert.equal(cameIn.charity_id, NEW_CHARITY);
+  assert.equal(cameIn.line_id, NEW_LINE);
+  assert.equal(cameIn.customer_id, NEW_SPONSOR, 'on that charity\'s own sponsor with the number');
+
+  // Turned on there, the new charity texts from the same number, and asks for the agreement itself.
+  table('phone_lines')[1].texts_enabled = true;
+  assert.equal((await asNew({ body: 'Yes, it is.' })).body.error, 'need-agreement', 'who agreed stays with the old charity');
+  const sent = await asNew({ body: 'Yes, it is.', agreed: true });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  assert.equal(sends().at(-1).body.From, LINE_NUMBER);
+  assert.equal(theText(sent.body.text_id).charity_id, NEW_CHARITY);
+  assert.equal(theText(sent.body.text_id).line_id, NEW_LINE);
+
+  // The old charity's text is where it was, and a report that lands late still reaches it.
+  assert.equal((await report(before, 'delivered')).status, 204);
+  const kept = theText(before.id);
+  assert.equal(kept.status, 'delivered');
+  assert.equal(kept.charity_id, CHARITY);
+  assert.equal(kept.line_id, LINE);
+  assert.equal(texts().filter((t) => t.charity_id === CHARITY).length, 1, 'nothing new was filed under the old charity');
+});
+
 console.log(`\n${passed} checks passed.`);
