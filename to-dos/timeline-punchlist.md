@@ -206,8 +206,8 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
   `timeline-check` tries the rule and draws History for a rep, an admin, a teammate and a rep
   with no line here (23 checks).
 - **3. Links into Activity from where people are named (S).** In two halves:
-  - [x] **Each member's row on the charity's admin page.** Built 2026-12-11 by the thread for
-    card #22. For an admin of the charity, each member's row in Members has an "Activity" link
+  - [x] **Each member's row on the charity's admin page.** Built 2026-12-11 (pull request 295)
+    by the thread for card #22. For an admin of the charity, each member's row in Members has an "Activity" link
     under the name: their own row opens Activity on Me, a teammate's row on that teammate. A
     deactivated member has no link, because the Activity page lists only current members, and a
     member who is no admin sees none, because they could not pick out a teammate there. The
