@@ -227,8 +227,8 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     charity where the reader has it (not during a call, when it says so instead) and then
     drops the name from the address. `timeline-check` draws the Members list and reads the
     links (10 checks).
-  - [x] **The super admin's activity digest email.** Built 2026-12-11 by the thread for card
-    #22; **the deploy of `activity-digest` is owed**, and until it is made the email is as it
+  - [x] **The super admin's activity digest email.** Built 2026-12-11 (pull request 302) by
+    the thread for card #22; **the deploy of `activity-digest` is owed**, and until it is made the email is as it
     was. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
     email has no day headings, only a row for each user under trailing windows. So it was put
     to the owner, who took the marked pick the same day: where a digest covers one charity,
