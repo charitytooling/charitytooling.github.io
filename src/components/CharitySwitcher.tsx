@@ -60,7 +60,8 @@ export function CharitySwitcher() {
   // system's own menu below, which a phone draws well and a thumb knows.
   // Both go through switchTo.
   if (hasMouse) {
-    return <CharityMenu charities={charities} activeId={activeCharityId} onPick={switchTo} />;
+    const items = charities.map((c) => ({ id: c.id, name: c.name, tag: c.is_sandbox ? 'Sandbox' : undefined }));
+    return <CharityMenu charities={items} activeId={activeCharityId} onPick={switchTo} />;
   }
 
   return (

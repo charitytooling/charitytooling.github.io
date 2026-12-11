@@ -14,9 +14,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 // spell out more of the name; Escape, Tab, a click elsewhere or the button
 // itself closes it.
 
-// `tag` is a short word shown beside the name, such as "Sandbox". Nothing
-// sets it yet: the list of charities the top bar has (useMyCharities) does not
-// say which are sandboxes.
+// `tag` is a short word shown beside the name in the list: "Sandbox" for a
+// charity kept for testing.
 export type CharityMenuItem = { id: string; name: string; tag?: string };
 
 // How long typed letters keep adding to the same word.
@@ -233,7 +232,7 @@ export function CharityMenu({
                   {c.name}
                 </span>
                 {c.tag && (
-                  <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-medium text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+                  <span className="shrink-0 rounded-full border border-ink-300 px-2 py-0.5 text-[11px] font-medium text-ink-500 dark:border-ink-600 dark:text-ink-400">
                     {c.tag}
                   </span>
                 )}
