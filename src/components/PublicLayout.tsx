@@ -7,11 +7,19 @@ const CONTACT_MAILTO =
 
 export function TopNav() {
   return (
-    <header className="sticky top-0 z-10 border-b border-ink-100 dark:border-ink-800 bg-white/80 dark:bg-ink-900/80 backdrop-blur">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 h-14 flex items-center">
+    // The padding keeps the bar's row clear of the phone's status bar in the
+    // installed app. It is nothing in a browser.
+    <header className="sticky top-0 z-10 border-b border-ink-100 dark:border-ink-800 bg-white/80 dark:bg-ink-900/80 backdrop-blur pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 h-14 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
           <BrandMark className="h-7 w-7 text-accent" />
           <span className="font-semibold tracking-tight">CharityTooling</span>
+        </Link>
+        <Link
+          to="/sign-in"
+          className="rounded-lg px-3 py-2 text-sm font-medium text-accent hover:text-accent-hover"
+        >
+          Sign in
         </Link>
       </div>
     </header>
