@@ -107,7 +107,7 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
   const list = members.data ?? [];
 
   return (
-    <section className="card space-y-3">
+    <section id="charity-members" className="card space-y-3 scroll-mt-20">
       <h2 className="font-semibold">Members</h2>
       {members.error && <p className="text-sm text-red-600">{(members.error as Error).message}</p>}
       {members.isLoading ? (
@@ -262,7 +262,7 @@ function InviteForm({ charityId }: { charityId: string }) {
   });
 
   return (
-    <div className="border-t border-ink-100 dark:border-ink-800 pt-4 mt-2">
+    <div id="invite-member" className="border-t border-ink-100 dark:border-ink-800 pt-4 mt-2 scroll-mt-20">
       <div className="text-sm font-semibold mb-1">Invite a new member</div>
       <p className="text-xs text-ink-500 dark:text-ink-400 mb-2">With an email we send the invite. Leave it blank to get a one-time code you can read out instead.</p>
       <div className="flex flex-col sm:flex-row gap-2">
@@ -373,7 +373,7 @@ export function JoinCodeCard({ charityId }: { charityId: string }) {
   const live = jc && new Date(jc.expires_at) > new Date() && jc.uses < jc.max_uses;
 
   return (
-    <section className="card space-y-3">
+    <section id="charity-join-code" className="card space-y-3 scroll-mt-20">
       <div>
         <h2 className="font-semibold">Team join code</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">One code a whole group can use at charitytooling.com/#/join. Up to 25 people, 30 days. Regenerating stops the old code at once; people already joined keep their accounts.</p>

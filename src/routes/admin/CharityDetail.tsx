@@ -24,6 +24,7 @@ import { DonationInstructionsCard } from './DonationInstructionsCard';
 import { MaterialsSection } from './MaterialsSection';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
 import { OpenApproachesCard } from './OpenApproachesCard';
+import { JumpAction, JumpRow, jumpTo } from './JumpRow';
 import type { Database } from '@/lib/database.types';
 import { askConfirm } from '@/components/ConfirmDialog';
 
@@ -73,6 +74,31 @@ export function CharityDetail() {
         <Link to="/admin" className="text-ink-500 dark:text-ink-400 text-sm">Back</Link>
       </div>
 
+      {/* The invite form is in the Members card, several screens down. The
+          button goes to it; on a computer the email box takes the cursor too
+          (on a phone that would bring the keyboard up over the form). */}
+      {canAdmin && (
+        <JumpRow
+          action={
+            <JumpAction
+              onClick={() => {
+                const form = jumpTo('invite-member');
+                if (window.matchMedia('(pointer: fine)').matches) {
+                  form?.querySelector('input')?.focus({ preventScroll: true });
+                }
+              }}
+            >
+              + Invite a member
+            </JumpAction>
+          }
+          jumps={[
+            { id: 'charity-members', label: 'Members' },
+            { id: 'charity-join-code', label: 'Join code' },
+            { id: 'charity-templates', label: 'Email templates' },
+          ]}
+        />
+      )}
+
       {canAdmin ? (
         <SettingsCard charity={charity.data} />
       ) : (
@@ -119,7 +145,7 @@ function TemplatesSection({ charityId }: { charityId: string }) {
   const hasFacts = useCharityFactsColumns();
 
   return (
-    <section className="card space-y-3">
+    <section id="charity-templates" className="card space-y-3 scroll-mt-20">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Email templates</h2>
         <button
