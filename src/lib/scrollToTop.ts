@@ -30,7 +30,11 @@ export function useScrollToTopAfterDraw(): () => void {
 }
 
 // How long a page opened by a link is held at its top (see below).
-const SETTLE_MS = 1000;
+// It outlasts the last nudge by 0.4s. With one second, a page was once left at
+// scrollY 1: the nudge's move back to 0 was dropped (the page had not yet
+// been told it was at 1), and when it was told, the hold was over and nothing
+// undid it.
+const SETTLE_MS = 1300;
 // What a person does to move the page themselves. Any of these ends the hold.
 const OWN_MOVES = ['touchstart', 'wheel', 'keydown', 'pointerdown'] as const;
 // When, after the page is sent to its top, it is nudged (see below), and how
