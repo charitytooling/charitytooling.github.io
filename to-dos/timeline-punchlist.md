@@ -153,6 +153,14 @@ Looked at only, nothing mended. Each is small.
 4. **At 375 wide, in History, "Last answered" breaks over two lines** beside a one-line "Last
    tried", and its value wraps.
 
+5. **A rep's id in the Activity page's address that is nobody in the charity stays in the
+   address** while the page shows Everyone, also after another filter is pressed, so the address
+   no longer says what is on screen (pull request 292).
+6. **The "Activity" link on a member's row is 44 by 24 px at phone width,** with no wider press
+   area around it (pull request 295). The other small links of the app take 44.
+
+Faults 2 and 3 were still there on the build of 18:09 UTC.
+
 Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
 address; History's chips are 26 px tall at phone width.
 
@@ -234,6 +242,13 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
   `activityQuery` and `activityAddress` in `src/lib/timeline.ts`; a link to a filtered view is
   made with `activityAddress`. `timeline-check` tries the rules and draws the page at five
   addresses (23 checks).
+  Seen on the live site 2026-12-11 18:11 to 18:13 UTC by the browser walker, as the owner, first
+  sandbox charity, 1050 wide light and 375 wide dark: pressing 30 days, then Me, then "Calls not
+  answered" writes `?days=30`, `&rep=me`, `&outcome=unanswered` in turn; a sponsor opened and
+  Back returns to the same view, and Back again leaves the page; a pasted address with a
+  teammate's id and `days=90` opens on that teammate and 90 days; a made-up id shows Everyone;
+  each filter put back to where the page starts leaves the address; the plain address is
+  unchanged. Small: a made-up id stays in the address while the page shows Everyone (fault 5).
 - [x] **2. A "By" picker on a sponsor's History (S).** Built 2026-12-11 (pull request 294) by
   the thread for card #22. Everyone, Me, and for an admin each teammate, by the Activity page's own rule for who
   may pick out a teammate (pick 9): both pages now ask the one function, `pickedRep` in
@@ -249,6 +264,12 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     address, so nothing links to "this rep on this sponsor" yet (`startBy` is the way in).
   `timeline-check` tries the rule and draws History for a rep, an admin, a teammate and a rep
   with no line here (23 checks).
+  Seen in part 2026-12-11 18:13 UTC by the browser walker, as the owner, 1050 wide, light, on
+  the build that holds it: on the three test sponsors of the first sandbox charity there is no
+  picker and History reads as before, which is right, since every line on them is the reader's
+  own. Not seen: the picker itself, where it sits beside the chips at either width, and the
+  chips adding up for someone picked. No sponsor in a sandbox charity has a line by anybody
+  else; one note on a test sponsor from a test account would show it, and that is a write.
 - **3. Links into Activity from where people are named (S).** In two halves:
   - [x] **Each member's row on the charity's admin page.** Built 2026-12-11 (pull request 295)
     by the thread for card #22. For an admin of the charity, each member's row in Members has an "Activity" link
@@ -260,6 +281,13 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     charity where the reader has it (not during a call, when it says so instead) and then
     drops the name from the address. `timeline-check` draws the Members list and reads the
     links (10 checks).
+    Seen on the live site 2026-12-11 18:14 UTC by the browser walker, as the owner, 1050 wide
+    light and 375 wide dark, from the second sandbox charity's admin page with the first in the
+    top bar: the two current members' rows have the link and the deactivated one has none;
+    pressed, it opens Activity on that member, the top bar moves to the second sandbox charity,
+    and the address drops the charity's name; the first sandbox charity then picked in the top
+    bar stays. The pane was left on the first sandbox charity. Small: the link is a 24 px press
+    at phone width (fault 6).
   - [ ] **The super admin's activity digest email.** Waiting on the owner. The sheet's words,
     "each day heading ... opens that day", have nothing to hang on: the digest email
     (`supabase/functions/_shared/activity_report.ts`) has no day headings, only a row for each

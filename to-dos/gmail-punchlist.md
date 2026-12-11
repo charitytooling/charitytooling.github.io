@@ -35,7 +35,7 @@ made and each piece under "Not built" is built or dropped.
   request 290 merged, and the live API, asked for `sponsor_mail_off` with the site's public key,
   says "not in the schema cache" until the migration has run.
 - **Next for a session:** nothing to build. Items 14, 15 and 17 wait on the first real look.
-  Looks 13a and 16a are new and not made.
+  Look 13a is seen in part (the box and its hint, not the refusal); 16a is not made.
 
 - **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
   `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261 (the
@@ -112,6 +112,13 @@ Each is built and live and has never been seen working with real mail.
   write that cannot be undone from the app, so the full look (a charity made with a domain
   typed opens with that domain on its Mail domains card) waits until the owner next adds a real
   charity, or says to make a sandbox one for it.
+  Seen in part 2026-12-11 18:11 UTC by the browser walker, as the owner, 1050 wide light and
+  375 wide dark: the box is the last on the form, under the receipt disclaimer, 50 px tall,
+  with "example.org" in it and its hint under it; nothing runs off at 375. With "not a domain"
+  typed, nothing is said while typing or on leaving the box: the reason comes only from
+  "Create charity", which was not pressed, so the refusal is not seen. The words were deleted
+  and nothing was made. Small: a click on this form's labels, this one included, does not put
+  the cursor in the box.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
