@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthProvider';
 import { prettyNumber, type CallIn } from '@/lib/phone';
 import { personName } from '@/lib/relationships';
 import { useActiveCharity } from '@/state/activeCharity';
@@ -7,7 +8,9 @@ import { useContacts, useUpdateContact } from '@/state/contacts';
 import { displayName, useCustomers } from '@/state/customers';
 import { useCallsIn, useFileCall, useSetCallAside } from '@/state/phone';
 import { byNumber, keywordLine, type TextsFromNumber } from '@/lib/texts';
+import { useMyMailState } from '@/state/sponsorMail';
 import { useFileText, useSetTextAside, useTextsSetAside, useTextsToFile } from '@/state/texts';
+import { UnfiledMail } from './calls/UnfiledMail';
 import { CallDetails } from './contact/CallDetails';
 
 // Calls that came in to the charity's line and nobody took (card #7, step 2).
@@ -21,6 +24,11 @@ import { CallDetails } from './contact/CallDetails';
 //
 // At the foot, what a member set aside as "Not a sponsor", calls and then
 // texts, each with "Put it back": a wrong press can be taken back.
+//
+// Between the two, "My mail to file" (./calls/UnfiledMail): the signed-in
+// rep's own Google Mail with somebody at a sponsor who is not on file yet.
+// Unlike the lists around it, it is that rep's alone, read only when they
+// press Look, and drawn only for a rep whose mailbox can be read.
 //
 // Nothing is here until the phone_calls_in migration has run and a line
 // takes calls (for texts, the text_messages migration and a number pointed
@@ -79,7 +87,24 @@ function numbersWords(count: number): string {
 export function CallsInBanner({ charityId }: { charityId: string | null | undefined }) {
   const { toReturn, toFile } = useCallsInLists(charityId);
   const { groups: textsToFile } = useTextNumbersToFile(charityId);
-  if (toReturn.length === 0 && toFile.length === 0 && textsToFile.length === 0) return null;
+  const { user } = useAuth();
+  // Asked for the charity in view: each has its own list of mail domains.
+  const mail = useMyMailState(charityId ? user?.id : null, charityId ?? '');
+  if (toReturn.length === 0 && toFile.length === 0 && textsToFile.length === 0) {
+    // No call or text is waiting. A rep whose own mailbox can be read still
+    // has a way in to "My mail to file"; whether there is any is not asked
+    // here, so Google is not read just because the Calendar was opened.
+    if (mail !== 'yes') return null;
+    return (
+      <Link to="/calls" className="card flex items-center justify-between gap-3 text-sm hover:border-accent">
+        <span>
+          <span className="font-semibold">My mail to file</span>
+          <span className="text-ink-500 dark:text-ink-400"> · your mail with a sponsor that is not on file yet</span>
+        </span>
+        <span className="text-accent shrink-0">Look</span>
+      </Link>
+    );
+  }
   const parts: string[] = [];
   if (toReturn.length > 0) parts.push(`${toReturn.length} to return`);
   if (toFile.length > 0) parts.push(`${toFile.length} to file`);
@@ -99,6 +124,7 @@ export function CallsInBanner({ charityId }: { charityId: string | null | undefi
 
 export function CallsPage() {
   const { activeCharityId } = useActiveCharity();
+  const { user } = useAuth();
   const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = useCallsInLists(activeCharityId);
   const { groups: textsToFile, loading: textsLoading } = useTextNumbersToFile(activeCharityId);
   const textsSetAside = useTextNumbersSetAside(activeCharityId);
@@ -190,6 +216,8 @@ export function CallsPage() {
           </ul>
         </section>
       )}
+
+      <UnfiledMail charityId={activeCharityId} userId={user?.id} />
 
       {setAside.length > 0 && (
         <section className="space-y-2">

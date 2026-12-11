@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { MailDomains, MailList, MailOpened } from './sponsorMail';
+import type { AsideList, UnfiledList } from './unfiledMail';
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>(name, { body });
@@ -298,6 +299,29 @@ export const edgeFunctions = {
   // Takes a saved conversation off: the saved copy is deleted.
   sponsorMailUntag(args: { saved_id: string }) {
     return invoke<{ ok: true; removed: number }>('sponsor-mail', { action: 'untag', ...args });
+  },
+  // Unfiled mail: the rep's own mail that no sponsor has yet. Without `q`,
+  // what the app suggests; with it, the newest mail with that address or name.
+  unfiledMail(args: { charity_id: string; q?: string }) {
+    return invoke<UnfiledList>('sponsor-mail', { action: 'unfiled', ...args });
+  },
+  // One of them with its words. `other` is the outside address it is with.
+  unfiledMailOpen(args: { charity_id: string; thread_id: string; other: string }) {
+    return invoke<MailOpened>('sponsor-mail', { action: 'unfiled_open', ...args });
+  },
+  // Keeps the conversation on a sponsor, for the whole charity to read.
+  unfiledMailFile(args: { charity_id: string; customer_id: string; thread_id: string; other: string; contact_id?: string }) {
+    return invoke<{ ok: true; saved_id: string; mail: number; added: number; left_out: number }>('sponsor-mail', {
+      action: 'file',
+      ...args,
+    });
+  },
+  // "Not a sponsor", and with `back` the way back.
+  unfiledMailAside(args: { charity_id: string; thread_id: string; back?: boolean }) {
+    return invoke<{ ok: true; aside: boolean }>('sponsor-mail', { action: 'aside', ...args });
+  },
+  unfiledMailAsideList(args: { charity_id: string }) {
+    return invoke<AsideList>('sponsor-mail', { action: 'aside_list', ...args });
   },
   sendCardInstructions(args: {
     charity_id: string;

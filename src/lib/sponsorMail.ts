@@ -140,6 +140,8 @@ export function refusalWords(word: string | null | undefined): string {
       return 'That conversation is no longer in your mailbox, or the sponsor is not on it.';
     case 'not-ready':
       return 'Saving is not switched on yet.';
+    case 'unknown-action':
+      return 'This is not switched on yet.';
     case 'not-available':
       return 'Your mailbox cannot be read from here.';
     case 'forbidden':

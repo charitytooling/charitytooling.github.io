@@ -45,7 +45,7 @@ export function MyMail({ charityId, customerId, userId }: { charityId: string; c
 }
 
 // A refusal's one word, read from the function's answer, as a sentence.
-function useRefusal(err: unknown): string | null {
+export function useRefusal(err: unknown): string | null {
   const [words, setWords] = useState<string | null>(null);
   useEffect(() => {
     let live = true;

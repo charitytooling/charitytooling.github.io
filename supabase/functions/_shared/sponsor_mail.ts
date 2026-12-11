@@ -142,9 +142,9 @@ export function gmailProfile(token: string): Promise<{ emailAddress?: string }> 
 }
 
 // One page of the conversations a search finds, newest first.
-export function gmailThreads(token: string, query: string, pageToken?: string): Promise<{ threads?: { id: string }[]; nextPageToken?: string }> {
+export function gmailThreads(token: string, query: string, pageToken?: string, max: number = PAGE): Promise<{ threads?: { id: string }[]; nextPageToken?: string }> {
   const page = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
-  return gmail(token, `/threads?q=${encodeURIComponent(query)}&maxResults=${PAGE}${page}`);
+  return gmail(token, `/threads?q=${encodeURIComponent(query)}&maxResults=${max}${page}`);
 }
 
 // A conversation by its headers alone: who, when, the subject. Never the words.
@@ -177,6 +177,8 @@ export type Mail = {
   attachments: MailAttachment[];
   // Every address on the mail, for deciding whether the sponsor is on it.
   everyone: string[];
+  // The name the mail gives each address, where it gives one. Never kept.
+  names: Record<string, string>;
 };
 
 const header = (p: Part | undefined, name: string): string | null => {
@@ -266,10 +268,11 @@ export function isLive(m: GmailMessage): boolean {
 }
 
 export function readMail(m: GmailMessage, mailbox: string): Mail {
-  const from = parseAddresses(header(m.payload, 'From'))[0] ?? null;
-  const to = parseAddresses(header(m.payload, 'To')).map((a) => a.address);
-  const cc = parseAddresses(header(m.payload, 'Cc')).map((a) => a.address);
-  const bcc = parseAddresses(header(m.payload, 'Bcc')).map((a) => a.address);
+  const named = ['From', 'To', 'Cc', 'Bcc'].map((h) => parseAddresses(header(m.payload, h)));
+  const from = named[0][0] ?? null;
+  const [to, cc, bcc] = named.slice(1).map((list) => list.map((a) => a.address));
+  const names: Record<string, string> = {};
+  for (const a of named.flat()) if (a.name && !names[a.address]) names[a.address] = a.name.slice(0, 200);
   const found = { plain: [] as string[], html: [] as string[], files: [] as MailAttachment[] };
   walk(m.payload, found);
   const words = found.plain.join('\n').trim() || htmlToText(found.html.join('\n'));
@@ -288,6 +291,7 @@ export function readMail(m: GmailMessage, mailbox: string): Mail {
     body_text: words ? words.slice(0, MAX_BODY_CHARS) : null,
     attachments: found.files.slice(0, 50),
     everyone: [...(from ? [from.address] : []), ...to, ...cc, ...bcc],
+    names,
   };
 }
 
