@@ -40,15 +40,15 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
   page's filters in its address (built), a "By" picker on History (built), and links into
-  Activity from members' rows (built) and the digest email (built; its deploy is owed).
+  Activity from members' rows (built) and the digest email (built, and its function deployed).
 - The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
   it stands.
 - All six are mended and merged (pull requests 297, 298, 300, and 301 for the chips under an
   outcome, which the owner answered). Each mend wants the walker's look.
 - The owner answered the digest email's links the same day: rep names where a digest covers
   one charity, one link per charity where it covers several. It is built and merged, and
-  **owes a deploy of `activity-digest`**, which the owner says yes to in the thread that makes
-  it. See tie-in 3.
+  `activity-digest` was deployed from `main` on the owner's yes the same day (version 12,
+  18:50:52 UTC). No digest has been sent to look at since. See tie-in 3.
 - Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
   a second person has a line on a sandbox sponsor; and route A for email replies, after card
   #21's look 1.
@@ -228,8 +228,10 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     drops the name from the address. `timeline-check` draws the Members list and reads the
     links (10 checks).
   - [x] **The super admin's activity digest email.** Built 2026-12-11 (pull request 302) by
-    the thread for card #22; **the deploy of `activity-digest` is owed**, and until it is made the email is as it
-    was. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
+    the thread for card #22. `activity-digest` was deployed from `main` at 6c2edf6 on the
+    owner's yes, 2026-12-11 18:50:52 UTC (version 12), and its live files read back the same
+    as `main`'s. Nobody has seen the links in a real email yet: "Send test now" on the Digests
+    page would show them, and a real send needs the owner's word. The sheet's words, "each day heading ... opens that day", had nothing to hang on: the
     email has no day headings, only a row for each user under trailing windows. So it was put
     to the owner, who took the marked pick the same day: where a digest covers one charity,
     each name under "People contacted" opens Activity for that rep, last 7 days; where it
