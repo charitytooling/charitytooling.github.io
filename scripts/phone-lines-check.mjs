@@ -110,7 +110,10 @@ const stubs = {
   '@/state/texts': `
     const w = globalThis.__lineCheck;
     export const useLineTextsSwitch = (id) => ({ known: id in w.texts, on: w.texts[id] === true });
-    export const useSetLineTexts = () => (${JSON.stringify(pending)});`,
+    export const useSetLineTexts = () => (${JSON.stringify(pending)});
+    // The line's name for texts (the text_terms migration): not known here, so that part draws nothing.
+    export const useLineTextsBrand = () => ({ known: false, name: null });
+    export const useSetLineTextsBrand = () => (${JSON.stringify(pending)});`,
   '@/state/phoneLines': `
     const w = globalThis.__lineCheck;
     const m = () => ({ isPending: false, mutateAsync: async () => {} });
