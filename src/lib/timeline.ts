@@ -7,7 +7,7 @@
 // this file are plain functions over rows, so scripts/timeline-check.mjs can
 // try them with made-up rows and no database.
 
-import { isLive, spokenFor, type Call } from '@/lib/phone';
+import { isLive, spokenFor, usNumber, type Call } from '@/lib/phone';
 
 // --- The shape every channel answers in -----------------------------------------
 
@@ -528,4 +528,93 @@ export function dayHeading(iso: string, now: Date = new Date()): string {
   if (words === 'today') return 'Today';
   if (words === 'yesterday') return 'Yesterday';
   return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+// --- The next move a line offers -----------------------------------------------------
+
+export type FollowOnKind = 'call' | 'email' | 'text';
+
+// One thing a rep can do from a line: ring again, write again, text back.
+// `contactId` is the person the line was with, or null for the sponsor's
+// primary person. `number` is the number a call or a text came IN from: the
+// page offers the move only where it would go back to that same number, so a
+// reply never lands on somebody else's phone.
+export type FollowOn = { kind: FollowOnKind; label: string; contactId: string | null; number: string | null };
+
+// The number an item came in from, where its row has one (a call's and a
+// text's both call it other_number).
+function cameFrom(item: TimelineItem): string | null {
+  if (item.direction !== 'in') return null;
+  const row = item.source === 'calls' ? (item.detail as CallDetail | null)?.call : item.detail;
+  const n = (row as { other_number?: unknown } | null | undefined)?.other_number;
+  return typeof n === 'string' && n ? n : null;
+}
+
+// Which lines offer a next move, by the line's key. `items` are newest first,
+// as mergeTimeline leaves them.
+//
+// A long History would fill with "Call again" if every unanswered call offered
+// it, so only the newest line of each kind, for each sponsor, may:
+//   - the newest call, when it was through the app and nobody answered, and
+//     nothing since shows the sponsor was reached (an answered call, a
+//     meeting, a text back);
+//   - the newest email, when the app sent it and it was not refused. A bounce
+//     or a spam complaint offers nothing: writing again is the wrong move;
+//   - the newest text, when it came from the sponsor and did not ask to stop.
+// A rep's own typed call or email note counts as the newest of its kind: they
+// have tried since, and the app cannot know how it went.
+export function followOns(items: TimelineItem[]): Map<string, FollowOn> {
+  const out = new Map<string, FollowOn>();
+  const seen = new Set<string>();
+  const reached = new Set<string>();
+  for (const item of items) {
+    const sponsor = item.customerId ?? '';
+    const first = (kind: FollowOnKind) => {
+      const k = `${sponsor}:${kind}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    };
+    if (item.channel === 'call' && first('call')) {
+      if (item.source === 'calls' && item.attempt !== 'answered' && !reached.has(sponsor)) {
+        out.set(item.key, {
+          kind: 'call',
+          label: item.direction === 'in' ? 'Call back' : 'Call again',
+          contactId: item.contactId,
+          number: cameFrom(item),
+        });
+      }
+    } else if (item.channel === 'email' && first('email')) {
+      if (item.source === 'email_log' && item.tone !== 'bad') {
+        out.set(item.key, { kind: 'email', label: 'Write again', contactId: item.contactId, number: null });
+      }
+    } else if (item.channel === 'text' && first('text')) {
+      if (item.direction === 'in' && item.tone !== 'bad') {
+        out.set(item.key, { kind: 'text', label: 'Reply', contactId: item.contactId, number: cameFrom(item) });
+      }
+    }
+    if (item.attempt === 'answered') reached.add(sponsor);
+  }
+  return out;
+}
+
+// Whether a page may offer a line's next move, given what is on file for the
+// person the line was with: the number a call or a text to them would go to
+// (their own, else the sponsor's front door), their email address, and
+// whether the charity's line may text.
+//   - a call needs a number; an email an address; a text a US number and a
+//     line that may text;
+//   - a call or a text that came IN is answered only at the number it came
+//     from. If the number on file is another one, nothing is offered: better
+//     no button than a reply on a stranger's phone.
+export function mayFollowOn(
+  next: FollowOn,
+  on: { phone: string | null | undefined; email: string | null | undefined; mayText: boolean },
+): boolean {
+  const phone = on.phone?.trim() || null;
+  if (next.kind === 'email') return !!on.email?.trim();
+  if (!phone) return false;
+  if (next.number && usNumber(phone) !== next.number) return false;
+  if (next.kind === 'text') return on.mayText && !!usNumber(phone);
+  return true;
 }

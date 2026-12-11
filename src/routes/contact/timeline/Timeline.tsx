@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, toYmd, type Teammate } from '@/lib/relationships';
@@ -7,6 +7,7 @@ import {
   chipsFor,
   coreTimeline,
   emailNoteWords,
+  followOns,
   inChip,
   inWords,
   isMachineCallNote,
@@ -15,6 +16,7 @@ import {
   mergeTimeline,
   type CallDetail,
   type EmailDetail,
+  type FollowOn,
   type FollowUpDetail,
   type NoteDetail,
   type TimelineChip,
@@ -49,6 +51,7 @@ export function SponsorTimeline({
   isAdmin,
   people,
   teammates,
+  renderFollowOn,
 }: {
   customerId: string;
   charityId: string;
@@ -61,6 +64,10 @@ export function SponsorTimeline({
   isAdmin: boolean;
   people: TimelineCtx['people'];
   teammates: Teammate[];
+  // Draws a line's next move (Call again, Write again, Reply), or nothing
+  // where the page cannot offer it. The page owns the call button and the
+  // composers, so it draws them; which lines offer one is followOns' say.
+  renderFollowOn?: (next: FollowOn) => ReactNode;
 }) {
   const [chip, setChip] = useState<TimelineChip>('all');
   const [shown, setShown] = useState(PAGE);
@@ -77,6 +84,8 @@ export function SponsorTimeline({
     // MORE_SOURCES never changes length, so neither does this list.
     [notes, calls, emails.data, followUps, ...moreItems],
   );
+
+  const next = useMemo(() => followOns(items), [items]);
 
   const ctx: TimelineCtx = { userId, isAdmin, charityId, people, teammates };
 
@@ -142,6 +151,7 @@ export function SponsorTimeline({
                 customerId={customerId}
                 editing={editingKey === item.key}
                 onEdit={(on) => setEditingKey(on ? item.key : null)}
+                followOn={renderFollowOn && next.has(item.key) ? renderFollowOn(next.get(item.key)!) : null}
               />
             </li>
           ))}
@@ -177,12 +187,14 @@ function Line({
   customerId,
   editing,
   onEdit,
+  followOn,
 }: {
   item: TimelineItem;
   ctx: TimelineCtx;
   customerId: string;
   editing: boolean;
   onEdit: (on: boolean) => void;
+  followOn: ReactNode;
 }) {
   const note = noteOf(item);
   const ownNote = item.source === 'notes';
@@ -289,6 +301,7 @@ function Line({
       {MORE_SOURCES.map((s) =>
         s.source === item.source && s.Fold ? <s.Fold key={s.source} item={item} ctx={ctx} /> : null,
       )}
+      {followOn && <div className="mt-1.5 text-sm">{followOn}</div>}
     </>
   );
 }
