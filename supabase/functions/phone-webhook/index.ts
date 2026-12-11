@@ -32,6 +32,27 @@
 //
 // From there `whisper`, `after`, `recording` and `transcript` are the same.
 //
+// A call coming in (step 2) starts at Twilio, which asks the address set on
+// the charity's number, with no call id in it:
+//
+//   incoming     someone has called the line. Say the notice, find the
+//                sponsor by the caller's number, and ring whoever should take
+//                it. Nobody to ring: take a message.
+//   in-status    the caller's side is over, however it ended. A second
+//                address on the number, and only a safety net.
+//
+// and then, for that call, `?call=<id>&step=`, with `&rep=` on the first two:
+//
+//   in-screen    one of the phones that rang has picked up. Ask for a 1.
+//   in-take      a 1 was pressed. The first to press it is joined.
+//   in-after     the ringing is over. Taken: file the call. Not taken: take
+//                a message.
+//   in-voicemail the message is over.
+//
+// `recording` and `transcript` are the ones a call going out uses. A line
+// answers calls coming in only once its switch is on (the phone_calls_in
+// migration); until then `incoming` turns the call away.
+//
 // The rep presses 1 so that a voicemail greeting on the rep's own phone is
 // never connected to a sponsor.
 //
@@ -49,11 +70,13 @@ import {
   twilioDelete,
   twilioFetch,
   twiml,
+  usNumber,
   webhookBase,
   webhookUrl,
   xml,
   type TwilioAccount,
 } from '../_shared/twilio.ts';
+import { sendPush } from './push.ts';
 
 type Service = ReturnType<typeof serviceClient>;
 
@@ -65,7 +88,7 @@ const CALL_LIMIT_SECONDS = 2 * 60 * 60;
 const VOICE_API = 'https://voice.twilio.com';
 
 const CALL_FIELDS =
-  'id, charity_id, line_id, customer_id, contact_id, rep_id, status, other_number, started_at, ' +
+  'id, charity_id, line_id, customer_id, contact_id, rep_id, direction, status, other_number, started_at, ' +
   'answered_at, ended_at, duration_seconds, recording_status, transcript_status, note_id, noted_at, ' +
   'twilio_account_sid, twilio_call_sid, twilio_recording_sid';
 
@@ -76,6 +99,7 @@ interface CallRow {
   customer_id: string | null;
   contact_id: string | null;
   rep_id: string | null;
+  direction: string;
   status: string;
   other_number: string | null;
   started_at: string;
@@ -149,6 +173,18 @@ Deno.serve(async (req) => {
         : await onTalkStatus(svc, accountSid, f('CallSid'), f('CallStatus'));
     }
 
+    if (step === 'incoming' || step === 'in-status') {
+      // One address for every call coming in, so again the account is all
+      // there is to check the signature against.
+      const accountSid = f('AccountSid');
+      if (!accountSid || !(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields }))) {
+        return refuse(403, 'forbidden');
+      }
+      return step === 'incoming'
+        ? await onIncoming(svc, accountSid, { from: f('From'), to: f('To'), callSid: f('CallSid') })
+        : await onInStatus(svc, accountSid, f('CallSid'), f('CallStatus'));
+    }
+
     if (!callId || !/^[0-9a-f-]{36}$/i.test(callId)) return refuse(400, 'no-call');
     const call = await loadCall(svc, callId);
     if (!call) return refuse(404, 'no-call');
@@ -175,6 +211,14 @@ Deno.serve(async (req) => {
           sid: f('RecordingSid'),
           seconds: f('RecordingDuration'),
         });
+      case 'in-screen':
+        return await onInScreen(svc, call, here.searchParams.get('rep') ?? '');
+      case 'in-take':
+        return await onInTake(svc, call, here.searchParams.get('rep') ?? '', f('Digits'), f('CallSid'));
+      case 'in-after':
+        return await onInAfter(svc, call, f('DialCallDuration'), f('DialCallSid'));
+      case 'in-voicemail':
+        return twiml('<Say>Thank you. Goodbye.</Say><Hangup/>');
       default:
         return refuse(400, 'unknown-step');
     }
@@ -182,9 +226,11 @@ Deno.serve(async (req) => {
     console.error('phone-webhook', step, err);
     // For a step that speaks, say something and hang up rather than leave
     // the caller with Twilio's own error message.
-    if (step === 'answer' || step === 'go' || step === 'after' || step === 'talk') {
+    if (step === 'answer' || step === 'go' || step === 'after' || step === 'talk' || step === 'in-screen' || step === 'in-take') {
       return hangUp('Sorry, the call could not be connected.');
     }
+    // Someone calling in hears why, in words meant for them.
+    if (step === 'incoming' || step === 'in-after') return hangUp('Sorry, your call could not be taken. Please try again later.');
     // The sponsor is told the call is recorded even when the charity's own
     // wording could not be read.
     if (step === 'whisper') return twiml('<Say>This call is recorded.</Say>');
@@ -413,6 +459,370 @@ async function onStatus(svc: Service, call: CallRow, callStatus: string, browser
   return ok();
 }
 
+// --- Calls coming in (step 2) ---------------------------------------------------
+//
+// Someone calls the charity's number. The caller's number is compared, digits
+// only, with the phones of the charity's sponsors and their people. Exactly
+// one sponsor: the call is theirs, and it rings the rep who is locked in
+// there, or, with nobody locked in, every admin who has a proved phone, all
+// at once. No sponsor, or more than one: it rings nobody and goes straight to
+// a message, to be filed by a member later.
+//
+// A phone that rings shows the charity's number and is asked for a 1, so a
+// rep's own voicemail never takes the call. The first to press it is joined.
+// Nobody after twenty seconds: the line takes a message.
+//
+// The recording notice follows the line's switch, as a call going out does:
+// on, the caller hears it before anything rings; off, nothing is said and
+// the call is recorded all the same.
+
+// How long the phones ring before the line takes a message.
+const RING_SECONDS = 20;
+// The longest message a caller can leave.
+const MESSAGE_SECONDS = 120;
+// Twilio rings ten numbers at once at most.
+const MAX_RUNG = 10;
+
+interface LineIn {
+  id: string;
+  charity_id: string;
+  phone_number: string;
+  notice_enabled: boolean | null;
+  recording_notice: string | null;
+  inbound_enabled: boolean | null;
+}
+
+const turnAway = () => twiml('<Reject/>');
+const inUrl = (step: string, callId: string, repId: string) =>
+  `${webhookUrl(step, callId)}&rep=${encodeURIComponent(repId)}`;
+
+async function charityNameOf(svc: Service, charityId: string): Promise<string> {
+  const { data } = await svc.from('charities').select('name').eq('id', charityId).maybeSingle();
+  return String(data?.name ?? '').trim().slice(0, 80);
+}
+
+async function onIncoming(
+  svc: Service,
+  accountSid: string,
+  msg: { from: string; to: string; callSid: string },
+): Promise<Response> {
+  // Twilio writes the number that was called as the line's row has it.
+  const to = msg.to.trim();
+  if (!/^\+[1-9][0-9]{7,14}$/.test(to) || !/^CA[0-9a-fA-F]{32}$/.test(msg.callSid)) return turnAway();
+
+  // The switch is read with the line. Where it cannot be read, because the
+  // migration has not run, there is no line to answer for.
+  const { data: found, error } = await svc
+    .from('phone_lines')
+    .select('id, charity_id, phone_number, notice_enabled, recording_notice, inbound_enabled')
+    .eq('phone_number', to)
+    .eq('twilio_account_sid', accountSid)
+    .eq('active', true)
+    .maybeSingle();
+  const line = error ? null : (found as unknown as LineIn | null);
+  if (!line || line.inbound_enabled !== true) return turnAway();
+
+  // Twilio asking twice about the same call gets the same answer.
+  const known = async () =>
+    (await svc.from('calls').select('id').eq('twilio_call_sid', msg.callSid).maybeSingle()).data?.id as string | undefined;
+  let callId = await known();
+  if (!callId) {
+    const from = usNumber(msg.from);
+    const match = from ? await matchCaller(svc, line.charity_id, from) : { customerId: null, contactId: null };
+    const ring = match.customerId ? await whoRings(svc, line.charity_id, match.customerId, from) : [];
+    const now = new Date().toISOString();
+    const { data: made } = await svc
+      .from('calls')
+      .insert({
+        charity_id: line.charity_id,
+        line_id: line.id,
+        customer_id: match.customerId,
+        contact_id: match.contactId,
+        rep_id: null,
+        direction: 'inbound',
+        status: ring.length > 0 ? 'ringing_rep' : 'missed',
+        // A withheld or foreign number is not kept: there is nothing to call back.
+        other_number: from,
+        twilio_account_sid: accountSid,
+        twilio_call_sid: msg.callSid,
+        rang_user_ids: ring.map((r) => r.id),
+        ...(line.notice_enabled === false ? { notice_off: true } : { notice_played_at: now }),
+        ...(ring.length > 0 ? {} : { ended_at: now }),
+      })
+      .select('id')
+      .single();
+    if (made?.id) {
+      callId = made.id as string;
+      if (ring.length === 0) inBackground(pushMissed(svc, callId));
+    } else {
+      // Two of the same message at once: the other one made the row.
+      callId = await known();
+    }
+  }
+  if (!callId) return hangUp('Sorry, your call could not be taken. Please try again later.');
+  return incomingAnswer(svc, callId, line);
+}
+
+// What the caller's side is told to do, worked out from the call's row so a
+// repeat of the message says the same.
+async function incomingAnswer(svc: Service, callId: string, line: LineIn): Promise<Response> {
+  const { data } = await svc.from('calls').select('id, status, rang_user_ids, notice_off').eq('id', callId).maybeSingle();
+  const row = data as { id: string; status: string; rang_user_ids: string[] | null; notice_off: boolean | null } | null;
+  if (!row) return hangUp('Sorry, your call could not be taken. Please try again later.');
+
+  const charityName = await charityNameOf(svc, line.charity_id);
+  let notice = '';
+  if (row.notice_off !== true) {
+    const own = (line.recording_notice ?? '').trim();
+    const words = own || (charityName ? `This call to ${charityName} is recorded.` : 'This call is recorded.');
+    notice = `<Say>${xml(words.slice(0, 300))}</Say>`;
+  }
+
+  let numbers = '';
+  if (row.status === 'ringing_rep' && (row.rang_user_ids ?? []).length > 0) {
+    const { data: phones } = await svc
+      .from('rep_phones')
+      .select('user_id, phone_number, verified_at')
+      .in('user_id', row.rang_user_ids!);
+    for (const p of (phones ?? []) as Array<{ user_id: string; phone_number: string; verified_at: string | null }>) {
+      if (!p.verified_at) continue;
+      numbers += `<Number url="${xml(inUrl('in-screen', callId, p.user_id))}" method="POST">${xml(p.phone_number)}</Number>`;
+    }
+  }
+  if (!numbers) {
+    if (row.status === 'ringing_rep') await markMissed(svc, callId);
+    return twiml(notice + takeMessage(callId, charityName));
+  }
+  // The phones that ring see the charity's number, so the rep knows what the
+  // call is before answering. The joined call is recorded on two channels:
+  // the caller is the first and the rep the second.
+  return twiml(
+    notice +
+      `<Dial callerId="${xml(line.phone_number)}" timeout="${RING_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
+      ` action="${xml(webhookUrl('in-after', callId))}" method="POST"` +
+      ` record="record-from-answer-dual"` +
+      ` recordingStatusCallback="${xml(webhookUrl('recording', callId))}"` +
+      ` recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed absent">` +
+      numbers +
+      `</Dial>`,
+  );
+}
+
+function takeMessage(callId: string, charityName: string): string {
+  const greeting =
+    (charityName ? `You have reached ${charityName}. ` : '') +
+    'Nobody can take your call right now. Please leave a message after the tone.';
+  return (
+    `<Say>${xml(greeting)}</Say>` +
+    `<Record maxLength="${MESSAGE_SECONDS}" timeout="5" finishOnKey="#" playBeep="true"` +
+    ` action="${xml(webhookUrl('in-voicemail', callId))}" method="POST"` +
+    ` recordingStatusCallback="${xml(webhookUrl('recording', callId))}"` +
+    ` recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed absent"/>` +
+    `<Hangup/>`
+  );
+}
+
+// Which sponsor a number belongs to, if exactly one. Phones are typed by
+// hand in many shapes, so the database is asked for anything with these ten
+// digits in this order and each answer is then read as a number.
+async function matchCaller(
+  svc: Service,
+  charityId: string,
+  from: string,
+): Promise<{ customerId: string | null; contactId: string | null }> {
+  const pattern = `%${from.slice(2).split('').join('%')}%`;
+  const [people, bySite, byFiling] = await Promise.all([
+    svc.from('customer_contacts').select('id, customer_id, phone').eq('charity_id', charityId).ilike('phone', pattern).limit(200),
+    svc.from('customers').select('id, website_phone, archived_at').eq('charity_id', charityId).ilike('website_phone', pattern).limit(200),
+    svc.from('customers').select('id, filing_phone, archived_at').eq('charity_id', charityId).ilike('filing_phone', pattern).limit(200),
+  ]);
+  const sponsors = new Set<string>();
+  for (const c of (bySite.data ?? []) as Array<{ id: string; website_phone: string | null; archived_at: string | null }>) {
+    if (!c.archived_at && usNumber(c.website_phone) === from) sponsors.add(c.id);
+  }
+  for (const c of (byFiling.data ?? []) as Array<{ id: string; filing_phone: string | null; archived_at: string | null }>) {
+    if (!c.archived_at && usNumber(c.filing_phone) === from) sponsors.add(c.id);
+  }
+  const theirs = ((people.data ?? []) as Array<{ id: string; customer_id: string; phone: string | null }>).filter(
+    (p) => usNumber(p.phone) === from,
+  );
+  if (theirs.length > 0) {
+    // A person's sponsor counts only while it is not archived.
+    const ids = [...new Set(theirs.map((p) => p.customer_id))];
+    const { data: live } = await svc.from('customers').select('id, archived_at').eq('charity_id', charityId).in('id', ids);
+    const open = new Set(((live ?? []) as Array<{ id: string; archived_at: string | null }>).filter((c) => !c.archived_at).map((c) => c.id));
+    for (const p of theirs) if (open.has(p.customer_id)) sponsors.add(p.customer_id);
+  }
+  if (sponsors.size !== 1) return { customerId: null, contactId: null };
+  const customerId = [...sponsors][0];
+  const who = theirs.filter((p) => p.customer_id === customerId);
+  return { customerId, contactId: who.length === 1 ? who[0].id : null };
+}
+
+async function lockedInRep(svc: Service, charityId: string, customerId: string): Promise<string | null> {
+  const { data } = await svc
+    .from('approaches')
+    .select('rep_id, opened_at')
+    .eq('charity_id', charityId)
+    .eq('customer_id', customerId)
+    .is('closed_at', null)
+    .not('rep_id', 'is', null)
+    .order('opened_at', { ascending: false })
+    .limit(1);
+  return ((data ?? []) as Array<{ rep_id: string | null }>)[0]?.rep_id ?? null;
+}
+
+async function adminsOf(svc: Service, charityId: string): Promise<string[]> {
+  const { data } = await svc.from('charity_members').select('user_id').eq('charity_id', charityId).eq('role', 'admin');
+  return ((data ?? []) as Array<{ user_id: string }>).map((m) => m.user_id);
+}
+
+// Whose phones a matched call rings: the rep who is locked in with the
+// sponsor, or, when nobody is or that rep has no proved phone, the charity's
+// admins. Only a proved phone rings, and never the phone that is calling.
+async function whoRings(
+  svc: Service,
+  charityId: string,
+  customerId: string,
+  from: string | null,
+): Promise<Array<{ id: string; phone: string }>> {
+  const proved = async (ids: string[]) => {
+    if (ids.length === 0) return [];
+    const { data } = await svc.from('rep_phones').select('user_id, phone_number, verified_at').in('user_id', ids);
+    return ((data ?? []) as Array<{ user_id: string; phone_number: string; verified_at: string | null }>)
+      .filter((p) => p.verified_at && p.phone_number !== from)
+      .map((p) => ({ id: p.user_id, phone: p.phone_number }));
+  };
+  const rep = await lockedInRep(svc, charityId, customerId);
+  if (rep) {
+    const own = await proved([rep]);
+    if (own.length > 0) return own;
+  }
+  return (await proved(await adminsOf(svc, charityId))).slice(0, MAX_RUNG);
+}
+
+async function rangFor(svc: Service, callId: string): Promise<string[]> {
+  const { data } = await svc.from('calls').select('rang_user_ids').eq('id', callId).maybeSingle();
+  return ((data as { rang_user_ids?: string[] | null } | null)?.rang_user_ids ?? []) as string[];
+}
+
+// One of the phones that rang has picked up. It may be a person or their
+// voicemail, so nothing is joined until a 1 is pressed.
+async function onInScreen(svc: Service, call: CallRow, repId: string): Promise<Response> {
+  if (call.direction !== 'inbound' || !repId || !(await rangFor(svc, call.id)).includes(repId)) return hangUp();
+  if (call.ended_at || call.status !== 'ringing_rep') return hangUp('This call has been taken, or has ended.');
+
+  let who = 'a sponsor';
+  if (call.customer_id) {
+    const { data } = await svc.from('customers').select('display_name').eq('id', call.customer_id).maybeSingle();
+    if (data?.display_name) who = String(data.display_name).slice(0, 80);
+  }
+  const charityName = await charityNameOf(svc, call.charity_id);
+  const prompt = `Call ${charityName ? `for ${charityName}, ` : ''}from ${who}. Press 1 to take it.`;
+  return twiml(
+    `<Gather numDigits="1" timeout="6" action="${xml(inUrl('in-take', call.id, repId))}" method="POST">` +
+      `<Say>${xml(prompt)}</Say><Pause length="2"/><Say>${xml(prompt)}</Say>` +
+      `</Gather>` +
+      `<Hangup/>`,
+  );
+}
+
+// A 1 was pressed. The first to press it has the call, and the rest are told so.
+async function onInTake(svc: Service, call: CallRow, repId: string, digits: string, legSid: string): Promise<Response> {
+  if (call.direction !== 'inbound' || !repId || !(await rangFor(svc, call.id)).includes(repId)) return hangUp();
+  if (digits !== '1') return hangUp();
+  const { data: claimed } = await svc
+    .from('calls')
+    .update({ status: 'answered', rep_id: repId, answered_at: new Date().toISOString(), twilio_dial_sid: legSid || null })
+    .eq('id', call.id)
+    .eq('status', 'ringing_rep')
+    .is('ended_at', null)
+    .select('id');
+  if (!claimed || claimed.length === 0) return hangUp('Someone else has taken this call.');
+  // Nothing more to say: Twilio joins the two.
+  return twiml('');
+}
+
+// The ringing is over. Taken: the call itself is over, so file it. Not
+// taken: the caller is still there, and is asked for a message.
+async function onInAfter(svc: Service, call: CallRow, dialDuration: string, dialSid: string): Promise<Response> {
+  if (call.direction !== 'inbound') return hangUp();
+  const now = (await loadCall(svc, call.id)) ?? call;
+  if (now.status === 'answered') {
+    const seconds = Number.parseInt(dialDuration, 10);
+    const talked = now.answered_at ? Math.max(0, Math.round((Date.now() - new Date(now.answered_at).getTime()) / 1000)) : null;
+    await finish(svc, now, 'completed', Number.isFinite(seconds) ? seconds : talked, dialSid || null);
+    return hangUp();
+  }
+  if (now.status === 'completed') return hangUp();
+  await markMissed(svc, call.id);
+  return twiml(takeMessage(call.id, await charityNameOf(svc, call.charity_id)));
+}
+
+// The caller's side has ended. Usually `in-after` has said so already; this
+// closes a call it never spoke for, such as a caller who hung up while the
+// phones rang.
+async function onInStatus(svc: Service, accountSid: string, callSid: string, callStatus: string): Promise<Response> {
+  if (!/^CA[0-9a-fA-F]{32}$/.test(callSid)) return ok();
+  if (callStatus !== 'completed' && callStatus !== 'busy' && callStatus !== 'no-answer' &&
+      callStatus !== 'failed' && callStatus !== 'canceled') {
+    return ok();
+  }
+  const { data } = await svc.from('calls').select(CALL_FIELDS).eq('twilio_call_sid', callSid).maybeSingle();
+  let call = data as unknown as CallRow | null;
+  if (!call || call.direction !== 'inbound') return ok();
+  if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
+  if (!call.ended_at && call.status === 'answered') {
+    // `in-after` may be a moment behind. Give it that moment.
+    await new Promise((r) => setTimeout(r, 3000));
+    call = (await loadCall(svc, call.id)) ?? call;
+  }
+  if (call.ended_at) return ok();
+  if (call.status === 'answered') {
+    const talked = call.answered_at ? Math.max(0, Math.round((Date.now() - new Date(call.answered_at).getTime()) / 1000)) : null;
+    await finish(svc, call, 'completed', talked, null);
+  } else {
+    await markMissed(svc, call.id);
+  }
+  return ok();
+}
+
+// Nobody took it. Said once, however many messages report it, and the push
+// goes with the saying.
+async function markMissed(svc: Service, callId: string): Promise<void> {
+  const { data: claimed } = await svc
+    .from('calls')
+    .update({ status: 'missed', ended_at: new Date().toISOString(), recording_status: 'none', transcript_status: 'none' })
+    .eq('id', callId)
+    .eq('status', 'ringing_rep')
+    .select('id');
+  if (claimed && claimed.length > 0) inBackground(pushMissed(svc, callId));
+}
+
+// A push for a call nobody took: to the rep who is locked in with the
+// sponsor, or to the admins when nobody is or the number matched no one
+// sponsor. It names the sponsor and never the number.
+async function pushMissed(svc: Service, callId: string): Promise<void> {
+  const { data } = await svc.from('calls').select('id, charity_id, customer_id').eq('id', callId).maybeSingle();
+  const call = data as { id: string; charity_id: string; customer_id: string | null } | null;
+  if (!call) return;
+  if (!call.customer_id) {
+    await sendPush(svc, await adminsOf(svc, call.charity_id), {
+      title: 'A call to file',
+      body: 'Someone called from a number no sponsor has. It is waiting under Calls.',
+      url: '/calls',
+    });
+    return;
+  }
+  const { data: sponsor } = await svc.from('customers').select('display_name').eq('id', call.customer_id).maybeSingle();
+  const rep = await lockedInRep(svc, call.charity_id, call.customer_id);
+  await sendPush(svc, rep ? [rep] : await adminsOf(svc, call.charity_id), {
+    title: 'Missed call',
+    body: `${String(sponsor?.display_name ?? 'A sponsor').slice(0, 80)} called and nobody could take it.`,
+    url: `/contact/${call.customer_id}`,
+  });
+}
+
 // --- Filing a call that is over -----------------------------------------------
 
 const NOTE_WORDS: Record<string, (seconds: number | null) => string> = {
@@ -447,7 +857,14 @@ async function finish(
   await svc.from('calls').update({ recording_status: waiting }).eq('id', call.id).is('recording_status', null);
   await svc.from('calls').update({ transcript_status: waiting }).eq('id', call.id).is('transcript_status', null);
 
-  const words = NOTE_WORDS[ending]?.(answered ? seconds : null);
+  // A call that came in writes a note only when somebody took it: a missed
+  // call or a voicemail opens no approach and is no contact.
+  const words =
+    call.direction === 'inbound'
+      ? answered
+        ? `Took a call through the app, ${seconds != null && seconds >= 60 ? `${Math.round(seconds / 60)} min` : 'under a minute'}. Recorded.`
+        : undefined
+      : NOTE_WORDS[ending]?.(answered ? seconds : null);
   if (!words || !call.customer_id || !call.rep_id) return;
 
   if (call.note_id) {
@@ -512,6 +929,22 @@ async function onRecording(
   if (!/^RE[0-9a-fA-F]{32}$/.test(rec.sid)) return refuse(400, 'no-recording');
   const seconds = Number.parseInt(rec.seconds, 10);
 
+  // A call that came in and nobody took: this is the message the caller
+  // left. One with nothing on it (the caller hung up at the tone) is not a
+  // voicemail: Twilio's copy goes and the call stays a missed one.
+  const message = call.direction === 'inbound' && (call.status === 'missed' || call.status === 'ringing_rep');
+  if (message && !(Number.isFinite(seconds) && seconds >= 2)) {
+    await svc
+      .from('calls')
+      .update({ recording_status: 'none', transcript_status: 'none' })
+      .eq('id', call.id)
+      .is('recording_path', null);
+    if (call.twilio_account_sid) {
+      inBackground(twilioDelete(main, call.twilio_account_sid, `/Recordings/${rec.sid}.json`));
+    }
+    return ok();
+  }
+
   // Claim it: a repeat of this message does nothing.
   const { data: claimed } = await svc
     .from('calls')
@@ -525,6 +958,9 @@ async function onRecording(
     .is('recording_path', null)
     .select('id');
   if (!claimed || claimed.length === 0) return ok();
+  if (message) {
+    await svc.from('calls').update({ status: 'voicemail' }).eq('id', call.id).in('status', ['missed', 'ringing_rep']);
+  }
 
   // Twilio waits fifteen seconds for an answer and a long call's audio can
   // take longer to copy, so the answer goes back now.
@@ -707,10 +1143,18 @@ async function askForTranscript(
   // and if that too is called malformed, with the two required fields alone.
   // Each refusal is written to the log in full, with Twilio's id for the
   // request, which is what its support would ask for.
-  const participants = [
-    { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
-    { audioChannelIndex: 2, type: 'CUSTOMER' },
-  ];
+  // A call going out has the rep on the first channel. A call that came in
+  // has the caller there, and a voicemail has the caller alone.
+  const participants =
+    call.direction === 'inbound'
+      ? [
+          { audioChannelIndex: 1, type: 'CUSTOMER' },
+          { audioChannelIndex: 2, type: 'HUMAN_AGENT' },
+        ]
+      : [
+          { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+          { audioChannelIndex: 2, type: 'CUSTOMER' },
+        ];
   const ways: Array<[string, Record<string, unknown>]> = [
     ['as the example', { transcriptionConfigurationId: configId, sourceId: recordingSid, participants }],
     ['the two fields alone', { transcriptionConfigurationId: configId, sourceId: recordingSid }],
@@ -791,7 +1235,7 @@ async function onTranscript(
   if (status === 'completed' && sentences) {
     await svc
       .from('calls')
-      .update({ transcript: turnsOf(sentences), transcript_status: 'ready', last_error: null })
+      .update({ transcript: turnsOf(sentences, call.direction === 'inbound'), transcript_status: 'ready', last_error: null })
       .eq('id', call.id);
   } else {
     const code = body?.error?.code ? ` ${body.error.code}` : '';
@@ -811,13 +1255,15 @@ async function onTranscript(
 }
 
 // Twilio's sentences, as turns: who spoke, how many seconds in, the words.
-// Sentences one speaker says in a row are one turn.
+// Sentences one speaker says in a row are one turn. The rep is the first
+// channel of a call going out and the second of a call that came in.
 // deno-lint-ignore no-explicit-any
-function turnsOf(sentences: any[]): Array<{ who: 'rep' | 'other'; at: number; text: string }> {
+function turnsOf(sentences: any[], cameIn = false): Array<{ who: 'rep' | 'other'; at: number; text: string }> {
+  const repChannel = cameIn ? 2 : 1;
   const clean = sentences
     .filter((s) => s && typeof s.text === 'string' && s.text.trim())
     .map((s) => ({
-      who: (Number(s.audioChannelIndex) === 1 ? 'rep' : 'other') as 'rep' | 'other',
+      who: (Number(s.audioChannelIndex) === repChannel ? 'rep' : 'other') as 'rep' | 'other',
       at: Number.isFinite(Number(s.startTimeSeconds)) ? Math.max(0, Number(s.startTimeSeconds)) : 0,
       text: String(s.text).trim(),
     }))

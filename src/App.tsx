@@ -19,6 +19,7 @@ import { ImportDafPage } from './routes/ImportDaf';
 import { SearchPage } from './routes/Search';
 import { MetricsPage } from './routes/Metrics';
 import { CalendarPage } from './routes/Calendar';
+import { CallsPage } from './routes/Calls';
 import { AdminPage } from './routes/Admin';
 import { SettingsPage } from './routes/Settings';
 import { MePage } from './routes/Me';
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/search" element={<SearchPage />} />
         <Route path="/metrics" element={<MetricsPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/calls" element={<CallsPage />} />
         <Route path="/admin/*" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/me" element={<MePage />} />
