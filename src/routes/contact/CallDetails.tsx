@@ -9,14 +9,17 @@ export function CallDetails({
   call,
   repLabel,
   otherLabel,
+  showFacts = true,
 }: {
   call: Call;
   // What to call each side in the transcript.
   repLabel: string;
   otherLabel: string;
+  // False where the line above already says how the call ended.
+  showFacts?: boolean;
 }) {
   const [open, setOpen] = useState<'transcript' | 'recording' | null>(null);
-  const facts = callFacts(call);
+  const facts = showFacts ? callFacts(call) : '';
   const hasTranscript = call.transcript_status === 'ready';
   const hasAudio = call.recording_status === 'stored' && !!call.recording_path;
 

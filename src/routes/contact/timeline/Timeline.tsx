@@ -1,0 +1,461 @@
+import { useMemo, useState } from 'react';
+import { askConfirm } from '@/components/ConfirmDialog';
+import { timeLabel } from '@/lib/followUpTime';
+import { ownerLabel, personName, shortDate, toYmd, type Teammate } from '@/lib/relationships';
+import {
+  agoWords,
+  chipsFor,
+  coreTimeline,
+  emailNoteWords,
+  inChip,
+  inWords,
+  isMachineCallNote,
+  lastAnswered,
+  lastTried,
+  mergeTimeline,
+  type CallDetail,
+  type EmailDetail,
+  type FollowUpDetail,
+  type NoteDetail,
+  type TimelineChip,
+  type TimelineItem,
+  type TimelineScope,
+  type TimelineTone,
+} from '@/lib/timeline';
+import type { Call } from '@/lib/phone';
+import { useDeleteNote, useUpdateNote, type FollowUpRow, type NoteRow } from '@/state/notes';
+import { useCustomerEmails, useEmailBody } from '@/state/timeline';
+import { CallDetails } from '../CallDetails';
+import { gmailSource } from './gmailSource';
+import type { TimelineCtx, TimelineSource } from './source';
+import { textSource } from './textSource';
+
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+const PAGE = 100;
+
+// The channels that are not part of the app's first tables. Each one fills in
+// its own file; the timeline asks them all, in this order, on every draw.
+const MORE_SOURCES: TimelineSource<unknown>[] = [textSource, gmailSource];
+
+// A sponsor's History: every call, email, note and follow-up, and whatever
+// the newer channels hand over, as one list with the newest first.
+//
+// What each rep may read is decided where it always was, by the database:
+// this only merges what the signed-in rep's own reads brought back.
+export function SponsorTimeline({
+  customerId,
+  charityId,
+  notes,
+  loading,
+  calls,
+  followUps,
+  userId,
+  isAdmin,
+  people,
+  teammates,
+}: {
+  customerId: string;
+  charityId: string;
+  notes: NoteRow[];
+  loading: boolean;
+  // The sponsor's calls through the app; empty where the app has no phone line.
+  calls: Call[];
+  followUps: FollowUpRow[];
+  userId: string | null;
+  isAdmin: boolean;
+  people: TimelineCtx['people'];
+  teammates: Teammate[];
+}) {
+  const [chip, setChip] = useState<TimelineChip>('all');
+  const [shown, setShown] = useState(PAGE);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+
+  const emails = useCustomerEmails(customerId, notes[0]?.id ?? '');
+  const scope = useMemo<TimelineScope>(() => ({ kind: 'sponsor', charityId, customerId }), [charityId, customerId]);
+  // A fixed list, so the hooks run in the same order on every draw.
+  const more = MORE_SOURCES.map((s) => s.useItems(scope));
+  const moreItems = more.map((m) => m.items);
+
+  const items = useMemo(
+    () => mergeTimeline(coreTimeline({ notes, calls, emails: emails.data ?? [], followUps }), ...moreItems),
+    // MORE_SOURCES never changes length, so neither does this list.
+    [notes, calls, emails.data, followUps, ...moreItems],
+  );
+
+  const ctx: TimelineCtx = { userId, isAdmin, charityId, people, teammates };
+
+  // The emails are waited for the first time, so an email's note is not drawn
+  // as a line of its own for a moment and then folded away.
+  if (loading || emails.isLoading) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
+  if (items.length === 0) return <p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>;
+
+  const chips = chipsFor(items);
+  // A chip that has gone (its last item was taken away) falls back to All.
+  const active = chips.some((c) => c.chip === chip) ? chip : 'all';
+  const filtered = items.filter((i) => inChip(i, active));
+  const visible = filtered.slice(0, shown);
+  const tried = lastTried(items);
+  const answered = lastAnswered(items);
+
+  return (
+    <div className="space-y-3">
+      <dl className="flex flex-col gap-x-6 gap-y-0.5 text-xs sm:flex-row sm:flex-wrap">
+        <div className="flex gap-1.5">
+          <dt className="text-ink-500 dark:text-ink-400">Last tried</dt>
+          <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'never'}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt className="text-ink-500 dark:text-ink-400">Last answered</dt>
+          <dd className="font-medium">
+            {answered ? `${agoWords(answered.at)} (${inWords(answered)})` : 'nothing on record'}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show in History">
+        {chips.map((c) => (
+          <button
+            key={c.chip}
+            type="button"
+            aria-pressed={active === c.chip}
+            onClick={() => {
+              setChip(c.chip);
+              setShown(PAGE);
+            }}
+            className={[
+              'rounded-full px-3 py-1 text-xs font-medium border',
+              active === c.chip
+                ? 'bg-accent text-white border-accent'
+                : 'bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-800',
+            ].join(' ')}
+          >
+            {c.label} <span className={active === c.chip ? 'opacity-80' : 'text-ink-400 dark:text-ink-500'}>{c.count}</span>
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <p className="text-sm text-ink-500 dark:text-ink-400">Nothing under this yet.</p>
+      ) : (
+        <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+          {visible.map((item) => (
+            <li key={item.key} className="py-3">
+              <Line
+                item={item}
+                ctx={ctx}
+                customerId={customerId}
+                editing={editingKey === item.key}
+                onEdit={(on) => setEditingKey(on ? item.key : null)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {filtered.length > visible.length && (
+        <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
+          Show {Math.min(PAGE, filtered.length - visible.length)} more
+        </button>
+      )}
+    </div>
+  );
+}
+
+const TONE: Record<TimelineTone, string> = {
+  good: 'text-green-700 dark:text-green-400',
+  bad: 'text-red-600 dark:text-red-400',
+  plain: 'text-ink-600 dark:text-ink-300',
+};
+
+// The note an item carries, if it carries one: a note's own, or the one a
+// call or an email wrote.
+function noteOf(item: TimelineItem): NoteRow | null {
+  if (item.source === 'notes') return (item.detail as NoteDetail<NoteRow>).note;
+  if (item.source === 'calls') return (item.detail as CallDetail<NoteRow>).note;
+  if (item.source === 'email_log') return (item.detail as EmailDetail<NoteRow>).note;
+  return null;
+}
+
+function Line({
+  item,
+  ctx,
+  customerId,
+  editing,
+  onEdit,
+}: {
+  item: TimelineItem;
+  ctx: TimelineCtx;
+  customerId: string;
+  editing: boolean;
+  onEdit: (on: boolean) => void;
+}) {
+  const note = noteOf(item);
+  const ownNote = item.source === 'notes';
+
+  // Who did it, as History has always named them: the part of their email
+  // before the @. Someone who has left the charity gets no chip.
+  const repEmail =
+    note && note.created_by === item.repId && note.author?.email
+      ? note.author.email
+      : ctx.teammates.find((t) => t.user_id === item.repId)?.email ?? null;
+  const who = repEmail ? repEmail.split('@')[0] : null;
+  const mine = !!ctx.userId && item.repId === ctx.userId;
+
+  // The same gates the database applies to a note: its author may change it
+  // for a day; its author for a day, or an admin at any time, may delete it.
+  // If the day runs out while the page is open the save is refused, and the
+  // refusal is shown.
+  const isAuthor = !!note && !!ctx.userId && note.created_by === ctx.userId;
+  const withinWindow = !!note && Date.now() - new Date(note.created_at).getTime() < TWENTY_FOUR_HOURS_MS;
+  const canEdit = isAuthor && withinWindow;
+  // A call or an email stays on record whatever happens to its note, so its
+  // note is offered for deleting only when it has words of a rep's to lose.
+  const repsWords =
+    !!note &&
+    (ownNote ||
+      (item.source === 'calls'
+        ? !isMachineCallNote(note.body)
+        : emailNoteWords(note.body, (item.detail as EmailDetail).email.subject) === note.body.trim()));
+  const canDelete = (canEdit || ctx.isAdmin) && repsWords;
+
+  const person = item.contactId ? ctx.people.find((p) => p.id === item.contactId) ?? null : null;
+  const withWords = person
+    ? item.source === 'email_log'
+      ? `To ${personName(person)}`
+      : item.direction === 'in'
+        ? `From ${personName(person)}`
+        : `With ${personName(person)}`
+    : item.source === 'email_log'
+      ? `To ${(item.detail as EmailDetail).email.to_email}`
+      : null;
+
+  const facts = item.source === 'calls' ? (item.detail as CallDetail).facts : null;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-500 dark:text-ink-400 mb-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-medium uppercase tracking-wide">{item.label}</span>
+          {who && (
+            <span className="rounded-full bg-ink-100 dark:bg-ink-800 px-2 py-0.5 text-[11px] normal-case">{who}</span>
+          )}
+          {item.outcome && (
+            <span className={`font-medium ${TONE[item.tone]}`}>
+              {item.outcome}
+              {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <span>{new Date(item.at).toLocaleString()}</span>
+          {!editing && canEdit && (
+            <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
+              {ownNote ? 'Edit' : 'Edit note'}
+            </button>
+          )}
+          {!editing && canDelete && note && (
+            <DeleteButton
+              noteId={note.id}
+              customerId={customerId}
+              label={ownNote ? 'Delete' : 'Delete note'}
+              question={
+                ownNote
+                  ? 'Delete this note? This cannot be undone.'
+                  : `Delete the note on this ${item.channel === 'email' ? 'email' : 'call'}? The ${
+                      item.channel === 'email' ? 'email' : 'call'
+                    } itself stays in History. This cannot be undone.`
+              }
+            />
+          )}
+        </div>
+      </div>
+
+      {editing && note ? (
+        <NoteEditor noteId={note.id} customerId={customerId} initialBody={note.body} onDone={() => onEdit(false)} />
+      ) : (
+        <>
+          {withWords && <p className="text-xs text-ink-500 dark:text-ink-400">{withWords}</p>}
+          {item.text && <p className="text-sm whitespace-pre-wrap break-words">{item.text}</p>}
+        </>
+      )}
+
+      {item.source === 'calls' && (
+        <CallFold item={item as TimelineItem<CallDetail<NoteRow>>} repLabel={mine ? 'You' : who ?? 'The rep'} person={person} />
+      )}
+      {item.source === 'email_log' && <EmailFold item={item as TimelineItem<EmailDetail<NoteRow>>} />}
+      {item.source === 'follow_ups' && <FollowUpFacts item={item as TimelineItem<FollowUpDetail>} ctx={ctx} />}
+      {MORE_SOURCES.map((s) =>
+        s.source === item.source && s.Fold ? <s.Fold key={s.source} item={item} ctx={ctx} /> : null,
+      )}
+    </>
+  );
+}
+
+function CallFold({
+  item,
+  repLabel,
+  person,
+}: {
+  item: TimelineItem<CallDetail<NoteRow>>;
+  repLabel: string;
+  person: TimelineCtx['people'][number] | null;
+}) {
+  const { call } = item.detail;
+  return (
+    // How it ended is on the line above; this adds the transcript and the recording.
+    <CallDetails
+      call={call}
+      repLabel={repLabel}
+      otherLabel={person ? personName(person) : call.direction === 'inbound' ? 'the caller' : 'the sponsor'}
+      showFacts={false}
+    />
+  );
+}
+
+// The copy the app kept of an email, opened on demand. The email is drawn in
+// a box of its own that can run nothing and reach nothing on this page.
+function EmailFold({ item }: { item: TimelineItem<EmailDetail<NoteRow>> }) {
+  const [open, setOpen] = useState(false);
+  const { email } = item.detail;
+  const body = useEmailBody(email.id, open);
+  return (
+    <div className="mt-1 space-y-1.5">
+      <button
+        type="button"
+        className="text-xs text-accent hover:underline"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Hide the email' : 'View the email'}
+      </button>
+      {open && (
+        <div className="rounded-lg border border-ink-100 dark:border-ink-800 p-3 space-y-2">
+          <p className="text-xs text-ink-600 dark:text-ink-300 break-words">
+            <span className="font-medium">To</span> {email.to_email} · <span className="font-medium">Subject</span>{' '}
+            {email.subject}
+          </p>
+          {body.isLoading ? (
+            <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
+          ) : body.error ? (
+            <p className="text-sm text-red-600">Could not load the email.</p>
+          ) : body.data ? (
+            <iframe
+              title={`Email: ${email.subject}`}
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={body.data}
+              className="w-full h-96 rounded border border-ink-100 dark:border-ink-800 bg-white"
+            />
+          ) : (
+            <p className="text-sm text-ink-500 dark:text-ink-400">
+              The app kept no copy of this email&rsquo;s words, only that it was sent.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FollowUpFacts({ item, ctx }: { item: TimelineItem<FollowUpDetail>; ctx: TimelineCtx }) {
+  const f = item.detail.followUp;
+  const time = timeLabel(f.due_time);
+  const owner = f.assigned_to !== undefined ? ownerLabel(f.assigned_to ?? null, ctx.userId, ctx.teammates) : null;
+  return (
+    <p className="text-xs text-ink-500 dark:text-ink-400">
+      Due {shortDate(f.due_date, toYmd(new Date()))}
+      {time ? `, ${time}` : ''}
+      {owner ? ` · ${owner}` : ''}
+    </p>
+  );
+}
+
+function NoteEditor({
+  noteId,
+  customerId,
+  initialBody,
+  onDone,
+}: {
+  noteId: string;
+  customerId: string;
+  initialBody: string;
+  onDone: () => void;
+}) {
+  const [draft, setDraft] = useState(initialBody);
+  const update = useUpdateNote();
+
+  async function save() {
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed === initialBody.trim()) {
+      onDone();
+      return;
+    }
+    try {
+      await update.mutateAsync({ id: noteId, customer_id: customerId, body: trimmed });
+      onDone();
+    } catch (err) {
+      // The database's refusal is the likely failure here (the day ran out
+      // while the page was open). Say why, so the save does not just vanish.
+      const msg = err instanceof Error ? err.message : 'Could not save note';
+      alert(msg);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <textarea className="field" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className="rounded-lg bg-accent text-white px-3 py-1.5 text-sm font-medium hover:bg-accent-hover disabled:bg-ink-200 disabled:text-ink-500 disabled:cursor-not-allowed dark:disabled:bg-ink-800"
+          onClick={save}
+          disabled={update.isPending}
+        >
+          {update.isPending ? 'Saving...' : 'Save'}
+        </button>
+        <button
+          type="button"
+          className="rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-700 dark:text-ink-200 px-3 py-1.5 text-sm font-medium hover:bg-ink-200 dark:hover:bg-ink-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={onDone}
+          disabled={update.isPending}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DeleteButton({
+  noteId,
+  customerId,
+  label,
+  question,
+}: {
+  noteId: string;
+  customerId: string;
+  label: string;
+  question: string;
+}) {
+  const del = useDeleteNote();
+
+  async function handleClick() {
+    if (!(await askConfirm(question, { confirmLabel: 'Delete', danger: true }))) return;
+    try {
+      await del.mutateAsync({ id: noteId, customer_id: customerId });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not delete note';
+      alert(msg);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="text-red-600 hover:underline disabled:opacity-50"
+      onClick={handleClick}
+      disabled={del.isPending}
+    >
+      {del.isPending ? 'Deleting...' : label}
+    </button>
+  );
+}
