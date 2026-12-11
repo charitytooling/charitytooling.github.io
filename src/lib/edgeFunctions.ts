@@ -19,6 +19,16 @@ export async function functionRefusal(err: unknown): Promise<{ error: string; [k
   }
 }
 
+// What can be changed on one receipt before it goes. The function keeps them
+// on the gift; they never change the sponsor's own record.
+export type ReceiptEdits = {
+  donor_name?: string;
+  donor_address?: string;
+  to_email?: string;
+  email_subject?: string;
+  email_note?: string;
+};
+
 // The receipt a save would send, as `send-receipt` shows it without saving.
 export type ReceiptPreview = {
   ok: true;
@@ -30,6 +40,13 @@ export type ReceiptPreview = {
   pdf_base64: string | null;
   email: { from: string; to: string; reply_to: string | null; subject: string; html: string } | null;
   replaces_note: string | null;
+  // The three below are absent from a function older than receipt edits.
+  // Whether this receipt can be edited: the database can keep the edits.
+  edits?: boolean;
+  // The edits this preview was made with.
+  overrides?: ReceiptEdits | null;
+  // What each box holds before any edit.
+  defaults?: { donor_name: string; donor_address: string; to_email: string; email_subject: string };
 };
 
 export type JoinCheck =
@@ -162,6 +179,9 @@ export const edgeFunctions = {
     received_date: string;
     reference?: string;
     notes?: string;
+    // Sent only after a preview said the receipt can be edited. Left out, the
+    // gift keeps whatever edits it has.
+    overrides?: ReceiptEdits;
   }) {
     return invoke<{ ok: true; donation_id: string; receipt_number: string }>('send-receipt', args);
   },
@@ -176,6 +196,7 @@ export const edgeFunctions = {
     method: 'check' | 'cash' | 'card' | 'ach' | 'stock' | 'other';
     received_date: string;
     reference?: string;
+    overrides?: ReceiptEdits;
   }) {
     return invoke<ReceiptPreview>('send-receipt', { preview: args });
   },

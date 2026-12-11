@@ -25,10 +25,16 @@
 // records, and writes nothing: no gift, no number, no file, no email. It is
 // what the app shows before a receipt is sent.
 //
+// One receipt can be edited before it goes (`ReceiptEdits`): the donor's name
+// and address as printed, who the email goes to, its subject, and a note
+// above its message. The edits are kept on the gift, in
+// `donations.receipt_overrides`, so a later edit or resend prints the same
+// words. They never change the sponsor's own record.
+//
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { dayOnClock, plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
+import { dayOnClock, donorAsPrinted, plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
 import {
   assembleEmail,
   escapeHtml,
@@ -51,7 +57,27 @@ export interface IssueReceiptArgs {
   donation_id?: string;
   created_by?: string | null;
   stripe_payment_intent_id?: string;
+  // Edits for this one receipt, as the app sends them. Absent leaves the
+  // gift's own kept edits as they are; anything else replaces them, and
+  // nothing filled in clears them.
+  overrides?: unknown;
 }
+
+// What can be changed on one receipt before it goes.
+export interface ReceiptEdits {
+  donor_name?: string;
+  donor_address?: string;
+  to_email?: string;
+  email_subject?: string;
+  email_note?: string;
+}
+const EDIT_LIMITS: Record<keyof ReceiptEdits, number> = {
+  donor_name: 200,
+  donor_address: 300,
+  to_email: 254,
+  email_subject: 200,
+  email_note: 2000,
+};
 
 export interface IssueReceiptResult {
   donation_id: string;
@@ -106,6 +132,24 @@ const filled = (v: unknown): string | null => (typeof v === 'string' && v.trim()
 export function replyToAddress(v: unknown): string | null {
   const address = filled(v);
   return address && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(address) ? address : null;
+}
+
+// The edits out of whatever was sent or kept: the boxes this code knows,
+// each a filled string, cut to a sane length. Null when none is filled.
+// An address that is not one is refused when it comes from the form, and
+// dropped when it is read back off a gift, which is never held up by it.
+export function cleanEdits(v: unknown, from: 'form' | 'gift' = 'form'): ReceiptEdits | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out: ReceiptEdits = {};
+  for (const key of Object.keys(EDIT_LIMITS) as (keyof ReceiptEdits)[]) {
+    const value = filled((v as Record<string, unknown>)[key]);
+    if (value) out[key] = value.slice(0, EDIT_LIMITS[key]);
+  }
+  if (out.to_email && !replyToAddress(out.to_email)) {
+    if (from === 'form') throw new ReceiptRefused('receipt-edit-not-an-address', 400);
+    delete out.to_email;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 // Two saves at the same moment can be handed the same receipt number: it is
@@ -220,24 +264,27 @@ async function readParties(
   };
 }
 
-// An edit: what the new receipt says of the one the donor holds now, read
-// before the row is given its new number. A gift that is gone, or is not this
-// sponsor's in this charity, is refused here, before a number is asked for.
-async function readReplaces(
+// An edit: the gift's row as it stands, read before it is given its new
+// number. From it come what the new receipt says of the one the donor holds
+// now, and the edits kept for this gift's receipts. A gift that is gone, or
+// is not this sponsor's in this charity, is refused here, before a number is
+// asked for. (The whole row is asked for, so a database that has no
+// `receipt_overrides` column yet answers as before.)
+async function readPrior(
   supabase: SupabaseClient,
   args: { donation_id?: string; charity_id: string; customer_id: string },
-): Promise<string | null> {
-  if (!args.donation_id) return null;
+): Promise<{ replaces: string | null; kept: ReceiptEdits | null }> {
+  if (!args.donation_id) return { replaces: null, kept: null };
   const { data: prior, error: priorErr } = await supabase
     .from('donations')
-    .select('receipt_number, receipt_sent_at, edited_at')
+    .select('*')
     .eq('id', args.donation_id)
     .eq('charity_id', args.charity_id)
     .eq('customer_id', args.customer_id)
     .maybeSingle();
   if (priorErr) throw priorErr;
   if (!prior) throw new ReceiptRefused('donation-not-found', 404);
-  return replacesNote(prior);
+  return { replaces: replacesNote(prior), kept: cleanEdits(prior.receipt_overrides, 'gift') };
 }
 
 // The gift as the receipt's page and its email are made from it.
@@ -248,9 +295,11 @@ interface GiftOnPaper {
   received_date: string;
   reference?: string;
   replaces: string | null;
+  // The edits for this one receipt, when there are any.
+  edits: ReceiptEdits | null;
 }
 
-// The receipt's PDF, from the records as they stand.
+// The receipt's PDF, from the records as they stand and this receipt's edits.
 function renderFor(parties: Parties, gift: GiftOnPaper): Promise<Uint8Array> {
   const { charity, customer, primaryContact, donorEmail } = parties;
   return renderReceiptPdf({
@@ -275,6 +324,7 @@ function renderFor(parties: Parties, gift: GiftOnPaper): Promise<Uint8Array> {
       reference: gift.reference,
       replaces_note: gift.replaces,
     },
+    donor: { name: gift.edits?.donor_name, address: gift.edits?.donor_address },
   });
 }
 
@@ -287,8 +337,23 @@ function senderOf(charity: Record<string, unknown>): { fromName: string; fromEma
   };
 }
 
-// The email's subject and body, from the same records.
+// The email's subject and body, from the same records and the same edits.
+// An edited subject was written before the receipt had its number, around
+// the words that stood for it; the number goes where they are. A note goes
+// above the message, as a paragraph of its own.
 function emailFor(parties: Parties, gift: GiftOnPaper): { subject: string; html: string } {
+  const written = writtenEmailFor(parties, gift);
+  const subject = gift.edits?.email_subject
+    ? gift.edits.email_subject.replaceAll(NUMBER_WHEN_SENT, gift.receiptNumber)
+    : written.subject;
+  const note = gift.edits?.email_note;
+  const html = note
+    ? `<p style="margin:0 0 12px">${escapeHtml(note).replace(/\r?\n/g, '<br/>')}</p>\n${written.html}`
+    : written.html;
+  return { subject, html };
+}
+
+function writtenEmailFor(parties: Parties, gift: GiftOnPaper): { subject: string; html: string } {
   return composeReceiptEmail({
     charity: parties.charity,
     receiptNumber: gift.receiptNumber,
@@ -330,6 +395,8 @@ export interface PreviewReceiptArgs {
   received_date: string;
   reference?: string;
   donation_id?: string;
+  // As on `IssueReceiptArgs`.
+  overrides?: unknown;
 }
 
 export interface PreviewReceiptResult {
@@ -342,6 +409,20 @@ export interface PreviewReceiptResult {
   email: { from: string; to: string; reply_to: string | null; subject: string; html: string } | null;
   // On an edit whose donor holds a receipt: the sentence naming it.
   replaces_note: string | null;
+  // Whether a receipt can be edited here: the database has the column that
+  // keeps the edits. The app shows its boxes only then.
+  edits: boolean;
+  // The edits this preview was made with.
+  overrides: ReceiptEdits | null;
+  // What each box holds before any edit: what the records alone would print.
+  defaults: { donor_name: string; donor_address: string; to_email: string; email_subject: string };
+}
+
+// Whether the database can keep a receipt's edits: `donations` has the
+// column. Asked once per preview, of a single row's one column.
+async function canKeepEdits(supabase: SupabaseClient): Promise<boolean> {
+  const { error } = await supabase.from('donations').select('receipt_overrides').limit(1);
+  return !error;
 }
 
 // The receipt a save would send, made and handed back, with nothing written:
@@ -350,10 +431,8 @@ export interface PreviewReceiptResult {
 // same reasons, so what it shows is what would go.
 export async function previewReceipt(args: PreviewReceiptArgs): Promise<PreviewReceiptResult> {
   const parties = await readParties(args.client, args);
-  const replaces = await readReplaces(args.client, args);
-  if (!parties.donorEmail) {
-    return { would_send: false, reason: NO_EMAIL_PREVIEW_REASON, pdf_base64: null, email: null, replaces_note: replaces };
-  }
+  const { replaces, kept } = await readPrior(args.client, args);
+  const edits = args.overrides === undefined ? kept : cleanEdits(args.overrides);
   const gift: GiftOnPaper = {
     receiptNumber: NUMBER_WHEN_SENT,
     amount_cents: args.amount_cents,
@@ -361,7 +440,28 @@ export async function previewReceipt(args: PreviewReceiptArgs): Promise<PreviewR
     received_date: args.received_date,
     reference: args.reference,
     replaces,
+    edits,
   };
+  const onRecord = donorAsPrinted({
+    ...parties.customer,
+    first_name: parties.primaryContact?.first_name ?? null,
+    last_name: parties.primaryContact?.last_name ?? null,
+  });
+  const about = {
+    replaces_note: replaces,
+    edits: await canKeepEdits(args.client),
+    overrides: edits,
+    defaults: {
+      donor_name: onRecord.name,
+      donor_address: onRecord.address,
+      to_email: parties.donorEmail ?? '',
+      email_subject: writtenEmailFor(parties, gift).subject,
+    },
+  };
+  const toEmail = edits?.to_email ?? parties.donorEmail;
+  if (!toEmail) {
+    return { would_send: false, reason: NO_EMAIL_PREVIEW_REASON, pdf_base64: null, email: null, ...about };
+  }
   const pdf = await renderFor(parties, gift);
   const sender = senderOf(parties.charity);
   return {
@@ -370,19 +470,22 @@ export async function previewReceipt(args: PreviewReceiptArgs): Promise<PreviewR
     pdf_base64: toBase64(pdf),
     email: {
       from: `${sender.fromName} <${sender.fromEmail}>`,
-      to: parties.donorEmail,
+      to: toEmail,
       reply_to: sender.replyTo,
       ...emailFor(parties, gift),
     },
-    replaces_note: replaces,
+    ...about,
   };
 }
 
 export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceiptResult> {
   const supabase = args.client;
   const parties = await readParties(supabase, args);
-  const { donorEmail } = parties;
-  const replaces = await readReplaces(supabase, args);
+  const { replaces, kept } = await readPrior(supabase, args);
+  // Edits sent with this save replace the gift's kept ones; a save that
+  // sends none (a card gift, a copy of the app from before edits) keeps them.
+  const edits = args.overrides === undefined ? kept : cleanEdits(args.overrides);
+  const donorEmail = edits?.to_email ?? parties.donorEmail;
 
   let donationId = args.donation_id;
   let receiptNumber = '';
@@ -404,6 +507,9 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
         notes: args.notes ?? null,
         receipt_number: receiptNumber,
       };
+      // Only a save that sent edits writes them: nothing filled in clears
+      // what was kept.
+      if (args.overrides !== undefined) patch.receipt_overrides = edits;
       // An edit made in the app carries no payment id: the gift keeps the one
       // it has.
       if (args.stripe_payment_intent_id) patch.stripe_payment_intent_id = args.stripe_payment_intent_id;
@@ -433,6 +539,9 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
           receipt_number: receiptNumber,
           stripe_payment_intent_id: args.stripe_payment_intent_id ?? null,
           created_by: args.created_by ?? null,
+          // A new gift with no edits does not name the column at all, so a
+          // database from before it still takes the gift.
+          ...(edits ? { receipt_overrides: edits } : {}),
         })
         .select('id')
         .single();
@@ -464,6 +573,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
     received_date: args.received_date,
     reference: args.reference,
     replaces,
+    edits,
   };
 
   const path = `${args.charity_id}/${donationId}.pdf`;

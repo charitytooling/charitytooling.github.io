@@ -41,6 +41,18 @@ interface RenderArgs {
     // `replacesNote` in receipt.ts words it. Printed as given.
     replaces_note?: string | null;
   };
+  // What to print for the donor on this one receipt, in place of the
+  // sponsor's own name and address. Empty or absent leaves the record's.
+  donor?: { name?: string | null; address?: string | null };
+}
+
+// The donor's name and address as a receipt prints them from the records,
+// before any edit for one receipt.
+export function donorAsPrinted(customer: Record<string, unknown>): { name: string; address: string } {
+  return {
+    name: str(customer.display_name) || `${str(customer.first_name)} ${str(customer.last_name)}`.trim(),
+    address: addressLine(customer),
+  };
 }
 
 export async function renderReceiptPdf(args: RenderArgs): Promise<Uint8Array> {
@@ -245,7 +257,9 @@ function drawReceipt(args: RenderArgs): string[][] {
     style: 'currency',
     currency: 'USD',
   });
-  const donorName = str(cu.display_name) || `${str(cu.first_name)} ${str(cu.last_name)}`.trim();
+  const onRecord = donorAsPrinted(cu);
+  const donorName = str(args.donor?.name) || onRecord.name;
+  const donorAddress = str(args.donor?.address) || onRecord.address;
   // The charity's own boxes under Settings, each printed only when filled.
   const reachAt = [str(c.phone), str(c.website), str(c.ein) ? `EIN ${str(c.ein)}` : ''].filter(Boolean).join(' · ');
   const disclaimer =
@@ -276,7 +290,7 @@ function drawReceipt(args: RenderArgs): string[][] {
   sheet.centred('Received with thanks from', ASIDE, str(d.replaces_note) ? 41.9 : 57);
   sheet.centred(donorName, DONOR, 24.9, 19.8);
   lead = 18.4;
-  for (const line of [addressLine(cu), str(cu.email)].filter(Boolean)) {
+  for (const line of [donorAddress, str(cu.email)].filter(Boolean)) {
     sheet.centred(line, FINE, lead, 12.75);
     lead = 12.75;
   }
