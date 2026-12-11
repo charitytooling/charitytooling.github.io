@@ -97,6 +97,10 @@ Each is built and live and has never been seen working with real mail.
   no sponsor can be filed under one or set aside.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
   line.
+- [ ] **11a. One wording for the link that signs a person in.** Found 2026-12-11 by a walker, as
+  the owner on the live site: Settings' Password card said "magic-link email" where the sign-in
+  page says "sign-in link". Mended the same day, not yet looked at: Settings and the "set a
+  password" card both say "sign-in link" now.
 
 - [ ] **16a. A rep's own switch** (pull request 290), once its migration is run and
   `sponsor-mail` deployed. On Settings, Google mailboxes shows "Read my Google Mail with
@@ -119,6 +123,9 @@ Each is built and live and has never been seen working with real mail.
   "Create charity", which was not pressed, so the refusal is not seen. The words were deleted
   and nothing was made. Small: a click on this form's labels, this one included, does not put
   the cursor in the box.
+  Both faults were mended the same day in pull request 296 and are not yet looked at: every
+  label of the form now puts the cursor in its box, and a mail domain that is not one is now
+  said on leaving the box, and goes as soon as it is put right.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in

@@ -532,6 +532,14 @@ export function pickedRep(by: string, who: { userId: string | null; isAdmin: boo
   return by !== 'all' && who.isAdmin && who.mates.includes(by) ? by : null;
 }
 
+// What the picker shows for a choice, and what an address should go on
+// saying: the choice itself where it stands, else 'all'. A teammate's id
+// that picks out nobody (not an admin's, or nobody the picker offers) is
+// 'all', because everyone's lines are what the page then lists.
+export function standingChoice(by: string, who: { userId: string | null; isAdmin: boolean; mates: string[] }): string {
+  return by === 'me' || (by !== 'all' && pickedRep(by, who) === by) ? by : 'all';
+}
+
 // --- The Activity page's filters, as its address holds them ---------------------------
 //
 // #/activity?rep=me&days=30&outcome=unanswered. The address holds whose lines,

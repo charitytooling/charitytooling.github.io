@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
-import { ownerLabel, personName, shortDate, teammateLabel, toYmd, type Teammate } from '@/lib/relationships';
+import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
 import {
   agoWords,
   chipsFor,
@@ -16,6 +16,7 @@ import {
   lastTried,
   mergeTimeline,
   pickedRep,
+  standingChoice,
   type CallDetail,
   type EmailDetail,
   type FollowOn,
@@ -108,8 +109,9 @@ export function SponsorTimeline({
   // teammate's last line was taken away) falls back to everyone.
   const offerBy = items.some((i) => !!i.repId && i.repId !== userId);
   const mates = isAdmin ? teammates.filter((t) => t.user_id !== userId && items.some((i) => i.repId === t.user_id)) : [];
-  const repId = offerBy ? pickedRep(by, { userId, isAdmin, mates: mates.map((t) => t.user_id) }) : null;
-  const picked = offerBy && (by === 'me' || (by !== 'all' && repId === by)) ? by : 'all';
+  const whose = { userId, isAdmin, mates: mates.map((t) => t.user_id) };
+  const repId = offerBy ? pickedRep(by, whose) : null;
+  const picked = offerBy ? standingChoice(by, whose) : 'all';
   // The lines listed, and so the lines the chips count: they add up to All
   // for whoever is picked.
   const theirs = forRep(items, repId);
@@ -125,13 +127,16 @@ export function SponsorTimeline({
 
   return (
     <div className="space-y-3">
+      {/* Each label keeps to one line. At a phone's width a long answer used
+          to squeeze "Last answered" onto two lines beside a one-line "Last
+          tried"; now the answer is what wraps, under itself. */}
       <dl className="flex flex-col gap-x-6 gap-y-0.5 text-xs sm:flex-row sm:flex-wrap">
         <div className="flex gap-1.5">
-          <dt className="text-ink-500 dark:text-ink-400">Last tried</dt>
+          <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last tried</dt>
           <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'never'}</dd>
         </div>
         <div className="flex gap-1.5">
-          <dt className="text-ink-500 dark:text-ink-400">Last answered</dt>
+          <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last answered</dt>
           <dd className="font-medium">
             {answered ? `${agoWords(answered.at)} (${inWords(answered)})` : 'nothing on record'}
           </dd>
@@ -161,8 +166,7 @@ export function SponsorTimeline({
               <option value="me">Me</option>
               {mates.map((t) => (
                 <option key={t.user_id} value={t.user_id}>
-                  {t.full_name?.trim() || teammateLabel(t)}
-                  {t.email ? ` (${t.email.split('@')[0]})` : ''}
+                  {teammatePickerName(t)}
                 </option>
               ))}
             </select>

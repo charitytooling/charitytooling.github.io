@@ -145,8 +145,8 @@ export function SettingsPage() {
         <section className="card space-y-3">
           <h2 className="font-semibold">Password</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            Optional. Set a password to sign in without waiting for a magic-link email.
-            You can keep using magic links either way.
+            Optional. Set a password to sign in without waiting for a sign-in link by email.
+            You can keep using sign-in links either way.
           </p>
           <PasswordForm />
         </section>

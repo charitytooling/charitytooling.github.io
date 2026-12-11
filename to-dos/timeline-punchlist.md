@@ -40,9 +40,10 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
   page's filters in its address (built), a "By" picker on History (built), and links into
   Activity from members' rows (built) and the digest email (waits on the owner's answer).
-- Next for whoever picks this up: the digest half of tie-in 3 once it is answered, then the
-  walkers' faults on History and the Activity page, each mended as a small pull request, and
-  then the owner's route for email replies.
+- The browser walker's six faults of 2026-12-11 are listed under "Not built", each with where
+  it stands.
+- Next for whoever picks this up: what is unticked in the walker's list, the digest half of
+  tie-in 3 once it is answered, and then the owner's route for email replies.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -61,13 +62,13 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (352 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (357 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
 - **Seen on the live site** by the browser walker on 2026-12-11, as the owner, in a sandbox
   charity: item 4 whole (ticked), and items 3, 5 and 6 in part. What is left of each is written
-  under it, and the four faults it found are under "Found by the browser walker". Items 1, 2 and
+  under it, and the six faults it found are under "Found by the browser walker". Items 1, 2 and
   7 are with the owner as questions; 8 and 9 are other threads'.
 
 **The rules that hold.** No real person's or organization's name, address or number goes in the
@@ -135,7 +136,9 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
 
 ## Found by the browser walker, 2026-12-11
 
-Looked at only, nothing mended. Each is small.
+Looked at only, nothing mended by the walker. Each is small. Where each stands is under "The
+walker's faults, 2026-12-11" below: 2, 4 and 5 were mended the same day in pull request 297,
+and the mends are not yet looked at.
 
 1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
    then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
@@ -296,6 +299,37 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
     2026-12-11 with a pick marked (rep names where a digest covers one charity; one link per
     charity where it covers several). The digest is untouched until the answer. Any change to
     it owes a deploy of `activity-digest`, the one function that imports the file.
+
+### The walker's faults, 2026-12-11
+
+Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, on build
+`cb2c1d2`, and sent to the thread for card #22 by the main session.
+
+- [ ] **1. "Write again" on a sponsor with no email on file** opens nothing, then opens the
+  next sponsor's email window unasked (`src/routes/Contact.tsx`, `compose` in the address).
+- [x] **2. Activity's "Whose activity" picker named a teammate with no saved name twice**
+  ("rep.two (rep.two)"). Mended 2026-12-11; History's "By" picker had the same fault and is
+  mended with it. Both ask `teammatePickerName` in `src/lib/relationships.ts`. The drawn check
+  had drawn the fault and passed it; it now asks for the name once.
+- **3. With an outcome picked, Activity's chips still count every line** ("All 26" over 10
+  shown). Not changed. Neither this card nor the code says it was meant: it is as first built
+  (pull request 242), where the chips count the picked rep's lines before the outcome is
+  applied. Whether the chips should count only what the outcome leaves is the owner's to say;
+  it was put to them through the main session on 2026-12-11. The change is two lines.
+- [x] **4. At 375 wide, History's "Last answered" broke over two lines** beside a one-line
+  "Last tried". Mended 2026-12-11: each label keeps to one line and a long answer wraps under
+  itself. A drawing to text cannot show a width, so the check only reads that both labels
+  carry the rule; it wants the walker's look again.
+- [x] **5. A rep id in the address that is nobody in the charity stayed in the address** while
+  the page showed Everyone (from pull request 292). Mended 2026-12-11: once the page knows who
+  is in the charity and whether the reader is an admin, an id it will not honour comes out of
+  the address. The rule is `standingChoice` in `src/lib/timeline.ts`, tried by the check; the
+  rewrite itself happens in a browser and wants a look.
+- [ ] **6. The "Activity" link on a member's row is a 44 by 24 px press** at a phone's width
+  (from pull request 295); the app's rule elsewhere is 44 px each way.
+
+Not yet seen by anyone: the "By" picker of pull request 294, because no sandbox sponsor has a
+line by a second person. A walker looks once a test account has logged a note.
 
 ### A sponsor's email replies: the two routes, costed
 

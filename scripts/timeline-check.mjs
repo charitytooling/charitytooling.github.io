@@ -526,7 +526,16 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
     ok(/<label[^>]*for="history-by"[^>]*>By<\/label>/.test(html), 'the picker is labelled "By"');
     ok(/<select id="history-by" class="field min-w-0 flex-1 sm:w-auto sm:flex-none[^"]*"/.test(html), 'it fills its row on a phone and is small beside the chips from a tablet up');
     same(offered(draw({ ...props, isAdmin: true, teammates: withThird }, emails)), ['all', 'me', OTHER_REP], 'an admin is also offered each teammate with a line here, and none without');
-    ok(text(draw({ ...props, isAdmin: true }, emails)).includes('rep.two (rep.two)') || /<option value="[^"]*">[^<]*\(rep\.two\)<\/option>/.test(draw({ ...props, isAdmin: true }, emails)), 'named as the Activity page names them');
+    {
+      // A teammate with no saved name is named once, by their address; one with a name, by both.
+      const names = (h) => [...(picker(h) ?? '').matchAll(/<option value="[^"]*"[^>]*>(.*?)<\/option>/g)].map((m) => m[1].replace(/<!-- -->/g, ''));
+      same(names(draw({ ...props, isAdmin: true }, emails)), ['Everyone', 'Me', 'rep.two'], 'a teammate with no saved name is named once, not as "rep.two (rep.two)"');
+      const named = props.teammates.map((t) => (t.user_id === OTHER_REP ? { ...t, full_name: 'Rep Two' } : t));
+      same(names(draw({ ...props, isAdmin: true, teammates: named }, emails)), ['Everyone', 'Me', 'Rep Two (rep.two)'], 'and one with a name by the name and the address');
+    }
+    same((html.match(/<dt class="shrink-0 whitespace-nowrap /g) ?? []).length, 2, '"Last tried" and "Last answered" each keep to one line; a long answer wraps under itself');
+    same([tl.standingChoice('all', who()), tl.standingChoice('me', who()), tl.standingChoice(OTHER_REP, who({ isAdmin: true }))], ['all', 'me', OTHER_REP], 'a choice that stands is what the picker shows');
+    same([tl.standingChoice(OTHER_REP, who()), tl.standingChoice('nobody-here', who({ isAdmin: true }))], ['all', 'all'], 'a teammate’s id that picks out nobody is shown, and kept in an address, as everyone');
 
     const mine = draw({ ...props, startBy: 'me' }, emails);
     const byMe = full.filter((i) => i.repId === REP);
@@ -736,6 +745,12 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     same([picked(refused, 'activity-rep'), lines(refused)], ['all', everything.length], 'a rep who is no admin following the same link sees everyone: the address picks out no teammate for them');
     const stranger = drawActivity('ch', cacheFor(7, admin), '/activity?rep=a0000000-0000-4000-8000-00000000dead');
     same([picked(stranger, 'activity-rep'), lines(stranger)], ['all', everything.length], 'an id that is nobody in the charity shows everyone, for an admin too');
+    {
+      // The picker names a teammate with no saved name once.
+      const nameless = [team[0], { ...team[1], full_name: null }];
+      const drawn = drawActivity('ch', [[['charity_activity', 'ch', sinceFor(7), false], data], [['teammates', 'ch'], nameless], ...admin]);
+      ok(/<option value="[^"]*">rep\.two<\/option>/.test(drawn.replace(/<!-- -->/g, '')) && !text(drawn).includes('rep.two (rep.two)'), 'Activity’s picker names a teammate with no saved name once');
+    }
     const odd = drawActivity('ch', cacheFor(7), '/activity?days=14&outcome=nonsense');
     same([pressed(odd), picked(odd, 'activity-outcome'), lines(odd)], ['7', 'all', everything.length], 'an address the page does not know draws the page as it starts');
     ok(text(drawActivity('ch', [[['charity_activity', 'ch', sinceFor(90), false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]], '/activity?days=90')).includes('Nothing in the last 90 days.'), 'the range in the address is the one that is read');

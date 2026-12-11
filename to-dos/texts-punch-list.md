@@ -31,11 +31,13 @@ Card #7 has how texts were built: "Texts: start here, 2026-12-11" under its "Pic
 3. **Move the line to the first charity**, from the Phone line card of the charity that holds it: "Move this line to another charity". The moved line is a new line with every switch off.
 4. **Read the wording of the new terms and privacy pages** on the three websites. It is a draft that says how the texting works; no lawyer has read it.
 
-## Mends, none started
+## Mends
 
 - **One of the three websites titles its terms page "Terms of Use".** Twilio accepts "Terms & Conditions" or "Terms of Service". It matters only if that organization registers a line of its own. The page is in the owner's repository for that website, not in this one.
 - **The replies Twilio sends to START and HELP are Twilio's own words**, not the opt-in message written into the campaign. They can be set on the messaging service at Twilio. No code.
 - **Picks the owner never answered**, each one line to change in `supabase/functions/_shared/texts.ts` or beside it: a text does not count as contact; a reply from a number nobody knows notifies nobody; no pictures are sent, and one that comes in is counted and not kept.
+
+- **Mended 2026-12-11, not yet looked at: times on the Calls page read to the minute.** A walker, as the owner on the live site, saw a text's time under "Texts to file" with seconds, where History writes times to the minute. Every time on the Calls page, calls and texts, is now written as History writes it. The site alone, in pull request 296. The same walk found this card naming the Phone line card's label "What it needs first"; the label under Texts reads "What they need first", and the walk list below now says so.
 
 ## Walk now (no approval needed)
 
@@ -44,8 +46,8 @@ Card #7 has how texts were built: "Texts: start here, 2026-12-11" under its "Pic
 - A text in a sponsor's History, once that one is filed.
 - A second text from the owner's phone to the line, to show texts still arrive now that the number sits in a messaging service.
 - The new pages on the three websites in a browser, at a phone's width, and their footer links.
-- The Phone line card since pull request 278: with a line and without one, at a phone's and a computer's width, in light and dark. Each "How to find it" and "What it needs first" opens and closes.
-  - Seen 2026-12-11 17:50 to 17:54 UTC by the browser walker, as the owner, each at 1050 and 375 wide, light and dark. With a line (the first sandbox charity): "What they need first" under calls coming in and under texts, and "What this is for" under the name box, each closed to start, opens and closes; the labels are 44 px tall at 375; nothing runs off. Call here is on there, so no label shows under it. Without a line, a sandbox charity: "Phone line: none", "Add this charity's line" opens the form, its two "How to find it" open and close, and Cancel shuts the form with nothing saved. Without a line, not a sandbox (looked at, two folds pressed, nothing else): "Phone line: not set up", with "What to do at Twilio first" and "Then, to set up Call here", both open and close. Not seen: "Getting carriers to trust the number", which shows only on a line of a charity that is not a sandbox, and there is none. The labels read "What they need first", not "What it needs first" as written here. No switch, "Move the line", "Retire this line", "Save name" or "Add the line" was pressed.
+- The Phone line card since pull request 278: with a line and without one, at a phone's and a computer's width, in light and dark. Each "How to find it" and "What they need first" opens and closes.
+  - Seen 2026-12-11 17:50 to 17:54 UTC by the browser walker, as the owner, each at 1050 and 375 wide, light and dark. With a line (the first sandbox charity): "What they need first" under calls coming in and under texts, and "What this is for" under the name box, each closed to start, opens and closes; the labels are 44 px tall at 375; nothing runs off. Call here is on there, so no label shows under it. Without a line, a sandbox charity: "Phone line: none", "Add this charity's line" opens the form, its two "How to find it" open and close, and Cancel shuts the form with nothing saved. Without a line, not a sandbox (looked at, two folds pressed, nothing else): "Phone line: not set up", with "What to do at Twilio first" and "Then, to set up Call here", both open and close. Not seen: "Getting carriers to trust the number", which shows only on a line of a charity that is not a sandbox, and there is none. No switch, "Move the line", "Retire this line", "Save name" or "Add the line" was pressed.
 - After the line is moved: the new charity's card, Call here turned back on, and one call to show calls still go out.
 
 ## Walk after Twilio approves
