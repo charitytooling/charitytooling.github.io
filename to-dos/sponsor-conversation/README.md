@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 is built behind a switch, off for everyone, passed its third iPhone look on the simulator on 2026-12-11, and waits on the owner's word to become the default
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on")
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 passed on the iPhone simulator with the switch on (`?foot=1` on a sponsor's address), all but the boxes with the keyboard up, which the simulator would not show; making it the default is one small pull request and the owner's call. The browser walker looks at carriages 1 to 4 and 6 on the live site. Carriage 7 (the inbox) waits for texts to be live or route A.
+next: Carriage 5 is the default. Still to try, on a real iPhone: the note box and the text box with the keyboard up, which the simulator would not show; if it misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. The browser walker looks at carriages 1 to 4 and 6 on the live site. Carriage 7 (the inbox) waits for texts to be live or route A.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -33,15 +33,15 @@ and tick each here with its number.
 
 - Carriages 1 to 4 and 6 are built and live (pull requests 314 to 317, 318 for the rest of 4,
   and 319 for 6). See their ticks under "The train".
-- **Carriage 5 is built and merged behind a switch that is off for everyone** (pull request
-  320). Nothing changes for a rep until the switch's default is turned. To try it on one
-  device, open any sponsor with `?foot=1` on the end of the address
-  (`…/#/contact/<id>?foot=1`); that device then keeps it for every sponsor. `?foot=0` puts
-  the device back. It passed its third iPhone look on the simulator (see the list under
-  carriage 5 for the three looks and the two things left). To make it the default, on the
-  owner's word, change what
-  `useFootFirst` answers in `src/lib/footFirst.ts`, and the checks that say "with the switch
-  off".
+- **Carriage 5 is how a sponsor's page is for everyone**, since 2026-12-11, at the owner's
+  word ("Yes, turn it on", typed in the card's thread after the third iPhone look passed):
+  History runs down to its newest line and the composer rests at the foot of the screen. The
+  switch it was built behind is kept as the way back. `?foot=0` on the end of a sponsor's
+  address (`…/#/contact/<id>?foot=0`) gives that device the page as it was, the composer first
+  and History newest first, for every sponsor; `?foot=1` puts the device back with everyone.
+  To put everyone back, make `kept()` in `src/lib/footFirst.ts` answer true only where the
+  device kept `'1'`, as it did before, and swap the two addresses in the check's `page()`.
+  Not yet seen anywhere: the note box and the text box with an iPhone's keyboard up.
 - **The owner's first look, 2026-12-11, in their words:** "I like the idea of what you've
   built, but I think we have a lot of poor use of space. I think the amount of signal is low
   and the amount of noise is high. If we can tighten up how cards look and what's in email and
@@ -313,7 +313,7 @@ move things also name a look.
   header slim.
   *Looked at* as drawn by the check, at 375, 768, 1024 and 1280 wide, light, and 1280 dark, and
   the Details side at 375. *Not looked at:* the live site; a press on the switch.
-- [ ] **5. Newest at the foot, with the composer fixed there (M).** Built 2026-12-11 behind a
+- [x] **5. Newest at the foot, with the composer fixed there (M).** Built 2026-12-11 behind a
   switch kept on the device (`src/lib/footFirst.ts`), off for everyone; not ticked until an
   iPhone has been looked at and the switch's default is turned. With the switch on:
   - History runs oldest first, its newest line at the foot (`newestLast` on `SponsorTimeline`).
@@ -403,6 +403,13 @@ move things also name a look.
   for a sponsor seen for the first time; it would want an iPhone's look again. The walker's
   three notes are `walker-phone-card23-results.md`, `-second-look.md` and `-third-look.md`
   in the run's shared notes folder, which is outside this repository.
+  **Made the default, 2026-12-11, at the owner's word.** `useFootFirst` answers yes unless
+  the device asked for the page as it was (`?foot=0`). The check draws both pages: with
+  nothing asked, the page for everyone; with `?foot=0`, the page as it was, which every check
+  written for carriages 1 to 4 still reads. Seen in headless Chrome in the app's own shell on
+  the stand-in, on a device that had kept nothing: a sponsor opened with nothing asked rests
+  at its foot with the composer after History; `?foot=0` gives the page as it was, at its top,
+  and it stays so with nothing asked; `?foot=1` puts it back.
 - [x] **6. Activity reads every channel (S).** Built 2026-12-11. `textSource` and `gmailSource`
   answer the charity-wide scope as well as a sponsor's: the charity's texts since the day asked
   for (`useCharityTexts`) and the mail saved on any of its sponsors since then
