@@ -319,6 +319,44 @@ Deno.serve(async (req) => {
       return json({ ok: true, closed: (closed ?? []).length > 0 }, {}, origin);
     }
 
+    if (action === 'not-ringing') {
+      // The rep says their own phone is not ringing (the owner's first test,
+      // 2026-12-10: a phone that silences callers it does not know never
+      // rang, and the screen sat out the whole ring). Stop the call now, so
+      // it cannot ring late and the next one is free to start.
+      const caller = await requireUser(supabase);
+      const callId = str('call_id');
+      if (!callId) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      const service = serviceClient();
+      // Only while the rep's own phone is the one being rung: once they have
+      // answered, the phone rings after all and theirs is the way to stop.
+      // Closed here first, so Twilio's own word that the call ended finds it
+      // closed and the reason stays. Nobody else was rung, so no note.
+      const { data: closed } = await service
+        .from('calls')
+        .update({ status: 'rep_missed', ended_at: new Date().toISOString(), last_error: 'rep: phone not ringing' })
+        .eq('id', callId)
+        .eq('rep_id', caller.id)
+        .eq('via', 'phone')
+        .in('status', ['starting', 'ringing_rep'])
+        .is('ended_at', null)
+        .select('id, twilio_call_sid, twilio_account_sid');
+      const call = (closed ?? [])[0] as
+        | { id: string; twilio_call_sid: string | null; twilio_account_sid: string | null }
+        | undefined;
+      if (!call) return json({ ok: true, stopped: false }, {}, origin);
+
+      const main = mainAccount();
+      if (main && call.twilio_call_sid && call.twilio_account_sid) {
+        const path = `/Calls/${call.twilio_call_sid}.json`;
+        // A call still ringing is canceled. One answered in the same moment
+        // cannot be, and is hung up.
+        const canceled = await twilioPost(main, call.twilio_account_sid, path, [['Status', 'canceled']]);
+        if (!canceled.ok) await twilioPost(main, call.twilio_account_sid, path, [['Status', 'completed']]);
+      }
+      return json({ ok: true, stopped: true }, {}, origin);
+    }
+
     if (action === 'verify-start') {
       const charityId = str('charity_id');
       if (!charityId) return json({ error: 'missing-fields' }, { status: 400 }, origin);

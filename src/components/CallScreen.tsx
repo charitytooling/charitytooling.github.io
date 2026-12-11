@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { edgeFunctions } from '@/lib/edgeFunctions';
 import { endedLine, isLive, prettyNumber, thisDevice, type Call, type CallStatus, type CallVia } from '@/lib/phone';
 import { giveUpStarting, hangUpTalk, sendTalkDigit, toggleTalkMute, type Talk, type TalkStarting } from '@/state/talk';
 import { CallScript } from '@/routes/contact/CallScriptModal';
 import { Faq } from '@/routes/contact/FaqModal';
+import { NotRingingHelp } from './CallNotRinging';
 
 // How long the line rings the rep's own phone before it gives up. The
 // phone-call function sets the same number (RING_SECONDS there).
@@ -22,6 +25,10 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
 // script and the FAQ. A call talked on through the page also has its Mute,
 // keypad and Hang up here, since there is no phone to press them on.
 //
+// While the rep's own phone is being rung there is a way to say it is not
+// ringing. That stops the call, and the screen then says what to try
+// (NotRingingHelp), as it does when the ring runs out with nobody picking up.
+//
 // It fills a phone's screen. On a computer it is a large panel in the middle.
 // Hide puts it away and leaves the bar (ActiveCallBar), with Show to bring it
 // back, so the sponsor's page can be read mid-call.
@@ -35,6 +42,7 @@ export function CallScreen({
   lineNumber,
   customerId,
   charityId,
+  charityName,
   onHide,
   onClose,
 }: {
@@ -55,6 +63,9 @@ export function CallScreen({
   // Whose script and whose questions. Null until they are known.
   customerId: string | null;
   charityId: string | null;
+  // The charity the call is placed for, as the sponsor hears it named. ''
+  // while it is not known.
+  charityName: string;
   onHide: () => void;
   // Once the call is over: put the screen away for good.
   onClose: () => void;
@@ -73,6 +84,26 @@ export function CallScreen({
   const [tab, setTab] = useState<'script' | 'faq'>('script');
   const [keypad, setKeypad] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const qc = useQueryClient();
+
+  // The call the rep said never rang their phone. Only while that phone is
+  // the one being rung: if it rings late and they answer, the call goes on
+  // and the screen follows it as usual.
+  const [toldFor, setToldFor] = useState<string | null>(null);
+  const callId = call?.id ?? null;
+  const told = !!callId && toldFor === callId;
+  const noRing =
+    !browser && !!call && (status === 'rep_missed' || (told && (status === 'starting' || status === 'ringing_rep')));
+  async function notRinging() {
+    if (!callId) return;
+    setToldFor(callId);
+    try {
+      await edgeFunctions.phoneNotRinging({ call_id: callId });
+    } catch {
+      // Not stopped from here. The ring runs out by itself in a few seconds.
+    }
+    qc.invalidateQueries({ queryKey: ['call', callId] });
+  }
 
   // Freeze the page behind, as Modal does, and give back what was there.
   useEffect(() => {
@@ -120,16 +151,30 @@ export function CallScreen({
         aria-modal="true"
         aria-labelledby="call-screen-headline"
       >
-        {connecting ? (
+        {noRing && call ? (
+          <NotRingingHelp
+            told={told}
+            stopping={live}
+            call={call}
+            who={who}
+            customerId={customerId}
+            charityId={charityId}
+            charityName={charityName}
+            myNumber={myNumber}
+            lineNumber={lineNumber}
+          />
+        ) : connecting ? (
           <Progress
             browser={browser}
             status={status}
             starting={starting}
             them={them}
             device={device}
+            charityName={charityName}
             myNumber={myNumber}
             lineNumber={lineNumber}
             otherNumber={call?.other_number ?? null}
+            onNotRinging={callId ? notRinging : null}
           />
         ) : (
           <>
@@ -175,21 +220,7 @@ export function CallScreen({
               </>
             ) : (
               <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center">
-                {status === 'rep_missed' ? (
-                  <p className="max-w-sm text-sm text-ink-600 dark:text-ink-300">
-                    If your phone never rang, your phone company may be holding the call back.{' '}
-                    {prettyNumber(lineNumber) ? (
-                      <>
-                        Save <span className="whitespace-nowrap tabular-nums">{prettyNumber(lineNumber)}</span> as a contact
-                        and try again.
-                      </>
-                    ) : (
-                      'Save the charity’s number as a contact and try again.'
-                    )}
-                  </p>
-                ) : (
-                  <p className="text-sm text-ink-500 dark:text-ink-400">{live ? 'One moment.' : 'Nothing more to show for this call.'}</p>
-                )}
+                <p className="text-sm text-ink-500 dark:text-ink-400">{live ? 'One moment.' : 'Nothing more to show for this call.'}</p>
               </div>
             )}
           </>
@@ -219,7 +250,7 @@ export function CallScreen({
                 Cancel
               </button>
             </div>
-          ) : !live ? (
+          ) : !live || noRing ? (
             <div className="pb-2">
               <button type="button" className="btn-primary w-full" onClick={onClose}>
                 Close
@@ -303,18 +334,23 @@ function Progress({
   starting,
   them,
   device,
+  charityName,
   myNumber,
   lineNumber,
   otherNumber,
+  onNotRinging,
 }: {
   browser: boolean;
   status: CallStatus;
   starting: TalkStarting | null;
   them: string;
   device: string;
+  charityName: string;
   myNumber: string | null;
   lineNumber: string | null;
   otherNumber: string | null;
+  // Says the rep's own phone is not ringing. Null until the call can be named.
+  onNotRinging: (() => void) | null;
 }) {
   const step = stepOf(browser, status, starting);
   const ringsMe = !browser && step === 1;
@@ -334,6 +370,9 @@ function Progress({
   const mine = prettyNumber(myNumber);
   const line = prettyNumber(lineNumber);
   const other = prettyNumber(otherNumber);
+  // Whose call it is, by name: a rep in more than one charity should see
+  // which one the sponsor is about to hear named.
+  const theirs = charityName ? `${charityName}’s number` : 'the charity’s number';
 
   const headline =
     step === 3
@@ -383,24 +422,27 @@ function Progress({
             step === 3 &&
             (line ? (
               <>
-                They see the charity&rsquo;s number, <span className="font-medium tabular-nums whitespace-nowrap">{line}</span>.
-                The call is recorded once they answer.
+                They see {theirs}, <span className="font-medium tabular-nums whitespace-nowrap">{line}</span>. The call is
+                recorded once they answer.
               </>
             ) : (
-              'They see the charity’s number. The call is recorded once they answer.'
+              `They see ${theirs}. The call is recorded once they answer.`
             ))}
           {!browser &&
             step === 1 &&
             (line ? (
               <>
-                The call comes from the charity&rsquo;s number,{' '}
-                <span className="font-medium tabular-nums whitespace-nowrap">{line}</span>.
+                The call comes from {theirs}, <span className="font-medium tabular-nums whitespace-nowrap">{line}</span>.
               </>
             ) : (
-              'The call comes from the charity’s number.'
+              `The call comes from ${theirs}.`
             ))}
           {!browser && step === 2 && 'On your phone’s keypad. Any other key ends the call.'}
-          {!browser && step === 3 && 'Stay on the line. The call is recorded once they answer.'}
+          {!browser &&
+            step === 3 &&
+            (charityName
+              ? `Stay on the line. They see ${theirs}, and the call is recorded once they answer.`
+              : 'Stay on the line. The call is recorded once they answer.')}
         </p>
 
         {browser ? (
@@ -428,6 +470,11 @@ function Progress({
             <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
               {left > 0 ? `Rings for ${left} more ${left === 1 ? 'second' : 'seconds'}.` : 'No answer yet. The line is giving up.'}
             </p>
+            {onNotRinging && (
+              <button type="button" className="btn-ghost mt-3 w-full" onClick={onNotRinging}>
+                My phone is not ringing
+              </button>
+            )}
           </div>
         )}
 

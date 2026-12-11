@@ -609,7 +609,24 @@ async function dropTwilioCopy(
 // deno-lint-ignore no-explicit-any
 function refusal(status: number, body: any): string {
   const said = typeof body?.message === 'string' ? body.message : typeof body?.detail === 'string' ? body.detail : '';
-  const words = said.replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)').replace(/\s+/g, ' ').trim();
+  // "Malformed request body" alone does not say which part (2026-12-10). Keep
+  // whatever else the answer carries about it, such as the field at fault.
+  let more = '';
+  if (body && typeof body === 'object') {
+    const rest: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (['message', 'detail', 'code', 'status', 'httpStatusCode', 'more_info', 'moreInfo', 'userError'].includes(k)) continue;
+      if (v == null || v === '' || (typeof v === 'object' && Object.keys(v as object).length === 0)) continue;
+      rest[k] = v;
+    }
+    if (Object.keys(rest).length > 0) more = JSON.stringify(rest);
+  }
+  const words = `${said} ${more}`
+    .replace(/\b[A-Z]{2}[0-9a-fA-F]{32}\b/g, '(id)')
+    .replace(/\bvoice_[a-z]+_[0-9a-z]{20,}\b/g, '(id)')
+    .replace(/\+?\d{10,15}\b/g, '(number)')
+    .replace(/\s+/g, ' ')
+    .trim();
   return `${status} ${body?.code ?? ''} ${words}`.replace(/\s+/g, ' ').trim().slice(0, 240);
 }
 
@@ -672,6 +689,13 @@ async function askForTranscript(
       transcriptionConfigurationId: configId,
       inputSource: 'SOURCE_ID',
       sourceId: recordingSid,
+      // Twilio's page says who is on which channel is worked out from the
+      // call. Its own example names them all the same, and the first requests
+      // sent without them were refused as malformed (2026-12-10), so say it.
+      participants: [
+        { audioChannelIndex: 1, type: 'HUMAN_AGENT' },
+        { audioChannelIndex: 2, type: 'CUSTOMER' },
+      ],
     }),
   });
   const body = await asked.json().catch(() => null);

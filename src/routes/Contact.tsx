@@ -19,7 +19,7 @@ import {
 import { useIsCharityAdmin, useIsSuperAdmin, useProfile } from '@/state/profile';
 import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
-import { useActiveCharity } from '@/state/activeCharity';
+import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
 import { timeLabel } from '@/lib/followUpTime';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
@@ -27,7 +27,7 @@ import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@
 import { useMyCharities } from '@/state/charities';
 import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
-import { useAppCalling, useCustomerCalls } from '@/state/phone';
+import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, type Call, thisDevice } from '@/lib/phone';
 import { GroupLabel, MailIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { MicTestModal } from '@/components/MicTest';
@@ -136,6 +136,27 @@ export function ContactPage() {
     next.delete('compose');
     setSearchParams(next, { replace: true });
   }, [loadedId, composeParam, searchParams, setSearchParams]);
+
+  // A sponsor belongs to one charity. Opened by a link while the top bar is on
+  // another of the rep's charities, this page used to show the sponsor under
+  // the wrong name: the owner's first test call (2026-12-10) went out, rightly,
+  // as the sponsor's own charity, while the top bar named a different one.
+  // So make the top bar follow the sponsor: remember their charity and start
+  // the app again on it, as picking it in the top bar does. Not while a call
+  // is going, which a fresh start would cut; the page says so instead.
+  const { activeCharityId } = useActiveCharity();
+  const activeCall = useActiveCall();
+  const theirCharityId = customer.data?.charity_id ?? null;
+  const elsewhere =
+    !!theirCharityId &&
+    !!activeCharityId &&
+    theirCharityId !== activeCharityId &&
+    !!myCharities?.some((x) => x.id === theirCharityId);
+  const callGoing = !!activeCall && !activeCall.over;
+  useEffect(() => {
+    if (!elsewhere || callGoing || !theirCharityId) return;
+    if (rememberCharity(theirCharityId)) window.location.reload();
+  }, [elsewhere, callGoing, theirCharityId]);
 
   // If the customer in the URL no longer exists (e.g. sticky points at a
   // deleted row), drop the sticky so the next landing falls back to the queue
@@ -331,6 +352,12 @@ export function ContactPage() {
           {/* Three groups (card #7): the ways to reach the sponsor, what to
               read from during a call, and what to record. A donation is not
               a way to reach anyone, so it sits apart and looks different. */}
+          {elsewhere && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" role="status">
+              This sponsor belongs to {charityName}, not the charity in the top bar. A call, an email or a note from this
+              page goes out as {charityName}.
+            </p>
+          )}
           <div className="space-y-1.5">
             <GroupLabel>Reach out</GroupLabel>
             <div className={talkOffered ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
