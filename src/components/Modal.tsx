@@ -41,13 +41,21 @@ export function Modal({ title, children, onClose }: Props) {
   // ledger virtualizer is the proximate offender on both counts -- its
   // virtual rows use `transform: translateY(...)` and archived/deleting
   // rows additionally apply `opacity-60`/`opacity-40`.
+  //
+  // In the installed app on an iPhone the page runs under the status bar. The
+  // panel was held to 90vh of the whole screen and sat on the foot of a layer
+  // that is shorter than the screen while a dialog is open (812 of 874 px on
+  // an iPhone 17 Pro), so its top came to 25 px, and its heading and "×" sat
+  // in the clock's row. The layer now keeps clear of the status bar (its
+  // safe area) and the panel is never taller than the room that leaves.
+  // Where there is no safe area, 90vh is the smaller of the two, as before.
   return createPortal(
     <div
-      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-ink-900/40 px-3 overscroll-contain"
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-ink-900/40 px-3 pt-[env(safe-area-inset-top)] overscroll-contain"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom"
+        className="w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -58,7 +66,10 @@ export function Modal({ title, children, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="text-ink-500 dark:text-ink-400 text-xl leading-none"
+            // The "×" is 12 by 20 px. It carries an unseen press area of 44
+            // (its own ::after, inside the panel's padding), and the app's
+            // ring, which follows the "×" and not the unseen area.
+            className="relative rounded text-ink-500 dark:text-ink-400 text-xl leading-none after:absolute after:-inset-x-4 after:-inset-y-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             aria-label="Close"
           >
             ×
