@@ -3,7 +3,11 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
+import { edgeFunctions } from '@/lib/edgeFunctions';
+import { refusalWords, tidyDomain } from '@/lib/sponsorMail';
 import { usePhoneTables } from '@/state/phone';
+import { refusalWord, useMailDomainTable } from '@/state/sponsorMail';
+import type { MailDomainNotAdded } from './MailDomainsCard';
 import { PhoneSetupSteps, TWILIO_PROFILES_URL } from './PhoneLineCard';
 
 const TIMEZONES = [
@@ -30,12 +34,16 @@ const schema = z.object({
   receipt_signatory_name: z.string().optional(),
   receipt_disclaimer: z.string().optional(),
 });
-type FormValues = z.infer<typeof schema>;
+// `mail_domain` is not a column of the charity: it goes on the charity's list
+// of mail domains once the charity exists.
+type FormValues = z.infer<typeof schema> & { mail_domain?: string };
 
 export function CharityNew() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const hasPhone = usePhoneTables();
+  // Hidden until the table that keeps a charity's mail domains exists.
+  const hasMailDomains = useMailDomainTable();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
     defaultValues: {
       country: 'US',
@@ -45,7 +53,7 @@ export function CharityNew() {
   });
 
   const create = useMutation({
-    mutationFn: async (values: FormValues) => {
+    mutationFn: async ({ values, domain }: { values: FormValues; domain: string | null }) => {
       const parsed = schema.parse(values);
       const payload = {
         ...parsed,
@@ -57,16 +65,33 @@ export function CharityNew() {
         .select('id')
         .single();
       if (error) throw error;
-      return data;
+      // The charity is made. Its mail domain goes on the way the charity's
+      // Mail domains card puts one on: through the sponsor-mail function,
+      // which lets a super admin alone do it. If that is refused the charity
+      // stays, and its page says the domain did not go on.
+      let notAdded: MailDomainNotAdded | null = null;
+      if (domain) {
+        try {
+          const r = await edgeFunctions.sponsorMailDomainAdd({ charity_id: data.id, domain });
+          if (!r?.ready) notAdded = { domain, said: refusalWords('not-ready') };
+        } catch (err) {
+          notAdded = { domain, said: refusalWords(await refusalWord(err)) };
+        }
+      }
+      return { id: data.id, notAdded };
     },
-    onSuccess: async (data) => {
+    onSuccess: async (made) => {
       await qc.invalidateQueries({ queryKey: ['charities'] });
-      navigate(`/admin/charities/${data.id}`);
+      qc.invalidateQueries({ queryKey: ['charity_routing'] });
+      navigate(`/admin/charities/${made.id}`, made.notAdded ? { state: { mailDomainNotAdded: made.notAdded } } : undefined);
     },
   });
 
   async function onSubmit(values: FormValues) {
-    await create.mutateAsync(values);
+    // The box's own rule has already stopped a domain that is not one, before
+    // anything is made.
+    const typed = hasMailDomains ? (values.mail_domain ?? '').trim() : '';
+    await create.mutateAsync({ values, domain: typed ? tidyDomain(typed) : null });
   }
 
   return (
@@ -104,6 +129,23 @@ export function CharityNew() {
         <Field label="Receipt disclaimer">
           <textarea className="field" rows={3} {...register('receipt_disclaimer')} />
         </Field>
+        {hasMailDomains && (
+          <Field
+            label="Mail domain (optional)"
+            error={errors.mail_domain?.message}
+            hint="What comes after the @ in its reps’ Google addresses. A rep who signs in with Google on this domain can see their own Google Mail with a sponsor, once the domain’s Google Workspace has let the app read mail. More can be added, or this one taken off, on the charity’s page."
+          >
+            <input
+              className="field"
+              {...register('mail_domain', { validate: (v) => !v?.trim() || !!tidyDomain(v) || refusalWords('bad-domain') })}
+              placeholder="example.org"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </Field>
+        )}
         {create.error && (
           <p className="text-red-600 text-sm">{(create.error as Error).message}</p>
         )}
@@ -132,11 +174,12 @@ export function CharityNew() {
   );
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
       <label className="label">{label}</label>
       {children}
+      {hint && <p className="text-xs text-ink-500 dark:text-ink-400 mt-1">{hint}</p>}
       {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
     </div>
   );
