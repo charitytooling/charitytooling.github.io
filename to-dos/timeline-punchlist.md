@@ -181,40 +181,6 @@ Faults 2 and 3 were still there on the build of 18:09 UTC.
 Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
 address; History's chips are 26 px tall at phone width.
 
-## Found by the browser walker, 2026-12-11
-
-Looked at only, nothing mended by the walker. Each is small. Where each stands is under "The
-walker's faults, 2026-12-11" below: 1, 2, 4, 5 and 6 were mended the same day (pull requests
-297, 298 and 300) and 3 on the owner's answer (pull request 301), and each mend was seen by
-the walker that evening.
-
-1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
-   then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
-   the newest email of a test sponsor whose only email was a receipt sent to a typed address.
-   Expected: no "Write again" there (the sponsor's own History offers none), or a window, or
-   words saying why not. Came: the sponsor's page with nothing opened. Then, without leaving the
-   Contact page, another sponsor's address typed in the address bar: that sponsor's email window
-   opened by itself with To filled. Twice. Through the Ledger it does not happen. In
-   `src/routes/Contact.tsx` the `compose` word in the address sets the window open before it is
-   known that there is an address to write to, and it stays set while the page stays mounted.
-2. **The "Whose activity" picker names a teammate with no saved name twice**: the first part of
-   the address, then the same in brackets (`src/routes/Activity.tsx`, where the option is drawn).
-3. **With an outcome picked on the Activity page, the chips still count every line** ("All 26"
-   over a list of 10). With a teammate picked they follow. It may be meant; it reads as a fault.
-4. **At 375 wide, in History, "Last answered" breaks over two lines** beside a one-line "Last
-   tried", and its value wraps.
-
-5. **A rep's id in the Activity page's address that is nobody in the charity stays in the
-   address** while the page shows Everyone, also after another filter is pressed, so the address
-   no longer says what is on screen (pull request 292).
-6. **The "Activity" link on a member's row is 44 by 24 px at phone width,** with no wider press
-   area around it (pull request 295). The other small links of the app take 44.
-
-Faults 2 and 3 were still there on the build of 18:09 UTC.
-
-Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
-address; History's chips are 26 px tall at phone width.
-
 ## The twelve picks, kept by the owner
 
 **Kept on 2026-12-11.** The run's main session put all twelve to the owner on one sheet, marked
