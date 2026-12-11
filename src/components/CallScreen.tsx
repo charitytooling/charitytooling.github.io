@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { edgeFunctions } from '@/lib/edgeFunctions';
+import { freezePage } from '@/lib/freezePage';
 import { endedLine, isLive, prettyNumber, thisDevice, type Call, type CallStatus, type CallVia } from '@/lib/phone';
 import {
   canSetVolume,
@@ -116,19 +117,8 @@ export function CallScreen({
     qc.invalidateQueries({ queryKey: ['call', callId] });
   }
 
-  // Freeze the page behind, as Modal does, and give back what was there.
-  useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-    const prevHtml = html.style.overflow;
-    const prevBody = body.style.overflow;
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    return () => {
-      html.style.overflow = prevHtml;
-      body.style.overflow = prevBody;
-    };
-  }, []);
+  // Freeze the page behind, as Modal does, and keep it where it was.
+  useEffect(() => freezePage(), []);
 
   // Escape puts it away, and the focus goes back where it was. Before the
   // call exists there is no bar to go to, so Escape does nothing then.

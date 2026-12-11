@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { freezePage } from '@/lib/freezePage';
 
 type Props = {
   title: string;
@@ -28,23 +29,9 @@ export function Modal({ title, children, onClose, wide = false, tall = false }: 
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Freeze the page behind the modal while it is open. We lock both <html>
-  // and <body> overflow so that wheel/touch events on the backdrop have no
-  // scrollable ancestor to consume them, and we save+restore the previous
-  // values so unrelated callers (e.g. layouts that intentionally lock body
-  // scroll for other reasons) aren't disturbed when the modal closes.
-  useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-    const prevHtmlOverflow = html.style.overflow;
-    const prevBodyOverflow = body.style.overflow;
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    return () => {
-      html.style.overflow = prevHtmlOverflow;
-      body.style.overflow = prevBodyOverflow;
-    };
-  }, []);
+  // Freeze the page behind the modal while it is open, and keep it where it
+  // was (freezePage.ts says how).
+  useEffect(() => freezePage(), []);
 
   // Render to document.body so the modal escapes any ancestor with
   // `transform` (which would otherwise capture `position: fixed` and shrink
