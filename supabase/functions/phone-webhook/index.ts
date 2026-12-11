@@ -759,16 +759,30 @@ async function onTranscript(
     return refuse(403, 'forbidden');
   }
 
-  if (body.status === 'completed' && Array.isArray(body.sentences)) {
+  // Twilio writes the status in capitals, "COMPLETED", where its page shows
+  // small letters. The first transcript it ever sent us (2026-12-11) was
+  // filed as failed for that alone, so read it either way.
+  const status = String(body?.status ?? '').toLowerCase();
+  const sentences = Array.isArray(body?.sentences)
+    ? body.sentences
+    : Array.isArray(body?.transcription?.sentences)
+      ? body.transcription.sentences
+      : null;
+  if (status === 'completed' && sentences) {
     await svc
       .from('calls')
-      .update({ transcript: turnsOf(body.sentences), transcript_status: 'ready' })
+      .update({ transcript: turnsOf(sentences), transcript_status: 'ready', last_error: null })
       .eq('id', call.id);
   } else {
     const code = body?.error?.code ? ` ${body.error.code}` : '';
+    // Finished, and the words are not where they were looked for: keep the
+    // names of what did come (never the words themselves), so the shape can
+    // be read from the row.
+    const shape = status === 'completed' ? `, no sentences among: ${Object.keys(body ?? {}).sort().join(', ')}` : '';
+    console.log(`transcript not filed: ${body?.status ?? 'unknown'}${code}${shape}`);
     await svc
       .from('calls')
-      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}` })
+      .update({ transcript_status: 'failed', last_error: `transcript: ${body?.status ?? 'unknown'}${code}${shape}`.slice(0, 300) })
       .eq('id', call.id)
       .neq('transcript_status', 'ready');
   }
