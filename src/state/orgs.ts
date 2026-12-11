@@ -7,6 +7,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/lib/database.types';
 import type { SearchFilters } from '@/lib/bmfLookups';
+import { gatherPages, type GatherOptions } from '@/lib/orgsCsv';
 import {
   orgToCustomerInsert,
   upsertCustomerWithContact,
@@ -52,38 +53,47 @@ function cursorVal(row: BmfOrg, key: SortKey): string {
 type SearchPage = { total: number; stats: BmfStats; rows: BmfOrg[] };
 type Cursor = { sortval: string; ein: string } | null;
 
+// One page of the search: `limit` rows after the cursor, with the count and
+// the stat-card sums over everything the filters match.
+async function searchBmfPage(
+  filters: SearchFilters,
+  sort: SortState,
+  after: Cursor,
+  limit: number,
+): Promise<SearchPage> {
+  const { data, error } = await supabase.rpc('search_bmf', {
+    _states: filters.states,
+    _ntee_majors: filters.ntee_majors,
+    _ntee_prefixes: filters.ntee_prefixes,
+    _subsections: filters.subsections,
+    _statuses: filters.statuses,
+    _foundations: filters.foundations,
+    _min_revenue: filters.min_revenue,
+    _org_type: filters.org_type || null,
+    _daf_only: filters.daf_only,
+    _q: filters.q || null,
+    _sort_key: sort.key,
+    _sort_dir: sort.dir,
+    _limit: limit,
+    _after_sortval: after?.sortval ?? null,
+    _after_ein: after?.ein ?? null,
+  });
+  if (error) throw error;
+  const row = (data as SearchPage[] | null)?.[0];
+  return {
+    total: row?.total ?? 0,
+    stats: (row?.stats as BmfStats) ?? EMPTY_STATS,
+    rows: ((row?.rows as BmfOrg[]) ?? []),
+  };
+}
+
 // Infinite, keyset-paginated search over bmf_orgs. Each page also returns the
 // 6 stat-card aggregates over the full filtered set (identical across pages).
 export function useOrgSearch(filters: SearchFilters, sort: SortState) {
   return useInfiniteQuery<SearchPage, Error, { pages: SearchPage[] }, unknown[], Cursor>({
     queryKey: ['bmf_search', filters, sort],
     initialPageParam: null,
-    queryFn: async ({ pageParam }) => {
-      const { data, error } = await supabase.rpc('search_bmf', {
-        _states: filters.states,
-        _ntee_majors: filters.ntee_majors,
-        _ntee_prefixes: filters.ntee_prefixes,
-        _subsections: filters.subsections,
-        _statuses: filters.statuses,
-        _foundations: filters.foundations,
-        _min_revenue: filters.min_revenue,
-        _org_type: filters.org_type || null,
-        _daf_only: filters.daf_only,
-        _q: filters.q || null,
-        _sort_key: sort.key,
-        _sort_dir: sort.dir,
-        _limit: PAGE_SIZE,
-        _after_sortval: pageParam?.sortval ?? null,
-        _after_ein: pageParam?.ein ?? null,
-      });
-      if (error) throw error;
-      const row = (data as SearchPage[] | null)?.[0];
-      return {
-        total: row?.total ?? 0,
-        stats: (row?.stats as BmfStats) ?? EMPTY_STATS,
-        rows: ((row?.rows as BmfOrg[]) ?? []),
-      };
-    },
+    queryFn: ({ pageParam }) => searchBmfPage(filters, sort, pageParam, PAGE_SIZE),
     getNextPageParam: (lastPage) => {
       if (lastPage.rows.length < PAGE_SIZE) return undefined;
       const last = lastPage.rows[lastPage.rows.length - 1];
@@ -91,6 +101,25 @@ export function useOrgSearch(filters: SearchFilters, sort: SortState) {
     },
     staleTime: 60_000,
   });
+}
+
+// Every organization the search matches, in the list's order, for the
+// Charities tab's file: gathered a large page at a time, up to the cap (see
+// orgsCsv.ts). Not cached: a file is made once, from the search as it stands.
+export function fetchOrgsForExport(
+  filters: SearchFilters,
+  sort: SortState,
+  opts: GatherOptions = {},
+): Promise<{ rows: BmfOrg[]; total: number }> {
+  return gatherPages<BmfOrg, Cursor>(
+    async (after, limit) => {
+      const page = await searchBmfPage(filters, sort, after, limit);
+      return { total: page.total, rows: page.rows };
+    },
+    (row) => ({ sortval: cursorVal(row, sort.key), ein: row.ein }),
+    (row) => row.ein,
+    opts,
+  );
 }
 
 const EMPTY_STATS: BmfStats = {

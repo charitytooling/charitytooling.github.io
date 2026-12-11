@@ -8,11 +8,14 @@ import type { LedgerOrgInput } from '@/lib/customerHelpers';
 import type { ResearchSubject } from '@/lib/researchLinks';
 import { bmfOrgToLedgerInput, useBmfOrg, type DafMetricRow } from '@/state/orgs';
 import {
+  assetsChangeByYear,
   avgGrantClass,
+  fmtChange,
   fmtInt,
   fmtMoney,
   fmtPct,
   fmtRatio,
+  fmtYearEnd,
   netFlowClass,
   payoutClass,
   velocityClass,
@@ -37,6 +40,11 @@ export function MetricDetailModal({
   );
   const head = series[series.length - 1];
   const title = head?.name ?? ein;
+  // Each year's assets against the year before, and, where the data has them,
+  // the day each fiscal year ends. That column waits for the dates: the first
+  // data load did not bring them.
+  const change = useMemo(() => assetsChangeByYear(series), [series]);
+  const hasYearEnds = series.some((r) => fmtYearEnd(r.end_of_tax_period) !== '');
 
   // The sponsor's row in the IRS list: its address, for the research links
   // and for the ledger. A couple of dozen sponsors are not in that list, and
@@ -67,7 +75,7 @@ export function MetricDetailModal({
   };
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} wide>
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap gap-1.5 text-xs text-ink-500 dark:text-ink-400">
           <span>EIN {ein}</span>
@@ -83,15 +91,21 @@ export function MetricDetailModal({
         </div>
         {/* Closed, unconfirmed or a gap: nothing until the statuses are loaded. */}
         <SponsorStatusNote row={head} />
+        {/* Eleven columns: each keeps its figure on one line with room
+            between, and on a phone the table scrolls sideways. */}
         <div className="overflow-x-auto">
-          <table className="w-full text-xs tabular-nums">
+          <table className="w-full text-xs tabular-nums [&_td:not(:first-child)]:pl-3 [&_td]:whitespace-nowrap [&_th:not(:first-child)]:pl-3 [&_th]:whitespace-nowrap">
             <thead className="text-ink-500 dark:text-ink-400">
               <tr className="text-right">
                 <th className="py-1 text-left font-medium">Year</th>
+                {hasYearEnds && <th className="text-left font-medium">Ends</th>}
                 <th className="font-medium">Accts</th>
                 <th className="font-medium">Contrib</th>
                 <th className="font-medium">Grants</th>
                 <th className="font-medium">Assets</th>
+                <th className="font-medium" title="Change in year-end assets from the year before">
+                  Change
+                </th>
                 <th className="font-medium">Payout</th>
                 <th className="font-medium">Avg&nbsp;Grant</th>
                 <th className="font-medium">Net&nbsp;Flow</th>
@@ -102,10 +116,18 @@ export function MetricDetailModal({
               {series.map((r) => (
                 <tr key={r.year} className="border-t border-ink-100 text-right dark:border-ink-800">
                   <td className="py-1 text-left">{r.year}</td>
+                  {hasYearEnds && (
+                    <td className="text-left text-ink-500 dark:text-ink-400">
+                      {fmtYearEnd(r.end_of_tax_period) || '—'}
+                    </td>
+                  )}
                   <td>{fmtInt(r.accounts)}</td>
                   <td>{fmtMoney(r.contributions)}</td>
                   <td>{fmtMoney(r.grants)}</td>
                   <td>{fmtMoney(r.eoy_assets)}</td>
+                  <td className="text-ink-600 dark:text-ink-300">
+                    {fmtChange(change.get(r.year))}
+                  </td>
                   <td className={payoutClass(r.payout_pct)}>
                     {fmtPct(r.payout_pct)}
                     {r.payout_approx ? '*' : ''}
@@ -119,7 +141,8 @@ export function MetricDetailModal({
           </table>
         </div>
         <p className="text-[11px] text-ink-400 dark:text-ink-500">
-          * payout uses end-of-year assets only (prior-year assets unavailable).
+          Change: year-end assets against the year before; blank where that year is missing. * payout uses
+          end-of-year assets only (prior-year assets unavailable).
         </p>
 
         <div>

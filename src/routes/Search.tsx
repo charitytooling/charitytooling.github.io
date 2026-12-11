@@ -21,6 +21,7 @@ import {
 } from '@/lib/bmfLookups';
 import {
   bmfOrgToLedgerInput,
+  fetchOrgsForExport,
   useAddOrgToLedger,
   useLedgerEinSet,
   useOrgSearch,
@@ -28,6 +29,9 @@ import {
   type SortKey,
   type SortState,
 } from '@/state/orgs';
+import { askConfirm } from '@/components/ConfirmDialog';
+import { downloadText, isInstalledApp } from '@/lib/downloadText';
+import { ORGS_EXPORT_CAP, orgsCsv, orgsCsvName } from '@/lib/orgsCsv';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTeammates } from '@/state/relationships';
 import { useApproachSignalsFor, useApproachesTable, useCharityApproaches } from '@/state/approaches';
@@ -247,6 +251,65 @@ export function SearchPage() {
 
   const activeCount = countActive(filters);
 
+  // Export CSV. The list is on the server, so the file is gathered from the
+  // same search a large page at a time (orgsCsv.ts), which can take some
+  // seconds. In the app on a phone's Home Screen the share sheet opens only
+  // straight from a press, so there the gathered file waits for one more
+  // press, "Save file".
+  const [exporting, setExporting] = useState<{ got: number; of: number } | null>(null);
+  const [exportReady, setExportReady] = useState<{ name: string; csv: string; count: number } | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+  // A new search makes a gathered file out of date, and one still being
+  // gathered for the old search is not offered when it lands.
+  const exportRound = useRef(0);
+  useEffect(() => {
+    exportRound.current++;
+    setExportReady(null);
+    setExportFailed(false);
+  }, [filters, sort, showInLedger]);
+
+  async function exportCsv() {
+    if (exporting) return;
+    const round = ++exportRound.current;
+    setExportFailed(false);
+    setExportReady(null);
+    if (total > ORGS_EXPORT_CAP) {
+      const ok = await askConfirm(
+        `This search finds ${total.toLocaleString()} organizations. One file holds up to ${ORGS_EXPORT_CAP.toLocaleString()}: ` +
+          `it will have the first ${ORGS_EXPORT_CAP.toLocaleString()} in the order the list shows` +
+          (activeCharityId && !showInLedger ? ', less those already in your ledger. ' : '. ') +
+          'Narrow the search or the filters to take them all.',
+        { confirmLabel: `Export ${ORGS_EXPORT_CAP.toLocaleString()}` },
+      );
+      if (!ok) return;
+    }
+    setExporting({ got: 0, of: Math.min(total, ORGS_EXPORT_CAP) });
+    try {
+      const { rows: gathered } = await fetchOrgsForExport(filters, sort, {
+        cap: ORGS_EXPORT_CAP,
+        onProgress: (got, of) => setExporting({ got, of }),
+      });
+      // As in the list: with the In ledger switch off, those are left out.
+      const known = activeCharityId && ledgerEins ? isInLedger : undefined;
+      const kept = known && !showInLedger ? gathered.filter((o) => !known(o.ein)) : gathered;
+      const csv = orgsCsv(kept, { inLedger: known });
+      const name = orgsCsvName();
+      if (!isInstalledApp()) await downloadText(name, csv);
+      else if (round === exportRound.current) setExportReady({ name, csv, count: kept.length });
+    } catch {
+      if (round === exportRound.current) setExportFailed(true);
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  function saveReadyExport() {
+    if (!exportReady) return;
+    const { name, csv } = exportReady;
+    setExportReady(null);
+    void downloadText(name, csv);
+  }
+
   function applyPreset(p: Preset) {
     setFilters((f) => ({
       ...f,
@@ -312,17 +375,34 @@ export function SearchPage() {
           </button>
         </div>
 
-        {/* The count, the In ledger switch and the sort. On a phone the three
-            do not fit on one line, so the count takes the first and the switch
-            and the sort share the second. */}
+        {/* The count with Export CSV beside it, the In ledger switch and the
+            sort. On a phone they do not fit on one line, so the count and the
+            export take the first and the switch and the sort share the
+            second. */}
         <div className="mx-auto mt-2 flex max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-ink-500 dark:text-ink-400">
-          <span className={activeCharityId ? 'w-full sm:w-auto' : ''}>
-            {isLoading
-              ? 'Searching…'
-              : isError && rows.length === 0
-                ? 'Nothing loaded'
-                : shownLine(shownRows.length, total, view.hidden)}
-          </span>
+          <div
+            className={[
+              'flex min-w-0 items-center justify-between gap-3',
+              activeCharityId ? 'w-full sm:w-auto' : '',
+            ].join(' ')}
+          >
+            <span className="min-w-0">
+              {isLoading
+                ? 'Searching…'
+                : isError && rows.length === 0
+                  ? 'Nothing loaded'
+                  : shownLine(shownRows.length, total, view.hidden)}
+            </span>
+            <ExportButton
+              total={total}
+              disabled={isLoading || (isError && rows.length === 0) || total === 0}
+              exporting={exporting}
+              ready={exportReady}
+              failed={exportFailed}
+              onExport={() => void exportCsv()}
+              onSave={saveReadyExport}
+            />
+          </div>
           {activeCharityId && (
             <InLedgerSwitch
               on={showInLedger}
@@ -461,6 +541,73 @@ export function SearchPage() {
         />
       )}
     </div>
+  );
+}
+
+// Export CSV beside the count, and what it says while it works: how far the
+// gathering has got, "Save file" where the file waits for a press (the
+// installed app), and a plain word and the button again if it failed.
+function ExportButton({
+  total,
+  disabled,
+  exporting,
+  ready,
+  failed,
+  onExport,
+  onSave,
+}: {
+  total: number;
+  disabled: boolean;
+  exporting: { got: number; of: number } | null;
+  ready: { count: number } | null;
+  failed: boolean;
+  onExport: () => void;
+  onSave: () => void;
+}) {
+  const link =
+    'shrink-0 whitespace-nowrap text-sm font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-400 disabled:no-underline dark:disabled:text-ink-600';
+  if (exporting) {
+    const pct = exporting.of > 0 ? Math.min(100, Math.floor((100 * exporting.got) / exporting.of)) : 0;
+    return (
+      <span className="shrink-0 whitespace-nowrap tabular-nums" role="status">
+        Exporting… {pct}%
+      </span>
+    );
+  }
+  if (ready) {
+    return (
+      <button
+        type="button"
+        onClick={onSave}
+        title={`Save the file of ${ready.count.toLocaleString()} organizations`}
+        className={link}
+      >
+        Save file
+      </button>
+    );
+  }
+  const capped = total > ORGS_EXPORT_CAP;
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      {failed && (
+        <span role="alert" className="text-red-600 dark:text-red-400">
+          Export failed.
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onExport}
+        disabled={disabled}
+        title={
+          capped
+            ? `Download the first ${ORGS_EXPORT_CAP.toLocaleString()} of ${total.toLocaleString()} as a spreadsheet file`
+            : `Download all ${total.toLocaleString()} as a spreadsheet file`
+        }
+        className={link}
+      >
+        {failed ? 'Try again' : 'Export CSV'}
+      </button>
+    </span>
   );
 }
 

@@ -105,8 +105,12 @@ export const ASSET_TIERS = [
 
 export type MetricFilters = {
   q: string;
+  // Ticked: one row for each sponsor, its most recent year among `years`.
   latestOnly: boolean;
+  // Fiscal years to keep; none chosen keeps every year.
+  years: number[];
   types: string[];
+  subtypes: string[];
   states: string[];
   nteeMajors: string[];
   assetTiers: string[];
@@ -117,19 +121,55 @@ export type MetricFilters = {
 export const DEFAULT_METRIC_FILTERS: MetricFilters = {
   q: '',
   latestOnly: true,
+  years: [],
   types: [],
+  subtypes: [],
   states: [],
   nteeMajors: [],
   assetTiers: [],
   hideStatus: [],
 };
 
-export function applyMetricFilters(rows: DafMetricRow[], f: MetricFilters): DafMetricRow[] {
+// The chip groups in the Filters panel. The search box and the Latest yr tick
+// sit above the list, in plain sight, and are not counted among them.
+const CHIP_GROUPS = ['years', 'types', 'subtypes', 'states', 'nteeMajors', 'assetTiers', 'hideStatus'] as const;
+
+// How many chip groups have a chip on, for the Filters button: "Filters (2)".
+export function activeChipGroups(f: MetricFilters): number {
+  return CHIP_GROUPS.filter((k) => f[k].length > 0).length;
+}
+
+// Every chip off. What is typed in the box and the Latest yr tick stay as they
+// are, as Search's "Clear all filters" keeps the box.
+export function clearChipFilters(f: MetricFilters): MetricFilters {
+  return { ...DEFAULT_METRIC_FILTERS, q: f.q, latestOnly: f.latestOnly };
+}
+
+export function applyMetricFilters(rows: readonly DafMetricRow[], f: MetricFilters): DafMetricRow[] {
   const q = f.q.trim().toLowerCase();
   const tiers = ASSET_TIERS.filter((t) => f.assetTiers.includes(t.id));
+  const inYears = (r: DafMetricRow) => f.years.length === 0 || f.years.includes(r.year);
+
+  // Latest yr: each sponsor's most recent year among the years chosen. Worked
+  // out here, not read from the view's `is_latest`, which knows only the
+  // sponsor's latest year of all: with 2019 to 2021 chosen, a sponsor's row is
+  // its 2021, not nothing. The other filters then judge that one row, so an
+  // asset tier is the sponsor's size in that year.
+  let latest: Map<string, number> | null = null;
+  if (f.latestOnly) {
+    latest = new Map();
+    for (const r of rows) {
+      if (!inYears(r)) continue;
+      const y = latest.get(r.ein);
+      if (y == null || r.year > y) latest.set(r.ein, r.year);
+    }
+  }
+
   return rows.filter((r) => {
-    if (f.latestOnly && !r.is_latest) return false;
+    if (!inYears(r)) return false;
+    if (latest && latest.get(r.ein) !== r.year) return false;
     if (f.types.length && (!r.type || !f.types.includes(r.type))) return false;
+    if (f.subtypes.length && (!r.subtype || !f.subtypes.includes(r.subtype))) return false;
     if (f.states.length && (!r.state || !f.states.includes(r.state))) return false;
     if (f.nteeMajors.length && (!r.ntee_major || !f.nteeMajors.includes(r.ntee_major))) return false;
     if (hiddenByStatus(r, f.hideStatus)) return false;
@@ -142,9 +182,73 @@ export function applyMetricFilters(rows: DafMetricRow[], f: MetricFilters): DafM
   });
 }
 
+// How many sponsors each category letter holds in the given rows, counting a
+// sponsor once however many of its years are there. For the category sheet,
+// which is handed the list as every filter but the category leaves it.
+export function categoryCounts(rows: readonly DafMetricRow[]): Map<string, number> {
+  const seen = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!r.ntee_major) continue;
+    let s = seen.get(r.ntee_major);
+    if (!s) seen.set(r.ntee_major, (s = new Set()));
+    s.add(r.ein);
+  }
+  return new Map([...seen].map(([k, s]) => [k, s.size]));
+}
+
+// The type and subtype in one, for the table's Type column and its sort:
+// "National · Donation Processor". Null when the data has neither.
+export function typeLabel(r: Pick<DafMetricRow, 'type' | 'subtype'>): string | null {
+  const parts = [r.type, r.subtype].filter((p): p is string => !!p && p.trim() !== '');
+  return parts.length ? parts.join(' · ') : null;
+}
+
+// Each year's change in year-end assets from the year just before, in percent:
+// (this year − the year before) ÷ the year before. Null where the year before
+// is not in the data or held nothing: a change across a missing year is not a
+// year's change, and is left blank rather than passed off as one.
+export function assetsChangeByYear(
+  series: readonly Pick<DafMetricRow, 'year' | 'eoy_assets'>[],
+): Map<number, number | null> {
+  const byYear = new Map<number, number | null>();
+  for (const r of series) byYear.set(r.year, r.eoy_assets);
+  const out = new Map<number, number | null>();
+  for (const r of series) {
+    const before = byYear.get(r.year - 1);
+    out.set(
+      r.year,
+      before != null && before > 0 && r.eoy_assets != null ? (100 * (r.eoy_assets - before)) / before : null,
+    );
+  }
+  return out;
+}
+
+// "+12.3%", "−4.0%" (with a true minus sign), "0.0%", or "—".
+export function fmtChange(v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const s = Math.abs(v).toFixed(1);
+  if (s === '0.0') return '0.0%';
+  return `${v > 0 ? '+' : '−'}${s}%`;
+}
+
+// "Jun 30" from "2021-06-30": when a sponsor's fiscal year ends. Empty for a
+// date the data does not have or that is not a date.
+export function fmtYearEnd(date: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? '');
+  if (!m) return '';
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+  return `${names[month - 1]} ${day}`;
+}
+
 export type MetricStats = {
   sponsors: number;
+  totalAccounts: number;
   totalAssets: number;
+  totalContributions: number;
+  totalGrants: number;
   weightedPayout: number | null;
   weightedAvgGrant: number | null;
   totalNetFlow: number;
@@ -153,13 +257,16 @@ export type MetricStats = {
 
 // Asset-weighted aggregates: sum numerators / sum denominators, matching the
 // metrics page's renderStats (missing prior assets fall back to EOY).
-export function computeMetricStats(rows: DafMetricRow[]): MetricStats {
+export function computeMetricStats(rows: readonly DafMetricRow[]): MetricStats {
   let sumGrantsP = 0;
   let sumAvgA = 0;
   let sumGrantsAG = 0;
   let sumAccts = 0;
   let totalNetFlow = 0;
   let totalAssets = 0;
+  let totalAccounts = 0;
+  let totalContributions = 0;
+  let totalGrants = 0;
   let sumThroughput = 0;
   let sumAssetsVel = 0;
   const eins = new Set<string>();
@@ -167,6 +274,9 @@ export function computeMetricStats(rows: DafMetricRow[]): MetricStats {
   for (const r of rows) {
     eins.add(r.ein);
     if (r.eoy_assets != null) totalAssets += r.eoy_assets;
+    if (r.accounts != null) totalAccounts += r.accounts;
+    if (r.contributions != null) totalContributions += r.contributions;
+    if (r.grants != null) totalGrants += r.grants;
     if (r.net_flow != null) totalNetFlow += r.net_flow;
     if (r.grants != null && r.eoy_assets != null) {
       const prior = r.prior_assets ?? r.eoy_assets;
@@ -185,7 +295,10 @@ export function computeMetricStats(rows: DafMetricRow[]): MetricStats {
 
   return {
     sponsors: eins.size,
+    totalAccounts,
     totalAssets,
+    totalContributions,
+    totalGrants,
     weightedPayout: sumAvgA > 0 ? (100 * sumGrantsP) / sumAvgA : null,
     weightedAvgGrant: sumAccts > 0 ? sumGrantsAG / sumAccts : null,
     totalNetFlow,
