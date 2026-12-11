@@ -539,7 +539,7 @@ checkNumberSort('contact_newest', (r) => r.contactedMs, -1);
   same(draw('ActiveFilterChips', { chips: [], onRemove: nothing, onClear: nothing }), '', 'no filters, no row');
 
   const button = draw('SortMenu', { value: 'revenue_high', onChange: nothing });
-  ok(button.includes('aria-label="Sort: Revenue, highest first"') && text(button).includes('Highest'), 'the Sort button says which sort is on');
+  ok(button.includes('aria-label="Sort: Revenue, highest first"') && text(button).includes('Rev high'), 'the Sort button says which sort is on');
   ok(button.includes('aria-expanded="false"') && !button.includes('role="menu"'), 'and its menu starts closed');
 }
 

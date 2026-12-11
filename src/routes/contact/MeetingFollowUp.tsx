@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
+import { TimeBox } from '@/components/FollowUpParts';
 import { hhmm } from '@/lib/followUpTime';
 import { meetingReason, timeWords } from '@/lib/meetingLink';
 import { canOwn, personFirstName, shortDate, toYmd } from '@/lib/relationships';
@@ -94,10 +95,8 @@ export function MeetingFollowUp({
           <label className="label" htmlFor="meeting-time">
             Time (optional)
           </label>
-          <input
+          <TimeBox
             id="meeting-time"
-            type="time"
-            className="field"
             value={time}
             disabled={create.isPending}
             onChange={(e) => setTime(e.target.value)}
