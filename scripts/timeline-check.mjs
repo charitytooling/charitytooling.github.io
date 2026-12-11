@@ -12,12 +12,12 @@
 // answered" say. Then it draws three things to text and reads what was
 // written: History on its own, the charity's Activity page, and a sponsor's
 // whole page (src/routes/Contact.tsx) with the next moves it puts on
-// History's lines. A drawing to text shows which words and controls are
+// History's lines. TIMELINE_DRAW_TO=<folder> keeps two of them as HTML. A drawing to text shows which words and controls are
 // written and inside what; it cannot show where they land on a screen, or
 // what a press does. Those want a look in a browser.
 
 import { build } from 'esbuild';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -38,6 +38,17 @@ await build({
 });
 const tl = await import(pathToFileURL(file).href);
 rmSync(out, { recursive: true, force: true });
+
+// TIMELINE_DRAW_TO=<folder> also keeps two of the drawings as HTML, for a look
+// in a browser: History on its own (history.html) and a sponsor's whole page
+// (sponsor-page.html). Each is the markup alone. Put the site's stylesheet
+// beside it to see it as the site would show it; nothing in it can be pressed.
+const drawTo = process.env.TIMELINE_DRAW_TO || null;
+const keep = (name, html) => {
+  if (!drawTo) return;
+  mkdirSync(drawTo, { recursive: true });
+  writeFileSync(join(drawTo, name), html);
+};
 
 let checks = 0;
 const ok = (cond, msg) => {
@@ -472,9 +483,27 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   };
 
   const html = draw(props, emails);
+  keep('history.html', html);
   ok(!html.includes('mt-1.5 text-sm'), 'a page that draws no next moves has no row for one');
   ok(chipsSum(html), `History's chips add up to All as drawn: ${JSON.stringify(drawnChips(html))}`);
-  ok(/\d{1,2}:\d{2}/.test(html) && !/\d{1,2}:\d{2}:\d{2}/.test(html), 'History gives each time to the minute, with no seconds');
+  ok(/\d{1,2}:\d{2}/.test(text(html)) && !/\d{1,2}:\d{2}:\d{2}/.test(text(html)), 'History gives each time to the minute, with no seconds');
+
+  // Card #23, carriage 1: each line under its day, with its channel's mark.
+  {
+    const items = tl.mergeTimeline(tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps }));
+    const drawnDays = [...html.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1]);
+    same(drawnDays, tl.byDay(items).map((g) => g.day), 'History draws a heading for each day, once, newest first');
+    ok(drawnDays.length > 1 && new Set(drawnDays).size === drawnDays.length, 'and no day twice');
+    const marks = [...html.matchAll(/data-mark="([^"]*)"/g)].map((m) => m[1]);
+    same(marks, items.map((i) => tl.markOf(i)), 'every line starts with the mark of its own channel, a follow-up with its own');
+    const chipsDrawn = drawnChips(html);
+    const n = (mark) => marks.filter((m) => m === mark).length;
+    same([n('call'), n('email'), n('note') + n('follow-up')], [chipsDrawn.Calls, chipsDrawn.Emails, chipsDrawn.Notes], 'and the marks count what the chips count');
+    same(html.split('>From them<').length - 1, items.filter((i) => i.direction === 'in').length, 'a line the sponsor began says "From them", and no other does');
+    ok(items.some((i) => i.direction === 'in'), 'the made-up rows have such a line');
+    ok(html.includes('>RO</span>') && html.includes('>RT</span>'), 'each rep’s lines carry their initials');
+    ok(!/<time[^>]*>[^<]*\d{4}[^<]*<\/time>/.test(html), 'a line gives its time and leaves the date to its day’s heading');
+  }
   {
     const offered = [];
     const withMoves = draw({ ...props, renderFollowOn: (m) => { offered.push(m); return `[[${m.label}]]`; } }, emails);
@@ -600,6 +629,24 @@ same(tl.forRep(items, null).length, items.length);
 same(tl.forRep(items, OTHER_REP).map((i) => i.key), ['notes:n-other-rep'], 'one rep’s lines are theirs alone');
 ok(!tl.forRep(items, REP).some((i) => i.key === 'calls:call-missed-in'), 'a call nobody took belongs to no rep');
 same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))], ['Today', 'Yesterday']);
+// A sponsor's History runs back years: a day in another year says which.
+ok(/\d{4}/.test(tl.dayHeading(at(400), new Date(NOW))), 'a day in another year names the year');
+ok(!/\d{4}/.test(tl.dayHeading(new Date(new Date(NOW).getFullYear(), 0, 1, 12).toISOString(), new Date(new Date(NOW).getFullYear(), 0, 20, 12))), 'and a day in this one does not');
+{
+  const rows = [{ at: at(0, 60) }, { at: at(0) }, { at: at(1) }, { at: at(5) }, { at: at(5, -60) }];
+  same(tl.byDay(rows, new Date(NOW)).map((g) => g.items.length), [2, 1, 2], 'byDay keeps the order and puts each day under one heading');
+  same(tl.byDay([], new Date(NOW)), []);
+}
+same(
+  ['Rep One', 'rep.one', 'morgan', 'Dana  Example-Smith', 'x', '', null].map((n) => tl.initialsOf(n)),
+  ['RO', 'RO', 'MO', 'DS', 'X', '', ''],
+  'initials come from a name or from the first part of an address',
+);
+same(
+  [{ channel: 'note', source: 'follow_ups' }, { channel: 'note', source: 'notes' }, { channel: 'call', source: 'notes' }, { channel: 'gmail', source: 'sponsor_mail_messages' }].map((i) => tl.markOf(i)),
+  ['follow-up', 'note', 'call', 'gmail'],
+  'a line’s mark is its channel’s, and a follow-up has its own',
+);
 
 {
   const out3 = mkdtempSync(join(tmpdir(), 'timeline-check-'));
@@ -967,13 +1014,20 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
   // History as the page wrote it: each line's label and, where the line ends
   // in a next move, the control that move is.
   const ROW = '<div class="mt-1.5 text-sm">';
-  const history = (html) => html.slice(html.indexOf('>History</h2>'));
+  // History is no longer the page's last block (card #23), so it is read to
+  // the end of its own section.
+  const history = (html) => {
+    const from = html.indexOf('>History</h2>');
+    return html.slice(from, html.indexOf('</section>', from));
+  };
   const attr = (attrs, name) => attrs.match(new RegExp(`(?:^| )${name}="([^"]*)"`))?.[1] ?? null;
   const lines = (html) =>
-    [...history(html).matchAll(/<li class="py-3">(.*?)<\/li>/gs)].map(([, body]) => {
-      const m = body.match(/<div class="mt-1\.5 text-sm"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/div>$/);
+    [...history(html).matchAll(/<li class="py-2\.5">(.*?)<\/li>/gs)].map(([, body]) => {
+      // The move is the last thing in the line's own column; only the rep's
+      // initials, in a column of their own, may follow it.
+      const m = body.match(/<div class="mt-1\.5 text-sm"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/div><\/div><span [^>]*>[^<]*<\/span><\/div>$/);
       return {
-        label: body.match(/<span class="font-medium uppercase tracking-wide">([^<]*)<\/span>/)?.[1] ?? null,
+        label: body.match(/<span class="text-\[13px\] font-semibold text-ink-900 dark:text-ink-100">([^<]*)<\/span>/)?.[1] ?? null,
         rows: body.split(ROW).length - 1,
         move: m && {
           tag: m[1],
@@ -995,6 +1049,19 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
 
   // A sponsor with a call nobody answered, an email that arrived and a text in.
   const all = page();
+  keep('sponsor-page.html', all);
+
+  // Card #23, carriage 1: History is right under the ways to reach the sponsor
+  // and the note box, and everything else about the sponsor follows it.
+  {
+    const place = (words) => all.indexOf(words);
+    const order = ['>Reach out<', '>Log a note</h2>', '>History</h2>', '>People (', '>Donations</h2>'].map(place);
+    ok(order.every((i) => i > 0), `the page draws Reach out, Log a note, History, People and Donations: ${order}`);
+    same([...order].sort((x, y) => x - y), order, 'in that order: History comes before People and Donations');
+    same(all.split('>History</h2>').length - 1, 1, 'and History is drawn once');
+    const archivedPage = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }) });
+    ok(archivedPage.includes('>History</h2>') && !archivedPage.includes('>Log a note</h2>') && !archivedPage.includes('>People ('), 'an archived sponsor keeps its History, and still has no note box and no People');
+  }
   same(lines(all).map((l) => l.label), ['Call', 'Email', 'Text in', 'Call', 'Email', 'Note'], 'the sponsor’s page draws History: six lines, newest first');
   same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'the newest call, email and text each end in their next move, and the older ones in none');
   ok(tidy(all), 'each next move is a row of its own at the end of its line, holding one control');

@@ -594,7 +594,44 @@ export function dayHeading(iso: string, now: Date = new Date()): string {
   const words = agoWords(iso, now);
   if (words === 'today') return 'Today';
   if (words === 'yesterday') return 'Yesterday';
-  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  // A sponsor's History runs back for years, so a day in another year says
+  // which. The Activity page reaches back 90 days and sees this only in January.
+  const then = new Date(iso);
+  return then.toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(then.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
+}
+
+// A list's lines under a heading for each day, in the order they already have.
+export function byDay<T extends { at: string }>(items: T[], now: Date = new Date()): { day: string; items: T[] }[] {
+  const out: { day: string; items: T[] }[] = [];
+  for (const item of items) {
+    const day = dayHeading(item.at, now);
+    const last = out[out.length - 1];
+    if (last && last.day === day) last.items.push(item);
+    else out.push({ day, items: [item] });
+  }
+  return out;
+}
+
+// The mark a line is drawn with: its channel's, and a follow-up's own, since
+// a follow-up is filed under Notes and is not a note.
+export type TimelineMark = TimelineChannel | 'follow-up';
+export function markOf(item: Pick<TimelineItem, 'channel' | 'source'>): TimelineMark {
+  return item.source === 'follow_ups' ? 'follow-up' : item.channel;
+}
+
+// Two letters for a person, from their name or from the first part of their
+// address: "Rep One" and "rep.one" are both RO, "morgan" is MO.
+export function initialsOf(name: string | null | undefined): string {
+  const words = (name ?? '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length === 0) return '';
+  const first = [...words[0]][0];
+  const second = words.length > 1 ? [...words[words.length - 1]][0] : [...words[0]][1] ?? '';
+  return (first + second).toUpperCase();
 }
 
 // --- The next move a line offers -----------------------------------------------------

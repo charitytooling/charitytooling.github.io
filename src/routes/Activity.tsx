@@ -7,9 +7,9 @@ import {
   OUTCOME_LABEL,
   activityFilters,
   activityQuery,
+  byDay,
   chipsFor,
   coreTimeline,
-  dayHeading,
   followOns,
   forRep,
   hasOutcome,
@@ -211,13 +211,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
   const restart = () => setShown(PAGE);
 
   // The lines under a heading for each day, in the order they already have.
-  const byDay: { day: string; items: TimelineItem[] }[] = [];
-  for (const item of visible) {
-    const day = dayHeading(item.at);
-    const last = byDay[byDay.length - 1];
-    if (last && last.day === day) last.items.push(item);
-    else byDay.push({ day, items: [item] });
-  }
+  const grouped = byDay(visible);
 
   const whoOf = (item: TimelineItem): string | null => {
     const mate = team.find((t) => t.user_id === item.repId);
@@ -326,7 +320,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
               {all.length === 0 ? `Nothing in the last ${days} days.` : 'Nothing matches these filters.'}
             </p>
           ) : (
-            byDay.map((group) => (
+            grouped.map((group) => (
               <div key={group.day}>
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400 pt-1">
                   {group.day}

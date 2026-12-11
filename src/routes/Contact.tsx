@@ -646,6 +646,86 @@ export function ContactPage() {
             </button>
           </div>
 
+        </>
+      )}
+
+      {!isArchived && (
+        <section className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Log a note</h2>
+            {!showFollowUpsCard && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNewFollowUpWith(primary?.id ?? null);
+                  setNewFollowUpOpen(true);
+                }}
+                className="text-accent text-sm"
+              >
+                + Follow-up
+              </button>
+            )}
+          </div>
+          <NoteForm
+            // A different sponsor starts the form again, on its own people.
+            key={c.id}
+            customerId={c.id}
+            charityId={c.charity_id}
+            people={allContacts}
+            primaryId={primary?.id ?? null}
+            followUps={followUpList}
+            withPeople={withPeople}
+            ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
+            lockedFor={lockedFor}
+            heldBy={heldBy}
+          />
+        </section>
+      )}
+
+      {/* History sits right under the ways to reach the sponsor and the note
+          box (card #23): it is the page's ledger, and it was the tenth block
+          of eleven. Everything about the sponsor that is not the conversation
+          follows it. */}
+      <section className="card space-y-3" data-block="history">
+        <h2 className="font-semibold">History</h2>
+        {notes.isError ? (
+          // Surface load failures inline so silent regressions like the
+          // PGRST200 embed bug (notes_created_by_profile_fkey) are obvious
+          // instead of looking like an empty list.
+          <p className="text-sm text-red-600">
+            Could not load notes.{' '}
+            <button
+              type="button"
+              className="text-accent underline"
+              onClick={() => notes.refetch()}
+            >
+              Retry
+            </button>
+            <span className="ml-2 text-xs text-ink-500 dark:text-ink-400">
+              ({(notes.error as Error)?.message ?? 'unknown error'})
+            </span>
+          </p>
+        ) : (
+          <SponsorTimeline
+            // A different sponsor starts on All, with nothing being edited.
+            key={c.id}
+            customerId={c.id}
+            charityId={c.charity_id}
+            notes={notes.data ?? []}
+            loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
+            calls={calls.data ?? []}
+            followUps={followUps.data ?? []}
+            userId={user?.id ?? null}
+            isAdmin={isCharityAdmin}
+            people={allContacts}
+            teammates={team}
+            renderFollowOn={renderFollowOn}
+          />
+        )}
+      </section>
+
+      {!isArchived && (
+        <>
           <PeopleSection
             customer={c}
             contacts={allContacts}
@@ -683,82 +763,11 @@ export function ContactPage() {
 
       <DonationsSection customer={c} />
 
-      {!isArchived && (
-        <section className="card space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Log a note</h2>
-            {!showFollowUpsCard && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNewFollowUpWith(primary?.id ?? null);
-                  setNewFollowUpOpen(true);
-                }}
-                className="text-accent text-sm"
-              >
-                + Follow-up
-              </button>
-            )}
-          </div>
-          <NoteForm
-            // A different sponsor starts the form again, on its own people.
-            key={c.id}
-            customerId={c.id}
-            charityId={c.charity_id}
-            people={allContacts}
-            primaryId={primary?.id ?? null}
-            followUps={followUpList}
-            withPeople={withPeople}
-            ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
-            lockedFor={lockedFor}
-            heldBy={heldBy}
-          />
-        </section>
-      )}
-
       {hasApproaches && <ApproachHistory approaches={approaches.data ?? []} myId={myId} teammates={team} />}
 
       {/* The rep's own Google Mail with this sponsor. Draws nothing unless
           their organization's Workspace has been set up for it. */}
       {!isArchived && <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null} />}
-
-      <section className="card space-y-3">
-        <h2 className="font-semibold">History</h2>
-        {notes.isError ? (
-          // Surface load failures inline so silent regressions like the
-          // PGRST200 embed bug (notes_created_by_profile_fkey) are obvious
-          // instead of looking like an empty list.
-          <p className="text-sm text-red-600">
-            Could not load notes.{' '}
-            <button
-              type="button"
-              className="text-accent underline"
-              onClick={() => notes.refetch()}
-            >
-              Retry
-            </button>
-            <span className="ml-2 text-xs text-ink-500 dark:text-ink-400">
-              ({(notes.error as Error)?.message ?? 'unknown error'})
-            </span>
-          </p>
-        ) : (
-          <SponsorTimeline
-            // A different sponsor starts on All, with nothing being edited.
-            key={c.id}
-            customerId={c.id}
-            charityId={c.charity_id}
-            notes={notes.data ?? []}
-            loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
-            calls={calls.data ?? []}
-            followUps={followUps.data ?? []}
-            userId={user?.id ?? null}
-            isAdmin={isCharityAdmin}
-            people={allContacts}
-            teammates={team}
-            renderFollowOn={renderFollowOn}
-          />
-        )}
-      </section>
 
       <ContactNav currentId={c.id} charityId={c.charity_id} />
 
