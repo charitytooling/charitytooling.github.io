@@ -179,7 +179,7 @@ that one rep's calls, texts and emails with one sponsor can be seen. The run's m
 three small pull requests on a sheet, in this order, and the owner answered "Yes, build them".
 A tab in the bottom bar was not asked for and is not to be built (pick 8 stands).
 
-- [x] **1. The Activity page's filters in its address (S).** Built 2026-12-11 by the thread for
+- [x] **1. The Activity page's filters in its address (S).** Built 2026-12-11 (pull request 292) by the thread for
   card #22. Whose lines, how far back and which outcome are read from the address and written
   to it: `#/activity?rep=me&days=30&outcome=unanswered`. What the page starts on (everyone, 7
   days, any outcome) is left out, so the plain address is unchanged. A change of filter takes
