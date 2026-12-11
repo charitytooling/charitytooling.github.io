@@ -38,7 +38,7 @@ import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
-import { SponsorTimeline } from './contact/timeline/Timeline';
+import { LastReached, SponsorTimeline } from './contact/timeline/Timeline';
 import { composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
@@ -433,23 +433,6 @@ export function ContactPage() {
             </div>
           )}
         </div>
-        <CompanyOverview customer={c} />
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <div className="text-xs text-ink-400 dark:text-ink-500 min-w-0 truncate">
-            {c.last_contacted_at
-              ? `Last contacted ${new Date(c.last_contacted_at).toLocaleDateString()} (${relativeDays(c.last_contacted_at)})`
-              : 'Never contacted'}
-          </div>
-          {!isArchived && (
-            <button
-              type="button"
-              onClick={() => setArchiveNoteOpen(true)}
-              className="text-xs text-accent hover:underline shrink-0"
-            >
-              Archive & leave note
-            </button>
-          )}
-        </div>
       </header>
 
       {!isArchived && (
@@ -787,12 +770,46 @@ export function ContactPage() {
                 people={allContacts}
                 teammates={team}
                 renderFollowOn={renderFollowOn}
+                // The details panel says when the sponsor was last tried.
+                facts={false}
               />
             )}
           </section>
         </div>
 
         <div data-region="details" className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}`}>
+          {/* What the app knows of the sponsor apart from the conversation.
+              It was the lower part of the header card; here the header stays
+              a slim title and the conversation starts higher. */}
+          <section className="card" data-block="overview">
+            <h2 className="mb-2 font-semibold">About this sponsor</h2>
+            <LastReached
+              customerId={c.id}
+              charityId={c.charity_id}
+              notes={notes.data ?? []}
+              loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
+              calls={calls.data ?? []}
+              followUps={followUps.data ?? []}
+            />
+            <CompanyOverview customer={c} />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="text-xs text-ink-400 dark:text-ink-500 min-w-0 truncate">
+                {c.last_contacted_at
+                  ? `Last contacted ${new Date(c.last_contacted_at).toLocaleDateString()} (${relativeDays(c.last_contacted_at)})`
+                  : 'Never contacted'}
+              </div>
+              {!isArchived && (
+                <button
+                  type="button"
+                  onClick={() => setArchiveNoteOpen(true)}
+                  className="text-xs text-accent hover:underline shrink-0"
+                >
+                  Archive & leave note
+                </button>
+              )}
+            </div>
+          </section>
+
           {!isArchived && (
             <>
               {showFollowUpsCard && (
