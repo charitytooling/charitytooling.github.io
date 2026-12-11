@@ -46,7 +46,7 @@ and tick each here with its number.
   and the amount of noise is high. If we can tighten up how cards look and what's in email and
   what's a text and get the details of that email and text like when it arrived and who it
   arrived from up front with the ability for user to dig in, we could really improve this
-  section." Answered the same day (pull request 322): every line of History now says on its
+  section." Answered the same day (pull request 323): every line of History now says on its
   first row what it is, who it was with, how it ended and when; its words follow, cut to three
   lines with "More"; and the rest takes no room until asked for ("View the email", a text's
   "Details", a call's transcript and recording). The time, the rep and the next move no longer
