@@ -1,0 +1,490 @@
+// The sponsor's timeline: every call, email, text, saved Gmail conversation,
+// note and follow-up with one sponsor as one list, newest first.
+//
+// Each channel is read from its own table and turned into the same small
+// shape, a TimelineItem. Nothing is copied into a shared table: a new channel
+// is a new reader of this shape (a TimelineSource), merged here. The rules in
+// this file are plain functions over rows, so scripts/timeline-check.mjs can
+// try them with made-up rows and no database.
+
+import { isLive, spokenFor, type Call } from '@/lib/phone';
+
+// --- The shape every channel answers in -----------------------------------------
+
+// The chip an item is filed under.
+export type TimelineChannel = 'call' | 'email' | 'text' | 'gmail' | 'note';
+
+// How the outcome reads: good (it got through), bad (it did not), or neither.
+export type TimelineTone = 'good' | 'bad' | 'plain';
+
+export type TimelineItem<D = unknown> = {
+  // Unique in the list: `${source}:${the row's id}`.
+  key: string;
+  // The table the row was read from: 'calls', 'email_log', 'notes',
+  // 'follow_ups', and each new channel's own. The timeline picks the fold to
+  // draw under an item by this.
+  source: string;
+  channel: TimelineChannel;
+  // When it happened, as the database gives it (ISO).
+  at: string;
+  // 'out': the charity reached out. 'in': the sponsor did. null: neither (a
+  // typed note, a follow-up).
+  direction: 'out' | 'in' | null;
+  // The rep on the charity's side (profiles.id), or null when nobody is on
+  // record, as for a call that came in and nobody took.
+  repId: string | null;
+  // The sponsor's person it was with (customer_contacts.id), when known.
+  contactId: string | null;
+  // The sponsor. Always set on a sponsor's page; a charity-wide list needs it
+  // to link each line to its sponsor.
+  customerId: string | null;
+  // The small word that starts the line: "Call", "Email", "Text", "Meeting".
+  label: string;
+  // How it ended, in plain words: "No answer", "Delivered", "Bounced". null
+  // when there is nothing to say (a typed note).
+  outcome: string | null;
+  tone: TimelineTone;
+  // For the "Last tried / last answered" line at the top.
+  //   'tried'     the charity reached out, and nobody is known to have answered
+  //   'answered'  the sponsor answered, or wrote or called and was heard
+  //   null        neither: a note, a call that never rang the sponsor
+  attempt: 'tried' | 'answered' | null;
+  // True when a person typed it (a note, a follow-up): the Notes chip.
+  typed: boolean;
+  // The words shown under the line: a subject, a note's body, a text's words.
+  text: string | null;
+  // The channel's own row, for its own fold.
+  detail: D;
+};
+
+// What a source is asked for. On a sponsor's page: one sponsor. On the
+// charity-wide Activity page (not built yet): everything since a day, for one
+// rep or for all of them. A source that cannot answer a scope answers nothing.
+export type TimelineScope =
+  | { kind: 'sponsor'; charityId: string; customerId: string }
+  | { kind: 'charity'; charityId: string; since: string; repId: string | null };
+
+// What a source's hook answers. `items` is empty, never an error, while the
+// channel's table does not exist or cannot be read: the rest of History must
+// still show.
+export type TimelineRead<D = unknown> = { items: TimelineItem<D>[]; loading: boolean };
+
+// --- The rows the built-in channels are made from ---------------------------------
+
+export type TimelineNote = {
+  id: string;
+  customer_id?: string | null;
+  kind: 'call' | 'email' | 'meeting' | 'research' | 'other';
+  body: string;
+  contact_id: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type TimelineEmail = {
+  id: string;
+  customer_id?: string | null;
+  subject: string;
+  to_email: string;
+  status: string | null;
+  sent_by: string | null;
+  sent_at: string;
+};
+
+export type TimelineFollowUp = {
+  id: string;
+  customer_id?: string | null;
+  due_date: string;
+  due_time?: string | null;
+  status: 'open' | 'done' | 'snoozed';
+  reason: string | null;
+  contact_id?: string | null;
+  assigned_to?: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type CallDetail<N extends TimelineNote = TimelineNote> = {
+  call: Call;
+  // The History note the call wrote, when it wrote one. Its words are shown
+  // only when a person has changed them.
+  note: N | null;
+  // The rest of the facts, after the outcome: "recorded".
+  facts: string | null;
+};
+export type EmailDetail<N extends TimelineNote = TimelineNote> = {
+  email: TimelineEmail;
+  // The History note the send wrote, when one was matched.
+  note: N | null;
+};
+export type NoteDetail<N extends TimelineNote = TimelineNote> = { note: N };
+export type FollowUpDetail = { followUp: TimelineFollowUp };
+
+// --- Calls --------------------------------------------------------------------------
+
+// The words the phone functions write into a call's note themselves
+// (NOTE_WORDS in supabase/functions/phone-webhook). A note that still reads
+// like one of these says nothing the call's own line does not.
+// The whole note has to be one of them: a rep who adds a word has said
+// something, and it shows.
+const MACHINE_CALL_NOTE =
+  /^(?:(?:Call|Took a call) through the app, (?:\d+ min|under a minute)\. Recorded\.|Called through the app\. (?:No answer|The line was busy|Hung up before an answer)\.)$/;
+
+export function isMachineCallNote(body: string): boolean {
+  return MACHINE_CALL_NOTE.test(body.trim());
+}
+
+// How a call ended, in a rep's words.
+export function callOutcome(call: Call): { outcome: string; tone: TimelineTone; attempt: 'tried' | 'answered' | null } {
+  const inbound = call.direction === 'inbound';
+  switch (call.status) {
+    case 'completed':
+    case 'answered': {
+      const mins = call.duration_seconds != null ? `, ${spokenFor(call.duration_seconds)}` : '';
+      return { outcome: `Answered${mins}`, tone: 'good', attempt: 'answered' };
+    }
+    case 'no_answer':
+      return { outcome: 'No answer', tone: 'bad', attempt: 'tried' };
+    case 'busy':
+      return { outcome: 'Busy', tone: 'bad', attempt: 'tried' };
+    case 'canceled':
+      return { outcome: 'Hung up before an answer', tone: 'bad', attempt: 'tried' };
+    case 'failed':
+      return { outcome: 'Did not go through', tone: 'bad', attempt: 'tried' };
+    case 'rep_missed':
+      // The rep's own phone rang and was not picked up: the sponsor was never
+      // rung, so it is no try at the sponsor.
+      return { outcome: 'The rep did not pick up, so nobody was called', tone: 'bad', attempt: null };
+    case 'missed':
+      return { outcome: 'Missed: nobody took it', tone: 'bad', attempt: null };
+    case 'voicemail':
+      return {
+        outcome: call.recording_seconds != null ? `Voicemail, ${call.recording_seconds} sec` : 'Voicemail',
+        tone: 'plain',
+        attempt: null,
+      };
+    default:
+      // Still marked as going on long after it began: its ending never arrived.
+      return {
+        outcome: 'No ending on record',
+        tone: 'plain',
+        attempt: inbound ? null : 'tried',
+      };
+  }
+}
+
+const THREE_HOURS = 3 * 60 * 60_000;
+
+// A sponsor's calls as items. A call that is going on now is left to the call
+// bar; it joins the list when it ends. `notesById` finds the note a call wrote.
+export function callItems<N extends TimelineNote>(
+  calls: Call[],
+  notesById: Map<string, N>,
+  now: number = Date.now(),
+): TimelineItem<CallDetail<N>>[] {
+  const out: TimelineItem<CallDetail<N>>[] = [];
+  for (const call of calls) {
+    if (isLive(call.status) && now - new Date(call.started_at).getTime() < THREE_HOURS) continue;
+    const note = call.note_id ? notesById.get(call.note_id) ?? null : null;
+    const o = callOutcome(call);
+    const facts =
+      call.recording_status === 'stored' && call.status !== 'voicemail'
+        ? 'recorded'
+        : call.recording_status === 'expired'
+          ? 'audio deleted after a year'
+          : null;
+    out.push({
+      key: `calls:${call.id}`,
+      source: 'calls',
+      channel: 'call',
+      at: call.started_at,
+      direction: call.direction === 'inbound' ? 'in' : 'out',
+      repId: call.rep_id,
+      contactId: call.contact_id ?? note?.contact_id ?? null,
+      customerId: call.customer_id,
+      label: call.direction === 'inbound' ? 'Call in' : 'Call',
+      outcome: o.outcome,
+      tone: o.tone,
+      attempt: o.attempt,
+      typed: false,
+      text: note && !isMachineCallNote(note.body) ? note.body : null,
+      detail: { call, note, facts },
+    });
+  }
+  return out;
+}
+
+// --- Emails -------------------------------------------------------------------------
+
+// What the mail service last said about an email, in a rep's words. Anything
+// the app does not know reads as "Sent", which is all that is certain.
+export function emailOutcome(status: string | null | undefined): { outcome: string; tone: TimelineTone } {
+  switch ((status ?? '').toLowerCase()) {
+    case 'delivered':
+      return { outcome: 'Delivered', tone: 'good' };
+    case 'bounced':
+      return { outcome: 'Bounced: it did not arrive', tone: 'bad' };
+    case 'complained':
+      return { outcome: 'Marked as spam by the reader', tone: 'bad' };
+    case 'delayed':
+      return { outcome: 'Delayed: still trying', tone: 'plain' };
+    case 'failed':
+      return { outcome: 'Not sent', tone: 'bad' };
+    default:
+      return { outcome: 'Sent', tone: 'plain' };
+  }
+}
+
+// The words the senders write into an email's note themselves
+// (send-email, send-payment-instructions, send-card-instructions).
+const MACHINE_EMAIL_NOTE = /^(Email sent: |Payment instructions sent: )/;
+
+export function isMachineEmailNote(body: string): boolean {
+  return MACHINE_EMAIL_NOTE.test(body);
+}
+
+const PAYMENT_NOTE = /^Payment instructions sent: (?:check|ACH\/wire|card \(invoice link\)|card \(recurring checkout\))$/;
+
+// What an email's note says that the email's own line does not. A first line
+// the sender wrote says nothing new, and what follows it is kept: the
+// "Materials: ..." line of an email that carried library materials. A note a
+// rep has changed is shown whole.
+export function emailNoteWords(body: string, subject: string): string | null {
+  const nl = body.indexOf('\n');
+  const first = (nl < 0 ? body : body.slice(0, nl)).trim();
+  if (first !== `Email sent: ${subject}`.trim() && !PAYMENT_NOTE.test(first)) return body.trim() || null;
+  return nl < 0 ? null : body.slice(nl + 1).trim() || null;
+}
+
+// A send writes its log row and then its History note, a moment apart and by
+// the same rep. There is no link between the two rows, so the note is found
+// by that: an email note by the same rep, written within this window of the
+// send. The nearest one wins, and a note is matched once.
+const NOTE_BEFORE_MS = 10_000;
+const NOTE_AFTER_MS = 120_000;
+
+export function matchEmailNotes<N extends TimelineNote>(
+  emails: TimelineEmail[],
+  notes: N[],
+): Map<string, N> {
+  const candidates = notes.filter((n) => n.kind === 'email');
+  const taken = new Set<string>();
+  const byEmail = new Map<string, N>();
+  // Oldest first, so two sends close together each take their own note.
+  const ordered = [...emails].sort((a, b) => a.sent_at.localeCompare(b.sent_at) || a.id.localeCompare(b.id));
+  for (const email of ordered) {
+    const sent = new Date(email.sent_at).getTime();
+    let best: N | null = null;
+    let bestGap = Infinity;
+    for (const n of candidates) {
+      if (taken.has(n.id)) continue;
+      if (n.customer_id != null && email.customer_id != null && n.customer_id !== email.customer_id) continue;
+      if (n.created_by !== email.sent_by) continue;
+      const gap = new Date(n.created_at).getTime() - sent;
+      if (gap < -NOTE_BEFORE_MS || gap > NOTE_AFTER_MS) continue;
+      // A note a person typed in the same minute is theirs, not the send's:
+      // only words a sender writes are matched, unless the subject is in them.
+      if (!isMachineEmailNote(n.body) && !n.body.includes(email.subject)) continue;
+      if (Math.abs(gap) < bestGap) {
+        best = n;
+        bestGap = Math.abs(gap);
+      }
+    }
+    if (best) {
+      taken.add(best.id);
+      byEmail.set(email.id, best);
+    }
+  }
+  return byEmail;
+}
+
+export function emailItems<N extends TimelineNote>(
+  emails: TimelineEmail[],
+  noteByEmail: Map<string, N>,
+): TimelineItem<EmailDetail<N>>[] {
+  return emails.map((email) => {
+    const note = noteByEmail.get(email.id) ?? null;
+    const o = emailOutcome(email.status);
+    return {
+      key: `email_log:${email.id}`,
+      source: 'email_log',
+      channel: 'email',
+      at: email.sent_at,
+      direction: 'out',
+      repId: email.sent_by,
+      contactId: note?.contact_id ?? null,
+      customerId: email.customer_id ?? null,
+      label: 'Email',
+      outcome: o.outcome,
+      tone: o.tone,
+      attempt: 'tried',
+      typed: false,
+      text: [email.subject, note ? emailNoteWords(note.body, email.subject) : null].filter(Boolean).join('\n'),
+      detail: { email, note },
+    };
+  });
+}
+
+// --- Notes and follow-ups -------------------------------------------------------------
+
+const NOTE_LABEL: Record<TimelineNote['kind'], string> = {
+  call: 'Call',
+  email: 'Email',
+  meeting: 'Meeting',
+  research: 'Research',
+  other: 'Note',
+};
+
+// The notes a person typed, and the ones no call or email row stands for.
+// `spoken` is the ids of the notes already shown as a call's or an email's.
+export function noteItems<N extends TimelineNote>(notes: N[], spoken: Set<string>): TimelineItem<NoteDetail<N>>[] {
+  const out: TimelineItem<NoteDetail<N>>[] = [];
+  for (const note of notes) {
+    if (spoken.has(note.id)) continue;
+    out.push({
+      key: `notes:${note.id}`,
+      source: 'notes',
+      channel: note.kind === 'call' ? 'call' : note.kind === 'email' ? 'email' : 'note',
+      at: note.created_at,
+      direction: null,
+      repId: note.created_by,
+      contactId: note.contact_id,
+      customerId: note.customer_id ?? null,
+      label: NOTE_LABEL[note.kind] ?? 'Note',
+      outcome: null,
+      tone: 'plain',
+      // A typed call or email is a try whose answer the app cannot know. A
+      // meeting takes two.
+      attempt: note.kind === 'meeting' ? 'answered' : note.kind === 'call' || note.kind === 'email' ? 'tried' : null,
+      typed: true,
+      text: note.body,
+      detail: { note },
+    });
+  }
+  return out;
+}
+
+export function followUpItems(followUps: TimelineFollowUp[]): TimelineItem<FollowUpDetail>[] {
+  return followUps.map((f) => ({
+    key: `follow_ups:${f.id}`,
+    source: 'follow_ups',
+    channel: 'note',
+    at: f.created_at,
+    direction: null,
+    repId: f.created_by,
+    contactId: f.contact_id ?? null,
+    customerId: f.customer_id ?? null,
+    label: 'Follow-up',
+    outcome: f.status === 'done' ? 'Done' : f.status === 'snoozed' ? 'Put off' : 'Open',
+    tone: f.status === 'done' ? 'good' : 'plain',
+    attempt: null,
+    typed: true,
+    text: f.reason?.trim() || null,
+    detail: { followUp: f },
+  }));
+}
+
+// --- The merge ----------------------------------------------------------------------
+
+// Newest first. Two items at the same instant keep one order every time.
+export function mergeTimeline(...lists: TimelineItem[][]): TimelineItem[] {
+  const seen = new Set<string>();
+  const all: TimelineItem[] = [];
+  for (const list of lists) {
+    for (const item of list) {
+      if (seen.has(item.key)) continue;
+      seen.add(item.key);
+      all.push(item);
+    }
+  }
+  return all.sort((a, b) => {
+    const d = new Date(b.at).getTime() - new Date(a.at).getTime();
+    return d !== 0 ? d : a.key.localeCompare(b.key);
+  });
+}
+
+// The channels the app has always had, from their rows: each call and each
+// email once, with the note it wrote folded into it, then every other note
+// and every follow-up.
+export function coreTimeline<N extends TimelineNote>(rows: {
+  notes: N[];
+  calls: Call[];
+  emails: TimelineEmail[];
+  followUps: TimelineFollowUp[];
+  now?: number;
+}): TimelineItem[] {
+  const notesById = new Map(rows.notes.map((n) => [n.id, n] as const));
+  const calls = callItems(rows.calls, notesById, rows.now);
+  const noteByEmail = matchEmailNotes(rows.emails, rows.notes);
+  const emails = emailItems(rows.emails, noteByEmail);
+
+  const spoken = new Set<string>();
+  for (const c of calls) if (c.detail.note) spoken.add(c.detail.note.id);
+  for (const n of noteByEmail.values()) spoken.add(n.id);
+
+  return mergeTimeline(calls, emails, noteItems(rows.notes, spoken), followUpItems(rows.followUps));
+}
+
+// --- Chips ----------------------------------------------------------------------------
+
+export type TimelineChip = 'all' | 'call' | 'email' | 'text' | 'gmail' | 'note';
+
+export const CHIP_LABEL: Record<TimelineChip, string> = {
+  all: 'All',
+  call: 'Calls',
+  email: 'Emails',
+  text: 'Texts',
+  gmail: 'Gmail',
+  note: 'Notes',
+};
+
+export function inChip(item: TimelineItem, chip: TimelineChip): boolean {
+  if (chip === 'all') return true;
+  // Notes: everything a person typed, whatever it was about.
+  if (chip === 'note') return item.typed || item.channel === 'note';
+  return item.channel === chip;
+}
+
+// The chips to offer, in order, each with its count. Texts and Gmail are
+// offered only once they have something to show.
+export function chipsFor(items: TimelineItem[]): { chip: TimelineChip; label: string; count: number }[] {
+  const order: TimelineChip[] = ['all', 'call', 'email', 'text', 'gmail', 'note'];
+  return order
+    .map((chip) => ({ chip, label: CHIP_LABEL[chip], count: items.filter((i) => inChip(i, chip)).length }))
+    .filter((c) => (c.chip === 'text' || c.chip === 'gmail' ? c.count > 0 : true));
+}
+
+// --- Last tried, last answered ------------------------------------------------------
+
+// The newest time the charity reached out, by any channel. Items arrive
+// newest first.
+export function lastTried(items: TimelineItem[]): TimelineItem | null {
+  return items.find((i) => i.attempt !== null && i.direction !== 'in') ?? null;
+}
+
+// The newest time the sponsor is known to have answered, or to have called or
+// written and been heard.
+export function lastAnswered(items: TimelineItem[]): TimelineItem | null {
+  return items.find((i) => i.attempt === 'answered') ?? null;
+}
+
+// "today", "yesterday", "5 days ago", then the date.
+export function agoWords(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(then)) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 30) return `${days} days ago`;
+  return then.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: days < 300 ? undefined : 'numeric',
+  });
+}
+
+// "call, no answer" / "email" / "meeting": what the top line says after the day.
+export function inWords(item: TimelineItem): string {
+  const what = item.label.toLowerCase();
+  return item.outcome ? `${what}, ${item.outcome.charAt(0).toLowerCase()}${item.outcome.slice(1)}` : what;
+}
