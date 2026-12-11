@@ -190,8 +190,8 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
   `activityQuery` and `activityAddress` in `src/lib/timeline.ts`; a link to a filtered view is
   made with `activityAddress`. `timeline-check` tries the rules and draws the page at five
   addresses (23 checks).
-- [x] **2. A "By" picker on a sponsor's History (S).** Built 2026-12-11 by the thread for card
-  #22. Everyone, Me, and for an admin each teammate, by the Activity page's own rule for who
+- [x] **2. A "By" picker on a sponsor's History (S).** Built 2026-12-11 (pull request 294) by
+  the thread for card #22. Everyone, Me, and for an admin each teammate, by the Activity page's own rule for who
   may pick out a teammate (pick 9): both pages now ask the one function, `pickedRep` in
   `src/lib/timeline.ts`. What was built on a pick of the thread's own, each a small change:
   - the picker shows only where somebody other than the reader has a line on the sponsor, and
