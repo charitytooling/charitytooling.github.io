@@ -745,7 +745,14 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     const want = tl.forRep(everything, REP).filter((i) => tl.hasOutcome(i, 'unanswered'));
     ok(want.length > 0 && want.length < everything.length, 'the made-up rows have some such lines and others besides');
     same(lines(mine), want.length, 'and lists those lines and no others');
-    ok(chipsSum(mine) && drawnChips(mine).All === tl.forRep(everything, REP).length, `the chips still add up, over my lines: ${JSON.stringify(drawnChips(mine))}`);
+    ok(chipsSum(mine) && drawnChips(mine).All === want.length, `with an outcome picked the chips count what is listed, and add up to All for it: ${JSON.stringify(drawnChips(mine))}`);
+    same([drawnChips(mine).Calls, drawnChips(mine).Emails, drawnChips(mine).Notes], [want.length, 0, 0], 'calls nobody answered are all calls: nothing is counted under Emails or Notes');
+    {
+      const reached = drawActivity('ch', cacheFor(7), '/activity?outcome=answered');
+      const got = everything.filter((i) => tl.hasOutcome(i, 'answered'));
+      ok(chipsSum(reached) && drawnChips(reached).All === got.length && lines(reached) === got.length && got.length < everything.length, `the same under Answered, for everyone: ${JSON.stringify(drawnChips(reached))}`);
+      same(drawnChips(asRep).All, everything.length, 'and with any outcome the chips count every line, as before');
+    }
     ok(text(drawActivity('ch', cacheFor(30), '/activity?rep=me&days=30&outcome=unanswered')).includes('No answer') && !text(mine).includes('Bounced'), 'a call nobody answered is there and a bounced email is not');
 
     const theirs = drawActivity('ch', cacheFor(7, admin), `/activity?rep=${OTHER_REP}`);
