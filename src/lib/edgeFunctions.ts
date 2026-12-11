@@ -134,6 +134,12 @@ export const edgeFunctions = {
   checkLink(args: { charity_id: string; url: string }) {
     return invoke<{ ok: true; access: 'open' | 'sign_in' | null }>('check-link', args);
   },
+  // A text from the charity's number to a sponsor (card #7, step 5).
+  // `agreed` is the rep's tick that this person agreed to be texted, needed
+  // the first time a number is texted.
+  textSend(args: { charity_id: string; customer_id: string; contact_id?: string; body: string; agreed?: boolean }) {
+    return invoke<{ ok: true; text_id: string; status: string }>('phone-text', { action: 'send', ...args });
+  },
   // Calls from the app (card #7). `phoneStart` rings the rep's own proved
   // phone; when they press 1 the line dials the sponsor.
   phoneStart(args: { charity_id: string; customer_id: string; contact_id?: string }) {

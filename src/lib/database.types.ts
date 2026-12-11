@@ -499,6 +499,64 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      // Text messages on a charity's line (card #7, step 5). Added by
+      // 20261211100000_text_messages.sql; until that migration is applied
+      // neither table exists. Written only by the text functions. Twilio's
+      // own ids are not granted to anyone signed in, so every read names its
+      // columns.
+      text_messages: {
+        Row: {
+          id: string;
+          charity_id: string;
+          line_id: string | null;
+          customer_id: string | null;
+          contact_id: string | null;
+          rep_id: string | null;
+          direction: 'outbound' | 'inbound';
+          status:
+            | 'starting'
+            | 'queued'
+            | 'sending'
+            | 'sent'
+            | 'delivered'
+            | 'undelivered'
+            | 'failed'
+            | 'refused'
+            | 'received';
+          other_number: string | null;
+          body: string;
+          segments: number | null;
+          media_count: number;
+          keyword: 'stop' | 'start' | 'help' | null;
+          error_code: number | null;
+          refused_for: string | null;
+          sent_at: string | null;
+          delivered_at: string | null;
+          status_at: string;
+          filed_at: string | null;
+          filed_by: string | null;
+          set_aside_at: string | null;
+          set_aside_by: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      text_numbers: {
+        Row: {
+          charity_id: string;
+          phone_number: string;
+          agreed_at: string | null;
+          agreed_by: string | null;
+          opted_out_at: string | null;
+          opted_in_at: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       // A rep's own video call link (card #7, step 4). Added by
       // 20261207180000_meeting_links.sql; until that migration is applied the
       // table does not exist. A person reads and writes their own row only.
@@ -996,6 +1054,21 @@ export interface Database {
       };
       set_call_aside: {
         Args: { p_call_id: string; p_aside: boolean };
+        Returns: boolean;
+      };
+      // text_messages migration (card #7, step 5). A super admin turns
+      // texts on or off for a line; a member files a text that came in from
+      // a number no one sponsor has, or says it was no sponsor.
+      set_line_texts: {
+        Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
+      };
+      file_text: {
+        Args: { p_text_id: string; p_customer_id: string; p_contact_id: string | null };
+        Returns: string;
+      };
+      set_text_aside: {
+        Args: { p_text_id: string; p_aside: boolean };
         Returns: boolean;
       };
       close_approach: {

@@ -29,7 +29,9 @@ import { approachView, holderGone, holderLabel, normEin, type ApproachView } fro
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
-import { GroupLabel, MailIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { GroupLabel, MailIcon, MessageIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { TextComposer } from '@/routes/contact/TextComposer';
+import { useCustomerTexts, useLineTexts } from '@/state/texts';
 import { MicTestModal } from '@/components/MicTest';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
@@ -96,6 +98,11 @@ export function ContactPage() {
   const calling = useAppCalling(customer.data?.charity_id ?? null, user?.id ?? null);
   const talkHere = useTalkHere(customer.data?.charity_id ?? null);
   const calls = useCustomerCalls(id, calling.hasTables);
+  // Card #7, step 5: texts from the charity's line, where the line's switch
+  // is on. A sponsor's texts show in History wherever there are any.
+  const textsOn = useLineTexts(calling.line?.id);
+  const texts = useCustomerTexts(id, calling.hasTables, textsOn);
+  const [textOpen, setTextOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [micTestOpen, setMicTestOpen] = useState(false);
@@ -212,6 +219,11 @@ export function ContactPage() {
   const callPhone = primaryPhone?.trim() || c.website_phone?.trim() || c.filing_phone?.trim() || null;
   // Talk here is a second button beside Call, where it can work (card #7).
   const talkOffered = talkHere && !!usNumber(callPhone);
+  // Text is a button of its own where the line may text (card #7, step 5).
+  // It texts the number Call would ring.
+  const textOffered = textsOn && !!calling.line;
+  const textNumber = usNumber(callPhone);
+  const reachCount = 2 + (talkOffered ? 1 : 0) + (textOffered ? 1 : 0);
   // Hide fully-empty placeholder contacts (no name, email, phone, or note) so
   // the People card doesn't surface '(1)' / '(unnamed)' for nothing. The DB
   // rows are untouched -- this is display-only, so primaryContact() and the
@@ -378,7 +390,15 @@ export function ContactPage() {
           )}
           <div className="space-y-1.5">
             <GroupLabel>Reach out</GroupLabel>
-            <div className={talkOffered ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
+            <div
+              className={
+                reachCount === 4
+                  ? 'grid grid-cols-2 gap-2 sm:grid-cols-4'
+                  : reachCount === 3
+                    ? 'grid grid-cols-3 gap-2'
+                    : 'grid grid-cols-2 gap-2'
+              }
+            >
               <CallButton
                 className={REACH_BUTTON}
                 charityId={c.charity_id}
@@ -418,6 +438,27 @@ export function ContactPage() {
               >
                 <ReachLabel icon={<MicIcon />} label="Call here" sub="in this app" />
               </TalkButton>
+              {textOffered && (
+                <button
+                  type="button"
+                  className={REACH_BUTTON}
+                  onClick={() => setTextOpen(true)}
+                  disabled={!textNumber}
+                  title={
+                    !callPhone
+                      ? undefined
+                      : !textNumber
+                        ? 'This number is not one the charity\u2019s line can text'
+                        : 'Sends a text from the charity\u2019s number'
+                  }
+                >
+                  <ReachLabel
+                    icon={<MessageIcon />}
+                    label="Text"
+                    sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
+                  />
+                </button>
+              )}
               <button
                 type="button"
                 className={REACH_BUTTON}
@@ -604,6 +645,23 @@ export function ContactPage() {
           initialContactId={composeTo}
           lockedFor={lockedFor}
           onClose={() => setComposerOpen(false)}
+        />
+      )}
+
+      {textOpen && textOffered && textNumber && calling.line && !isArchived && (
+        <TextComposer
+          charityId={c.charity_id}
+          customerId={c.id}
+          contactId={primary?.id ?? null}
+          who={callWho}
+          number={textNumber}
+          charityName={charityName}
+          lineNumber={calling.line.phone_number}
+          lockedFor={lockedFor}
+          hasEarlierTexts={(texts.data ?? []).some(
+            (t) => t.direction === 'outbound' && t.other_number === textNumber && t.status !== 'refused' && t.status !== 'failed',
+          )}
+          onClose={() => setTextOpen(false)}
         />
       )}
 

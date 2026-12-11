@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-// The ways to reach a sponsor, on their page (card #7): Call, Call here and
-// Email, each a button that says its name and, under it, what the press
+// The ways to reach a sponsor, on their page (card #7): Call, Call here, Text
+// and Email, each a button that says its name and, under it, what the press
 // does. On a phone the picture sits over the name, three lines in all, since
 // the buttons are narrow there. From a tablet's width up the picture sits
 // beside the name, so the button is two lines. Recording a donation is not
@@ -63,6 +63,14 @@ export function MailIcon() {
     <svg {...STROKE}>
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m3 7 9 6 9-6" />
+    </svg>
+  );
+}
+
+export function MessageIcon() {
+  return (
+    <svg {...STROKE}>
+      <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1" />
     </svg>
   );
 }
