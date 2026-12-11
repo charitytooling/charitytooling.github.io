@@ -29,7 +29,7 @@ export function CharitySwitcher() {
   // For each charity with mail domains of its own: which of this person's
   // Google mailboxes it reads, or that one can be connected. Empty for
   // everyone else, and the menu then looks as it always did.
-  const mail = useCharityMail(charities?.map((c) => c.id) ?? []);
+  const mail = useCharityMail(charities?.map((c) => c.id) ?? [], activeCharityId);
 
   // Every screen reads the active charity when it starts and keeps its own
   // copy, and the top bar, the bottom tabs and the visit timer never start

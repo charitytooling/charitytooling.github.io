@@ -26,8 +26,10 @@ export type MyMailState = 'yes' | 'no' | 'sign-in';
 // The same answer with what the page may say about it. 'connect': the charity
 // has mail domains of its own (`domains`) and none of the person's Google
 // mailboxes is on one, so they can connect one in Settings. `address`: which
-// of their mailboxes this charity reads.
-export type MyMail = { state: MyMailState | 'connect'; address: string | null; domains: string[] };
+// of their mailboxes this charity reads. 'off': the person turned mail
+// reading off for themself in Settings, so nothing of theirs is read in any
+// charity, and no page offers it.
+export type MyMail = { state: MyMailState | 'connect' | 'off'; address: string | null; domains: string[] };
 const NO_MAIL: MyMail = { state: 'no', address: null, domains: [] };
 
 export function useMyMail(userId: string | null | undefined, charityId: string): MyMail {
@@ -43,6 +45,7 @@ export function useMyMail(userId: string | null | undefined, charityId: string):
       try {
         const r = await edgeFunctions.sponsorMailStatus(charityId);
         if (r?.ok !== true) return NO_MAIL;
+        if (r.reading_off === true) return { ...NO_MAIL, state: 'off' };
         if (r.available === true) return { state: 'yes', address: typeof r.address === 'string' ? r.address : null, domains: [] };
         if (r.sign_in_with_google === true) return { ...NO_MAIL, state: 'sign-in' };
         if (r.connect === true) return { state: 'connect', address: null, domains: Array.isArray(r.domains) ? r.domains.filter((d) => typeof d === 'string') : [] };
@@ -56,10 +59,50 @@ export function useMyMail(userId: string | null | undefined, charityId: string):
 }
 
 // The plain answer, for a screen that only shows or hides. Someone who could
-// connect a mailbox is a 'no' here: nothing of theirs can be read yet.
+// connect a mailbox is a 'no' here: nothing of theirs can be read yet. So is
+// someone who turned mail reading off.
 export function useMyMailState(userId: string | null | undefined, charityId: string): MyMailState {
   const { state } = useMyMail(userId, charityId);
-  return state === 'connect' ? 'no' : state;
+  return state === 'connect' || state === 'off' ? 'no' : state;
+}
+
+// The person's own switch for mail reading, for Settings. Null, never an
+// error, while the function or its table is not there: Settings then shows
+// no switch. Nobody else can ask about this person's switch.
+export function useMailReading(userId: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['sponsor_mail_reading', userId],
+    enabled: enabled && !!userId,
+    retry: false,
+    queryFn: async (): Promise<{ off: boolean } | null> => {
+      try {
+        const r = await edgeFunctions.sponsorMailReading();
+        return r?.ok === true && r.ready ? { off: r.off === true } : null;
+      } catch {
+        return null;
+      }
+    },
+  });
+}
+
+// Turn mail reading off for oneself, or back on. Off: every "can my mailbox
+// be read" answer is asked again, and whatever was read live and is still on
+// this device (a list of conversations, an open one, unfiled mail) is dropped
+// at once.
+export function useSetMailReading(userId: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (off: boolean) => edgeFunctions.sponsorMailReading(off),
+    onSuccess: (r) => {
+      qc.setQueryData(['sponsor_mail_reading', userId], r.ready ? { off: r.off === true } : null);
+      if (r.off) {
+        qc.removeQueries({ queryKey: ['sponsor_mail_list'] });
+        qc.removeQueries({ queryKey: ['sponsor_mail_open'] });
+        qc.removeQueries({ queryKey: ['unfiled_mail'] });
+      }
+      return qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
+    },
+  });
 }
 
 // The function's one word for why it refused, for refusalWords().
@@ -192,6 +235,23 @@ export function useMailDomains(charityId: string, enabled: boolean) {
   });
 }
 
+// Whether the database can keep a charity's mail domains (the
+// sponsor_mail_domains migration). Asking for the table is refused while it
+// does not exist, which is the answer. For the new-charity form, which has no
+// charity to ask the function about yet.
+export function useMailDomainTable(): boolean {
+  const q = useQuery({
+    queryKey: ['sponsor_mail_domains', 'table'],
+    staleTime: (query) => (query.state.data ? Infinity : 5 * 60_000),
+    retry: false,
+    queryFn: async (): Promise<boolean> => {
+      const { error } = await supabase.from('sponsor_mail_domains').select('id').limit(1);
+      return !error;
+    },
+  });
+  return q.data === true;
+}
+
 // Put a domain on the list, or take one off. The function answers with the
 // list as it now stands, which replaces what the card shows. A rep's own
 // "can my mailbox be read" answer may have just changed, so it is asked again.
@@ -255,8 +315,11 @@ export function useDisconnectMailbox(userId: string | null | undefined) {
 // one of them (the same choice the function makes: the account's own address
 // first, then the others in order), or which domain to connect a mailbox on.
 // A charity with no list has no line, so for most people the map is empty.
+// So it is for someone who turned mail reading off: none of their mailboxes
+// is read, and the menu says nothing about mail. (`activeCharityId`: the
+// charity in view, whose "can my mailbox be read" answer carries the switch.)
 // Never an error: no table yet, or a read that failed, is an empty map.
-export function useCharityMail(charityIds: string[]): Map<string, string> {
+export function useCharityMail(charityIds: string[], activeCharityId: string | null): Map<string, string> {
   const { user } = useAuth();
   const ids = [...charityIds].sort();
   const lists = useQuery({
@@ -271,11 +334,13 @@ export function useCharityMail(charityIds: string[]): Map<string, string> {
   });
   const rows = lists.data ?? [];
   const boxes = useGoogleMailboxes(rows.length > 0 ? user?.id : null);
+  // Asked only when there is a line to show at all.
+  const mine = useMyMail(rows.length > 0 ? user?.id : null, activeCharityId ?? '');
   const out = new Map<string, string>();
-  if (rows.length === 0 || boxes.isLoading) return out;
+  if (rows.length === 0 || boxes.isLoading || mine.state === 'off') return out;
   const signIn = (user?.email ?? '').trim().toLowerCase();
-  const mine = (boxes.data?.mailboxes ?? []).map((m) => m.address);
-  const inOrder = [...mine.filter((a) => a === signIn), ...mine.filter((a) => a !== signIn).sort()];
+  const proved = (boxes.data?.mailboxes ?? []).map((m) => m.address);
+  const inOrder = [...proved.filter((a) => a === signIn), ...proved.filter((a) => a !== signIn).sort()];
   for (const id of ids) {
     const domains = rows.filter((r) => r.charity_id === id).map((r) => r.domain);
     if (domains.length === 0) continue;

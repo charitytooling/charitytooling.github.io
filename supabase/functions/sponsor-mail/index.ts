@@ -39,6 +39,17 @@
 //     charity's reps be asked about on that domain; the mailbox must still be
 //     in a Workspace that has granted this key the read, or Google refuses.
 //
+//   reading  { off? }
+//     The caller's own switch for all of the above. `off: true` turns mail
+//     reading off for them: from then on the function asks Google nothing
+//     for this person, in any charity, and every action that reads their
+//     mailbox answers as it does for someone whose mailbox cannot be read.
+//     `off: false` turns it back on. Without `off` it only reads the switch.
+//     Answers { ok: true, ready, off }; `ready` is false until the database
+//     can keep the choice. The choice is one row (sponsor_mail_off) that
+//     nobody signed in can read, so nobody but the person learns it. What is
+//     already saved on sponsors is not touched, and `untag` still works.
+//
 // Unfiled mail: the rep's own mail that the app cannot yet tie to a sponsor
 // (the rule is in _shared/unfiled_mail.ts). Shown on the Calls page.
 //
@@ -83,7 +94,9 @@
 // a test account is signed in by a link (test-sign-in): a session made any of
 // those ways is in the member's account without being the member, and reads
 // no mail. `status` then answers { available: false, sign_in_with_google:
-// true } so the page can say how to get in. When the charity has a list of
+// true } so the page can say how to get in. When the caller has turned
+// reading off, `status` answers { available: false, reading_off: true } and
+// nothing else, so Settings can offer to turn it back on. When the charity has a list of
 // its own and none of the caller's proved addresses is on it, `status`
 // answers { available: false, connect: true, domains } so the page can say
 // which mailbox to connect. When it is available it names the address in
@@ -207,6 +220,19 @@ function provedAtGoogle(user: Caller): string[] {
 
 const log = (line: Record<string, unknown>) => console.log(JSON.stringify({ fn: 'sponsor-mail', ...line }));
 
+// The caller's own switch for mail reading (sponsor_mail_off: a row means
+// off). The table is read with the service role and always by the caller's
+// own id: nobody signed in can read it at all. 'no-table': the migration has
+// not been run, and reading is on as it was before. 'unknown': the row could
+// not be read, and then nothing is read from Google either.
+type Reading = 'on' | 'off' | 'no-table' | 'unknown';
+async function readingOf(service: Service, userId: string): Promise<Reading> {
+  const { data, error } = await service.from('sponsor_mail_off').select('user_id').eq('user_id', userId).limit(1);
+  if (noTable(error)) return 'no-table';
+  if (error) return 'unknown';
+  return ((data ?? []) as unknown[]).length > 0 ? 'off' : 'on';
+}
+
 class Refused extends Error {
   status: number;
   constructor(status: number, word: string) {
@@ -232,7 +258,14 @@ async function ownMailbox(
   user: Caller,
   supabase: AsCaller,
   charityId: string | null,
-): Promise<{ mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' | 'sign-in' } | { off: 'connect'; domains: string[] }> {
+  reading: Reading,
+): Promise<
+  { mailbox: string; key: string } | { off: 'switched-off' | 'cannot-tell' | 'not-set-up' | 'no-address' | 'domain' | 'sign-in' } | { off: 'connect'; domains: string[] }
+> {
+  // The person's own switch comes before everything: with it off, no mailbox
+  // of theirs is looked for. If the switch cannot be read, nothing is read.
+  if (reading === 'off') return { off: 'switched-off' };
+  if (reading === 'unknown') return { off: 'cannot-tell' };
   const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY') ?? '';
   if (!key) return { off: 'not-set-up' };
   const forAll = allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS'));
@@ -677,7 +710,28 @@ Deno.serve(async (req) => {
     const supabase = userClient(req);
     const user = await requireUser(supabase);
     const named = str('charity_id');
-    const own = await ownMailbox(req, user, supabase, UUID.test(named) ? named : null);
+
+    if (action === 'reading') {
+      // The caller's own switch, and nobody else's: the row is always theirs.
+      if ('off' in body && typeof body.off !== 'boolean') return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      const service = serviceClient();
+      if (body.off === true) {
+        const { error } = await service.from('sponsor_mail_off').insert({ user_id: user.id });
+        if (noTable(error)) return json({ error: 'not-ready' }, { status: 503 }, origin);
+        // 23505: already off, which is what was asked.
+        if (error && error.code !== '23505') throw new Refused(500, 'failed');
+      } else if (body.off === false) {
+        const { error } = await service.from('sponsor_mail_off').delete().eq('user_id', user.id);
+        if (noTable(error)) return json({ error: 'not-ready' }, { status: 503 }, origin);
+        if (error) throw new Refused(500, 'failed');
+      }
+      const now = await readingOf(service, user.id);
+      if (now === 'unknown') throw new Refused(500, 'failed');
+      log({ action, set: typeof body.off === 'boolean', off: now === 'off', ready: now !== 'no-table' });
+      return json({ ok: true, ready: now !== 'no-table', off: now === 'off' }, {}, origin);
+    }
+
+    const own = await ownMailbox(req, user, supabase, UUID.test(named) ? named : null, await readingOf(serviceClient(), user.id));
 
     if (action === 'status') {
       if ('off' in own) {
@@ -688,6 +742,9 @@ Deno.serve(async (req) => {
             ok: true,
             available: false,
             ...(own.off === 'sign-in' ? { sign_in_with_google: true } : {}),
+            // Their own switch, said to them alone, so Settings can offer to
+            // turn reading back on.
+            ...(own.off === 'switched-off' ? { reading_off: true } : {}),
             // The charity's own domains: its members may read that list anyway.
             ...(own.off === 'connect' ? { connect: true, domains: own.domains } : {}),
           },

@@ -199,8 +199,10 @@ something the code can say; the owner knows. A receipt can carry its own reply a
   the switch, with the rule in `_shared/sponsor_mail.ts`, which only `sponsor-mail` imports: one
   deploy. `send-email`, `send-payment-instructions` and `send-card-instructions` gain the reply
   address: three deploys. The timeline needs no new source: saved mail already shows under the
-  Gmail chip and already counts for "Last answered". The switch goes on the rep's own settings,
-  which is card #21's item 16, and the sweep does what its item 15 asks for and more.
+  Gmail chip and already counts for "Last answered". The switch goes in Settings under Google
+  mailboxes, beside the rep's switch that turns mail reading off (card #21's item 16, pull
+  request 290); a rep who has reading off is never looked at. The sweep does what card #21's
+  item 15 asks for and more.
 - *Size.* L, as three pull requests: the switch and the migration (S), the sweep with its
   replay checks against made-up Gmail answers (M), the reply address (S).
 - *What it cannot do.* It sees nothing for a rep whose mailbox the app cannot read: a personal

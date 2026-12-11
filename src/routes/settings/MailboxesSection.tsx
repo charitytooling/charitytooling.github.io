@@ -4,7 +4,16 @@ import { askConfirm } from '@/components/ConfirmDialog';
 import { supabase } from '@/lib/supabase';
 import { cameBackFromConnect, forgetConnect, leaveForGoogle } from '@/lib/mailboxConnect';
 import { useActiveCharity } from '@/state/activeCharity';
-import { useDisconnectMailbox, useGoogleMailboxes, useMyMail, type GoogleMailbox } from '@/state/sponsorMail';
+import { refusalWords } from '@/lib/sponsorMail';
+import {
+  refusalWord,
+  useDisconnectMailbox,
+  useGoogleMailboxes,
+  useMailReading,
+  useMyMail,
+  useSetMailReading,
+  type GoogleMailbox,
+} from '@/state/sponsorMail';
 
 // Settings, "Google mailboxes".
 //
@@ -20,9 +29,16 @@ import { useDisconnectMailbox, useGoogleMailboxes, useMyMail, type GoogleMailbox
 // mailbox at each. In a charity, the app reads the mailbox on that charity's
 // mail domain.
 //
+// The switch: a person can turn mail reading off for themself. With it off
+// the app reads none of their mailboxes, in any charity, and no page offers
+// their mail; what they already saved on sponsors stays. Only they can see
+// or change it, and it is here so they can turn it back on. Hidden until the
+// function and its table can keep the choice.
+//
 // Shown only where it can matter: the charity in view offers mail to this
-// person (or would, once they connect a mailbox or sign in with Google), or
-// they already have a mailbox connected. Everyone else sees nothing.
+// person (or would, once they connect a mailbox or sign in with Google), they
+// already have a mailbox connected, or they turned mail reading off. Everyone
+// else sees nothing.
 export function MailboxesSection() {
   const { user } = useAuth();
   const { activeCharityId } = useActiveCharity();
@@ -57,9 +73,23 @@ export function MailboxesSection() {
   }, [back, loaded]);
 
   const mailboxes = boxes.data?.mailboxes ?? [];
-  if (!user || boxes.isLoading) return null;
   // Someone just back from Google is always told what came of it.
-  if (mail.state === 'no' && mailboxes.length < 2 && !back) return null;
+  const matters = mail.state !== 'no' || mailboxes.length >= 2 || !!back;
+  // Their own switch, asked only where the section shows at all.
+  const reading = useMailReading(user?.id, matters && !boxes.isLoading);
+  const setReading = useSetMailReading(user?.id);
+  if (!user || boxes.isLoading) return null;
+  if (!matters) return null;
+  const readingOff = reading.data ? reading.data.off : mail.state === 'off';
+
+  const turnReading = async (on: boolean) => {
+    setSaid(null);
+    try {
+      await setReading.mutateAsync(!on);
+    } catch (err) {
+      setSaid(refusalWords(await refusalWord(err)));
+    }
+  };
 
   const signIn = (user.email ?? '').trim().toLowerCase();
 
@@ -111,6 +141,27 @@ export function MailboxesSection() {
           charity’s mail domain is read.
         </p>
       </div>
+      {reading.data ? (
+        <label className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-sm font-medium">Read my Google Mail with sponsors</div>
+            <div className="text-xs text-ink-500 dark:text-ink-400">
+              {readingOff
+                ? 'Off. The app reads none of your mailboxes, in any charity. Your mail is not shown on a sponsor’s page or under “My mail to file” on the Calls page. Conversations already saved on sponsors stay in their History.'
+                : 'On. Only you see your mail, and nothing is kept until you save a conversation on a sponsor. Turn this off and the app reads none of your mailboxes, in any charity. Nobody else sees whether this is on or off.'}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 shrink-0"
+            checked={!readingOff}
+            disabled={setReading.isPending}
+            onChange={(e) => void turnReading(e.target.checked)}
+          />
+        </label>
+      ) : (
+        readingOff && <p className="text-sm">Mail reading is off for you. The app reads none of your mailboxes.</p>
+      )}
       {mailboxes.length === 0 ? (
         <p className="text-sm text-ink-500 dark:text-ink-400">No Google mailbox is connected to your account.</p>
       ) : (

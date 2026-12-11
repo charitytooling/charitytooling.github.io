@@ -3,6 +3,8 @@ import { askConfirm } from '@/components/ConfirmDialog';
 import { refusalWords, tidyDomain } from '@/lib/sponsorMail';
 import { refusalWord, useChangeMailDomains, useMailDomains } from '@/state/sponsorMail';
 
+export type MailDomainNotAdded = { domain: string; said: string };
+
 // A charity's mail domains, for a super admin.
 //
 // "My email with this sponsor" lets a rep see their own Google Mail with a
@@ -17,11 +19,16 @@ import { refusalWord, useChangeMailDomains, useMailDomains } from '@/state/spons
 // to with the Google button: a domain on this list opens nobody else's mail.
 //
 // Hidden until the table exists.
-export function MailDomainsCard({ charityId }: { charityId: string }) {
+//
+// `notAdded`: a domain typed on the new-charity form that did not go on. The
+// charity was made, and the form sent the person here with the reason. The
+// card opens with the domain in its box and the reason under it, so Add can
+// be pressed again.
+export function MailDomainsCard({ charityId, notAdded }: { charityId: string; notAdded?: MailDomainNotAdded | null }) {
   const list = useMailDomains(charityId, true);
   const change = useChangeMailDomains(charityId);
-  const [typed, setTyped] = useState('');
-  const [said, setSaid] = useState<string | null>(null);
+  const [typed, setTyped] = useState(notAdded?.domain ?? '');
+  const [said, setSaid] = useState<string | null>(notAdded ? `${notAdded.domain} was not added. ${notAdded.said}` : null);
 
   if (!list.data) return null;
   const domains = list.data.domains;
