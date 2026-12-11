@@ -488,6 +488,29 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   ok(chipsSum(html), `History's chips add up to All as drawn: ${JSON.stringify(drawnChips(html))}`);
   ok(/\d{1,2}:\d{2}/.test(text(html)) && !/\d{1,2}:\d{2}:\d{2}/.test(text(html)), 'History gives each time to the minute, with no seconds');
 
+  // Card #23, carriage 5: the same History with its newest line last.
+  {
+    const items = tl.mergeTimeline(tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps }));
+    const keys = (h) => [...h.matchAll(/<li data-side="[^"]*" class="py-2">.*?<time dateTime="([^"]*)"/gs)].map((m) => m[1]);
+    const last = draw({ ...props, newestLast: true }, emails);
+    keep('history-newest-last.html', last);
+    same(keys(html), items.map((i) => i.at), 'History lists its lines newest first');
+    same(keys(last), items.map((i) => i.at).reverse(), 'and, asked to, the same lines oldest first, the newest at the foot');
+    const days = (h) => [...h.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1]);
+    same(days(last), days(html).reverse(), 'with the same day headings in the other order');
+    same(drawnChips(last), drawnChips(html), 'and the same chips');
+    // More lines than one page shows: the newest page is the one drawn.
+    const many = Array.from({ length: 130 }, (_, i) => note(`n-many-${i}`, { body: `Note ${i}`, created_at: at(20 + i) }));
+    const long = draw({ ...props, notes: [...props.notes, ...many], newestLast: true }, emails);
+    const longFirst = draw({ ...props, notes: [...props.notes, ...many] }, emails);
+    const all = tl.mergeTimeline(tl.coreTimeline({ notes: [...props.notes, ...many], calls: props.calls, emails, followUps: props.followUps }));
+    same(keys(long), all.slice(0, 100).map((i) => i.at).reverse(), 'a long History shows its newest hundred lines, oldest of them first');
+    const earlier = long.match(/<button type="button" data-part="earlier"[^>]*>Show (?:<!-- -->)?(\d+)(?:<!-- -->)? earlier<\/button>/);
+    same(Number(earlier?.[1]), Math.min(100, all.length - 100), '"Show earlier" says how many more it will add');
+    ok(long.indexOf('data-part="earlier"') < long.indexOf('<h3'), 'and sits above the first day, where the earlier lines will go');
+    ok(!long.includes(' more</button>') && longFirst.includes(' more</button>') && !longFirst.includes('data-part="earlier"'), 'newest first, the button is "Show more" at the foot, as before');
+  }
+
   // Card #23, carriage 1: each line under its day, with its channel's mark.
   {
     const items = tl.mergeTimeline(tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps }));
@@ -948,12 +971,12 @@ same(
         import { Routes, Route } from 'react-router-dom';
         import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
         import { ContactPage } from '@/routes/Contact';
-        export const drawSponsor = (id, cache) => {
+        export const drawSponsor = (id, cache, query = '') => {
           const qc = new QueryClient();
           for (const [key, data] of cache) qc.setQueryData(key, data);
           const html = renderToStaticMarkup(
             createElement(QueryClientProvider, { client: qc },
-              createElement(StaticRouter, { location: '/contact/' + id },
+              createElement(StaticRouter, { location: '/contact/' + id + query },
                 createElement(Routes, null, createElement(Route, { path: '/contact/:id', element: createElement(ContactPage) })))),
           );
           // One of the page's reads keeps what it read for an hour; let it go, so the check can end.
@@ -1043,7 +1066,7 @@ same(
 
   globalThis.__signedIn = REP;
   const warnings = [];
-  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [] } = {}) => {
+  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [], query = '' } = {}) => {
     const read = [...ns]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((n) => ({ ...n, charity_id: 'ch', author: { id: n.created_by, email: 'rep.one@example.com' } }));
@@ -1069,7 +1092,7 @@ same(
         [['relationship_columns'], true],
         [['approaches_table'], false],
         [['charities', REP], [{ id: 'ch', name: 'Example Charity' }]],
-      ]);
+      ], query);
     } finally {
       console.error = say;
     }
@@ -1152,6 +1175,28 @@ same(
     same(tabs(page({ line: null })), [['note', true], ['email', true], ['call', true]], 'a charity with no line has no Text tab');
     ok(!composer(page({ line: null })).includes('Texts start'), 'and says nothing of texts');
     ok(!history(all).includes('btn-ghost') && c.includes('btn-ghost'), 'the call script and the FAQ are in the composer, not in History');
+
+    // Carriage 5, behind the device's switch (`?foot=1`): History runs down to
+    // its newest line and the composer rests at the foot.
+    {
+      const foot = page({ query: '?foot=1' });
+      keep('sponsor-page-foot.html', foot);
+      const f = (words) => foot.indexOf(words);
+      ok(f('>History</h2>') > f('data-region="conversation"') && f('data-block="composer"') > f('>History</h2>') && f('data-block="composer"') < f('data-region="details"'), 'with the switch on, the composer comes after History, in the conversation');
+      same(foot.split('data-block="composer"').length - 1, 1, 'and is still drawn once');
+      ok(/data-part="foot-composer" class="[^"]*sticky above-tabs/.test(foot), 'it sticks to the foot of the screen, over the tab bar');
+      ok(f('data-part="foot"') > f('data-block="composer"') && f('data-part="foot"') < f('data-region="details"'), 'and the mark the page opens at is under it');
+      ok(/data-part="title"[^>]*>Harlow Example Foundation</.test(composer(foot)), 'the composer names the sponsor, whose header has scrolled away');
+      ok(/data-part="fold"[^>]*aria-expanded="true"/.test(composer(foot)) || /aria-expanded="true"[^>]*data-part="fold"/.test(composer(foot)), 'and can be folded down to its tabs');
+      const times = [...history(foot).matchAll(/<time dateTime="([^"]*)"/g)].map((m) => m[1]);
+      ok(times.length > 2 && times.every((t, i) => i === 0 || times[i - 1] <= t), 'History is oldest first, its newest line at the foot');
+      ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block lg:sticky/.test(foot), 'beside it, on a computer, the details stay in view');
+      ok(!all.includes('data-part="foot-composer"') && !all.includes('data-part="fold"') && !all.includes('data-part="title"') && !all.includes('lg:sticky'), 'with the switch off, none of this is on the page');
+      const offAgain = page({ query: '?foot=0' });
+      ok(!offAgain.includes('data-part="foot-composer"'), '`?foot=0` asks for the page as it is for everyone');
+      const archivedFoot = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }), query: '?foot=1' });
+      ok(!archivedFoot.includes('data-block="composer"') && archivedFoot.includes('data-part="foot"') && archivedFoot.includes('>History</h2>'), 'an archived sponsor has its History and the mark, and no composer');
+    }
 
     // Carriage 4: two regions, the conversation and the details, and every
     // block drawn once in one or the other.

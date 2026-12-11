@@ -26,6 +26,11 @@
   .safe-bottom {
     padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
   }
+  /* Just above the tab bar (BottomNav.tsx): its row of 61px and the padding
+     .safe-bottom gives it. For what sticks to the foot of the screen. */
+  .above-tabs {
+    bottom: calc(3.8125rem + max(env(safe-area-inset-bottom), 0.5rem));
+  }
   .safe-top {
     padding-top: max(env(safe-area-inset-top), 0.5rem);
   }
