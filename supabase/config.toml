@@ -120,3 +120,8 @@ verify_jwt = false
 # Test sign-in (card #12). A device that asks is not signed in, so no JWT is required here.
 # The admin actions (list, approve, dismiss) ask the Auth server who is calling and answer a super admin only.
 verify_jwt = false
+
+[functions.sponsor-mail]
+# A rep's own Google Mail with a sponsor. A signed-in member only; the mailbox read is always the
+# caller's own sign-in address, and the function refuses any request that names another.
+verify_jwt = true

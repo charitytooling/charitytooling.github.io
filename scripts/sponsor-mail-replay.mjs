@@ -1,0 +1,546 @@
+// Tries the sponsor-mail function (a rep's own Google Mail with a sponsor)
+// without Google, without a database and without a real mailbox.
+//
+//   node scripts/sponsor-mail-replay.mjs
+//
+// It bundles supabase/functions/sponsor-mail as it is, swaps the Supabase
+// client for a small one that keeps its rows in memory, and answers Google's
+// two addresses itself: the token address, which checks the signed request
+// the way Google would and remembers whose mailbox was asked for, and Gmail's
+// reading addresses, over made-up mailboxes. Every name, address, id and key
+// in here is made up; the key is made fresh on each run.
+//
+// It proves the function's own logic. It cannot prove that Google behaves as
+// its documentation says: one real look at one's own mailbox does that.
+
+import { build } from 'esbuild';
+import { createVerify, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// --- Made-up fixtures ---------------------------------------------------------
+
+const BASE = 'https://project.example.test';
+const WORKSPACE = 'brightside.example';
+const REP_MAIL = `rep.one@${WORKSPACE}`;
+const REP_TWO_MAIL = `rep.two@${WORKSPACE}`;
+const OUTSIDE_MAIL = 'pat@mailbox.example';
+const SPONSOR_MAIL = 'dana@harlow.example';
+const SPONSOR_MAIL_2 = 'grants@harlow.example';
+const STRANGER_MAIL = 'someone@elsewhere.example';
+
+const CHARITY = randomUUID();
+const OTHER_CHARITY = randomUUID();
+const REP = randomUUID();
+const REP_TWO = randomUUID();
+const OUTSIDE_REP = randomUUID();
+const UNPROVED_REP = randomUUID();
+const OTHER_CHARITY_REP = randomUUID();
+const CUSTOMER = randomUUID();
+const QUIET_CUSTOMER = randomUUID();
+const NO_ADDRESS_CUSTOMER = randomUUID();
+
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const SERVICE_ACCOUNT = 'reader@made-up-project.example';
+const KEY_JSON = JSON.stringify({
+  type: 'service_account',
+  client_email: SERVICE_ACCOUNT,
+  private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  // A key file may name another token address. The function must not use it.
+  token_uri: 'https://elsewhere.example/token',
+});
+
+// --- A Supabase client that keeps its rows in memory --------------------------
+
+const db = { tables: {}, users: {}, asked: [] };
+const table = (name) => (db.tables[name] ??= []);
+
+class Query {
+  constructor(name) {
+    this.name = name;
+    this.op = 'select';
+    this.filters = [];
+    this.one = null;
+    this.max = null;
+  }
+  select() { return this; }
+  insert(rows) { this.op = 'insert'; this.rows = Array.isArray(rows) ? rows : [rows]; return this; }
+  update(patch) { this.op = 'update'; this.patch = patch; return this; }
+  delete() { this.op = 'delete'; return this; }
+  // SQL's rules: a comparison with an empty value is never true.
+  eq(c, v) { this.filters.push((r) => r[c] != null && r[c] === v); return this; }
+  in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
+  not(c, op, v) { assert.equal(op, 'is'); assert.equal(v, null); this.filters.push((r) => r[c] != null); return this; }
+  limit(n) { this.max = n; return this; }
+  maybeSingle() { this.one = 'maybe'; return this; }
+  then(resolve, reject) { return Promise.resolve(this.run()).then(resolve, reject); }
+  run() {
+    db.asked.push(`${this.op} ${this.name}`);
+    const rows = table(this.name);
+    const match = (r) => this.filters.every((f) => f(r));
+    let out = [];
+    if (this.op === 'insert') {
+      for (const r of this.rows) {
+        const row = { id: randomUUID(), ...r };
+        rows.push(row);
+        out.push(row);
+      }
+    } else if (this.op === 'update') {
+      out = rows.filter(match);
+      for (const r of out) Object.assign(r, this.patch);
+    } else if (this.op === 'delete') {
+      out = rows.filter(match);
+      db.tables[this.name] = rows.filter((r) => !match(r));
+    } else {
+      out = rows.filter(match);
+      if (this.max != null) out = out.slice(0, this.max);
+    }
+    const copy = out.map((r) => ({ ...r }));
+    if (this.one) {
+      if (copy.length > 1) return { data: null, error: { message: 'more than one row' } };
+      return { data: copy[0] ?? null, error: null };
+    }
+    return { data: copy, error: null };
+  }
+}
+
+function fakeClient(_url, _key, opts) {
+  const bearer = opts?.global?.headers?.Authorization ?? '';
+  return {
+    from: (name) => new Query(name),
+    auth: {
+      getUser: async () => {
+        const id = bearer.startsWith('Bearer user:') ? bearer.slice('Bearer user:'.length) : null;
+        const user = id ? db.users[id] : null;
+        return user ? { data: { user: { id, ...user } }, error: null } : { data: { user: null }, error: { message: 'no user' } };
+      },
+    },
+  };
+}
+
+// --- Google, answered here ------------------------------------------------------
+
+const google = { requests: [], tokensFor: [], refuseToken: null, profileSays: null, mailboxes: {} };
+const jsonAnswer = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const b64 = (text) => Buffer.from(text, 'utf8').toString('base64url');
+
+// One made-up mail as Gmail's API answers it.
+function mail(id, { from, to, cc, subject, at, text, html, labels = ['INBOX'], files = [], snippet }) {
+  const parts = [];
+  if (text != null) parts.push({ mimeType: 'text/plain', headers: [{ name: 'Content-Type', value: 'text/plain; charset="UTF-8"' }], body: { data: b64(text), size: text.length } });
+  if (html != null) parts.push({ mimeType: 'text/html', headers: [{ name: 'Content-Type', value: 'text/html; charset=UTF-8' }], body: { data: b64(html), size: html.length } });
+  for (const f of files) parts.push({ mimeType: 'application/pdf', filename: f.name, body: { attachmentId: `att-${id}`, size: f.size } });
+  return {
+    id,
+    labelIds: labels,
+    internalDate: String(Date.parse(at)),
+    snippet: snippet ?? (text ?? '').slice(0, 60),
+    payload: {
+      mimeType: 'multipart/mixed',
+      headers: [
+        { name: 'From', value: from },
+        { name: 'To', value: to },
+        ...(cc ? [{ name: 'Cc', value: cc }] : []),
+        { name: 'Subject', value: subject },
+        { name: 'Message-ID', value: `<${id}@mail.example>` },
+      ],
+      parts,
+    },
+  };
+}
+
+const addressesIn = (value) => [...String(value ?? '').toLowerCase().matchAll(/[a-z0-9._%+'-]+@[a-z0-9.-]+/g)].map((m) => m[0]);
+const headerOf = (m, name) => m.payload.headers.find((h) => h.name === name)?.value ?? '';
+
+// Gmail's search, as much of it as the function uses: {from:a to:a cc:a bcc:a ...}
+// with the four boxes taken out.
+function searchMatches(thread, q) {
+  const group = q.match(/^\{([^}]*)\}/);
+  assert.ok(group, `the search is one group of addresses: ${q}`);
+  for (const box of ['drafts', 'spam', 'trash', 'chats']) assert.ok(q.includes(`-in:${box}`), `the search leaves out ${box}`);
+  const terms = group[1].split(' ').filter(Boolean).map((t) => t.split(':'));
+  return thread.messages.some((m) => {
+    if (m.labelIds.some((l) => ['DRAFT', 'SPAM', 'TRASH'].includes(l))) return false;
+    return terms.some(([field, address]) => {
+      const name = { from: 'From', to: 'To', cc: 'Cc', bcc: 'Bcc' }[field];
+      return addressesIn(headerOf(m, name)).includes(address);
+    });
+  });
+}
+
+function checkAssertion(assertion) {
+  const [head, claims, sig] = assertion.split('.');
+  const ok = createVerify('RSA-SHA256').update(`${head}.${claims}`).verify(publicKey, Buffer.from(sig, 'base64url'));
+  return { ok, claims: JSON.parse(Buffer.from(claims, 'base64url').toString('utf8')) };
+}
+
+globalThis.fetch = async (input, init = {}) => {
+  const url = String(input);
+  const method = init.method ?? 'GET';
+  google.requests.push({ url, method });
+
+  if (url === 'https://oauth2.googleapis.com/token') {
+    assert.equal(method, 'POST');
+    const form = Object.fromEntries(init.body);
+    assert.equal(form.grant_type, 'urn:ietf:params:oauth:grant-type:jwt-bearer');
+    const { ok, claims } = checkAssertion(form.assertion);
+    if (!ok) return jsonAnswer(400, { error: 'invalid_grant', error_description: 'Invalid JWT Signature.' });
+    google.tokensFor.push(claims);
+    if (google.refuseToken) return jsonAnswer(google.refuseToken.status, { error: google.refuseToken.error });
+    // Google hands out a token only for a user of the Workspace.
+    if (!google.mailboxes[claims.sub]) return jsonAnswer(400, { error: 'invalid_grant' });
+    return jsonAnswer(200, { access_token: `tok:${claims.sub}`, expires_in: 600, token_type: 'Bearer' });
+  }
+
+  if (url.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/')) {
+    assert.equal(method, 'GET', 'the function only ever reads Gmail');
+    const bearer = init.headers?.Authorization ?? '';
+    const owner = bearer.startsWith('Bearer tok:') ? bearer.slice('Bearer tok:'.length) : null;
+    const box = owner ? google.mailboxes[owner] : null;
+    if (!box) return jsonAnswer(401, { error: { message: 'Invalid Credentials' } });
+    const u = new URL(url);
+    const path = u.pathname.replace('/gmail/v1/users/me', '');
+    if (path === '/profile') return jsonAnswer(200, { emailAddress: google.profileSays ?? owner });
+    if (path === '/threads') {
+      const found = box.filter((t) => searchMatches(t, u.searchParams.get('q')));
+      return jsonAnswer(200, found.length ? { threads: found.map((t) => ({ id: t.id })) } : { resultSizeEstimate: 0 });
+    }
+    const one = path.match(/^\/threads\/([^/]+)$/);
+    if (one) {
+      const t = box.find((x) => x.id === one[1]);
+      if (!t) return jsonAnswer(404, { error: { message: 'Requested entity was not found.' } });
+      if (u.searchParams.get('format') === 'metadata') {
+        // Headers only: Gmail sends no words under this format.
+        return jsonAnswer(200, { id: t.id, messages: t.messages.map((m) => ({ ...m, payload: { headers: m.payload.headers } })) });
+      }
+      assert.equal(u.searchParams.get('format'), 'full');
+      return jsonAnswer(200, t);
+    }
+    return jsonAnswer(404, { error: { message: 'Not found' } });
+  }
+  throw new Error(`unexpected request: ${method} ${url}`);
+};
+
+// --- Load the function as it is --------------------------------------------------
+
+const env = { SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'anon-key', SUPABASE_SERVICE_ROLE_KEY: 'service-key' };
+let handler = null;
+globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { handler = h; } };
+globalThis.__fakeSupabase = { createClient: fakeClient };
+// What the function writes to its log, kept so a check can read it.
+const logged = [];
+console.log = (...a) => { logged.push(a.join(' ')); };
+const say = (line) => process.stdout.write(line + '\n');
+
+const out = mkdtempSync(join(tmpdir(), 'sponsor-mail-replay-'));
+const file = join(out, 'sponsor-mail.mjs');
+await build({
+  entryPoints: [join(root, 'supabase/functions/sponsor-mail/index.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: file,
+  logLevel: 'silent',
+  plugins: [{
+    name: 'fake-supabase',
+    setup(b) {
+      b.onResolve({ filter: /^npm:@supabase\/supabase-js/ }, () => ({ path: 'fake', namespace: 'fake' }));
+      b.onLoad({ filter: /.*/, namespace: 'fake' }, () => ({
+        contents: 'export const createClient = (...a) => globalThis.__fakeSupabase.createClient(...a);',
+      }));
+    },
+  }],
+});
+await import(pathToFileURL(file).href);
+rmSync(out, { recursive: true, force: true });
+
+// --- Helpers --------------------------------------------------------------------
+
+async function fn(body, { user = REP, bearer } = {}) {
+  const res = await handler(new Request('http://inside.local/sponsor-mail', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: bearer ?? `Bearer user:${user}` },
+    body: JSON.stringify(body),
+  }));
+  return { status: res.status, body: await res.json() };
+}
+
+const gmailRequests = () => google.requests.filter((r) => r.url.includes('gmail.googleapis.com'));
+const writes = () => db.asked.filter((a) => !a.startsWith('select '));
+
+function reset({ setUp = true } = {}) {
+  db.tables = {};
+  db.asked = [];
+  logged.length = 0;
+  google.requests = [];
+  google.tokensFor = [];
+  google.refuseToken = null;
+  google.profileSays = null;
+  env.SPONSOR_MAIL_GOOGLE_KEY = setUp ? KEY_JSON : undefined;
+  env.SPONSOR_MAIL_DOMAINS = setUp ? ` ${WORKSPACE.toUpperCase()}, ` : undefined;
+  const proved = '2026-01-05T10:00:00Z';
+  db.users = {
+    [REP]: { email: REP_MAIL, email_confirmed_at: proved },
+    [REP_TWO]: { email: REP_TWO_MAIL, email_confirmed_at: proved },
+    [OUTSIDE_REP]: { email: OUTSIDE_MAIL, email_confirmed_at: proved },
+    // An address on the Workspace that nobody has proved is theirs.
+    [UNPROVED_REP]: { email: `not.proved@${WORKSPACE}`, email_confirmed_at: null },
+    [OTHER_CHARITY_REP]: { email: `other@${WORKSPACE}`, email_confirmed_at: proved },
+  };
+  for (const id of Object.keys(db.users)) table('profiles').push({ id, is_super_admin: false });
+  for (const id of [REP, REP_TWO, OUTSIDE_REP, UNPROVED_REP]) table('charity_members').push({ charity_id: CHARITY, user_id: id, role: 'rep', deactivated_at: null });
+  table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OTHER_CHARITY_REP, role: 'admin', deactivated_at: null });
+  table('customers').push({ id: CUSTOMER, charity_id: CHARITY, display_name: 'Harlow Community Foundation' });
+  table('customers').push({ id: QUIET_CUSTOMER, charity_id: CHARITY, display_name: 'Quiet Trust' });
+  table('customers').push({ id: NO_ADDRESS_CUSTOMER, charity_id: CHARITY, display_name: 'No Address Fund' });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: 'Dana@Harlow.example ' });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: SPONSOR_MAIL_2 });
+  // A person with no address, one whose address is the rep's own, and one
+  // whose "address" tries to widen the search.
+  table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: null });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: REP_MAIL });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: 'x@y.example} in:anywhere {from:boss@brightside.example' });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: QUIET_CUSTOMER, charity_id: CHARITY, email: 'nobody@quiet.example' });
+  table('customer_contacts').push({ id: randomUUID(), customer_id: NO_ADDRESS_CUSTOMER, charity_id: CHARITY, email: null });
+
+  google.mailboxes = {
+    [REP_MAIL]: [
+      {
+        id: 'thread0001',
+        messages: [
+          mail('m1', { from: `Rep One <${REP_MAIL}>`, to: `"Harlow, Dana" <${SPONSOR_MAIL}>`, subject: 'Spring gala sponsorship', at: '2026-03-02T15:00:00Z', text: 'Would the foundation sponsor a table this spring?' }),
+          mail('m2', { from: `Dana Harlow <${SPONSOR_MAIL}>`, to: REP_MAIL, cc: SPONSOR_MAIL_2, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T09:30:00Z', html: '<html><head><style>p{color:red}</style></head><body><p>Yes &amp; gladly.</p><script>alert(1)</script><p>Send the form.</p></body></html>', files: [{ name: 'pledge-form.pdf', size: 48213 }], snippet: 'Yes & gladly.' }),
+          // A reply among colleagues that the sponsor never saw.
+          mail('m3', { from: `Rep Two <${REP_TWO_MAIL}>`, to: REP_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T10:00:00Z', text: 'Between us: ask for two tables.' }),
+          // A draft and a binned mail in the same conversation.
+          mail('m4', { from: REP_MAIL, to: SPONSOR_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T11:00:00Z', text: 'A draft never sent.', labels: ['DRAFT'] }),
+          mail('m5', { from: SPONSOR_MAIL, to: REP_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T12:00:00Z', text: 'Binned.', labels: ['TRASH'] }),
+        ],
+      },
+      {
+        id: 'thread0002',
+        messages: [mail('m6', { from: STRANGER_MAIL, to: REP_MAIL, subject: 'Nothing to do with the sponsor', at: '2026-03-04T08:00:00Z', text: 'A private matter.' })],
+      },
+      {
+        id: 'thread0003',
+        messages: [mail('m7', { from: SPONSOR_MAIL, to: REP_MAIL, subject: 'In Spam', at: '2026-03-05T08:00:00Z', text: 'Spam.', labels: ['SPAM'] })],
+      },
+    ],
+    [REP_TWO_MAIL]: [
+      { id: 'thread0900', messages: [mail('m90', { from: REP_TWO_MAIL, to: STRANGER_MAIL, subject: 'Rep two only', at: '2026-03-01T08:00:00Z', text: 'Rep two’s own.' })] },
+    ],
+    [`other@${WORKSPACE}`]: [],
+  };
+}
+
+let passed = 0;
+async function check(name, run) {
+  reset();
+  await run();
+  passed += 1;
+  say(`ok  ${name}`);
+}
+
+// --- The checks -------------------------------------------------------------------
+
+await check('with no secrets set, nobody is offered anything and Google is never asked', async () => {
+  reset({ setUp: false });
+  const s = await fn({ action: 'status' });
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: false }]);
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([l.status, l.body.error], [403, 'not-available']);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('a rep whose domain is not allowed: not available, said quietly, Google never asked', async () => {
+  const s = await fn({ action: 'status' }, { user: OUTSIDE_REP });
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: false }]);
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: OUTSIDE_REP });
+  assert.deepEqual([l.status, l.body.error], [403, 'not-available']);
+  const o = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' }, { user: OUTSIDE_REP });
+  assert.deepEqual([o.status, o.body.error], [403, 'not-available']);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('an address nobody has proved is theirs is not read, even on the Workspace', async () => {
+  const s = await fn({ action: 'status' }, { user: UNPROVED_REP });
+  assert.deepEqual(s.body, { ok: true, available: false });
+  assert.equal(google.requests.length, 0);
+});
+
+await check('an allowed rep: Google is asked for a read-only token for their own mailbox, at Google’s own address', async () => {
+  const s = await fn({ action: 'status' });
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: true }]);
+  assert.equal(google.tokensFor.length, 1);
+  const c = google.tokensFor[0];
+  assert.equal(c.sub, REP_MAIL);
+  assert.equal(c.iss, SERVICE_ACCOUNT);
+  assert.equal(c.scope, 'https://www.googleapis.com/auth/gmail.readonly');
+  assert.equal(c.aud, 'https://oauth2.googleapis.com/token');
+  assert.ok(c.exp - c.iat <= 3600);
+  assert.ok(!google.requests.some((r) => r.url.includes('elsewhere.example')), 'the key file’s own token address is not used');
+});
+
+await check('a token Google refuses: status says not available and shows no error', async () => {
+  google.refuseToken = { status: 401, error: 'unauthorized_client' };
+  const s = await fn({ action: 'status' });
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: false }]);
+  assert.equal(gmailRequests().length, 0);
+});
+
+await check('a token Google refuses: a search answers google-refused and reads nothing', async () => {
+  google.refuseToken = { status: 400, error: 'invalid_grant' };
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([l.status, l.body], [502, { error: 'google-refused' }]);
+  const o = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' });
+  assert.deepEqual([o.status, o.body], [502, { error: 'google-refused' }]);
+  assert.equal(gmailRequests().length, 0);
+});
+
+await check('Google being down is said as google-busy', async () => {
+  google.refuseToken = { status: 503, error: 'temporarily_unavailable' };
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([l.status, l.body], [502, { error: 'google-busy' }]);
+});
+
+await check('if Google names any other mailbox for the token, nothing is offered', async () => {
+  google.profileSays = REP_TWO_MAIL;
+  const s = await fn({ action: 'status' });
+  assert.deepEqual(s.body, { ok: true, available: false });
+});
+
+await check('a sponsor with no address on file: an empty list, and Google is not asked', async () => {
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: NO_ADDRESS_CUSTOMER });
+  assert.deepEqual([l.status, l.body], [200, { ok: true, addresses: 0, threads: [], next_page_token: null }]);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('a rep with no mail for the sponsor: an empty list', async () => {
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: QUIET_CUSTOMER });
+  assert.deepEqual([l.status, l.body], [200, { ok: true, addresses: 1, threads: [], next_page_token: null }]);
+});
+
+await check('a conversation is found by the sponsor’s addresses, by its headers alone', async () => {
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(l.status, 200);
+  // Two clean addresses: not the empty one, not the rep's own, not the one that tried to widen the search.
+  assert.equal(l.body.addresses, 2);
+  assert.equal(l.body.threads.length, 1, 'not the stranger’s mail, and not the one in Spam');
+  const t = l.body.threads[0];
+  assert.equal(t.thread_id, 'thread0001');
+  assert.equal(t.subject, 'Spring gala sponsorship');
+  assert.equal(t.count, 2, 'the colleague’s reply, the draft and the binned mail are not counted');
+  assert.equal(t.last_direction, 'in');
+  assert.equal(t.last_from_email, SPONSOR_MAIL);
+  assert.equal(t.last_at, '2026-03-03T09:30:00.000Z');
+  assert.equal(t.snippet, 'Yes & gladly.');
+  const search = new URL(gmailRequests().find((r) => r.url.includes('/threads?')).url).searchParams.get('q');
+  assert.ok(search.includes(`from:${SPONSOR_MAIL}`) && search.includes(`to:${SPONSOR_MAIL_2}`));
+  assert.ok(!search.includes(REP_MAIL) && !search.includes('boss@') && !search.includes('anywhere'), search);
+  assert.ok(gmailRequests().filter((r) => /\/threads\/[^?]+\?/.test(r.url)).every((r) => r.url.includes('format=metadata')), 'a list never asks for the words');
+});
+
+await check('a conversation is opened: the words of the mail the sponsor is on, as plain text', async () => {
+  const o = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' });
+  assert.equal(o.status, 200);
+  assert.equal(o.body.subject, 'Spring gala sponsorship');
+  assert.deepEqual(o.body.mail.map((m) => m.id), ['m1', 'm2']);
+  assert.equal(o.body.left_out, 1, 'the colleague’s reply is counted and not shown');
+  const [first, second] = o.body.mail;
+  assert.deepEqual([first.direction, first.from_email, first.to_emails], ['out', REP_MAIL, [SPONSOR_MAIL]]);
+  assert.equal(first.body_text, 'Would the foundation sponsor a table this spring?');
+  assert.deepEqual([second.direction, second.from_name, second.cc_emails], ['in', 'Dana Harlow', [SPONSOR_MAIL_2]]);
+  assert.equal(second.body_text, 'Yes & gladly.\nSend the form.', 'a web-page mail comes back as words: no tags, no script, no style');
+  assert.deepEqual(second.attachments, [{ name: 'pledge-form.pdf', size: 48213 }]);
+  assert.ok(!JSON.stringify(o.body).includes('Between us'), 'no word of the colleague’s reply');
+  assert.ok(!google.requests.some((r) => r.url.includes('/attachments/')), 'no file is fetched');
+});
+
+await check('a conversation the sponsor is not on cannot be opened through a sponsor, whatever its id', async () => {
+  const o = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0002' });
+  assert.deepEqual([o.status, o.body], [404, { error: 'not-found' }]);
+  const gone = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread9999' });
+  assert.deepEqual([gone.status, gone.body], [404, { error: 'not-found' }]);
+  const spam = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0003' });
+  assert.deepEqual([spam.status, spam.body], [404, { error: 'not-found' }]);
+});
+
+await check('one rep asking for another rep’s mailbox is refused before anything is read', async () => {
+  for (const key of ['mailbox', 'as', 'email', 'user_id', 'sub', 'impersonate']) {
+    for (const action of ['status', 'list', 'open']) {
+      const r = await fn({ action, charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0900', [key]: key === 'user_id' ? REP_TWO : REP_TWO_MAIL });
+      assert.deepEqual([r.status, r.body], [400, { error: 'own-mailbox-only' }], `${action} with ${key}`);
+    }
+  }
+  assert.equal(google.requests.length, 0);
+  assert.equal(db.asked.length, 0);
+});
+
+await check('each rep’s search runs in their own mailbox and no other', async () => {
+  const mine = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0900' });
+  assert.equal(mine.status, 404, 'rep one cannot open a conversation that is in rep two’s mailbox');
+  const theirs = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: REP_TWO });
+  assert.deepEqual(theirs.body.threads, [], 'rep two sees nothing of rep one’s mail with the sponsor');
+  assert.deepEqual(google.tokensFor.map((c) => c.sub), [REP_MAIL, REP_TWO_MAIL]);
+});
+
+await check('a rep of another charity cannot search through this charity’s sponsor', async () => {
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: OTHER_CHARITY_REP });
+  assert.deepEqual([l.status, l.body], [403, { error: 'forbidden' }]);
+  const wrong = await fn({ action: 'list', charity_id: OTHER_CHARITY, customer_id: CUSTOMER }, { user: OTHER_CHARITY_REP });
+  assert.deepEqual([wrong.status, wrong.body], [404, { error: 'not-found' }]);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('a member switched off in the charity is refused', async () => {
+  table('charity_members').find((m) => m.user_id === REP).deactivated_at = '2026-02-01T00:00:00Z';
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([l.status, l.body], [403, { error: 'forbidden' }]);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('nobody signed in, and an agent connected for a person, are refused', async () => {
+  const none = await fn({ action: 'status' }, { bearer: '' });
+  assert.equal(none.status, 401);
+  const agentToken = `head.${b64(JSON.stringify({ sub: REP, client_id: 'an-agent' }))}.sig`;
+  const agent = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { bearer: `Bearer ${agentToken}` });
+  assert.deepEqual([agent.status, agent.body], [403, { error: 'forbidden' }]);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('a request with a field missing or malformed is refused', async () => {
+  for (const body of [
+    { action: 'list', charity_id: CHARITY },
+    { action: 'list', charity_id: 'x', customer_id: CUSTOMER },
+    { action: 'open', charity_id: CHARITY, customer_id: CUSTOMER },
+    { action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '../messages/m6' },
+    { action: 'list', charity_id: CHARITY, customer_id: CUSTOMER, page_token: 'a b' },
+  ]) {
+    const r = await fn(body);
+    assert.deepEqual([r.status, r.body], [400, { error: 'missing-fields' }], JSON.stringify(body));
+  }
+  const unknown = await fn({ action: 'send' });
+  assert.deepEqual([unknown.status, unknown.body], [400, { error: 'unknown-action' }]);
+  assert.equal(gmailRequests().length, 0);
+});
+
+await check('listing and opening keep nothing, change nothing in Gmail, and log no address, subject or word', async () => {
+  await fn({ action: 'status' });
+  await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' });
+  google.refuseToken = { status: 400, error: 'invalid_grant' };
+  await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual(writes(), [], 'nothing is written to the database');
+  assert.ok(google.requests.every((r) => r.method === 'GET' || r.url === 'https://oauth2.googleapis.com/token'));
+  assert.ok(logged.length >= 4);
+  const all = logged.join('\n');
+  assert.ok(!all.includes('@'), 'no address in the log');
+  for (const word of ['Spring', 'gala', 'gladly', 'Harlow', 'Dana']) assert.ok(!all.includes(word), `"${word}" is not in the log`);
+});
+
+say(`\n${passed} checks passed.`);
