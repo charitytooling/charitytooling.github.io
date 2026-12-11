@@ -2,7 +2,7 @@
 name: "My email with a sponsor: the looks nobody has made yet, and what is left to build"
 number: 21
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289, 290) · no real mailbox has been read
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289, 290, 296) · no real mailbox has been read
 summary: >
   A rep can see their own Google Mail with a sponsor on the sponsor's page, and save a
   conversation onto that sponsor's History. The function, its tables, the screens, the charity
@@ -28,18 +28,28 @@ made and each piece under "Not built" is built or dropped.
 - **2026-12-11, later the same day.** The owner picked items 13 and 16 from "Not built" and chose
   to wait on 14, 15 and 17 until the first real look. Item 13 is built and merged (pull request
   289, the site alone: no migration, no deploy). Item 16, a rep's own switch for mail reading,
-  is built and merged (pull request 290). It owes the migration
-  `20261211200000_sponsor_mail_off.sql` and a deploy of `sponsor-mail`; until both are done the
-  app works as before and Settings shows no switch. Neither was done when this was written. To
-  find out: `supabase functions list` shows whether `sponsor-mail` was deployed after pull
-  request 290 merged, and the live API, asked for `sponsor_mail_off` with the site's public key,
-  says "not in the schema cache" until the migration has run.
-- **Next for a session:** nothing to build. Items 14, 15 and 17 wait on the first real look.
-  Looks 13a and 16a are new and not made.
+  is built and merged (pull request 290). It owed the migration
+  `20261211200000_sponsor_mail_off.sql` and a deploy of `sponsor-mail`, and both are done:
+  - **The deploy is done.** `sponsor-mail` is version 8, deployed 2026-12-11 18:49:23 UTC by the
+    session managing that day's run, on the owner's typed word, from a copy of `main` at 6c2edf6.
+    Downloaded back, its five files are the same as `main`'s, file for file. (A thread's own
+    try at 17:51 UTC was refused by its permission check before it ran.)
+  - **The migration is run.** `20261211200000_sponsor_mail_off.sql`, at about 18:55 UTC the same
+    day, in the SQL editor, by the session managing the run, once the owner had signed the
+    dashboard in and said to. The editor's text was set from the file and its SHA-256 matched
+    the file's before Run; the editor answered "Success. No rows returned". Read back with the
+    query at the foot of the file and one more column: turned_off 0, rls_on true, policies 0,
+    members_can_read false, anon_can_read false. Asked without signing in at 18:55:07 UTC, the
+    live API answers "permission denied" for `sponsor_mail_off`, where before it said the table
+    was not in the schema cache.
+  - So Settings can now show the switch, and nothing is owed for item 16 but look 16a.
+- **Next for a session:** nothing to build or switch on. Items 14, 15 and 17 wait on the first
+  real look. Look 13a is seen in part (the box, its hint and the word on leaving the box, not a
+  charity made with a domain); 16a is not made.
 
-- **Live:** the function `sponsor-mail` (version 7 on 2026-12-11), the tables `sponsor_mail_threads`,
-  `sponsor_mail_messages`, `sponsor_mail_domains` and the set-aside table of pull request 261 (the
-  switch's table, `sponsor_mail_off`, is in the note of 2026-12-11 above), both
+- **Live:** the function `sponsor-mail` (version 8 on 2026-12-11), the tables `sponsor_mail_threads`,
+  `sponsor_mail_messages`, `sponsor_mail_domains`, the set-aside table of pull request 261 and the
+  switch's table `sponsor_mail_off` of pull request 290, both
   function secrets, and every screen below.
 - **Google:** one Workspace has let the app read mail (a service account with domain-wide
   delegation, the read-only Gmail scope alone). No other organization's Workspace has been set up.
@@ -82,21 +92,30 @@ Each is built and live and has never been seen working with real mail.
 - [ ] **8. Two charities, two mailboxes.** With a mailbox on each charity's domain, switching
   charity switches which mailbox is read. On a computer the charity menu shows "Mail: (address)"
   under each charity, or "Connect a mailbox on (domain)" (pull request 266).
-- [ ] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
+- [x] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
   its part, every card still there, Google mailboxes second under Your account. On a phone too.
   Seen in part 2026-12-11 by a session, as the owner on a computer: the three jumps, the three
   headings, and Google mailboxes under Your account. Not yet: pressing each jump, and a phone.
+  Seen 2026-12-11 17:49 UTC by the browser walker, as the owner, on the build before pull
+  request 290: at 1050 wide, light, each of the three jumps lands its heading 80 px down, 23 px
+  under the top bar; at 375 wide, light and dark, the jumps wrap to two rows and each lands its
+  heading at 80 to 82. Every card is there for this sign-in but "Your charities" and "Calendar
+  feed", which have nothing to show it. A browser at phone width, not an iPhone. Small: the
+  Password card still says "magic-link email" where the sign-in page has said "sign-in link"
+  since pull request 208.
 - [ ] **10. Unfiled mail** on the Calls page (pull request 261): mail from an address that is on
   no sponsor can be filed under one or set aside.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
   line.
 - [ ] **11a. One wording for the link that signs a person in.** Found 2026-12-11 by a walker, as
   the owner on the live site: Settings' Password card said "magic-link email" where the sign-in
-  page says "sign-in link". Mended the same day, not yet looked at: Settings and the "set a
-  password" card both say "sign-in link" now.
+  page says "sign-in link". Mended the same day: Settings and the "set a
+  password" card both say "sign-in link" now. Seen 2026-12-11 18:25 UTC by the browser walker,
+  1050 wide, light: Settings' Password card reads "sign-in link" twice and "magic" is nowhere
+  on the page. The "set a password" card shows only after an invite or a reset and is not seen.
 
-- [ ] **16a. A rep's own switch** (pull request 290), once its migration is run and
-  `sponsor-mail` deployed. On Settings, Google mailboxes shows "Read my Google Mail with
+- [ ] **16a. A rep's own switch** (pull request 290; its migration is run and `sponsor-mail`
+  deployed, both 2026-12-11). On Settings, Google mailboxes shows "Read my Google Mail with
   sponsors", ticked. Unticked: a sponsor's page has no "My email with this sponsor", the Calls
   page no "My mail to file", the charity menu no "Mail:" line; Settings still shows the card,
   and a conversation saved before stays in History. Ticked again: all of it comes back. The
@@ -109,16 +128,32 @@ Each is built and live and has never been seen working with real mail.
   write that cannot be undone from the app, so the full look (a charity made with a domain
   typed opens with that domain on its Mail domains card) waits until the owner next adds a real
   charity, or says to make a sandbox one for it.
-  Seen in part 2026-12-11 by a walker, as the owner on the live site: the box is there. The walk
-  found two faults, both mended the same day in pull request 296 and not
-  yet looked at: a click on a label of the form did not put the cursor in its box (every label
-  of the form now does), and a mail domain that is not one got no word until "Create charity"
-  was pressed (it is now said on leaving the box, and goes as soon as it is put right).
+  Seen in part 2026-12-11 18:11 UTC by the browser walker, as the owner, 1050 wide light and
+  375 wide dark: the box is the last on the form, under the receipt disclaimer, 50 px tall,
+  with "example.org" in it and its hint under it; nothing runs off at 375. With "not a domain"
+  typed, nothing is said while typing or on leaving the box: the reason comes only from
+  "Create charity", which was not pressed, so the refusal is not seen. The words were deleted
+  and nothing was made. Small: a click on this form's labels, this one included, does not put
+  the cursor in the box.
+  Both faults were mended the same day in pull request 296: every label of the form now puts
+  the cursor in its box, and a mail domain that is not one is now said on leaving the box, and
+  goes as soon as it is put right. Seen 2026-12-11 18:26 UTC by the browser walker, 1050 wide,
+  light: all twelve labels hold their boxes, and a click on four of them (Name, Resend 'from'
+  name, Receipt disclaimer, Mail domain) put the cursor in its box; "not a domain" typed and
+  the box left: "That is not a domain. Type what comes after the @ in an address, like
+  example.org." in red under the hint; "example.org" typed over it: the words go at once. The
+  box was emptied and "Create charity" was not pressed: the owner's answer on 2026-12-11 is
+  that the walker makes no charity for this look, so the last half waits on the owner's next
+  real charity.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
 four parts (274), the Mail domains card with a domain added, and Settings' Google mailboxes
 section before any connect.
+All four were still there on 2026-12-11 at 17:50 UTC, at 1050 wide, light, seen by the browser
+walker; on a charity's page the "Number and mail" jump lands its part 80 px down. The charity
+menu's line under each charity (pull request 266) reads "Connect a mailbox on (domain)" for all
+three of this sign-in's charities, which has no mailbox connected.
 
 ## To look into
 
