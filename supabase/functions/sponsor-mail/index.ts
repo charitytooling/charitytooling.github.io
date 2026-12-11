@@ -62,18 +62,32 @@
 //   aside_list    { charity_id }
 //     What the rep set aside, read live by its headers, for putting back.
 //
-// Whose mailbox: the caller's own sign-in address, as the Auth server gives
-// it, and no other. No request can name a mailbox: one that tries (`mailbox`,
-// `as`, `email`, `user_id`) is refused before anything is read. An agent
-// connected for a person (an OAuth client's token) is refused too: only the
-// person, in the app, reads their mail.
+// Whose mailbox: one the caller has proved is theirs by signing in to Google
+// as that very address, and no other. The Auth server keeps each such proof
+// as a Google identity on the account: the address they sign in with, and any
+// further one they connected in Settings ("Connect a Google mailbox"), which
+// sends them through Google's own sign-in for it. Nobody, an admin included,
+// can attach a mailbox to someone else's account by typing it.
 //
-// And only a person who signed in with Google, as that same address. An admin
+// Which of them: the one on a domain allowed for the charity in the request.
+// A domain on that charity's own list comes before the secret's list, and the
+// sign-in address before a connected one. So a person with a mailbox at each
+// of two charities reads, in each charity, the mailbox that belongs to it.
+// No request can name a mailbox: one that tries (`mailbox`, `as`, `email`,
+// `user_id`) is refused before anything is read. An agent connected for a
+// person (an OAuth client's token) is refused too: only the person, in the
+// app, reads their mail.
+//
+// And only in a session made by signing in with Google. An admin
 // can hand a member a sign-in link or a temporary password (admin-reset), and
 // a test account is signed in by a link (test-sign-in): a session made any of
 // those ways is in the member's account without being the member, and reads
 // no mail. `status` then answers { available: false, sign_in_with_google:
-// true } so the page can say how to get in.
+// true } so the page can say how to get in. When the charity has a list of
+// its own and none of the caller's proved addresses is on it, `status`
+// answers { available: false, connect: true, domains } so the page can say
+// which mailbox to connect. When it is available it names the address in
+// use (`address`), to the caller alone: it is their own.
 //
 // What Google is asked for: a token for the one scope gmail.readonly. The
 // function cannot send, label, move or delete mail.
@@ -172,11 +186,23 @@ type Caller = {
   identities?: { provider?: string; identity_data?: Record<string, unknown> | null }[] | null;
 };
 
-// This session was made by signing in with Google, as this very address.
-function signedInWithGoogle(req: Request, user: Caller, mailbox: string): boolean {
+// This session was made by signing in with Google.
+function signedInWithGoogle(req: Request): boolean {
   const methods = sessionMethods(req);
-  if (!methods.includes('oauth') || !methods.every((m) => SESSION_OK.includes(m))) return false;
-  return (user.identities ?? []).some((i) => i.provider === 'google' && cleanAddress(i.identity_data?.email) === mailbox);
+  return methods.includes('oauth') && methods.every((m) => SESSION_OK.includes(m));
+}
+
+// The addresses this account has proved are its own at Google: one for each
+// Google identity the Auth server holds for it. An identity exists only
+// because the person went through Google's sign-in as that address.
+function provedAtGoogle(user: Caller): string[] {
+  const out: string[] = [];
+  for (const i of user.identities ?? []) {
+    if (i.provider !== 'google' || i.identity_data?.email_verified === false) continue;
+    const a = cleanAddress(i.identity_data?.email);
+    if (a && !out.includes(a)) out.push(a);
+  }
+  return out;
 }
 
 const log = (line: Record<string, unknown>) => console.log(JSON.stringify({ fn: 'sponsor-mail', ...line }));
@@ -206,17 +232,28 @@ async function ownMailbox(
   user: Caller,
   supabase: AsCaller,
   charityId: string | null,
-): Promise<{ mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' | 'sign-in' }> {
+): Promise<{ mailbox: string; key: string } | { off: 'not-set-up' | 'no-address' | 'domain' | 'sign-in' } | { off: 'connect'; domains: string[] }> {
   const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY') ?? '';
   if (!key) return { off: 'not-set-up' };
-  const domains = [...allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS')), ...(await charityDomains(supabase, charityId))];
-  if (domains.length === 0) return { off: 'not-set-up' };
-  // An address the person has proved is theirs, by a sign-in link or by Google.
-  const mailbox = user.email_confirmed_at ? cleanAddress(user.email) : null;
-  if (!mailbox) return { off: 'no-address' };
-  if (!domains.includes(domainOf(mailbox))) return { off: 'domain' };
-  if (!signedInWithGoogle(req, user, mailbox)) return { off: 'sign-in' };
-  return { mailbox, key };
+  const forAll = allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS'));
+  const forCharity = await charityDomains(supabase, charityId);
+  if (forAll.length === 0 && forCharity.length === 0) return { off: 'not-set-up' };
+  // The account's own address must be one somebody has proved.
+  const signIn = user.email_confirmed_at ? cleanAddress(user.email) : null;
+  if (!signIn) return { off: 'no-address' };
+  // Every address proved at Google, the sign-in address first, the rest in a
+  // fixed order; then the charity's own domains before the secret's.
+  const proved = provedAtGoogle(user);
+  const inOrder = [...proved.filter((a) => a === signIn), ...proved.filter((a) => a !== signIn).sort()];
+  const mine = [...inOrder.filter((a) => forCharity.includes(domainOf(a))), ...inOrder.filter((a) => forAll.includes(domainOf(a)))];
+  if (mine.length === 0) {
+    // Their sign-in address would do, but Google has never vouched for it.
+    if (forCharity.includes(domainOf(signIn)) || forAll.includes(domainOf(signIn))) return { off: 'sign-in' };
+    // The charity has a list and they have no mailbox on it: one can be connected.
+    return forCharity.length > 0 ? { off: 'connect', domains: forCharity } : { off: 'domain' };
+  }
+  if (!signedInWithGoogle(req)) return { off: 'sign-in' };
+  return { mailbox: mine[0], key };
 }
 
 // The sponsor's addresses, read as the caller: the database's own rules decide
@@ -646,7 +683,17 @@ Deno.serve(async (req) => {
       if ('off' in own) {
         log({ action, available: false, why: own.off });
         // The one thing said to a rep whose mailbox could be read: how to get in.
-        return json({ ok: true, available: false, ...(own.off === 'sign-in' ? { sign_in_with_google: true } : {}) }, {}, origin);
+        return json(
+          {
+            ok: true,
+            available: false,
+            ...(own.off === 'sign-in' ? { sign_in_with_google: true } : {}),
+            // The charity's own domains: its members may read that list anyway.
+            ...(own.off === 'connect' ? { connect: true, domains: own.domains } : {}),
+          },
+          {},
+          origin,
+        );
       }
       try {
         const token = await googleToken(own.key, own.mailbox);
@@ -655,7 +702,9 @@ Deno.serve(async (req) => {
         // own address means the setup is wrong, and nothing is offered.
         const same = cleanAddress(profile.emailAddress) === own.mailbox;
         log({ action, available: same, why: same ? null : 'other-mailbox' });
-        return json({ ok: true, available: same }, {}, origin);
+        // Their own address, said to them alone, so the page can show which
+        // of their mailboxes this charity reads.
+        return json({ ok: true, available: same, ...(same ? { address: own.mailbox } : {}) }, {}, origin);
       } catch (err) {
         if (!(err instanceof GoogleRefusal)) throw err;
         log({ action, available: false, why: err.kind, google: err.status, said: err.message });

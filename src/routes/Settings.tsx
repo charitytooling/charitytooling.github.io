@@ -22,6 +22,7 @@ import { openTutorial } from '@/state/tutorial';
 import { AgentsSection } from './settings/AgentsSection';
 import { CalendarFeedSection } from './settings/CalendarFeedSection';
 import { LeaveCharitySection } from './settings/LeaveCharitySection';
+import { MailboxesSection } from './settings/MailboxesSection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
 import { RecordingNoticeSection } from './settings/RecordingNoticeSection';
@@ -161,6 +162,8 @@ export function SettingsPage() {
       </section>
 
       <EmailSignatureCard />
+
+      <MailboxesSection />
 
       <MeetingLinkSection />
 

@@ -451,7 +451,7 @@ await check('an address nobody has proved is theirs is not read, even on the Wor
 
 await check('an allowed rep: Google is asked for a read-only token for their own mailbox, at Google’s own address', async () => {
   const s = await fn({ action: 'status' });
-  assert.deepEqual([s.status, s.body], [200, { ok: true, available: true }]);
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: true, address: REP_MAIL }]);
   assert.equal(google.tokensFor.length, 1);
   const c = google.tokensFor[0];
   assert.equal(c.sub, REP_MAIL);
@@ -473,7 +473,7 @@ await check('a session an admin opened (a sign-in link, a temporary password) re
   }
   assert.equal(google.requests.length, 0);
   const kept = await fn({ action: 'status' }, { methods: ['oauth', 'token_refresh'] });
-  assert.deepEqual(kept.body, { ok: true, available: true }, 'a Google sign-in that has been kept going still counts');
+  assert.deepEqual(kept.body, { ok: true, available: true, address: REP_MAIL }, 'a Google sign-in that has been kept going still counts');
 });
 
 await check('a Google sign-in as some other address, or none on the account, reads no mail', async () => {
@@ -854,7 +854,7 @@ await check('a domain on a charity’s list: a rep on it is offered their own ma
   assert.equal(google.requests.length, 0);
   await addDomain('mailbox.example');
   const s = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP });
-  assert.deepEqual([s.status, s.body], [200, { ok: true, available: true }]);
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: true, address: OUTSIDE_MAIL }]);
   assert.deepEqual(google.tokensFor.map((c) => c.sub), [OUTSIDE_MAIL]);
   assert.equal(google.tokensFor[0].scope, 'https://www.googleapis.com/auth/gmail.readonly');
   const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: OUTSIDE_REP });
@@ -1229,6 +1229,94 @@ await unfiledCheck('unfiled mail: a rep let in by the charity’s own list of do
   // The list is that charity's: a member of another charity is not let in by it.
   const other = await unfiledList({ user: OTHER_CHARITY_REP });
   assert.equal(other.status, 403);
+});
+
+// --- A mailbox connected in Settings ----------------------------------------------
+
+const HARBOR_MAIL = 'pat@harbor.example';
+// What "Connect a Google mailbox" leaves on the account: one more Google
+// identity, made by the Auth server after Google's own sign-in as that address.
+const connect = (user, address, data = {}) => db.users[user].identities.push({ provider: 'google', identity_data: { email: address, email_verified: true, ...data } });
+
+await check('a mailbox connected in Settings is read in the charity whose list has its domain', async () => {
+  google.mailboxes[HARBOR_MAIL] = [];
+  await addDomain('harbor.example');
+  // Before connecting: told that one can be connected, and on which domain.
+  const before = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP });
+  assert.deepEqual(before.body, { ok: true, available: false, connect: true, domains: ['harbor.example'] });
+  assert.equal(google.requests.length, 0);
+  connect(OUTSIDE_REP, 'Pat@Harbor.example');
+  const s = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP });
+  assert.deepEqual(s.body, { ok: true, available: true, address: HARBOR_MAIL });
+  assert.deepEqual(google.tokensFor.map((c) => c.sub), [HARBOR_MAIL]);
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: OUTSIDE_REP });
+  assert.deepEqual([l.status, l.body.threads], [200, []]);
+  assert.ok(google.tokensFor.every((c) => c.sub === HARBOR_MAIL && c.scope === 'https://www.googleapis.com/auth/gmail.readonly'));
+});
+
+await check('in each charity a person reads the mailbox that belongs to it', async () => {
+  const second = 'rep.one@second.example';
+  google.mailboxes[second] = [];
+  table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: REP, role: 'rep', deactivated_at: null });
+  await addDomain('second.example', OTHER_CHARITY);
+  connect(REP, second);
+  const here = await fn({ action: 'status', charity_id: CHARITY });
+  assert.equal(here.body.address, REP_MAIL);
+  // The other charity's own list comes before the secret's, though the
+  // sign-in address is allowed there too.
+  const there = await fn({ action: 'status', charity_id: OTHER_CHARITY });
+  assert.equal(there.body.address, second);
+  assert.deepEqual(google.tokensFor.map((c) => c.sub), [REP_MAIL, second]);
+  // A search in this charity still runs in this charity's mailbox.
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(l.status, 200);
+  assert.equal(google.tokensFor.at(-1).sub, REP_MAIL);
+});
+
+await check('only Google’s own proof attaches a mailbox: no other kind of identity, and nothing in the request', async () => {
+  google.mailboxes[HARBOR_MAIL] = [];
+  await addDomain('harbor.example');
+  const hint = { ok: true, available: false, connect: true, domains: ['harbor.example'] };
+  // An address held by a password, a link or another provider is not proof.
+  for (const provider of ['email', 'github', 'azure', 'apple']) {
+    db.users[OUTSIDE_REP].identities = [{ provider: 'google', identity_data: { email: OUTSIDE_MAIL } }, { provider, identity_data: { email: HARBOR_MAIL, email_verified: true } }];
+    assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP })).body, hint, provider);
+  }
+  // A Google identity whose address Google itself has not verified.
+  db.users[OUTSIDE_REP].identities = [{ provider: 'google', identity_data: { email: OUTSIDE_MAIL } }, { provider: 'google', identity_data: { email: HARBOR_MAIL, email_verified: false } }];
+  assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP })).body, hint);
+  // Naming it in the request is refused, as ever.
+  for (const k of ['mailbox', 'as', 'email']) {
+    const r = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER, [k]: HARBOR_MAIL }, { user: OUTSIDE_REP });
+    assert.deepEqual([r.status, r.body.error], [400, 'own-mailbox-only']);
+  }
+  // Someone else's proof is theirs alone.
+  connect(REP_TWO, HARBOR_MAIL);
+  assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP })).body, hint);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('a connected mailbox is still read only in a session made by signing in with Google', async () => {
+  google.mailboxes[HARBOR_MAIL] = [];
+  await addDomain('harbor.example');
+  connect(OUTSIDE_REP, HARBOR_MAIL);
+  for (const methods of [['password'], ['otp'], ['magiclink'], ['recovery'], []]) {
+    const s = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP, methods });
+    assert.deepEqual(s.body, { ok: true, available: false, sign_in_with_google: true }, methods.join('+'));
+    const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER }, { user: OUTSIDE_REP, methods });
+    assert.deepEqual([l.status, l.body.error], [403, 'not-available']);
+  }
+  assert.equal(google.requests.length, 0);
+});
+
+await check('where only the secret’s list allows domains, a rep on none of them is told nothing', async () => {
+  const s = await fn({ action: 'status', charity_id: CHARITY }, { user: OUTSIDE_REP });
+  assert.deepEqual(s.body, { ok: true, available: false });
+  // And an account whose own address nobody has proved gets nothing by connecting.
+  await addDomain('harbor.example');
+  connect(UNPROVED_REP, HARBOR_MAIL);
+  assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY }, { user: UNPROVED_REP })).body, { ok: true, available: false });
+  assert.equal(google.requests.length, 0);
 });
 
 say(`\n${passed} checks passed.`);

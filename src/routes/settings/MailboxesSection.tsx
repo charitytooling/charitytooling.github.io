@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { useAuth } from '@/auth/AuthProvider';
+import { askConfirm } from '@/components/ConfirmDialog';
+import { supabase } from '@/lib/supabase';
+import { useActiveCharity } from '@/state/activeCharity';
+import { useDisconnectMailbox, useGoogleMailboxes, useMyMail, type GoogleMailbox } from '@/state/sponsorMail';
+
+// Settings, "Google mailboxes".
+//
+// On a sponsor's page a person can see their own Google Mail with that
+// sponsor. The app reads only a mailbox the person has proved is theirs, and
+// the proof is Google's own sign-in: the address they sign in to the app with,
+// and any further one they connect here. Connecting sends them to Google to
+// sign in as that address, and the sign-in server then keeps it on their
+// account. Nobody can type an address onto someone's account, an admin
+// included.
+//
+// Why more than one: a person who works for several charities may have a
+// mailbox at each. In a charity, the app reads the mailbox on that charity's
+// mail domain.
+//
+// Shown only where it can matter: the charity in view offers mail to this
+// person (or would, once they connect a mailbox or sign in with Google), or
+// they already have a mailbox connected. Everyone else sees nothing.
+export function MailboxesSection() {
+  const { user } = useAuth();
+  const { activeCharityId } = useActiveCharity();
+  const mail = useMyMail(user?.id, activeCharityId ?? '');
+  const boxes = useGoogleMailboxes(user?.id);
+  const disconnect = useDisconnectMailbox(user?.id);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(() => returnedWords());
+
+  const mailboxes = boxes.data?.mailboxes ?? [];
+  if (!user || boxes.isLoading) return null;
+  if (mail.state === 'no' && mailboxes.length < 2) return null;
+
+  const signIn = (user.email ?? '').trim().toLowerCase();
+
+  const connect = async () => {
+    setSaid(null);
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.linkIdentity({
+        provider: 'google',
+        options: {
+          // Back to this page. Google asks which account each time, so the
+          // one already signed in is not picked without a word.
+          redirectTo: `${window.location.origin}${window.location.pathname}#/settings`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (error) throw error;
+      // The browser is leaving for Google now; keep the button disabled.
+    } catch (err) {
+      setSaid(linkWords(err));
+      setBusy(false);
+    }
+  };
+
+  const remove = async (m: GoogleMailbox) => {
+    const yes = await askConfirm(
+      `Disconnect ${m.address}? The app will no longer read that mailbox for you, and you will no longer be able to sign in with it. Conversations already saved on sponsors stay.`,
+      { confirmLabel: 'Disconnect' },
+    );
+    if (!yes) return;
+    setSaid(null);
+    try {
+      await disconnect.mutateAsync(m.identity);
+    } catch (err) {
+      setSaid(linkWords(err));
+    }
+  };
+
+  return (
+    <section className="card space-y-3">
+      <div>
+        <h2 className="font-semibold">Google mailboxes</h2>
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          On a sponsor’s page you can see your own Google Mail with that sponsor. The app reads only a mailbox you have proved is yours by
+          signing in to Google as it. If you have a mailbox at more than one charity, connect each: in a charity, the one on that
+          charity’s mail domain is read.
+        </p>
+      </div>
+      {mailboxes.length === 0 ? (
+        <p className="text-sm text-ink-500 dark:text-ink-400">No Google mailbox is connected to your account.</p>
+      ) : (
+        <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+          {mailboxes.map((m) => (
+            <li key={m.identity.identity_id} className="flex items-center justify-between gap-3 py-1">
+              <span className="min-w-0 text-sm">
+                <span className="break-all">{m.address}</span>
+                {m.address === signIn && <span className="block text-xs text-ink-500 dark:text-ink-400">The address on your account</span>}
+                {m.address === mail.address && <span className="block text-xs text-ink-500 dark:text-ink-400">Read in the charity in view</span>}
+              </span>
+              {m.address !== signIn && (boxes.data?.identities ?? 0) >= 2 && (
+                <button
+                  type="button"
+                  className="btn-ghost min-h-[44px] shrink-0"
+                  onClick={() => void remove(m)}
+                  disabled={disconnect.isPending || busy}
+                  aria-label={`Disconnect ${m.address}`}
+                >
+                  Disconnect
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {mail.state === 'connect' && mail.domains.length > 0 && (
+        <p className="text-sm">
+          The charity in view reads mail on {mail.domains.join(', ')}. Connect your mailbox there to see your mail with its sponsors.
+        </p>
+      )}
+      {mail.state === 'sign-in' && (
+        <p className="text-sm">To have your mail read in the charity in view, sign out and sign in again with the Google button.</p>
+      )}
+      <div className="space-y-1">
+        <button type="button" className="btn-ghost min-h-[44px] w-full sm:w-auto" onClick={() => void connect()} disabled={busy}>
+          Connect a Google mailbox
+        </button>
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          You are sent to Google to sign in as that address, then brought back here. Afterwards you can sign in to the app with it too.
+        </p>
+      </div>
+      {said && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          {said}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// What the sign-in server said when connecting or disconnecting did not work.
+function linkWords(err: unknown): string {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  return wordsFor(typeof e?.code === 'string' ? e.code : '', typeof e?.message === 'string' ? e.message : '');
+}
+
+function wordsFor(code: string, message: string): string {
+  const m = message.toLowerCase();
+  if (code === 'manual_linking_disabled' || m.includes('manual linking')) {
+    return 'Connecting a mailbox is not switched on for this app yet. Its owner can switch it on in the sign-in settings.';
+  }
+  if (code === 'identity_already_exists' || m.includes('already linked') || m.includes('already exists')) {
+    return 'That Google account is already connected, to your account or to someone else’s.';
+  }
+  if (code === 'single_identity_not_deletable') return 'That is the only way into your account, so it cannot be disconnected.';
+  return 'That did not work. Try again.';
+}
+
+// Coming back from Google with a refusal: the sign-in server puts its words in
+// the page's address. Read once, when the section is first drawn.
+function returnedWords(): string | null {
+  try {
+    for (const raw of [window.location.search, window.location.hash.replace(/^#/, '?').replace(/^\?[^?]*\?/, '?')]) {
+      const q = new URLSearchParams(raw);
+      const code = q.get('error_code') ?? '';
+      const message = q.get('error_description') ?? '';
+      if (code || message) return wordsFor(code, message);
+    }
+  } catch {
+    // Nothing to say.
+  }
+  return null;
+}
