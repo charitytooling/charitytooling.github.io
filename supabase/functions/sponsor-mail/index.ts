@@ -39,6 +39,29 @@
 //     charity's reps be asked about on that domain; the mailbox must still be
 //     in a Workspace that has granted this key the read, or Google refuses.
 //
+// Unfiled mail: the rep's own mail that the app cannot yet tie to a sponsor
+// (the rule is in _shared/unfiled_mail.ts). Shown on the Calls page.
+//
+//   unfiled       { charity_id, q? }
+//     Without `q`: conversations from the last thirty days with somebody
+//     whose address is on no sponsor, at a domain one of the charity's
+//     sponsors has (a person's address or the website), public mail domains
+//     left out. With `q`: the newest conversations with that address or
+//     name, whatever the domain. By their headers alone: the subject, the
+//     other party, the date. Nothing is kept.
+//   unfiled_open  { charity_id, thread_id, other }
+//     One of them with its words: the mail the other party's organization is
+//     on. Nothing is kept.
+//   file          { charity_id, customer_id, thread_id, other, contact_id? }
+//     Keeps the conversation on a sponsor, the way `save` does. `other` is
+//     the outside address it is filed by; it must be on the conversation.
+//   aside         { charity_id, thread_id, back? }
+//     "Not a sponsor": the conversation stops being offered to this rep in
+//     this charity. Only Google's id for it is kept (sponsor_mail_set_aside),
+//     in a row nobody else can read. `back: true` deletes the row.
+//   aside_list    { charity_id }
+//     What the rep set aside, read live by its headers, for putting back.
+//
 // Whose mailbox: the caller's own sign-in address, as the Auth server gives
 // it, and no other. No request can name a mailbox: one that tries (`mailbox`,
 // `as`, `email`, `user_id`) is refused before anything is read. An agent
@@ -83,6 +106,26 @@ import {
   sponsorQuery,
   type Mail,
 } from '../_shared/sponsor_mail.ts';
+import {
+  MAX_ASIDE_SHOWN,
+  MAX_SCAN,
+  MAX_SHOWN,
+  findSearch,
+  isCandidate,
+  knownOf,
+  lookAt,
+  newestFirst,
+  otherParty,
+  outsiders,
+  searchWords,
+  sponsorSide,
+  stillOffered,
+  unfiledSearches,
+  type Known,
+  type PersonRow,
+  type Seen,
+  type SponsorRow,
+} from '../_shared/unfiled_mail.ts';
 
 type AsCaller = ReturnType<typeof userClient>;
 type Service = ReturnType<typeof serviceClient>;
@@ -245,7 +288,18 @@ const shown = (m: Mail) => ({
 // what it wrote, and saving again finishes it.
 async function save(
   service: Service,
-  a: { charityId: string; customerId: string; userId: string; threadId: string; mail: Mail[]; personOf: Map<string, string> },
+  a: {
+    charityId: string;
+    customerId: string;
+    userId: string;
+    threadId: string;
+    mail: Mail[];
+    personOf: Map<string, string>;
+    // Filing unfiled mail: the addresses that stand for the sponsor on this
+    // conversation, not all of them on file, and the person the rep picked.
+    side?: string[];
+    contactId?: string | null;
+  },
 ): Promise<{ saved_id: string; mail: number; added: number }> {
   const find = () =>
     service
@@ -256,7 +310,7 @@ async function save(
       .eq('gmail_thread_id', a.threadId)
       .maybeSingle();
   // Every address the search used belongs to one of the sponsor's people.
-  const fromSponsor = (m: Mail) => !!m.from_email && a.personOf.has(m.from_email);
+  const fromSponsor = (m: Mail) => !!m.from_email && (a.side ? a.side.includes(m.from_email) : a.personOf.has(m.from_email));
   let { data: row, error } = await find();
   if (noTable(error)) throw new Refused(503, 'not-ready');
   if (error) throw new Refused(500, 'failed');
@@ -304,8 +358,8 @@ async function save(
 
   // The sponsor's person the conversation is with: the first of their
   // addresses found on it, oldest mail first.
-  let contactId: string | null = null;
-  for (const m of a.mail) {
+  let contactId: string | null = a.contactId ?? null;
+  for (const m of contactId ? [] : a.mail) {
     const hit = m.everyone.find((x) => a.personOf.has(x));
     if (hit) {
       contactId = a.personOf.get(hit) ?? null;
@@ -329,6 +383,243 @@ async function save(
     .eq('id', savedId);
   if (sumError) throw new Refused(500, 'failed');
   return { saved_id: savedId, mail: total, added: fresh.length };
+}
+
+// --- Unfiled mail -------------------------------------------------------------------
+
+const UNFILED_ACTIONS = ['unfiled', 'unfiled_open', 'file', 'aside', 'aside_list'];
+
+// Every row a question finds, a thousand at a time.
+async function everyRow<T>(read: (from: number, to: number) => PromiseLike<{ data: unknown; error: DbError }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data, error } = await read(page * 1000, page * 1000 + 999);
+    if (error) throw new Refused(500, 'failed');
+    const rows = (data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+// What the charity has on file, read as the caller: the database's own rules
+// decide which sponsors this person may see.
+async function knownTo(supabase: AsCaller, charityId: string, ownDomains: string[]): Promise<Known> {
+  const [sponsors, people] = await Promise.all([
+    everyRow<SponsorRow>((a, b) => supabase.from('customers').select('id, website, archived_at').eq('charity_id', charityId).order('id').range(a, b)),
+    everyRow<PersonRow>((a, b) =>
+      supabase.from('customer_contacts').select('customer_id, email').eq('charity_id', charityId).not('email', 'is', null).order('id').range(a, b),
+    ),
+  ]);
+  return knownOf(sponsors, people, ownDomains);
+}
+
+// The conversations this rep set aside in this charity, newest first. The
+// table is read with the service role and always by the caller's own id:
+// nobody signed in can read it at all. `ready` is false until it exists.
+async function setAsideBy(service: Service, userId: string, charityId: string): Promise<{ ids: string[]; ready: boolean }> {
+  const { data, error } = await service
+    .from('sponsor_mail_set_aside')
+    .select('gmail_thread_id, set_aside_at')
+    .eq('user_id', userId)
+    .eq('charity_id', charityId)
+    .order('set_aside_at', { ascending: false })
+    .limit(2000);
+  if (error) return { ids: [], ready: false };
+  return { ids: ((data ?? []) as { gmail_thread_id: string }[]).map((r) => r.gmail_thread_id), ready: true };
+}
+
+// The conversations this rep has saved on a sponsor of this charity, and on
+// which. `ready` is false until a conversation can be saved at all.
+async function filedBy(supabase: AsCaller, userId: string, charityId: string): Promise<{ on: Map<string, string>; ready: boolean }> {
+  const { data, error } = await supabase
+    .from('sponsor_mail_threads')
+    .select('gmail_thread_id, customer_id')
+    .eq('user_id', userId)
+    .eq('charity_id', charityId)
+    .limit(5000);
+  if (error) return { on: new Map(), ready: false };
+  return { on: new Map(((data ?? []) as { gmail_thread_id: string; customer_id: string }[]).map((r) => [r.gmail_thread_id, r.customer_id])), ready: true };
+}
+
+// Conversations by their headers, five at a time, in the order asked. One
+// that has left the mailbox since is skipped.
+async function headersOf(token: string, ids: string[], mailbox: string): Promise<{ id: string; mail: Mail[] }[]> {
+  const out: { id: string; mail: Mail[] }[] = [];
+  for (let i = 0; i < ids.length; i += 5) {
+    const batch = await Promise.all(
+      ids.slice(i, i + 5).map((id) =>
+        gmailThreadHeaders(token, id).catch((err) => {
+          if (err instanceof GoogleRefusal && err.kind === 'not-found') return null;
+          throw err;
+        }),
+      ),
+    );
+    for (const t of batch) if (t) out.push({ id: t.id, mail: (t.messages ?? []).filter(isLive).map((m) => readMail(m, mailbox)) });
+  }
+  return out;
+}
+
+const newest = (a: { last_at: string | null }, b: { last_at: string | null }) => (b.last_at ?? '').localeCompare(a.last_at ?? '');
+
+async function unfiled(
+  action: string,
+  body: Record<string, unknown>,
+  a: { supabase: AsCaller; userId: string; charityId: string; mailbox: string; key: string; colleagues: string[] },
+): Promise<Record<string, unknown>> {
+  const str = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
+  const rules = { mailbox: a.mailbox, own: a.colleagues };
+  const line = (id: string, seen: Seen, filed: Map<string, string>, aside: Set<string>) => ({
+    thread_id: id,
+    ...seen,
+    filed: filed.get(id) ?? null,
+    aside: aside.has(id),
+  });
+
+  if (action === 'unfiled' || action === 'aside_list') {
+    const [known, aside, filed] = await Promise.all([
+      knownTo(a.supabase, a.charityId, rules.own),
+      setAsideBy(serviceClient(), a.userId, a.charityId),
+      filedBy(a.supabase, a.userId, a.charityId),
+    ]);
+    const asideIds = new Set(aside.ids);
+    const base = { ok: true, can_file: filed.ready, can_set_aside: aside.ready, set_aside: aside.ids.length };
+
+    if (action === 'aside_list') {
+      const ids = aside.ids.slice(0, MAX_ASIDE_SHOWN);
+      const read = ids.length > 0 ? await headersOf(await googleToken(a.key, a.mailbox), ids, a.mailbox) : [];
+      const threads = read.flatMap((t) => {
+        const seen = lookAt(t.mail, { ...rules, known });
+        return seen ? [line(t.id, seen, filed.on, asideIds)] : [];
+      });
+      log({ action, set_aside: aside.ids.length, threads: threads.length });
+      return { ...base, threads };
+    }
+
+    const typed = str('q').trim();
+    const words = searchWords(typed);
+    if (typed && !words) throw new Refused(400, 'missing-fields');
+    if (words) {
+      // The rep asked for one conversation: the newest with that address or
+      // name, whatever its domain.
+      const token = await googleToken(a.key, a.mailbox);
+      const page = await gmailThreads(token, findSearch(words));
+      const read = await headersOf(token, newestFirst((page.threads ?? []).map((t) => t.id)), a.mailbox);
+      const threads = read
+        .flatMap((t) => {
+          const seen = lookAt(t.mail, { ...rules, known }, words);
+          return seen ? [line(t.id, seen, filed.on, asideIds)] : [];
+        })
+        .sort(newest);
+      log({ action, searched: true, threads: threads.length, more: !!page.nextPageToken });
+      return { ...base, searched: true, threads, more: !!page.nextPageToken, domains: known.domains.size, covered: known.domains.size };
+    }
+
+    const domains = [...known.domains.keys()];
+    const { searches, covered } = unfiledSearches(domains);
+    // No sponsor has a domain to go by: there is nothing to look for, and
+    // Google is not asked.
+    if (searches.length === 0) {
+      log({ action, domains: 0, threads: 0 });
+      return { ...base, searched: false, threads: [], more: false, domains: 0, covered: 0 };
+    }
+    const token = await googleToken(a.key, a.mailbox);
+    const found: string[] = [];
+    let more = false;
+    for (let i = 0; i < searches.length; i += 5) {
+      const pages = await Promise.all(searches.slice(i, i + 5).map((q) => gmailThreads(token, q, undefined, 100)));
+      for (const p of pages) {
+        found.push(...(p.threads ?? []).map((t) => t.id));
+        if (p.nextPageToken) more = true;
+      }
+    }
+    let ids = stillOffered(newestFirst(found), asideIds, new Set(filed.on.keys()));
+    if (ids.length > MAX_SCAN) {
+      more = true;
+      ids = ids.slice(0, MAX_SCAN);
+    }
+    const now = Date.now();
+    const read = await headersOf(token, ids, a.mailbox);
+    const offered = read
+      .flatMap((t) => {
+        const seen = lookAt(t.mail, { ...rules, known });
+        return isCandidate(seen, now) ? [line(t.id, seen, filed.on, asideIds)] : [];
+      })
+      .sort(newest);
+    if (offered.length > MAX_SHOWN) more = true;
+    log({ action, domains: domains.length, covered, searches: searches.length, read: read.length, threads: offered.length, more });
+    return { ...base, searched: false, threads: offered.slice(0, MAX_SHOWN), more, domains: domains.length, covered };
+  }
+
+  const threadId = str('thread_id');
+  if (!THREAD_ID.test(threadId)) throw new Refused(400, 'missing-fields');
+
+  if (action === 'aside') {
+    if ('back' in body && typeof body.back !== 'boolean') throw new Refused(400, 'missing-fields');
+    const service = serviceClient();
+    if (body.back === true) {
+      // Google is not asked: a row is the caller's own, or it is not found.
+      const { error } = await service
+        .from('sponsor_mail_set_aside')
+        .delete()
+        .eq('user_id', a.userId)
+        .eq('charity_id', a.charityId)
+        .eq('gmail_thread_id', threadId);
+      if (noTable(error)) throw new Refused(503, 'not-ready');
+      if (error) throw new Refused(500, 'failed');
+      log({ action, back: true });
+      return { ok: true, aside: false };
+    }
+    // Only a conversation that is in the caller's own mailbox can be set aside.
+    await gmailThreadHeaders(await googleToken(a.key, a.mailbox), threadId);
+    const { error } = await service.from('sponsor_mail_set_aside').insert({ user_id: a.userId, charity_id: a.charityId, gmail_thread_id: threadId });
+    if (noTable(error)) throw new Refused(503, 'not-ready');
+    // Set aside a moment ago from another tab: it is set aside.
+    if (error && error.code !== '23505') throw new Refused(500, 'failed');
+    log({ action, back: false });
+    return { ok: true, aside: true };
+  }
+
+  // unfiled_open and file
+  const other = otherParty(body.other, rules);
+  if (!other) throw new Refused(400, 'missing-fields');
+  let onFile: string[] = [];
+  let personOf = new Map<string, string>();
+  let contactId: string | null = null;
+  const customerId = str('customer_id');
+  if (action === 'file') {
+    if (!UUID.test(customerId)) throw new Refused(400, 'missing-fields');
+    // The sponsor is one of this charity's, as the database lets the caller see it.
+    ({ addresses: onFile, personOf } = await addressesOf(a.supabase, a.charityId, customerId, a.mailbox));
+    if ('contact_id' in body && body.contact_id !== null) {
+      contactId = str('contact_id');
+      if (!UUID.test(contactId)) throw new Refused(400, 'missing-fields');
+      const { data: person, error } = await a.supabase
+        .from('customer_contacts')
+        .select('id')
+        .eq('id', contactId)
+        .eq('customer_id', customerId)
+        .eq('charity_id', a.charityId)
+        .maybeSingle();
+      if (error) throw new Refused(500, 'failed');
+      if (!person) throw new Refused(404, 'not-found');
+    }
+  }
+  const token = await googleToken(a.key, a.mailbox);
+  const thread = await gmailThreadFull(token, threadId);
+  const live = (thread.messages ?? []).filter(isLive).map((m) => readMail(m, a.mailbox));
+  // The other party has to be on the conversation, whatever the request says.
+  if (!outsiders(live, rules).some((p) => p.address === other)) throw new Refused(404, 'not-found');
+  const side = sponsorSide(other, live, rules, onFile);
+  const { mail, leftOut } = sponsorMail(thread, a.mailbox, side);
+  if (mail.length === 0) throw new Refused(404, 'not-found');
+  if (action === 'unfiled_open') {
+    log({ action, mail: mail.length, left_out: leftOut });
+    return { ok: true, thread_id: threadId, subject: mail[0].subject, mail: mail.map(shown), left_out: leftOut };
+  }
+  const kept = await save(serviceClient(), { charityId: a.charityId, customerId, userId: a.userId, threadId, mail, personOf, side, contactId });
+  log({ action, mail: kept.mail, added: kept.added, left_out: leftOut, person: !!contactId });
+  return { ok: true, ...kept, left_out: leftOut };
 }
 
 Deno.serve(async (req) => {
@@ -433,6 +724,16 @@ Deno.serve(async (req) => {
       const domains = (now ?? []) as { id: string; domain: string }[];
       log({ action, domains: domains.length });
       return json({ ok: true, ready: true, key_set: !!Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY'), domains }, {}, origin);
+    }
+
+    if (UNFILED_ACTIONS.includes(action)) {
+      if (!UUID.test(named)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      if ('off' in own) return json({ error: 'not-available' }, { status: 403 }, origin);
+      await requireMember(supabase, user.id, named);
+      // The rep's own organization: their own domain, and every domain a rep
+      // of this charity may be on. Mail among those is mail among colleagues.
+      const colleagues = [...new Set([domainOf(own.mailbox), ...allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS')), ...(await charityDomains(supabase, named))])];
+      return json(await unfiled(action, body, { supabase, userId: user.id, charityId: named, mailbox: own.mailbox, key: own.key, colleagues }), {}, origin);
     }
 
     if (action !== 'list' && action !== 'open' && action !== 'save') return json({ error: 'unknown-action' }, { status: 400 }, origin);

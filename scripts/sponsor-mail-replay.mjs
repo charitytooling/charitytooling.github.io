@@ -82,7 +82,8 @@ class Query {
   in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
   not(c, op, v) { assert.equal(op, 'is'); assert.equal(v, null); this.filters.push((r) => r[c] != null); return this; }
   limit(n) { this.max = n; return this; }
-  order(c) { this.by = c; return this; }
+  order(c, o) { this.sort = [c, o?.ascending === false ? -1 : 1]; return this; }
+  range(from, to) { this.slice = [from, to + 1]; return this; }
   maybeSingle() { this.one = 'maybe'; return this; }
   then(resolve, reject) { return Promise.resolve(this.run()).then(resolve, reject); }
   run() {
@@ -106,8 +107,16 @@ class Query {
           if (rows.some((x) => x.charity_id === r.charity_id && x.domain === r.domain)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
           assert.match(r.domain, /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'the table takes a plain lower-case domain');
         }
+        // And one row per rep, charity and conversation set aside.
+        if (this.name === 'sponsor_mail_set_aside' && rows.some((x) => x.user_id === r.user_id && x.charity_id === r.charity_id && x.gmail_thread_id === r.gmail_thread_id)) {
+          return { data: null, error: { code: '23505', message: 'duplicate key' } };
+        }
+        // Nobody signed in may write that table: only the service role.
+        if (this.name === 'sponsor_mail_set_aside') assert.equal(this.key, 'service-key', 'the set-aside table is written with the service role only');
         if (this.name === 'sponsor_mail_messages') assert.ok(!rows.some((x) => x.thread_id === r.thread_id && x.gmail_message_id === r.gmail_message_id), 'a mail is never written twice');
         const row = { id: randomUUID(), ...r };
+        // The table's own default.
+        if (this.name === 'sponsor_mail_set_aside') row.set_aside_at ??= new Date(Date.now() + rows.length).toISOString();
         rows.push(row);
         out.push(row);
       }
@@ -115,16 +124,20 @@ class Query {
       out = rows.filter(match);
       for (const r of out) Object.assign(r, this.patch);
     } else if (this.op === 'delete') {
+      if (this.name === 'sponsor_mail_set_aside') assert.equal(this.key, 'service-key', 'the set-aside table is written with the service role only');
       out = rows.filter(match);
       db.tables[this.name] = rows.filter((r) => !match(r));
     } else {
+      // Nobody signed in may read the set-aside table either.
+      if (this.name === 'sponsor_mail_set_aside') assert.equal(this.key, 'service-key', 'the set-aside table is read with the service role only');
       out = rows.filter(match);
       // The database's rule for a charity's list of domains: a signed-in
       // person reads it only for a charity they are a member of.
       if (this.name === 'sponsor_mail_domains' && this.key !== env.SUPABASE_SERVICE_ROLE_KEY) {
         out = out.filter((r) => table('charity_members').some((m) => m.charity_id === r.charity_id && m.user_id === this.caller));
       }
-      if (this.by) out = [...out].sort((a, b) => String(a[this.by]).localeCompare(String(b[this.by])));
+      if (this.sort) out.sort((x, y) => (String(x[this.sort[0]] ?? '') < String(y[this.sort[0]] ?? '') ? -1 : 1) * this.sort[1]);
+      if (this.slice) out = out.slice(...this.slice);
       if (this.max != null) out = out.slice(0, this.max);
     }
     const copy = out.map((r) => ({ ...r }));
@@ -188,18 +201,30 @@ function mail(id, { from, to, cc, subject, at, text, html, labels = ['INBOX'], f
 const addressesIn = (value) => [...String(value ?? '').toLowerCase().matchAll(/[a-z0-9._%+'-]+@[a-z0-9.-]+/g)].map((m) => m[0]);
 const headerOf = (m, name) => m.payload.headers.find((h) => h.name === name)?.value ?? '';
 
-// Gmail's search, as much of it as the function uses: {from:a to:a cc:a bcc:a ...}
-// with the four boxes taken out.
+// Gmail's search, as much of it as the function uses: one group of who the
+// mail is from and to, {from:x to:x cc:x bcc:x ...}, with the four boxes
+// taken out. x is an address, a domain, or (words of a name). After the
+// group there may be newer_than:Nd.
 function searchMatches(thread, q) {
   const group = q.match(/^\{([^}]*)\}/);
-  assert.ok(group, `the search is one group of addresses: ${q}`);
+  assert.ok(group, `the search is one group of who the mail is from and to: ${q}`);
   for (const box of ['drafts', 'spam', 'trash', 'chats']) assert.ok(q.includes(`-in:${box}`), `the search leaves out ${box}`);
-  const terms = group[1].split(' ').filter(Boolean).map((t) => t.split(':'));
+  const rest = q.slice(group[0].length).trim().split(' ').filter((t) => !t.startsWith('-in:'));
+  const newer = rest.find((t) => /^newer_than:\d+d$/.test(t));
+  assert.deepEqual(rest.filter((t) => t !== newer), [], `nothing else is in the search: ${q}`);
+  const terms = [...group[1].matchAll(/(\S+?):(\([^)]*\)|\S+)/g)].map((m) => [m[1], m[2]]);
+  assert.equal(terms.map(([f, v]) => `${f}:${v}`).join(' '), group[1], `the group holds nothing but its terms: ${q}`);
+  const since = newer ? Date.now() - Number(newer.match(/\d+/)[0]) * 86_400_000 : 0;
   return thread.messages.some((m) => {
     if (m.labelIds.some((l) => ['DRAFT', 'SPAM', 'TRASH'].includes(l))) return false;
-    return terms.some(([field, address]) => {
+    if (Number(m.internalDate) < since) return false;
+    return terms.some(([field, value]) => {
       const name = { from: 'From', to: 'To', cc: 'Cc', bcc: 'Bcc' }[field];
-      return addressesIn(headerOf(m, name)).includes(address);
+      assert.ok(name, `the search looks only at who the mail is from and to: ${field}`);
+      const said = headerOf(m, name).toLowerCase();
+      if (value.startsWith('(')) return value.slice(1, -1).toLowerCase().split(' ').every((w) => said.includes(w));
+      if (value.includes('@')) return addressesIn(said).includes(value);
+      return addressesIn(said).some((x) => x.endsWith(`@${value}`));
     });
   });
 }
@@ -891,6 +916,319 @@ await check('keeping the list logs a count and no domain', async () => {
   await domainsOf();
   const all = logged.join('\n');
   assert.ok(logged.length >= 2 && !all.includes('mailbox.example') && !all.includes('@'));
+});
+
+// --- Unfiled mail: the rep's own mail that no sponsor has yet ------------------------
+
+const RIVER = randomUUID();
+const RIVER_PERSON = randomUUID();
+const LEE = 'lee.reyes@harlow.example';
+const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+const asideRows = () => table('sponsor_mail_set_aside');
+const unfiledList = (opts, more = {}) => fn({ action: 'unfiled', charity_id: CHARITY, ...more }, opts);
+const offeredIds = async (opts) => (await unfiledList(opts)).body.threads.map((t) => t.thread_id);
+
+// More made-up mail, of these days: the checks above are about mail from March.
+function unfiledSetUp() {
+  // A sponsor known by its website, with one person on file.
+  table('customers').push({ id: RIVER, charity_id: CHARITY, display_name: 'Riverbend Fund', website: 'https://www.riverbend.example/about', archived_at: null });
+  table('customer_contacts').push({ id: RIVER_PERSON, customer_id: RIVER, charity_id: CHARITY, email: 'known@riverbend.example' });
+  // A sponsor's person with a personal address on a public mail domain.
+  table('customer_contacts').push({ id: randomUUID(), customer_id: QUIET_CUSTOMER, charity_id: CHARITY, email: 'pat.personal@gmail.com' });
+  google.mailboxes[REP_MAIL].push(
+    {
+      id: '19aa0101',
+      messages: [
+        mail('u1', { from: `Rep One <${REP_MAIL}>`, to: `"Reyes, Lee" <${LEE}>`, subject: 'Autumn dinner table', at: ago(6), text: 'Would Harlow take a table this autumn?' }),
+        mail('u2', { from: `Lee Reyes <${LEE}>`, to: REP_MAIL, cc: 'assistant@harlow.example', subject: 'Re: Autumn dinner table', at: ago(5), text: 'Gladly. Copying my assistant.' }),
+        mail('u3', { from: `Rep Two <${REP_TWO_MAIL}>`, to: REP_MAIL, subject: 'Re: Autumn dinner table', at: ago(4), text: 'Between us: ask for two.' }),
+      ],
+    },
+    // A stranger on a public mail domain a sponsor's person also uses.
+    { id: '19aa0102', messages: [mail('u4', { from: 'A Stranger <a.stranger@gmail.com>', to: REP_MAIL, subject: 'Private matter', at: ago(2), text: 'Nothing to do with work.' })] },
+    // Somebody new at the sponsor known by its website.
+    { id: '19aa0103', messages: [mail('u5', { from: 'Grants Desk <grants@riverbend.example>', to: REP_MAIL, subject: 'Your application', at: ago(1), text: 'We have your application.' })] },
+    // The same person at Harlow, long ago.
+    { id: '19aa0004', messages: [mail('u6', { from: `Lee Reyes <${LEE}>`, to: REP_MAIL, subject: 'Last year', at: ago(200), text: 'An old conversation.' })] },
+    // An address on file: it shows on that sponsor's page already.
+    { id: '19aa0105', messages: [mail('u7', { from: 'known@riverbend.example', to: REP_MAIL, subject: 'On file', at: ago(1), text: 'From somebody on file.' })] },
+    // A domain no sponsor has.
+    { id: '19aa0106', messages: [mail('u8', { from: STRANGER_MAIL, to: REP_MAIL, subject: 'Elsewhere', at: ago(1), text: 'From elsewhere.' })] },
+  );
+  // A teammate's own mail with somebody new at the same sponsor.
+  google.mailboxes[REP_TWO_MAIL].push({
+    id: '19aa0901',
+    messages: [mail('u90', { from: 'Somebody Else <somebody@harlow.example>', to: REP_TWO_MAIL, subject: 'Rep two’s own unfiled mail', at: ago(1), text: 'For rep two only.' })],
+  });
+}
+
+async function unfiledCheck(name, run) {
+  await check(name, async () => {
+    unfiledSetUp();
+    await run();
+  });
+}
+
+await unfiledCheck('unfiled mail: a matching domain is offered; an address on file, a public mail domain, a stranger and old mail are not', async () => {
+  const r = await unfiledList();
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.threads.map((t) => t.thread_id), ['19aa0103', '19aa0101'], 'newest first');
+  const [river, harlow] = r.body.threads;
+  assert.deepEqual(river.other, { address: 'grants@riverbend.example', name: 'Grants Desk' });
+  assert.deepEqual(river.suggest, [RIVER]);
+  assert.deepEqual(harlow.other, { address: LEE, name: 'Lee Reyes' });
+  assert.deepEqual([harlow.subject, harlow.count, harlow.others, harlow.last_direction], ['Autumn dinner table', 3, 1, 'in']);
+  assert.deepEqual(harlow.suggest, [CUSTOMER]);
+  assert.deepEqual([harlow.on_file, harlow.filed, harlow.aside], [null, null, false]);
+  assert.deepEqual([r.body.searched, r.body.more, r.body.can_file, r.body.can_set_aside, r.body.set_aside], [false, false, true, true, 0]);
+  // The list is headers alone, and nothing is kept.
+  const all = JSON.stringify(r.body);
+  for (const word of ['Gladly', 'Would Harlow', 'Between us', 'application.']) assert.ok(!all.includes(word), `"${word}" is not in the list`);
+  assert.ok(gmailRequests().every((q) => !q.url.includes('format=full')), 'no mail is read whole for the list');
+  assert.deepEqual(writes(), [], 'nothing is written');
+  assert.equal(google.tokensFor.at(-1).sub, REP_MAIL);
+  assert.equal(google.tokensFor.at(-1).scope, 'https://www.googleapis.com/auth/gmail.readonly');
+});
+
+await unfiledCheck('unfiled mail: a request that names a mailbox is refused before anything is read', async () => {
+  const asks = [
+    { action: 'unfiled', charity_id: CHARITY },
+    { action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0901', other: 'somebody@harlow.example' },
+    { action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0901', other: 'somebody@harlow.example' },
+    { action: 'aside', charity_id: CHARITY, thread_id: '19aa0901' },
+    { action: 'aside_list', charity_id: CHARITY },
+  ];
+  for (const ask of asks) {
+    for (const key of ['mailbox', 'as', 'email', 'user_id', 'user', 'sub', 'impersonate']) {
+      const r = await fn({ ...ask, [key]: key === 'user_id' ? REP_TWO : REP_TWO_MAIL });
+      assert.deepEqual([r.status, r.body], [400, { error: 'own-mailbox-only' }], `${ask.action} with ${key}`);
+    }
+  }
+  assert.equal(google.requests.length, 0, 'Google is never asked');
+  assert.deepEqual(db.asked, [], 'and neither is the database');
+});
+
+await unfiledCheck('unfiled mail: each rep sees their own mailbox and no teammate’s, an admin included', async () => {
+  assert.deepEqual(await offeredIds(), ['19aa0103', '19aa0101']);
+  assert.deepEqual(await offeredIds({ user: REP_TWO }), ['19aa0901']);
+  assert.deepEqual(google.tokensFor.map((c) => c.sub), [REP_MAIL, REP_TWO_MAIL], 'the token is always for the caller’s own address');
+  // A teammate's conversation, asked for by its id: not found, and nothing written.
+  const open = await fn({ action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0901', other: 'somebody@harlow.example' });
+  assert.deepEqual([open.status, open.body], [404, { error: 'not-found' }]);
+  const file = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0901', other: 'somebody@harlow.example' });
+  assert.deepEqual([file.status, file.body], [404, { error: 'not-found' }]);
+  const aside = await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0901' });
+  assert.deepEqual([aside.status, aside.body], [404, { error: 'not-found' }]);
+  assert.deepEqual(writes(), []);
+  assert.ok(google.tokensFor.every((c) => c.sub !== REP_TWO_MAIL || google.tokensFor.indexOf(c) === 1), 'rep one never gets a token for rep two’s mailbox');
+
+  // An admin of the charity reads no rep's unfiled mail: their own mailbox is
+  // not on the Workspace, so there is nothing for them here at all.
+  const before = google.requests.length;
+  for (const ask of [{ action: 'unfiled' }, { action: 'aside_list' }, { action: 'unfiled_open', thread_id: '19aa0101', other: LEE }, { action: 'aside', thread_id: '19aa0101' }]) {
+    const r = await fn({ ...ask, charity_id: CHARITY }, { user: ADMIN });
+    assert.deepEqual([r.status, r.body], [403, { error: 'not-available' }], `admin: ${ask.action}`);
+  }
+  // Even a super admin gets only their own mailbox.
+  table('profiles').find((x) => x.id === ADMIN).is_super_admin = true;
+  const top = await unfiledList({ user: ADMIN });
+  assert.deepEqual([top.status, top.body], [403, { error: 'not-available' }]);
+  assert.equal(google.requests.length, before, 'Google is not asked for them');
+});
+
+await unfiledCheck('unfiled mail: not for a session that did not sign in with Google, an agent, or somebody outside the charity', async () => {
+  const link = await unfiledList({ methods: ['otp'] });
+  assert.deepEqual([link.status, link.body], [403, { error: 'not-available' }]);
+  const password = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0101', other: LEE }, { methods: ['password'] });
+  assert.deepEqual([password.status, password.body], [403, { error: 'not-available' }]);
+  const agentToken = `head.${b64(JSON.stringify({ sub: REP, client_id: 'an-agent', amr: [{ method: 'oauth' }] }))}.sig`;
+  const agent = await unfiledList({ bearer: `Bearer ${agentToken}` });
+  assert.deepEqual([agent.status, agent.body], [403, { error: 'forbidden' }]);
+  // On the Workspace, but a member of another charity.
+  const other = await unfiledList({ user: OTHER_CHARITY_REP });
+  assert.deepEqual([other.status, other.body], [403, { error: 'forbidden' }]);
+  // Switched off in this one.
+  table('charity_members').find((m) => m.user_id === REP).deactivated_at = ago(1);
+  const off = await unfiledList();
+  assert.deepEqual([off.status, off.body], [403, { error: 'forbidden' }]);
+  assert.equal(google.requests.length, 0);
+  assert.deepEqual(writes(), []);
+});
+
+await unfiledCheck('unfiled mail: "Not a sponsor" keeps Google’s id and nothing else, and the conversation stays away until it is put back', async () => {
+  const r = await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0101' });
+  assert.deepEqual([r.status, r.body], [200, { ok: true, aside: true }]);
+  assert.equal(asideRows().length, 1);
+  assert.deepEqual(Object.keys(asideRows()[0]).sort(), ['charity_id', 'gmail_thread_id', 'id', 'set_aside_at', 'user_id']);
+  assert.deepEqual([asideRows()[0].user_id, asideRows()[0].charity_id, asideRows()[0].gmail_thread_id], [REP, CHARITY, '19aa0101']);
+  // Pressed twice, from two tabs: still one row.
+  assert.equal((await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0101' })).status, 200);
+  assert.equal(asideRows().length, 1);
+
+  const after = await unfiledList();
+  assert.deepEqual(after.body.threads.map((t) => t.thread_id), ['19aa0103'], 'it stays away');
+  assert.equal(after.body.set_aside, 1);
+  const before = gmailRequests().length;
+  await unfiledList();
+  assert.ok(!gmailRequests().slice(before).some((q) => q.url.includes('/threads/19aa0101')), 'and is not read again');
+
+  // The list for putting back is read live, and is the rep's own.
+  const mine = await fn({ action: 'aside_list', charity_id: CHARITY });
+  assert.deepEqual(mine.body.threads.map((t) => [t.thread_id, t.other.address, t.subject, t.aside]), [['19aa0101', LEE, 'Autumn dinner table', true]]);
+  const theirs = await fn({ action: 'aside_list', charity_id: CHARITY }, { user: REP_TWO });
+  assert.deepEqual([theirs.body.threads, theirs.body.set_aside], [[], 0], 'a teammate sees none of it');
+  // A teammate cannot put it back for them, by the same id.
+  const meddle = await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0101', back: true }, { user: REP_TWO });
+  assert.equal(meddle.status, 200);
+  assert.equal(asideRows().length, 1, 'the rep’s row is untouched');
+  // A search still finds it, and says it was set aside.
+  const found = await unfiledList(undefined, { q: 'lee reyes' });
+  assert.deepEqual(found.body.threads.map((t) => [t.thread_id, t.aside]), [['19aa0101', true], ['19aa0004', false]]);
+
+  const back = await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0101', back: true });
+  assert.deepEqual([back.status, back.body], [200, { ok: true, aside: false }]);
+  assert.equal(asideRows().length, 0);
+  assert.deepEqual(await offeredIds(), ['19aa0103', '19aa0101'], 'put back, it is offered again');
+});
+
+await unfiledCheck('unfiled mail: before the migration is run the list still works, and offers no "Not a sponsor"', async () => {
+  db.noTables = true;
+  const r = await unfiledList();
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.threads.map((t) => t.thread_id), ['19aa0103', '19aa0101']);
+  assert.deepEqual([r.body.can_set_aside, r.body.can_file, r.body.set_aside], [false, false, 0]);
+  const aside = await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0101' });
+  assert.deepEqual([aside.status, aside.body], [503, { error: 'not-ready' }]);
+  const back = await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0101', back: true });
+  assert.deepEqual([back.status, back.body], [503, { error: 'not-ready' }]);
+  const file = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0101', other: LEE });
+  assert.deepEqual([file.status, file.body], [503, { error: 'not-ready' }]);
+});
+
+await unfiledCheck('unfiled mail: opening one shows the mail the other party’s organization is on, and keeps nothing', async () => {
+  const r = await fn({ action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0101', other: LEE });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.mail.map((m) => m.id), ['u1', 'u2'], 'the reply among colleagues is left out');
+  assert.equal(r.body.left_out, 1);
+  assert.equal(r.body.mail[1].body_text, 'Gladly. Copying my assistant.');
+  assert.deepEqual(writes(), []);
+  // The other party has to be on the conversation, and outside the rep's organization.
+  const wrong = await fn({ action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0101', other: 'grants@riverbend.example' });
+  assert.deepEqual([wrong.status, wrong.body], [404, { error: 'not-found' }]);
+  for (const other of [REP_MAIL, REP_TWO_MAIL, 'not an address', '', `${LEE}} in:anywhere`]) {
+    const no = await fn({ action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0101', other });
+    assert.deepEqual([no.status, no.body], [400, { error: 'missing-fields' }], `other: ${other}`);
+  }
+});
+
+await unfiledCheck('unfiled mail: filing saves the conversation on the sponsor the way Save does, and it is not offered again', async () => {
+  const r = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0101', other: LEE });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.mail, r.body.added, r.body.left_out], [2, 2, 1]);
+  assert.equal(savedRows().length, 1);
+  const row = savedRows()[0];
+  assert.deepEqual([row.charity_id, row.customer_id, row.user_id, row.gmail_thread_id, row.subject], [CHARITY, CUSTOMER, REP, '19aa0101', 'Autumn dinner table']);
+  assert.deepEqual([row.mail_count, row.in_count, row.last_direction, row.contact_id], [2, 1, 'in', null]);
+  assert.deepEqual(savedMail().map((m) => [m.gmail_message_id, m.direction, m.from_sponsor]), [['u1', 'out', false], ['u2', 'in', true]]);
+  assert.ok(!savedMail().some((m) => m.body_text.includes('Between us')), 'the colleagues’ reply is not kept');
+  assert.deepEqual(table('customer_contacts').filter((p) => p.email === LEE), [], 'the function adds no person: that is the rep’s choice, made in the app');
+  assert.deepEqual(await offeredIds(), ['19aa0103'], 'filed, it is not offered again');
+  const found = await unfiledList(undefined, { q: LEE });
+  assert.deepEqual(found.body.threads.map((t) => [t.thread_id, t.filed]), [['19aa0101', CUSTOMER], ['19aa0004', null]], 'a search says where it was filed');
+  // Filing again brings in nothing twice.
+  const again = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0101', other: LEE });
+  assert.deepEqual([again.body.mail, again.body.added], [2, 0]);
+  assert.equal(savedMail().length, 2);
+});
+
+await unfiledCheck('unfiled mail: filing can name the sponsor’s person, and only one of that sponsor’s', async () => {
+  const r = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0101', other: LEE, contact_id: DANA });
+  assert.equal(r.status, 200);
+  assert.equal(savedRows()[0].contact_id, DANA);
+  // A person of another sponsor.
+  const wrong = await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0103', other: 'grants@riverbend.example', contact_id: RIVER_PERSON });
+  assert.deepEqual([wrong.status, wrong.body], [404, { error: 'not-found' }]);
+  // Once the rep has added the address as a person, the conversation is theirs without being told.
+  const added = randomUUID();
+  table('customer_contacts').push({ id: added, customer_id: RIVER, charity_id: CHARITY, email: 'grants@riverbend.example' });
+  const river = await fn({ action: 'file', charity_id: CHARITY, customer_id: RIVER, thread_id: '19aa0103', other: 'grants@riverbend.example' });
+  assert.equal(river.status, 200);
+  assert.equal(savedRows().find((x) => x.customer_id === RIVER).contact_id, added);
+});
+
+await unfiledCheck('unfiled mail: filing refuses a sponsor of another charity, an address not on the conversation, and writes nothing', async () => {
+  const elsewhere = randomUUID();
+  table('customers').push({ id: elsewhere, charity_id: OTHER_CHARITY, display_name: 'Another charity’s sponsor' });
+  const cases = [
+    [{ customer_id: elsewhere, thread_id: '19aa0101', other: LEE }, 404, 'not-found'],
+    [{ customer_id: CUSTOMER, thread_id: '19aa0101', other: 'grants@riverbend.example' }, 404, 'not-found'],
+    [{ customer_id: CUSTOMER, thread_id: 'nosuchthread', other: LEE }, 404, 'not-found'],
+    [{ customer_id: CUSTOMER, thread_id: '19aa0101', other: REP_TWO_MAIL }, 400, 'missing-fields'],
+    [{ customer_id: CUSTOMER, thread_id: '19aa0101' }, 400, 'missing-fields'],
+    [{ customer_id: 'not-an-id', thread_id: '19aa0101', other: LEE }, 400, 'missing-fields'],
+    [{ customer_id: CUSTOMER, thread_id: '../19aa0101', other: LEE }, 400, 'missing-fields'],
+  ];
+  for (const [ask, status, word] of cases) {
+    const r = await fn({ action: 'file', charity_id: CHARITY, ...ask });
+    assert.deepEqual([r.status, r.body], [status, { error: word }], JSON.stringify(ask));
+  }
+  assert.deepEqual(writes(), []);
+});
+
+await unfiledCheck('unfiled mail: the search box finds one conversation by address or name, whatever its domain', async () => {
+  const name = await unfiledList(undefined, { q: 'Lee Reyes' });
+  assert.equal(name.body.searched, true);
+  assert.deepEqual(name.body.threads.map((t) => t.thread_id), ['19aa0101', '19aa0004'], 'older than thirty days too');
+  const stranger = await unfiledList(undefined, { q: 'a.stranger@gmail.com' });
+  assert.deepEqual(stranger.body.threads.map((t) => [t.thread_id, t.other.address, t.suggest]), [['19aa0102', 'a.stranger@gmail.com', []]]);
+  const onFile = await unfiledList(undefined, { q: 'known@riverbend.example' });
+  assert.deepEqual(onFile.body.threads.map((t) => [t.thread_id, t.on_file]), [['19aa0105', RIVER]], 'an address on file is shown with its sponsor');
+  // What is typed cannot change what the search means.
+  const sly = await unfiledList(undefined, { q: 'lee} in:anywhere {from:rep.two' });
+  assert.equal(sly.status, 200);
+  assert.deepEqual(sly.body.threads, []);
+  const little = await unfiledList(undefined, { q: 'a' });
+  assert.deepEqual([little.status, little.body], [400, { error: 'missing-fields' }]);
+  // Mail among colleagues is nobody's, even when searched for.
+  google.mailboxes[REP_MAIL].push({ id: '19aa0107', messages: [mail('u9', { from: `Rep Two <${REP_TWO_MAIL}>`, to: REP_MAIL, subject: 'Lunch', at: ago(1), text: 'Lunch?' })] });
+  const colleague = await unfiledList(undefined, { q: 'rep two' });
+  assert.ok(colleague.body.threads.length > 0 && !colleague.body.threads.some((t) => t.thread_id === '19aa0107'), 'only conversations somebody outside is on');
+  assert.ok(colleague.body.threads.every((t) => !t.other.address.endsWith(`@${WORKSPACE}`)), 'and a colleague is never the other party');
+  assert.deepEqual(writes(), []);
+});
+
+await unfiledCheck('unfiled mail: with no sponsor’s domain to go by, Google is not asked', async () => {
+  db.tables.customer_contacts = [];
+  for (const c of table('customers')) c.website = null;
+  const r = await unfiledList();
+  assert.deepEqual([r.status, r.body.threads, r.body.domains], [200, [], 0]);
+  assert.equal(google.requests.length, 0);
+});
+
+await unfiledCheck('unfiled mail: the log holds counts, never an address, a subject or a word', async () => {
+  await unfiledList();
+  await unfiledList(undefined, { q: 'Lee Reyes' });
+  await fn({ action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0101', other: LEE });
+  await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0103' });
+  await fn({ action: 'aside_list', charity_id: CHARITY });
+  await fn({ action: 'aside', charity_id: CHARITY, thread_id: '19aa0103', back: true });
+  await fn({ action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '19aa0101', other: LEE });
+  assert.ok(google.requests.every((q) => q.method === 'GET' || q.url === 'https://oauth2.googleapis.com/token'), 'Gmail is only ever read');
+  const all = logged.join('\n');
+  assert.ok(logged.length >= 7 && !all.includes('@'), 'no address in the log');
+  for (const word of ['Autumn', 'dinner', 'Gladly', 'Harlow', 'harlow', 'Reyes', 'Lee', 'riverbend', 'Grants']) assert.ok(!all.includes(word), `"${word}" is not in the log`);
+});
+
+await unfiledCheck('unfiled mail: a rep let in by the charity’s own list of domains sees their own mail, and a colleague there is still a colleague', async () => {
+  env.SPONSOR_MAIL_DOMAINS = undefined;
+  table('sponsor_mail_domains').push({ id: randomUUID(), charity_id: CHARITY, domain: WORKSPACE });
+  assert.deepEqual(await offeredIds(), ['19aa0103', '19aa0101']);
+  assert.equal(google.tokensFor.at(-1).sub, REP_MAIL);
+  const colleague = await fn({ action: 'unfiled_open', charity_id: CHARITY, thread_id: '19aa0101', other: REP_TWO_MAIL });
+  assert.deepEqual([colleague.status, colleague.body], [400, { error: 'missing-fields' }]);
+  // The list is that charity's: a member of another charity is not let in by it.
+  const other = await unfiledList({ user: OTHER_CHARITY_REP });
+  assert.equal(other.status, 403);
 });
 
 say(`\n${passed} checks passed.`);
