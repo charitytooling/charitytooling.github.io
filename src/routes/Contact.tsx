@@ -46,7 +46,7 @@ import { CompanyOverview } from './contact/CompanyOverview';
 import { CallScriptModal } from './contact/CallScriptModal';
 import { FaqModal } from './contact/FaqModal';
 import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
-import { scrollAppToTop } from '@/lib/scrollToTop';
+import { useStartAtTop } from '@/lib/scrollToTop';
 import {
   canOwn,
   dueLabel,
@@ -117,13 +117,13 @@ export function ContactPage() {
     if (loadedId) setSticky(loadedId);
   }, [loadedId, setSticky]);
 
-  // Snap the scroll container back to the top whenever the active customer
-  // changes (Next click, archive-then-jump, direct URL nav, etc.) so the
-  // user lands at the header of the new card instead of staying scrolled
-  // halfway down the previous one.
-  useEffect(() => {
-    if (loadedId) scrollAppToTop();
-  }, [loadedId]);
+  // The page goes to the top whenever the sponsor changes (a row in the
+  // Ledger, Next, archive-then-jump, a link), so the person lands on the
+  // heading of the new card and not partway down the last page: once when the
+  // address names the sponsor, and again when the sponsor has loaded and the
+  // page has its full height. useStartAtTop says why it also holds it there.
+  useStartAtTop(id ?? null);
+  useStartAtTop(loadedId);
 
   // Email on a Calendar row lands here with ?compose=<person id>. Open the
   // composer on that person once, then drop the parameter so a reload or the

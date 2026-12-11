@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useWindowVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { useActiveCharity } from '@/state/activeCharity';
 import {
@@ -58,6 +58,14 @@ const NO_APPROACHES: Approach[] = [];
 // opens a sponsor and comes back lands on the same row. Without these, every
 // row above is guessed at one height and the list comes back a few rows off.
 let keptRowHeights: VirtualItem[] = [];
+
+// How far down the page the Ledger was, for each entry in the browser's
+// history (the router gives every entry a key), kept the same way. On Back the
+// list starts there itself, before it is first painted. Left to itself, iPhone
+// Safari drew the Ledger at its top and only jumped to the place about half a
+// second later. The browser's own putting-back still follows and lands on the
+// same spot, so where nothing is kept (after a reload) Back is as it was.
+const keptScroll = new Map<string, number>();
 
 // The list as the rep left it, kept the same way and for the same reason: the
 // search, the filters and the archived view, for each charity, while the app
@@ -264,6 +272,16 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
   // list, so it still holds after a search or a filter moves the row. The list
   // can ask about a row that a filter has just taken away, hence the fallback.
   const rowKey = useCallback((i: number) => filtered[i]?.id ?? i, [filtered]);
+  // Back or Forward into the Ledger: where this entry of the history was left
+  // (keptScroll, above). Only when the rows are here on the very first draw,
+  // which they are while the app stays open: the list is given the place to
+  // start from, and a list that started empty would be sent to a place its
+  // short page does not have. Worked out once, for the first draw.
+  const entryKey = useLocation().key;
+  const cameBack = useNavigationType() === 'POP';
+  const [startAt] = useState<number | undefined>(() =>
+    cameBack && filtered.length > 0 ? keptScroll.get(entryKey) : undefined,
+  );
   const rowVirtualizer = useWindowVirtualizer({
     count: filtered.length,
     estimateSize: () => 72,
@@ -271,7 +289,33 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
     scrollMargin: listTop,
     getItemKey: rowKey,
     initialMeasurementsCache: keptRowHeights,
+    // Given a place, the list draws the rows that belong there and moves the
+    // page to it as it first attaches, before the first paint. Given none, it
+    // starts from wherever the page is, as it always did.
+    ...(startAt === undefined ? {} : { initialOffset: startAt }),
   });
+  // If the page could not go that far (the list is shorter than it was), the
+  // list would go on drawing rows for a place the page is not at until the
+  // next scroll. A scroll event makes it read the page's real place.
+  useEffect(() => {
+    if (startAt === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - startAt) > 1) window.dispatchEvent(new Event('scroll'));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [startAt]);
+  // Keep the place as the page moves. Only while there are rows: a list drawn
+  // before its charity is known is empty and at the top, and must not wipe
+  // what is kept. A layout effect, so it stops listening the moment the
+  // Ledger goes: the page shrinking under the next screen is not the Ledger
+  // being scrolled.
+  const hasRows = filtered.length > 0;
+  useLayoutEffect(() => {
+    if (!hasRows) return;
+    const keep = () => keptScroll.set(entryKey, window.scrollY);
+    window.addEventListener('scroll', keep, { passive: true });
+    return () => window.removeEventListener('scroll', keep);
+  }, [entryKey, hasRows]);
   useEffect(
     () => () => {
       // An empty list has no heights to keep, and must not wipe the ones kept:
