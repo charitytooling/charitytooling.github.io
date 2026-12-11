@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { AddToLedgerPanel } from '@/components/AddToLedgerPanel';
 import { ResearchChips } from '@/components/ResearchChips';
+import { SponsorStatusNote } from '@/components/SponsorFlags';
 import { nteeMajorLabel } from '@/lib/bmfLookups';
 import type { LedgerOrgInput } from '@/lib/customerHelpers';
 import type { ResearchSubject } from '@/lib/researchLinks';
-import { sponsorFlags } from '@/lib/sponsorFlags';
 import { bmfOrgToLedgerInput, useBmfOrg, type DafMetricRow } from '@/state/orgs';
 import {
   avgGrantClass,
@@ -17,7 +17,6 @@ import {
   payoutClass,
   velocityClass,
 } from './metricBands';
-import { FLAG_TONE } from './SponsorFlagBadge';
 
 export function MetricDetailModal({
   ein,
@@ -38,12 +37,6 @@ export function MetricDetailModal({
   );
   const head = series[series.length - 1];
   const title = head?.name ?? ein;
-  // What the data says about the sponsor besides its figures. Both are empty
-  // until the status columns are loaded, and then nothing is drawn.
-  const flags = head ? sponsorFlags(head) : [];
-  const statusWords = [head?.operating_status, head?.vetted_status].filter(
-    (v): v is string => !!v && v.trim() !== '',
-  );
 
   // The sponsor's row in the IRS list: its address, for the research links
   // and for the ledger. A couple of dozen sponsors are not in that list, and
@@ -88,16 +81,8 @@ export function MetricDetailModal({
             </span>
           )}
         </div>
-        {flags.map((f) => (
-          <p key={f.kind} className={`rounded-lg px-3 py-2 text-xs font-medium ${FLAG_TONE[f.kind]}`}>
-            {f.detail}
-          </p>
-        ))}
-        {statusWords.length > 0 && (
-          <p className="text-xs text-ink-500 dark:text-ink-400">
-            Status in the data: {statusWords.join(' · ')}
-          </p>
-        )}
+        {/* Closed, unconfirmed or a gap: nothing until the statuses are loaded. */}
+        <SponsorStatusNote row={head} />
         <div className="overflow-x-auto">
           <table className="w-full text-xs tabular-nums">
             <thead className="text-ink-500 dark:text-ink-400">

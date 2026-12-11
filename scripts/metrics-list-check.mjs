@@ -384,7 +384,7 @@ try {
   // --- Closed and unconfirmed sponsors --------------------------------------
 
   const flags = await load('src/lib/sponsorFlags.ts', 'sponsorFlags');
-  const { sponsorFlags, hasStatusData, hiddenByStatus, statusCounts, HIDEABLE_STATUSES } = flags;
+  const { sponsorFlags, hasStatusData, hiddenByStatus, statusCounts, HIDEABLE_STATUSES, latestStatus } = flags;
   const st = (operating_status, vetted_status) => ({ operating_status, vetted_status });
   const kinds = (r) => sponsorFlags(r).map((x) => x.kind);
 
@@ -468,6 +468,16 @@ try {
     assert.deepEqual(withCols[0].slice(-3), ['Operating status', 'Vetted status', 'In ledger']);
     assert.deepEqual(withCols[1].slice(-3), ['Assume Sponsor Closed 2023', 'Yes, DAF Sponsor', 'no']);
     assert.deepEqual(withCols[3].slice(-3), ['Assume Operating Sponsor', '"Included but Unsure (No Response)"'.slice(1, -1), 'no']);
+  });
+
+  check("a sponsor's status on Search is its most recent year's, in whatever order the years come", () => {
+    const y = (year, op) => ({ year, operating_status: op, vetted_status: null });
+    assert.equal(latestStatus([y(2022, 'a'), y(2024, 'c'), y(2023, 'b')]).operating_status, 'c');
+    assert.equal(latestStatus([y(2024, 'c'), y(2019, 'a')]).year, 2024);
+    assert.equal(latestStatus([]), null);
+    // A sponsor whose years carry no status has no flag, so the window draws nothing.
+    assert.deepEqual(sponsorFlags(latestStatus([y(2023, null), y(2024, null)])), []);
+    assert.deepEqual(kinds(latestStatus([y(2022, 'Assume Sponsor Closed 2023'), y(2023, 'Assume Sponsor Closed 2023')])), ['closed']);
   });
 
   // --- The loader for the statuses (scripts/load-daf-status.mjs) -----------
