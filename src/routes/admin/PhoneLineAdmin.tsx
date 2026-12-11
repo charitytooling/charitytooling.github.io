@@ -15,6 +15,7 @@ import {
 } from '@/lib/phoneLines';
 import { useMyCharities } from '@/state/charities';
 import { useAddLine, useMoveLine, useRetireLine, useSetLineSwitch } from '@/state/phoneLines';
+import { More } from './More';
 
 // The parts of the Phone line card that change a line (to-do card #7): add
 // one, move it to another charity, retire it, and turn Call here or calls
@@ -99,10 +100,7 @@ export function AddLineForm({ charityId, charityName }: { charityId: string; cha
           onChange={(e) => setNumber(e.target.value)}
           placeholder="(555) 201-0100"
         />
-        <p className={hint}>
-          The number bought at Twilio for this charity, all ten digits.
-          {tidy ? ` It will be kept as ${tidy}.` : ''}
-        </p>
+        <p className={hint}>{tidy ? `It will be kept as ${tidy}.` : 'All ten digits.'}</p>
       </div>
       <div>
         <label className="label" htmlFor={id('account')}>
@@ -119,11 +117,14 @@ export function AddLineForm({ charityId, charityName }: { charityId: string; cha
           autoComplete="off"
           spellCheck={false}
         />
-        <p className={hint}>
-          At Twilio, open the account that holds the number: the charity’s own sub-account. Its home page shows
-          “Account SID”, which starts with AC. It is the sub-account’s id that goes here, not the main
-          account’s, unless the number was bought in the main account.
-        </p>
+        <More label="How to find it">
+          <p>
+            At Twilio, open the account that holds the number: the charity’s own sub-account. Its home page shows
+            “Account SID”, which starts with AC. It is the sub-account’s id that goes here, not the main
+            account’s, unless the number was bought in the main account.
+          </p>
+          <p>It is not a password. No key or token is asked for here.</p>
+        </More>
       </div>
       <div>
         <label className="label" htmlFor={id('number-id')}>
@@ -140,15 +141,15 @@ export function AddLineForm({ charityId, charityName }: { charityId: string; cha
           autoComplete="off"
           spellCheck={false}
         />
-        <p className={hint}>
-          At Twilio, in that account: Phone Numbers, Manage, Active numbers, then the number. Its page shows the
-          number’s own SID, which starts with PN. Nothing here uses it yet; it is kept so the number can be found
-          at Twilio.
-        </p>
+        <More label="How to find it">
+          <p>
+            At Twilio, in that account: Phone Numbers, Manage, Active numbers, then the number. Its page shows the
+            number’s own SID, which starts with PN. Nothing here uses it yet; it is kept so the number can be found
+            at Twilio.
+          </p>
+        </More>
       </div>
-      <p className={hint}>
-        Neither id is a password, and no key or token is asked for here. Adding the line changes nothing at Twilio.
-      </p>
+      <p className={hint}>Adding the line changes nothing at Twilio.</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="submit" className="btn-primary min-h-[44px]" disabled={add.isPending}>
           {add.isPending ? 'Adding...' : 'Add the line'}

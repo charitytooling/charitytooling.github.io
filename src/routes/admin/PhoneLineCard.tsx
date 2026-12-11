@@ -4,6 +4,7 @@ import { prettyNumber } from '@/lib/phone';
 import { useLineTalkSwitch, usePhoneLine, usePhoneTables } from '@/state/phone';
 import { useAllLines } from '@/state/phoneLines';
 import { useLineTextsBrand, useLineTextsSwitch, useSetLineTexts, useSetLineTextsBrand } from '@/state/texts';
+import { More } from './More';
 import { AddLineForm, EarlierLines, LineRecord, LineSwitchButton, MoveOrRetire } from './PhoneLineAdmin';
 
 // Twilio's console, at the compliance profiles of whichever account was open
@@ -71,11 +72,11 @@ export function PhoneLineCard({
           <p className="text-sm">Call here is on for this line: a rep can talk through the app, with no phone of their own ringing.</p>
         )}
         {talk.known && !talk.on && (
-          <div className="space-y-2">
-            <p className="text-sm">
-              Call here is off for this line, so its reps see Call alone. To switch it on:
-            </p>
-            <CallHereSteps />
+          <div>
+            <p className="text-sm">Call here is off for this line, so its reps see Call alone.</p>
+            <More label="What it needs first">
+              <CallHereSteps />
+            </More>
           </div>
         )}
         {talk.known && lines && <LineSwitchButton lineId={line.data.id} which="talk" on={talk.on} />}
@@ -84,20 +85,26 @@ export function PhoneLineCard({
             <p className="text-sm">
               {row.inbound_enabled
                 ? 'Calls coming in are on for this line: a call to the number rings the charity’s people, and one nobody takes is on the Calls page.'
-                : 'Calls coming in are off for this line, so every call to the number is turned away. Before turning them on:'}
+                : 'Calls coming in are off for this line, so every call to the number is turned away.'}
             </p>
-            {!row.inbound_enabled && <CallsInSteps />}
+            {!row.inbound_enabled && (
+              <More label="What they need first">
+                <CallsInSteps />
+              </More>
+            )}
             <LineSwitchButton lineId={line.data.id} which="inbound" on={row.inbound_enabled} />
           </div>
         )}
         {texts.known && <TextsSwitch lineId={line.data.id} on={texts.on} />}
         {texts.known && <TextPages lineId={line.data.id} />}
         {!isSandbox && (
-          <p className="text-xs text-ink-500 dark:text-ink-400">
-            Carriers trust the number once its Twilio sub-account has an approved profile with the number
-            registered under it.{' '}
+          <More label="Getting carriers to trust the number">
+            <p>
+              Carriers trust the number once its Twilio sub-account has an approved profile with the number
+              registered under it.
+            </p>
             <TwilioLink />
-          </p>
+          </More>
         )}
         {row && lines && <MoveOrRetire line={row} lines={lines} />}
         <EarlierLines rows={earlier} />
@@ -129,19 +136,19 @@ export function PhoneLineCard({
         <h2 className="font-semibold">Phone line: not set up</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
           This charity has no number of its own yet, so Call opens each rep's own dialer and nothing is
-          recorded. Every new charity needs these steps done at Twilio. Making the charity here does none of
-          them.
+          recorded.
         </p>
       </div>
-      <PhoneSetupSteps />
-      <TwilioLink />
+      <More label="What to do at Twilio first">
+        <p>Every new charity needs these steps done at Twilio. Making the charity here does none of them.</p>
+        <PhoneSetupSteps />
+        <TwilioLink />
+      </More>
       {lines && <AddLineForm charityId={charityId} charityName={charityName} />}
-      <div className="space-y-2">
-        <p className="text-sm">
-          Then, for Call here, where a rep talks through the app and no phone of their own rings:
-        </p>
+      <More label="Then, to set up Call here">
+        <p>Call here is where a rep talks through the app and no phone of their own rings.</p>
         <CallHereSteps />
-      </div>
+      </More>
       <EarlierLines rows={earlier} />
     </section>
   );
@@ -263,9 +270,13 @@ function TextsSwitch({ lineId, on }: { lineId: string; on: boolean }) {
       <p className="text-sm">
         {on
           ? 'Texts are on for this line: a rep can text a sponsor from the sponsor\u2019s page, and replies are filed in History.'
-          : 'Texts are off for this line, so its reps see no Text button. Before turning them on:'}
+          : 'Texts are off for this line, so its reps see no Text button.'}
       </p>
-      {!on && <TextSteps />}
+      {!on && (
+        <More label="What they need first">
+          <TextSteps />
+        </More>
+      )}
       <button type="button" className="btn-ghost min-h-[44px] w-full sm:w-auto" onClick={() => turn(!on)} disabled={set.isPending}>
         {set.isPending ? 'Saving...' : on ? 'Turn texts off' : 'Turn texts on'}
       </button>
@@ -314,11 +325,6 @@ function TextPages({ lineId }: { lineId: string }) {
 
   return (
     <div className="space-y-2 border-t border-ink-100 pt-2 dark:border-ink-800">
-      <p className="text-sm">
-        Twilio's campaign form asks for three public pages that name the charity. This site serves them for
-        this line once the name is saved here, spelled as it is registered at Twilio. Anyone with an address
-        below can then read that name and this line's number.
-      </p>
       <div>
         <label className="label" htmlFor={`texts-brand-${lineId}`}>
           Name as registered at Twilio
@@ -326,7 +332,7 @@ function TextPages({ lineId }: { lineId: string }) {
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             id={`texts-brand-${lineId}`}
-            className="input min-h-[44px] sm:flex-1"
+            className="field min-h-[44px] sm:flex-1"
             value={value}
             maxLength={120}
             autoComplete="off"
@@ -336,6 +342,13 @@ function TextPages({ lineId }: { lineId: string }) {
             {set.isPending ? 'Saving...' : 'Save name'}
           </button>
         </div>
+        <More label="What this is for">
+          <p>
+            Twilio's campaign form asks for three public pages that name the charity. This site serves them for
+            this line once the name is saved here, spelled as it is registered at Twilio. Anyone with an address
+            below can then read that name and this line's number.
+          </p>
+        </More>
       </div>
       {error && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
@@ -349,7 +362,7 @@ function TextPages({ lineId }: { lineId: string }) {
           <TextPageAddress label="Terms and conditions" address={`${base}/terms`} />
         </dl>
       ) : (
-        <p className="text-sm text-ink-500 dark:text-ink-400">The three addresses show here once a name is saved.</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">Three page addresses for Twilio show here once it is saved.</p>
       )}
     </div>
   );
