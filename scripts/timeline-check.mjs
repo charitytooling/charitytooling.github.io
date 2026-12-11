@@ -992,7 +992,7 @@ same(
 
   globalThis.__signedIn = REP;
   const warnings = [];
-  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true } = {}) => {
+  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [] } = {}) => {
     const read = [...ns]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((n) => ({ ...n, charity_id: 'ch', author: { id: n.created_by, email: 'rep.one@example.com' } }));
@@ -1006,7 +1006,7 @@ same(
       return drawSponsor(SPONSOR, [
         [['customer', SPONSOR], customer],
         [['notes', SPONSOR], read],
-        [['follow_ups', SPONSOR], []],
+        [['follow_ups', SPONSOR], fs],
         [['email_log', 'customer', SPONSOR, read[0]?.id ?? ''], es],
         [['phone_tables'], true],
         [['phone_line', 'ch'], line],
@@ -1101,6 +1101,36 @@ same(
     same(tabs(page({ line: null })), [['note', true], ['email', true], ['call', true]], 'a charity with no line has no Text tab');
     ok(!composer(page({ line: null })).includes('Texts start'), 'and says nothing of texts');
     ok(!history(all).includes('btn-ghost') && c.includes('btn-ghost'), 'the call script and the FAQ are in the composer, not in History');
+
+    // Carriage 4: two regions, the conversation and the details, and every
+    // block drawn once in one or the other.
+    {
+      // The same page with a follow-up open, so the Follow-ups card is drawn.
+      const all = page({ followUps: followUps.filter((f) => f.status !== 'done').slice(0, 1) });
+      const at2 = (html, words) => html.indexOf(words);
+      const conv = at2(all, 'data-region="conversation"');
+      const det = at2(all, 'data-region="details"');
+      ok(conv > 0 && det > conv, 'the page has a conversation region and then a details region');
+      same(all.split('data-region="').length - 1, 2, 'and no other');
+      keep('sponsor-page-follow-up.html', all);
+      const blocks = { composer: 'data-block="composer"', History: '>History</h2>', 'Follow-ups': '>Follow-ups</h2>', People: '>People (', 'Record a donation': ' Record a donation</button>', Donations: '>Donations</h2>' };
+      for (const [name, words] of Object.entries(blocks)) {
+        same(all.split(words).length - 1, 1, `${name} is drawn once`);
+        const where = at2(all, words);
+        const inConversation = where > conv && where < det;
+        same(inConversation, name === 'composer' || name === 'History', `${name} is in the ${name === 'composer' || name === 'History' ? 'conversation' : 'details'} region`);
+      }
+      ok(at2(all, '>Follow-ups</h2>') < at2(all, '>People ('), 'what is due comes first in the details: Follow-ups, then People');
+      // Narrow screens show one side at a time, the conversation first.
+      const sw = all.slice(at2(all, 'data-block="switch"'), conv);
+      same([...sw.matchAll(/data-side-button="(\w+)" aria-pressed="(\w+)"/g)].map((m) => [m[1], m[2]]), [['conversation', 'true'], ['details', 'false']], 'a switch offers Conversation and Details, and starts on Conversation');
+      ok(/data-block="switch" class="[^"]*lg:hidden/.test(all), 'the switch is for narrow screens only');
+      ok(/data-region="conversation" class="min-w-0 space-y-4 "/.test(all), 'the conversation shows at every width');
+      ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block"/.test(all), 'the details wait behind the switch below a computer’s width, and show beside the conversation from it');
+      ok(sw.includes('follow-up'), 'the Details button says how many follow-ups are open');
+      const archived = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }) });
+      ok(archived.indexOf('>History</h2>') > archived.indexOf('data-region="conversation"') && archived.indexOf('>Donations</h2>') > archived.indexOf('data-region="details"'), 'an archived sponsor keeps both regions: History in one, Donations in the other');
+    }
   }
   same(lines(all).map((l) => l.label), ['Call', 'Email', 'Text in', 'Call', 'Email', 'Note'], 'the sponsor’s page draws History: six lines, newest first');
   same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'the newest call, email and text each end in their next move, and the older ones in none');

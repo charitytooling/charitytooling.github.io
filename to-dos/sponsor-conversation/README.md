@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 3 of the train are built
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 of the train are built
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: This card's thread builds carriages 4 and 5 (Look 2), then carriage 6. Each wants a walker's look once it is live.
+next: This card's thread builds carriage 5 (Look 2), then carriage 6. Each wants a walker's look once it is live.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -29,7 +29,7 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
-- Carriages 1, 2 and 3 are built (pull requests 314, 315 and the one after). See their ticks
+- Carriages 1 to 4 are built (pull requests 314, 315, 316 and the one after). See their ticks
   under "The train".
 - Each carriage that moves things on the screen wants a walker's look once it is live. None has
   had one yet.
@@ -248,12 +248,22 @@ move things also name a look.
   gone; Record a donation between People and Donations.
   *Looked at* as drawn by the check, at 375 and 1280 wide, light and dark, with each panel
   shown. *Not looked at:* the live site; a press on a tab (the check draws without a browser).
-- [ ] **4. A computer's width: the facts beside the conversation (M).** `Contact.tsx`: from
-  `lg` up the page widens and becomes two columns, the conversation on the left and a panel on
-  the right holding Last tried and Last answered, Follow-ups, People, Donations, the sponsor's
-  overview, Approach history and My email. Below `lg`, a Conversation and Details switch.
-  *Checked by* `timeline-check`: every block is drawn exactly once, in one region or the other.
-  *And a look* at 375, 768, 1024 and 1280 wide, light and dark.
+- [x] **4. A computer's width: the facts beside the conversation (M).** Built 2026-12-11.
+  `Contact.tsx`: from `lg` (1024 px) the page widens to `max-w-6xl` and becomes two columns.
+  The left one, the conversation, holds the composer and History. The right one, the details,
+  is 24rem wide and holds Follow-ups, People, Record a donation with Donations, Approach
+  history and My email. Below `lg` a switch under the header shows one side at a time,
+  Conversation first, and its Details button says how many follow-ups are open. Both sides stay
+  on the page, so a note half typed is kept. "+ Follow-up" in the Note tab shows the Details
+  side, where the follow-up form is. The next sponsor opens on its conversation.
+  *Two things left where they were, on purpose:* Last tried and Last answered stay at the head
+  of History, since a phone's Conversation side would lose them otherwise; and the sponsor's
+  overview stays in the header card across the top, since it is the page's title.
+  *Checked by* `timeline-check`, 21 more checks (443 in all): two regions and no other; each
+  block drawn once and in its region; Follow-ups before People; the switch and what it starts
+  on; an archived sponsor keeps both regions.
+  *Looked at* as drawn by the check, at 375, 768, 1024 and 1280 wide, light, and 1280 dark, and
+  the Details side at 375. *Not looked at:* the live site; a press on the switch.
 - [ ] **5. Newest at the foot, with the composer fixed there (M).** The order flips to oldest
   first. The page opens at its newest line. "Show earlier" is at the top. The composer is fixed
   to the foot of the screen, above the tab bar. This is the risky one: it meets the keyboard, the
