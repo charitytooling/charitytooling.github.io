@@ -192,6 +192,23 @@ export function useMailDomains(charityId: string, enabled: boolean) {
   });
 }
 
+// Whether the database can keep a charity's mail domains (the
+// sponsor_mail_domains migration). Asking for the table is refused while it
+// does not exist, which is the answer. For the new-charity form, which has no
+// charity to ask the function about yet.
+export function useMailDomainTable(): boolean {
+  const q = useQuery({
+    queryKey: ['sponsor_mail_domains', 'table'],
+    staleTime: (query) => (query.state.data ? Infinity : 5 * 60_000),
+    retry: false,
+    queryFn: async (): Promise<boolean> => {
+      const { error } = await supabase.from('sponsor_mail_domains').select('id').limit(1);
+      return !error;
+    },
+  });
+  return q.data === true;
+}
+
 // Put a domain on the list, or take one off. The function answers with the
 // list as it now stands, which replaces what the card shows. A rep's own
 // "can my mailbox be read" answer may have just changed, so it is asked again.

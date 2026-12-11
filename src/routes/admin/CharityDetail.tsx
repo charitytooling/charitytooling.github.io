@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -18,7 +18,7 @@ import { useCharityFactsColumns } from '@/state/fields';
 import { CharityFactsCard } from './CharityFactsCard';
 import { VerificationCard } from './VerificationCard';
 import { PhoneLineCard } from './PhoneLineCard';
-import { MailDomainsCard } from './MailDomainsCard';
+import { MailDomainsCard, type MailDomainNotAdded } from './MailDomainsCard';
 import { StarterSetCard } from './StarterSetCard';
 import { BulkAcceptCard } from './BulkAcceptCard';
 import { DonationInstructionsCard } from './DonationInstructionsCard';
@@ -39,6 +39,17 @@ export function CharityDetail() {
   const { data: memberships } = useMyMemberships();
   const myRole = memberships?.find((m) => m.charity_id === charityId)?.role;
   const canAdmin = isSuper || myRole === 'admin';
+  // From the new-charity form, when the mail domain typed there did not go
+  // on. Read once and then dropped from the browser's history, so a reload
+  // does not say it again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notAdded] = useState(() => (location.state as { mailDomainNotAdded?: MailDomainNotAdded } | null)?.mailDomainNotAdded ?? null);
+  useEffect(() => {
+    if (notAdded) navigate(location.pathname + location.search, { replace: true, state: null });
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const charity = useQuery({
     queryKey: ['charity', charityId],
@@ -136,7 +147,7 @@ export function CharityDetail() {
             charityName={charity.data.name}
             isSandbox={charity.data.is_sandbox === true}
           />
-          <MailDomainsCard charityId={charityId} />
+          <MailDomainsCard charityId={charityId} notAdded={notAdded} />
         </PageGroup>
       )}
 
