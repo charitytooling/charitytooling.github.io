@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -93,6 +93,7 @@ export function CharityDetail() {
             </JumpAction>
           }
           jumps={[
+            ...(isSuper ? [{ id: 'charity-reached', label: 'Number and mail' }] : []),
             { id: 'charity-members', label: 'Members' },
             { id: 'charity-join-code', label: 'Join code' },
             { id: 'charity-templates', label: 'Email templates' },
@@ -100,41 +101,74 @@ export function CharityDetail() {
         />
       )}
 
-      {canAdmin ? (
-        <SettingsCard charity={charity.data} />
-      ) : (
-        <div className="card">
-          <p className="text-ink-500 dark:text-ink-400 text-sm">View-only. Admins can edit settings, members, and templates.</p>
-        </div>
-      )}
+      {/* The page in four parts, in the order a charity is set up: what it
+          is, how it is reached, who works for it, and what it sends. A part
+          is drawn only for someone who has something in it. */}
+      <Group title="The charity">
+        {canAdmin ? (
+          <SettingsCard charity={charity.data} />
+        ) : (
+          <div className="card">
+            <p className="text-ink-500 dark:text-ink-400 text-sm">View-only. Admins can edit settings, members, and templates.</p>
+          </div>
+        )}
+        <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
+        {/* Card #16. Hidden until its table exists; a member who is not a super
+            admin sees it only once a check is on record. */}
+        <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
+      </Group>
 
-      <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
-      {/* Card #16. Hidden until its table exists; a member who is not a super
-          admin sees it only once a check is on record. */}
-      <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
-      {/* Card #7. For a super admin: the charity's number, or what is left to
-          do at Twilio before it has one, and where its line is added, moved
-          or retired. Hidden until the phone tables exist. */}
+      {/* For a super admin: the number and the mail domains. They are what
+          send a call, a text or a rep's own mail to this charity and no
+          other, so they sit together. Each card is hidden until its tables
+          exist. */}
       {isSuper && (
-        <PhoneLineCard
-          charityId={charityId}
-          charityName={charity.data.name}
-          isSandbox={charity.data.is_sandbox === true}
-        />
+        <Group
+          id="charity-reached"
+          title="How this charity is reached"
+          about="Its number for calls and texts, and the mail domains its reps’ own Google Mail is read on. These send a call, a text or a mail to this charity."
+        >
+          {/* Card #7: the charity's number, or what is left to do at Twilio
+              before it has one, and where its line is added, moved or retired. */}
+          <PhoneLineCard
+            charityId={charityId}
+            charityName={charity.data.name}
+            isSandbox={charity.data.is_sandbox === true}
+          />
+          <MailDomainsCard charityId={charityId} />
+        </Group>
       )}
-      {/* For a super admin: the domains this charity's reps may read their own
-          Google Mail on. Hidden until its table exists. */}
-      {isSuper && <MailDomainsCard charityId={charityId} />}
-      {canAdmin && <StarterSetCard charityId={charityId} />}
 
-      <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
-      {canAdmin && <OpenApproachesCard charityId={charityId} />}
-      {canAdmin && <BulkAcceptCard charityId={charityId} />}
-      {canAdmin && <InvitationsSection charityId={charityId} />}
-      {canAdmin && <JoinCodeCard charityId={charityId} />}
-      {canAdmin && <TemplatesSection charityId={charityId} />}
-      {canAdmin && <MaterialsSection charityId={charityId} />}
-      {canAdmin && <DonationInstructionsCard charity={charity.data as CharityRow} />}
+      <Group title="People">
+        <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
+        {canAdmin && <InvitationsSection charityId={charityId} />}
+        {canAdmin && <JoinCodeCard charityId={charityId} />}
+        {canAdmin && <BulkAcceptCard charityId={charityId} />}
+        {canAdmin && <OpenApproachesCard charityId={charityId} />}
+      </Group>
+
+      {canAdmin && (
+        <Group title="What is sent">
+          <StarterSetCard charityId={charityId} />
+          <TemplatesSection charityId={charityId} />
+          <MaterialsSection charityId={charityId} />
+          <DonationInstructionsCard charity={charity.data as CharityRow} />
+        </Group>
+      )}
+    </div>
+  );
+}
+
+// One part of the page: a small heading, a line about it where that helps,
+// and its cards.
+function Group({ id, title, about, children }: { id?: string; title: string; about?: string; children: ReactNode }) {
+  return (
+    <div id={id} className="space-y-4 scroll-mt-20">
+      <div>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">{title}</h2>
+        {about && <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{about}</p>}
+      </div>
+      {children}
     </div>
   );
 }
