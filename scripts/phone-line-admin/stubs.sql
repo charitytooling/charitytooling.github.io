@@ -15,7 +15,7 @@ create table auth.users (id uuid primary key default gen_random_uuid(), email te
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create table public.profiles (id uuid primary key references auth.users(id) on delete cascade,
-  full_name text, is_super_admin boolean not null default false);
+  full_name text, email text, is_super_admin boolean not null default false);
 create table public.charities (id uuid primary key default gen_random_uuid(), name text not null,
   is_sandbox boolean not null default false);
 create table public.charity_members (charity_id uuid references public.charities(id) on delete cascade,
@@ -51,8 +51,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a3','rep-a@test.invalid'),
   ('00000000-0000-0000-0000-0000000000a4','admin-b@test.invalid'),
   ('00000000-0000-0000-0000-0000000000a6','super-two@test.invalid');
-insert into public.profiles (id, full_name, is_super_admin)
-  select id, initcap(replace(split_part(email, '@', 1), '-', ' ')), email like 'super%' from auth.users;
+-- The first super admin has no name on their account, only an address.
+insert into public.profiles (id, full_name, email, is_super_admin)
+  select id, case when email = 'super@test.invalid' then null else initcap(replace(split_part(email, '@', 1), '-', ' ')) end,
+         email, email like 'super%' from auth.users;
 insert into public.charities (id, name, is_sandbox) values
   ('00000000-0000-0000-0000-00000000c0a0','Sandbox A', true),
   ('00000000-0000-0000-0000-00000000c0b0','Charity B', false),

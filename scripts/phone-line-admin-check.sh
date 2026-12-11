@@ -7,7 +7,8 @@
 # Starts its own throwaway Postgres in a temporary folder, on a free port, loads
 # scripts/phone-line-admin/stubs.sql (made-up accounts and charities shaped like
 # the live project), runs the five phone migrations as they are and then
-# supabase/migrations/20261211170000_phone_line_admin.sql twice, tries the
+# supabase/migrations/20261211170000_phone_line_admin.sql and
+# 20261211190000_phone_line_names.sql twice each, tries the
 # functions, and removes the folder. It touches no other database and nothing
 # live. Every number and id in here is made up.
 #
@@ -35,11 +36,12 @@ psql_() { "${BIN}psql" -h "$DIR" -p "$PORT" -U postgres "$@"; }
 psql_ -X -q -c "create database t7" postgres
 psql_ -X -q -v ON_ERROR_STOP=1 -d t7 -f scripts/phone-line-admin/stubs.sql >/dev/null || exit 2
 MIGRATIONS="20261207150000_phone_calls 20261210200000_phone_talk_here 20261211010000_phone_notice_switch
-  20261211070000_phone_calls_in 20261211100000_text_messages 20261211170000_phone_line_admin 20261211170000_phone_line_admin"
+  20261211070000_phone_calls_in 20261211100000_text_messages 20261211170000_phone_line_admin 20261211170000_phone_line_admin
+  20261211190000_phone_line_names 20261211190000_phone_line_names"
 for m in $MIGRATIONS; do
   psql_ -X -q -v ON_ERROR_STOP=1 -d t7 -f "supabase/migrations/$m.sql" >/dev/null 2>"$DIR/err" || { echo "the migration $m failed:"; cat "$DIR/err"; exit 1; }
 done
-echo "the five phone migrations ran, then phone_line_admin twice"
+echo "the five phone migrations ran, then phone_line_admin twice and phone_line_names twice"
 
 SUPER=00000000-0000-0000-0000-0000000000a1; ADMIN_A=00000000-0000-0000-0000-0000000000a2
 REP_A=00000000-0000-0000-0000-0000000000a3; ADMIN_B=00000000-0000-0000-0000-0000000000a4
@@ -158,6 +160,7 @@ expect "a charity's own admin cannot list every line" "forbidden" authenticated 
 expect "a signed-out visitor cannot list" "permission denied" anon "" "select count(*) from public.list_phone_lines()"
 expect "a super admin sees every line, active ones first" "^4\|t\|f$" authenticated $SUPER "select count(*), (array_agg(active))[1], (array_agg(active))[4] from public.list_phone_lines()"
 expect "the moved row names where it went and who moved it" "^Sandbox A\|t\|Charity B\|Super Two$" authenticated $SUPER "select charity_name, charity_is_sandbox, moved_to_charity_name, retired_by_name from public.list_phone_lines() where id = '$LINE_A'"
+expect "who added a line is named by their address when their account has no name" "^super@test.invalid\|Super Two$" authenticated $SUPER "select added_by_name, retired_by_name from public.list_phone_lines() where id = '$LINE_A'"
 expect "Twilio's ids are not in the list whole: four characters of the account" "^bbbb\|t$" authenticated $SUPER "select account_tail, has_number_id from public.list_phone_lines() where id = '$LINE_A'"
 
 echo
