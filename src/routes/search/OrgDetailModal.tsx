@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
@@ -11,12 +11,8 @@ import {
   statusLabel,
   subsectionLabel,
 } from '@/lib/bmfLookups';
-import {
-  bmfOrgToLedgerInput,
-  useAddOrgToLedger,
-  type BmfOrg,
-} from '@/state/orgs';
-import type { ContactDraft } from '@/lib/customerHelpers';
+import { bmfOrgToLedgerInput, type BmfOrg } from '@/state/orgs';
+import { AddToLedgerPanel } from '@/components/AddToLedgerPanel';
 import type { Database } from '@/lib/database.types';
 import { ResearchChips } from '@/components/ResearchChips';
 import type { ResearchSubject } from '@/lib/researchLinks';
@@ -34,11 +30,6 @@ export function OrgDetailModal({
   inLedger: boolean;
   onClose: () => void;
 }) {
-  const add = useAddOrgToLedger(charityId);
-  const [showContact, setShowContact] = useState(false);
-  const [contact, setContact] = useState<ContactDraft>({});
-  const isIn = inLedger || add.isSuccess;
-
   const { data: history } = useQuery({
     queryKey: ['daf_history', org.ein],
     enabled: !!org.is_daf_sponsor,
@@ -63,8 +54,6 @@ export function OrgDetailModal({
     customer_contacts: [],
   };
   const ratioTier = assetRevenueTier(org.revenue, org.assets);
-  const setField = (k: keyof ContactDraft, v: string) =>
-    setContact((c) => ({ ...c, [k]: v || null }));
 
   return (
     <Modal title={org.name} onClose={onClose}>
@@ -143,50 +132,7 @@ export function OrgDetailModal({
           </div>
         </Section>
 
-        <div className="pt-2 border-t border-ink-100 dark:border-ink-800">
-          {isIn ? (
-            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
-              ✓ In this charity&apos;s ledger
-            </p>
-          ) : (
-            <div className="space-y-3">
-              <button
-                type="button"
-                className="text-xs text-ink-500 dark:text-ink-400"
-                onClick={() => setShowContact((v) => !v)}
-              >
-                {showContact ? '− Hide contact fields' : '+ Add a primary contact (optional)'}
-              </button>
-              {showContact && (
-                <div className="grid grid-cols-2 gap-2">
-                  <input className="field" placeholder="First name" value={contact.first_name ?? ''} onChange={(e) => setField('first_name', e.target.value)} />
-                  <input className="field" placeholder="Last name" value={contact.last_name ?? ''} onChange={(e) => setField('last_name', e.target.value)} />
-                  <input className="field col-span-2" type="email" placeholder="Email" value={contact.email ?? ''} onChange={(e) => setField('email', e.target.value)} />
-                  <input className="field col-span-2" type="tel" placeholder="Phone" value={contact.phone ?? ''} onChange={(e) => setField('phone', e.target.value)} />
-                </div>
-              )}
-              {add.error && <p className="text-sm text-red-600">{(add.error as Error).message}</p>}
-              <button
-                type="button"
-                className="btn w-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-500 dark:disabled:bg-ink-800"
-                disabled={!charityId || add.isPending}
-                onClick={() =>
-                  add.mutate({
-                    org: bmfOrgToLedgerInput(org),
-                    contact: showContact ? contact : undefined,
-                  })
-                }
-              >
-                {add.isPending ? 'Adding…' : 'Add to ledger'}
-              </button>
-              {!charityId && (
-                <p className="text-xs text-ink-500 dark:text-ink-400">
-                  Pick a charity in the top bar first.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+        <AddToLedgerPanel org={bmfOrgToLedgerInput(org)} charityId={charityId} inLedger={inLedger} />
       </div>
     </Modal>
   );

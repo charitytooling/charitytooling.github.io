@@ -147,6 +147,26 @@ export function useDafMetrics() {
   });
 }
 
+// One organization's row from the IRS list, by EIN: its address and filing
+// figures, for a page that has only the EIN (a sponsor on DAF Metrics). Null
+// when the list does not hold it, as for a couple of dozen DAF sponsors.
+export function useBmfOrg(ein: string | null) {
+  return useQuery({
+    queryKey: ['bmf_org', ein],
+    enabled: !!ein,
+    staleTime: 10 * 60_000,
+    queryFn: async (): Promise<BmfOrg | null> => {
+      const { data, error } = await supabase
+        .from('bmf_orgs')
+        .select('*')
+        .eq('ein', ein!)
+        .maybeSingle();
+      if (error) throw error;
+      return data ?? null;
+    },
+  });
+}
+
 // Which of the given EINs already exist as customers for the active charity.
 export function useOrgsInLedger(charityId: string | null, eins: string[]) {
   const key = [...new Set(eins)].sort().join(',');
