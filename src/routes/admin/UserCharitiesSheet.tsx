@@ -113,7 +113,7 @@ export function UserCharitiesSheet({
                       ) : (
                         <>
                           <select
-                            className="bg-ink-100 dark:bg-ink-800 text-sm rounded-lg px-2 py-1"
+                            className="select-own bg-ink-100 dark:bg-ink-800 text-sm rounded-lg pl-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                             aria-label={`Role in ${charity}`}
                             value={m.role}
                             disabled={busy}
