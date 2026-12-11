@@ -306,4 +306,115 @@ same(tl.emailNoteWords('Email sent: Our gala\nMaterials: One-pager', 'Our gala')
 const edited = tl.coreTimeline({ notes: [note('n-ed', { kind: 'email', body: 'Email sent: Thank you for meeting. She wrote back the same day.', created_at: at(2, 1) })], calls: [], emails: [email('e2')], followUps: [] });
 same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Thank you for meeting. She wrote back the same day.'], 'an edited note stays with its email and is shown whole');
 
+// --- History, as the page would write it ---------------------------------------------
+
+// Drawn to text, not to a screen: this shows the list draws without an error
+// and says the right words for each kind of line and for each role. It does
+// not show where anything lands, at a phone's width or a computer's.
+{
+  const out2 = mkdtempSync(join(tmpdir(), 'timeline-check-'));
+  const file2 = join(out2, 'draw.mjs');
+  await build({
+    stdin: {
+      contents: `
+        import { createElement } from 'react';
+        import { renderToStaticMarkup } from 'react-dom/server';
+        import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+        import { SponsorTimeline } from '@/routes/contact/timeline/Timeline';
+        export const draw = (props, emails) => {
+          const qc = new QueryClient();
+          qc.setQueryData(['email_log', 'customer', props.customerId, props.notes[0]?.id ?? ''], emails);
+          return renderToStaticMarkup(
+            createElement(QueryClientProvider, { client: qc }, createElement(SponsorTimeline, props)),
+          );
+        };
+      `,
+      resolveDir: root,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    outfile: file2,
+    logLevel: 'silent',
+    jsx: 'automatic',
+    alias: { '@': join(root, 'src') },
+    define: { 'import.meta.env': '{}' },
+    // No backend: nothing is read while drawing to text, so the client is never used.
+    plugins: [
+      {
+        name: 'no-backend',
+        setup(b) {
+          b.onResolve({ filter: /(^|\/)supabase$/ }, () => ({ path: 'supabase', namespace: 'no-backend' }));
+          b.onLoad({ filter: /.*/, namespace: 'no-backend' }, () => ({ contents: 'export const supabase = {};', loader: 'js' }));
+        },
+      },
+    ],
+    banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  });
+  const { draw } = await import(pathToFileURL(file2).href);
+  rmSync(out2, { recursive: true, force: true });
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+
+  // Notes as the page reads them: newest first, each with its author.
+  const authored = [...notes]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((n) => ({ ...n, charity_id: 'ch', author: { id: n.created_by, email: n.created_by === REP ? 'rep.one@example.com' : 'rep.two@example.com' } }));
+  // A note the signed-in rep wrote a minute ago, so the day for editing it has not run out.
+  const fresh = { ...note('n-fresh', { body: 'Just now.', created_at: new Date(Date.now() - 60_000).toISOString() }), charity_id: 'ch', author: { id: REP, email: 'rep.one@example.com' } };
+  const props = {
+    customerId: SPONSOR,
+    charityId: 'ch',
+    notes: [fresh, ...authored],
+    loading: false,
+    calls,
+    followUps,
+    userId: REP,
+    isAdmin: false,
+    people: [{ id: PERSON, first_name: 'Dana', last_name: 'Example', email: 'dana@example.com' }],
+    teammates: [
+      { user_id: REP, full_name: 'Rep One', email: 'rep.one@example.com' },
+      { user_id: OTHER_REP, full_name: null, email: 'rep.two@example.com' },
+    ],
+  };
+
+  const html = draw(props, emails);
+  const page = text(html);
+  for (const words of [
+    'Last tried', 'Last answered', 'All', 'Calls', 'Emails', 'Notes',
+    'Answered, 14 min', 'recorded', 'No answer', 'Busy', 'Did not go through',
+    'The rep did not pick up, so nobody was called', 'Missed: nobody took it', 'Voicemail, 23 sec',
+    'Delivered', 'Bounced: it did not arrive', 'View the email', 'To Dana Example', 'To dana@example.com',
+    'Materials: Gala one-pager, Sponsor levels', 'Left word with the front desk, try Tuesday.',
+    'Initiated call', 'Coffee with Dana.', 'With Dana Example', 'From Dana Example', 'Follow-up', 'Call back about the gala', 'Due ',
+    'rep.one', 'rep.two', 'Just now.',
+  ]) {
+    ok(page.includes(words), `History says "${words}"`);
+  }
+  ok(!page.includes('Call through the app, 14 min. Recorded.'), 'the phone’s own note is not said twice');
+  ok(!page.includes('Email sent: Our gala') && !page.includes('Payment instructions sent: check'), 'nor the sender’s');
+  same(page.split('Email sent: Thank you for meeting').length - 1, 1, 'the other rep’s own note of the same words is still a line');
+  ok(!/Texts|Gmail/.test(page), 'no chip for a channel with nothing in it');
+  same((html.match(/<li /g) ?? []).length, items.length + 1, 'one line each');
+  same((html.match(/<iframe/g) ?? []).length, 0, 'no email is opened until it is asked for');
+
+  // What a rep may do to a note is what it always was.
+  same((html.match(/>Edit</g) ?? []).length, 1, 'the author may edit a note for a day, and only then');
+  same((html.match(/>Delete</g) ?? []).length, 1, 'and delete it for a day');
+  ok(!/>Delete note</.test(html), 'a rep who is no admin cannot delete an old note on a call');
+  const asAdmin = draw({ ...props, isAdmin: true }, emails);
+  same((asAdmin.match(/>Delete</g) ?? []).length, 1 + 7, 'an admin may delete any note a person typed');
+  same((asAdmin.match(/>Delete note</g) ?? []).length, 1, 'and the words a rep put on a call, but not the call');
+  same((asAdmin.match(/>Edit</g) ?? []).length, 1, 'an admin edits nobody else’s note');
+  const asOther = draw({ ...props, userId: OTHER_REP }, emails);
+  same([(asOther.match(/>Edit</g) ?? []).length, (asOther.match(/>Delete</g) ?? []).length], [0, 0], 'another rep may change nothing here');
+
+  // Nothing at all, and still loading.
+  ok(text(draw({ ...props, notes: [], calls: [], followUps: [] }, [])).includes('No notes yet.'));
+  ok(text(draw({ ...props, loading: true }, emails)).includes('Loading...'));
+  // Without the phone tables and without the email log, History is the notes, as before.
+  const bare = text(draw({ ...props, calls: [] }, []));
+  ok(bare.includes('Email sent: Thank you for meeting') && bare.includes('Called through the app. The line was busy.'), 'with only notes to read, every note is a line');
+}
+
 console.log(`timeline-check: ${checks} checks passed`);

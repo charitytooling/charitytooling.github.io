@@ -28,15 +28,14 @@ import { useMyCharities } from '@/state/charities';
 import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
-import { CallsIn } from './contact/CallsIn';
-import { prettyNumber, usNumber, type Call, thisDevice } from '@/lib/phone';
+import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
 import { GroupLabel, MailIcon, MicIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { MicTestModal } from '@/components/MicTest';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
-import { NoteList } from './contact/NoteList';
+import { SponsorTimeline } from './contact/timeline/Timeline';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
 import { DonationModal } from './contact/DonationModal';
@@ -243,9 +242,6 @@ export function ContactPage() {
   // their own, else the sponsor.
   const callWho =
     (primaryPhone?.trim() ? `${primary?.first_name ?? ''} ${primary?.last_name ?? ''}`.trim() : '') || name;
-  // A call placed through the app hangs on the note it wrote (card #7).
-  const callsByNote = new Map<string, Call>();
-  for (const call of calls.data ?? []) if (call.note_id) callsByNote.set(call.note_id, call);
 
   async function onRestore() {
     try {
@@ -564,7 +560,7 @@ export function ContactPage() {
       {hasApproaches && <ApproachHistory approaches={approaches.data ?? []} myId={myId} teammates={team} />}
 
       <section className="card space-y-3">
-        <h2 className="font-semibold">History ({(notes.data ?? []).length})</h2>
+        <h2 className="font-semibold">History</h2>
         {notes.isError ? (
           // Surface load failures inline so silent regressions like the
           // PGRST200 embed bug (notes_created_by_profile_fkey) are obvious
@@ -583,18 +579,20 @@ export function ContactPage() {
             </span>
           </p>
         ) : (
-          <>
-          <CallsIn calls={calls.data ?? []} otherLabel="the caller" />
-          <NoteList
+          <SponsorTimeline
+            // A different sponsor starts on All, with nothing being edited.
+            key={c.id}
+            customerId={c.id}
+            charityId={c.charity_id}
             notes={notes.data ?? []}
-            loading={notes.isLoading}
+            loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
+            calls={calls.data ?? []}
+            followUps={followUps.data ?? []}
             userId={user?.id ?? null}
             isAdmin={isCharityAdmin}
-            customerId={c.id}
             people={allContacts}
-            callsByNote={callsByNote}
+            teammates={team}
           />
-          </>
         )}
       </section>
 

@@ -3,7 +3,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/lib/database.types';
 
-// NoteRow includes the embedded author profile so NoteList can render the
+// NoteRow includes the embedded author profile so History can render the
 // email local-part next to each note. The join is notes.created_by ->
 // profiles.id via the additive FK `notes_created_by_profile_fkey` in
 // 20260530020000_notes_created_by_profile_fk.sql. The original
