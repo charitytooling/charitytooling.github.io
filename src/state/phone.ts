@@ -97,7 +97,12 @@ function useLineTalkAnswer(lineId: string | null | undefined): boolean | null {
   const q = useQuery({
     queryKey: ['phone_line_talks', lineId],
     enabled: !!lineId,
-    staleTime: 5 * 60_000,
+    // Read again when a page that shows the button is opened half a minute
+    // on, and when the rep comes back to the app: a switch turned off by an
+    // admin was kept for five minutes, button and all. The server refuses a
+    // call on a line that is off either way.
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
     retry: false,
     queryFn: async (): Promise<boolean | null> => {
       const { data, error } = await supabase.from('phone_lines').select('talk_enabled').eq('id', lineId!).maybeSingle();
