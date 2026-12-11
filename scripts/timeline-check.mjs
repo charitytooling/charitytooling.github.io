@@ -44,6 +44,15 @@ const same = (a, b, msg) => {
   checks += 1;
 };
 
+// The chip counts as a drawn page shows them: { All: 13, Calls: 6, ... }.
+const drawnChips = (html) =>
+  Object.fromEntries([...html.matchAll(/>(All|Calls|Emails|Texts|Gmail|Notes) (?:<!-- -->)?<span[^>]*>(\d+)<\/span>/g)].map((m) => [m[1], Number(m[2])]));
+const chipsSum = (html) => {
+  const c = drawnChips(html);
+  const { All, ...rest } = c;
+  return All > 0 && Object.values(rest).reduce((a, b) => a + b, 0) === All;
+};
+
 // --- Made-up rows -----------------------------------------------------------------
 
 const SPONSOR = 'c0000000-0000-4000-8000-000000000001';
@@ -253,8 +262,11 @@ const count = (chip) => chips.find((c) => c.chip === chip).count;
 same(count('all'), items.length);
 same(count('call'), 8 + 1, 'every call through the app, and the one typed by hand');
 same(count('email'), 6 + 3, 'every email sent, and the three typed by hand');
-same(count('note'), 7 + 2, 'everything a person typed, and the follow-ups');
-ok(tl.inChip(byKey.get('notes:n-hand-call'), 'call') && tl.inChip(byKey.get('notes:n-hand-call'), 'note'), 'a typed call note is under Calls and under Notes');
+same(count('note'), 7 - 4 + 2, 'what a person typed that was neither a call nor an email, and the follow-ups');
+same(chips.filter((c) => c.chip !== 'all').reduce((sum, c) => sum + c.count, 0), count('all'), 'the chips add up to All');
+ok(items.every((i) => ['call', 'email', 'text', 'gmail', 'note'].filter((chip) => tl.inChip(i, chip)).length === 1), 'every line is under exactly one chip');
+ok(tl.inChip(byKey.get('notes:n-hand-call'), 'call') && !tl.inChip(byKey.get('notes:n-hand-call'), 'note'), 'a typed call note is under Calls, and not under Notes as well');
+ok(items.filter((i) => i.typed && i.channel === 'email').every((i) => tl.inChip(i, 'email') && !tl.inChip(i, 'note')), 'a typed email note is under Emails only');
 ok(!tl.inChip(answered, 'note'), 'a call through the app is not under Notes');
 
 // A text and a saved mail, as their channels will hand them over.
@@ -262,6 +274,10 @@ const text = { key: 'text_messages:t1', source: 'text_messages', channel: 'text'
 const mail = { key: 'gmail_saved:g1', source: 'gmail_saved', channel: 'gmail', at: at(0, -7200), direction: 'out', repId: REP, contactId: PERSON, customerId: SPONSOR, label: 'Gmail', outcome: null, tone: 'plain', attempt: 'tried', typed: false, text: 'Re: Tuesday', detail: {} };
 const withNew = tl.mergeTimeline(items, [text], [mail]);
 same(tl.chipsFor(withNew).map((c) => c.chip), ['all', 'call', 'email', 'text', 'gmail', 'note'], 'they join with a chip each and no other change');
+{
+  const c = tl.chipsFor(withNew);
+  same(c.filter((x) => x.chip !== 'all').reduce((sum, x) => sum + x.count, 0), c[0].count, 'and with a text and a saved mail the chips still add up to All');
+}
 same(withNew[0].key, 'text_messages:t1', 'and take their place by time');
 
 // --- Last tried, last answered ---------------------------------------------------------
@@ -440,6 +456,7 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
 
   const html = draw(props, emails);
   ok(!html.includes('mt-1.5 text-sm'), 'a page that draws no next moves has no row for one');
+  ok(chipsSum(html), `History's chips add up to All as drawn: ${JSON.stringify(drawnChips(html))}`);
   {
     const offered = [];
     const withMoves = draw({ ...props, renderFollowOn: (m) => { offered.push(m); return `[[${m.label}]]`; } }, emails);
@@ -581,6 +598,7 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     ok(page.includes(words), `Activity says "${words}"`);
   }
   ok(asRep.includes('href="/contact/' + SPONSOR + '"'), 'each line links to its sponsor');
+  ok(chipsSum(asRep), `Activity's chips add up to All as drawn: ${JSON.stringify(drawnChips(asRep))}`);
   {
     const writes = asRep.match(/href="\/contact\/[^"]*\?compose=[^"]*"[^>]*>Write again</g) ?? [];
     const opens = asRep.match(/>Open to (call again|call back|reply)</g) ?? [];

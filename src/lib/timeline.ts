@@ -438,11 +438,12 @@ export const CHIP_LABEL: Record<TimelineChip, string> = {
   note: 'Notes',
 };
 
+// Each line is under exactly one chip besides All, so the counts add up to
+// All (the owner, 2026-12-11: "make the chip counts sum"). A call note or an
+// email note a rep typed by hand records a try at the sponsor, so it is under
+// Calls or Emails with the app's own, and no longer under Notes as well.
 export function inChip(item: TimelineItem, chip: TimelineChip): boolean {
-  if (chip === 'all') return true;
-  // Notes: everything a person typed, whatever it was about.
-  if (chip === 'note') return item.typed || item.channel === 'note';
-  return item.channel === chip;
+  return chip === 'all' || item.channel === chip;
 }
 
 // The chips to offer, in order, each with its count. Texts and Gmail are
