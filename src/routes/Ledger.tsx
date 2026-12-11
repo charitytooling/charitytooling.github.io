@@ -278,7 +278,14 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
   // start from, and a list that started empty would be sent to a place its
   // short page does not have. Worked out once, for the first draw.
   const entryKey = useLocation().key;
-  const cameBack = useNavigationType() === 'POP';
+  // Back and Forward alone. An address typed over the page's own (a new entry
+  // in the history, with the app still open) reaches here looking the same: the
+  // router calls it a POP and gives it the key "default", which is also the
+  // key of the entry the app was first opened on, so it took that entry's kept
+  // place and the Ledger opened partway down. The router numbers every entry
+  // it has seen (`idx` in the entry's state); a typed address has no state.
+  const seenEntry = (window.history.state as { idx?: number } | null)?.idx != null;
+  const cameBack = useNavigationType() === 'POP' && seenEntry;
   const [startAt] = useState<number | undefined>(() =>
     cameBack && filtered.length > 0 ? keptScroll.get(entryKey) : undefined,
   );
