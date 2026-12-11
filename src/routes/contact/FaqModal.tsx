@@ -37,7 +37,7 @@ export function FaqModal({
   // There the box is one tap away, as it is on the call screen.
   const typeFirst = thisDevice() === 'computer';
   return (
-    <Modal title="FAQ" onClose={onClose}>
+    <Modal title="FAQ" onClose={onClose} tall>
       <div className="space-y-3">
         <Faq charityId={charityId} autoFocus={typeFirst} />
         <div className="pt-1">
