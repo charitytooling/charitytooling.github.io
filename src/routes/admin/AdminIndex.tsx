@@ -161,7 +161,7 @@ export function AdminIndex() {
       </section>
 
       {isSuper && (
-        <section id="admin-reports" className="space-y-3 scroll-mt-20">
+        <section id="admin-reports" className="space-y-3 scroll-under-tall-top-bar">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
             Reports
           </h2>
