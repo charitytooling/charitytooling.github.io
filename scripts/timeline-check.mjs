@@ -9,14 +9,19 @@
 //
 // It proves the rules: that a call or an email shows once and not twice, the
 // order, which chip an item is under, and what "last tried" and "last
-// answered" say. It cannot prove how the page draws them: that wants a look
-// in a browser.
+// answered" say. Then it draws three things to text and reads what was
+// written: History on its own, the charity's Activity page, and a sponsor's
+// whole page (src/routes/Contact.tsx) with the next moves it puts on
+// History's lines. A drawing to text shows which words and controls are
+// written and inside what; it cannot show where they land on a screen, or
+// what a press does. Those want a look in a browser.
 
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,7 +64,10 @@ const SPONSOR = 'c0000000-0000-4000-8000-000000000001';
 const REP = 'a0000000-0000-4000-8000-000000000001';
 const OTHER_REP = 'a0000000-0000-4000-8000-000000000002';
 const PERSON = 'b0000000-0000-4000-8000-000000000001';
-const NOW = Date.parse('2026-12-11T12:00:00Z');
+// The made-up rows are placed by the real clock, because the pages are drawn
+// by it: a call "going on now" pinned to one day's noon was drawn, from three
+// hours later on, as a call whose ending never arrived.
+const NOW = Date.now();
 const at = (daysAgo, secs = 0) => new Date(NOW - daysAgo * 86_400_000 + secs * 1000).toISOString();
 
 const call = (id, over) => ({
@@ -621,6 +629,285 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
   ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, notes: [], emails: [], calls: [] }], [['teammates', 'ch'], team]])).includes('Nothing in the last 7 days.'));
   ok(text(drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, cut: true }], [['teammates', 'ch'], team]])).includes('There is more in these 7 days than is shown'));
   ok(text(drawActivity('ch', [])).includes('Loading...'));
+}
+
+// --- A sponsor's page, with its next moves ---------------------------------------------
+
+// History decides which lines offer a next move; the sponsor's page draws
+// each one, because it owns the call button and the two windows. This draws
+// the whole page (ContactPage in src/routes/Contact.tsx) for a made-up
+// sponsor and reads the moves off History's lines: which control each is,
+// what it says, and that it sits on a row of its own at the end of its line.
+// Nothing is pressed: a drawing to text cannot open the email or the text
+// window.
+{
+  const out4 = mkdtempSync(join(tmpdir(), 'timeline-check-'));
+  const file4 = join(out4, 'sponsor.mjs');
+  // The page reads a few things the browser holds (the call going on, the
+  // rep's place in the list) through useSyncExternalStore, with no answer
+  // given for a page drawn outside a browser. Here each answers what it holds
+  // at the start, which is nothing: no call going, nothing remembered.
+  const realReact = createRequire(join(root, 'package.json')).resolve('react');
+  await build({
+    stdin: {
+      contents: `
+        import { createElement } from 'react';
+        import { renderToStaticMarkup } from 'react-dom/server';
+        import { StaticRouter } from 'react-router-dom/server';
+        import { Routes, Route } from 'react-router-dom';
+        import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+        import { ContactPage } from '@/routes/Contact';
+        export const drawSponsor = (id, cache) => {
+          const qc = new QueryClient();
+          for (const [key, data] of cache) qc.setQueryData(key, data);
+          const html = renderToStaticMarkup(
+            createElement(QueryClientProvider, { client: qc },
+              createElement(StaticRouter, { location: '/contact/' + id },
+                createElement(Routes, null, createElement(Route, { path: '/contact/:id', element: createElement(ContactPage) })))),
+          );
+          // One of the page's reads keeps what it read for an hour; let it go, so the check can end.
+          qc.clear();
+          return html;
+        };
+      `,
+      resolveDir: root,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    outfile: file4,
+    logLevel: 'silent',
+    jsx: 'automatic',
+    alias: { '@': join(root, 'src') },
+    define: { 'import.meta.env': '{}' },
+    plugins: [
+      {
+        name: 'no-backend',
+        setup(b) {
+          b.onResolve({ filter: /(^|\/)supabase$/ }, () => ({ path: 'supabase', namespace: 'no-backend' }));
+          b.onResolve({ filter: /auth\/AuthProvider$/ }, () => ({ path: 'auth', namespace: 'no-backend' }));
+          b.onResolve({ filter: /^react$/ }, (args) =>
+            args.importer.startsWith(join(root, 'src')) ? { path: 'react', namespace: 'no-backend' } : null,
+          );
+          b.onLoad({ filter: /.*/, namespace: 'no-backend' }, (args) => {
+            if (args.path === 'auth') return { contents: 'export const useAuth = () => ({ user: { id: globalThis.__signedIn } });', loader: 'js' };
+            if (args.path === 'react') {
+              const real = JSON.stringify(realReact);
+              return {
+                contents: `export * from ${real}; import * as R from ${real}; export default R; export const useSyncExternalStore = (listen, read, outside) => R.useSyncExternalStore(listen, read, outside ?? read);`,
+                loader: 'js',
+                resolveDir: root,
+              };
+            }
+            return { contents: 'export const supabase = {};', loader: 'js' };
+          });
+        },
+      },
+    ],
+    banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  });
+  const { drawSponsor } = await import(pathToFileURL(file4).href);
+  rmSync(out4, { recursive: true, force: true });
+
+  // Made-up rows for this page alone, so each case holds only what it tries.
+  const PERSON_TWO = 'b0000000-0000-4000-8000-000000000002';
+  const GONE = 'b0000000-0000-4000-8000-00000000dead';
+  const NAME = 'Harlow Example Foundation';
+  const somebody = (id, over) => ({
+    id, customer_id: SPONSOR, charity_id: 'ch', first_name: 'Dana', last_name: 'Example', email: 'dana@example.com',
+    phone: '(555) 301-0177', note: null, title: null, is_primary: true, sort_order: 0, created_by: REP, created_at: at(40), updated_at: at(40),
+    ...over,
+  });
+  const dana = somebody(PERSON);
+  const lee = somebody(PERSON_TWO, { first_name: 'Lee', email: 'lee@example.com', phone: '(555) 301-0155', is_primary: false, sort_order: 1 });
+  const sponsor = (people = [dana], over = {}) => ({
+    id: SPONSOR, charity_id: 'ch', display_name: NAME, website: null,
+    address_line1: null, address_line2: null, city: null, state: null, postal_code: null, country: null,
+    preferred_contact_method: null, last_contacted_at: null, giving_total_cents: 0, tags: [], notes_summary: null,
+    completeness_score: 0, ein: null, filing_revenue: null, filing_income: null, filing_assets: null, filing_tax_period: null,
+    filing_phone: null, website_phone: '(555) 301-0100',
+    fit: null, fit_scope: null, fit_note: null, fit_source: null, fit_finding_id: null, fit_set_by: null, fit_set_at: null,
+    archived_at: null, archived_by: null, created_by: REP, created_at: at(40), updated_at: at(1),
+    customer_contacts: people,
+    ...over,
+  });
+  const textRow = (id, over) => ({
+    id, charity_id: 'ch', customer_id: SPONSOR, contact_id: PERSON, rep_id: null, direction: 'inbound', status: 'received',
+    other_number: '+15553010177', body: 'Tuesday works.', media_count: 0, keyword: null, error_code: null, refused_for: null,
+    set_aside_at: null, created_at: at(3),
+    ...over,
+  });
+  const LINE = { id: 'line', charity_id: 'ch', phone_number: '+15553010111', recording_notice: null, active: true };
+  const PROVED = { user_id: REP, phone_number: '+15553010122', verified_at: at(30) };
+
+  // The newest call, email and text, each over an older one of its kind. The
+  // text is the oldest of the three, so it is no answer to the call after it.
+  const unanswered = [call('c-new', { status: 'no_answer', started_at: at(1) }), call('c-old', { status: 'no_answer', started_at: at(6) })];
+  const sent = [email('e-new', { sent_at: at(2), status: 'delivered' }), email('e-old', { subject: 'Our gala', sent_at: at(7) })];
+  // The sender's own note, which is how an email knows who it was to.
+  const sentNote = (id = PERSON) => note('n-e-new', { kind: 'email', body: 'Email sent: Thank you for meeting', contact_id: id, created_at: at(2, 1) });
+  const typed = note('n-typed', { body: 'Met at the fair.', created_at: at(9) });
+  const textIn = textRow('t-in');
+
+  globalThis.__signedIn = REP;
+  const warnings = [];
+  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true } = {}) => {
+    const read = [...ns]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((n) => ({ ...n, charity_id: 'ch', author: { id: n.created_by, email: 'rep.one@example.com' } }));
+    // React says once per draw that an effect of the page's does nothing in
+    // a drawing to text, which is so. Anything else it says is kept.
+    const say = console.error;
+    console.error = (...words) => {
+      if (!String(words[0]).includes('useLayoutEffect does nothing on the server')) warnings.push(words.map(String).join(' '));
+    };
+    try {
+      return drawSponsor(SPONSOR, [
+        [['customer', SPONSOR], customer],
+        [['notes', SPONSOR], read],
+        [['follow_ups', SPONSOR], []],
+        [['email_log', 'customer', SPONSOR, read[0]?.id ?? ''], es],
+        [['phone_tables'], true],
+        [['phone_line', 'ch'], line],
+        [['rep_phone', REP], repPhone],
+        [['phone_line_texts', 'line'], textsOn],
+        [['calls', 'customer', SPONSOR], cs],
+        [['texts', 'customer', SPONSOR], ts],
+        [['teammates', 'ch'], [{ user_id: REP, full_name: 'Rep One', email: 'rep.one@example.com' }]],
+        [['relationship_columns'], true],
+        [['approaches_table'], false],
+        [['charities', REP], [{ id: 'ch', name: 'Example Charity' }]],
+      ]);
+    } finally {
+      console.error = say;
+    }
+  };
+
+  // History as the page wrote it: each line's label and, where the line ends
+  // in a next move, the control that move is.
+  const ROW = '<div class="mt-1.5 text-sm">';
+  const history = (html) => html.slice(html.indexOf('>History</h2>'));
+  const attr = (attrs, name) => attrs.match(new RegExp(`(?:^| )${name}="([^"]*)"`))?.[1] ?? null;
+  const lines = (html) =>
+    [...history(html).matchAll(/<li class="py-3">(.*?)<\/li>/gs)].map(([, body]) => {
+      const m = body.match(/<div class="mt-1\.5 text-sm"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/div>$/);
+      return {
+        label: body.match(/<span class="font-medium uppercase tracking-wide">([^<]*)<\/span>/)?.[1] ?? null,
+        rows: body.split(ROW).length - 1,
+        move: m && {
+          tag: m[1],
+          says: m[3],
+          look: attr(m[2], 'class'),
+          type: attr(m[2], 'type'),
+          href: attr(m[2], 'href'),
+          title: attr(m[2], 'title')?.replace(/&#x27;/g, "'") ?? null,
+          off: / disabled=""/.test(m[2]),
+        },
+      };
+    });
+  const moves = (html) => lines(html).filter((l) => l.move).map((l) => `${l.label}: ${l.move.says}`);
+  const moveOn = (html, says) => lines(html).find((l) => l.move?.says === says)?.move ?? null;
+  // Every row for a next move is one that was read as one: the last thing on
+  // its line, holding one link or one button and nothing else.
+  const tidy = (html) => lines(html).every((l) => l.rows === (l.move ? 1 : 0)) && history(html).split(ROW).length - 1 === moves(html).length;
+  const LINK = 'text-accent hover:underline disabled:opacity-50';
+
+  // A sponsor with a call nobody answered, an email that arrived and a text in.
+  const all = page();
+  same(lines(all).map((l) => l.label), ['Call', 'Email', 'Text in', 'Call', 'Email', 'Note'], 'the sponsor’s page draws History: six lines, newest first');
+  same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'the newest call, email and text each end in their next move, and the older ones in none');
+  ok(tidy(all), 'each next move is a row of its own at the end of its line, holding one control');
+  ok(lines(all).filter((l) => l.move).every((l) => l.move.look === LINK), 'each is drawn as a link in the line, in the accent colour');
+  ok(!history(all).includes('btn-primary') && all.includes('btn-primary'), 'none is drawn as one of the big buttons, which stay at the top of the page');
+  same([moveOn(all, 'Write again').tag, moveOn(all, 'Write again').type, moveOn(all, 'Reply').tag, moveOn(all, 'Reply').type], ['button', 'button', 'button', 'button'], '"Write again" and "Reply" are buttons that open a window on this page and submit nothing');
+  {
+    const again = moveOn(all, 'Call again');
+    same([again.tag, again.type, again.off, again.href], ['button', 'button', false, null], 'where the rep has proved a phone, "Call again" is a button that rings it, ready to press');
+    same(again.title, 'Rings your phone, then connects the call from the charity’s number', 'and says so when pointed at');
+  }
+  ok(!all.includes('role="dialog"'), 'no window is open until a move is pressed');
+
+  // Who rings: the rep's own dialer where the line cannot.
+  {
+    const own = page({ repPhone: null });
+    same(moves(own), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'a rep with no proved phone is offered the same moves');
+    const again = moveOn(own, 'Call again');
+    same([again.tag, again.href, again.look], ['a', 'tel:(555) 301-0177', LINK], 'and "Call again" is a link that opens their own dialer on the person’s number, drawn the same');
+    ok(tidy(own), 'still one control on a row of its own');
+
+    const noLine = page({ line: null });
+    same(moves(noLine), ['Call: Call again', 'Email: Write again'], 'a charity with no line: the text still shows in History and offers no "Reply"');
+    same(moveOn(noLine, 'Call again').tag, 'a', 'and "Call again" opens the rep’s dialer');
+    ok(lines(noLine).some((l) => l.label === 'Text in') && tidy(noLine), 'with no empty row left where "Reply" would be');
+
+    const abroad = page({ customer: sponsor([somebody(PERSON, { phone: '+44 20 7946 0000' })]) });
+    same(moveOn(abroad, 'Call again')?.href, 'tel:+44 20 7946 0000', 'a number the line cannot ring goes to the rep’s dialer, proved phone or not');
+    same(moves(abroad), ['Call: Call again', 'Email: Write again'], 'and the text that came from another number than the one on file offers no "Reply"');
+  }
+
+  // The line's text switch.
+  {
+    const off = page({ textsOn: false });
+    same(moves(off), ['Call: Call again', 'Email: Write again'], 'texts switched off on the line: no "Reply"');
+    ok(lines(off).some((l) => l.label === 'Text in') && tidy(off), 'the text itself is still a line, with no empty row');
+  }
+
+  // A call that came in is called back only at the number it came from.
+  {
+    const missed = call('c-in', { direction: 'inbound', status: 'missed', rep_id: null, started_at: at(0, -3600) });
+    const back = page({ calls: [missed, ...unanswered] });
+    same(moves(back), ['Call in: Call back', 'Email: Write again', 'Text in: Reply'], 'a call nobody took offers "Call back", and the older calls out offer nothing');
+    same([moveOn(back, 'Call back').tag, moveOn(back, 'Call back').look], ['button', LINK], 'drawn as "Call again" is');
+    ok(tidy(back));
+
+    const moved = page({ customer: sponsor([somebody(PERSON, { phone: '(555) 301-0199' })]), calls: [missed, ...unanswered] });
+    same(moves(moved), ['Email: Write again'], 'where the number on file is another one, neither the call nor the text is answered from here');
+    ok(tidy(moved), 'and no empty row is left on either line');
+
+    // Nobody on file by that number, and the primary person has none of their own: the front door.
+    const door = call('c-door', { direction: 'inbound', status: 'voicemail', rep_id: null, contact_id: null, other_number: '+15553010100', recording_seconds: 12, started_at: at(0, -1800) });
+    const front = page({ customer: sponsor([somebody(PERSON, { phone: null })]), calls: [door], texts: [] });
+    same(moves(front), ['Call in: Call back', 'Email: Write again'], 'a voicemail from the sponsor’s front door is called back there');
+  }
+
+  // What is on file for the person the line was with.
+  {
+    const bare = page({ customer: sponsor([somebody(PERSON, { email: null, phone: null })], { website_phone: null }) });
+    same(lines(bare).length, 6, 'a sponsor with no number and no address still has its History');
+    same(moves(bare), [], 'and is offered no move at all');
+    ok(!history(bare).includes(ROW), 'with no empty row on any line');
+
+    // The email went to Lee, who has an address; Dana, the primary, has none.
+    const toLee = page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), notes: [sentNote(PERSON_TWO), typed] });
+    same(moves(toLee), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], '"Write again" goes by the address of the person the email was to, not the primary person’s');
+    // A receipt has no note and so no person: it goes by the primary person.
+    const receipt = [email('e-receipt', { subject: 'Your receipt R-0012', sent_at: at(1, 60), status: null }), ...sent];
+    same(moves(page({ emails: receipt })).filter((m) => m.startsWith('Email')), ['Email: Write again'], 'an email to nobody in particular offers "Write again" to the primary person');
+    same(moves(page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), emails: receipt })).filter((m) => m.startsWith('Email')), [], 'and nothing when the primary person has no address');
+
+    const gone = page({
+      notes: [sentNote(GONE), typed],
+      calls: unanswered.map((c) => ({ ...c, contact_id: GONE })),
+      texts: [textRow('t-gone', { contact_id: GONE })],
+    });
+    same(moves(gone), [], 'nothing is offered for a person who is no longer on the sponsor');
+    ok(!history(gone).includes(ROW));
+  }
+
+  // An email that bounced, and a sponsor that is archived.
+  {
+    const bounced = page({ emails: [email('e-bounced', { subject: 'Payment instructions', sent_at: at(1, 30), status: 'bounced' }), ...sent] });
+    same(moves(bounced), ['Call: Call again', 'Text in: Reply'], 'a bounce on top: no "Write again", on it or on the emails under it');
+    ok(history(bounced).includes('Check the address before writing again.') && tidy(bounced));
+
+    const archived = page({ customer: sponsor([dana], { archived_at: at(0), archived_by: REP }) });
+    same(lines(archived).length, 6, 'an archived sponsor keeps its History');
+    same(moves(archived), [], 'and offers no next move');
+    ok(!history(archived).includes(ROW));
+  }
+
+  same(warnings, [], 'React had nothing to say about any of these drawings');
 }
 
 console.log(`timeline-check: ${checks} checks passed`);
