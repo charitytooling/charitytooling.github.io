@@ -3,7 +3,18 @@ import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { endedLine, isLive, prettyNumber, thisDevice, type Call, type CallStatus, type CallVia } from '@/lib/phone';
-import { giveUpStarting, hangUpTalk, sendTalkDigit, toggleTalkMute, type Talk, type TalkStarting } from '@/state/talk';
+import {
+  canSetVolume,
+  giveUpStarting,
+  hangUpTalk,
+  sendTalkDigit,
+  setTalkVolume,
+  toggleTalkMute,
+  VOLUME_MAX,
+  VOLUME_MIN,
+  type Talk,
+  type TalkStarting,
+} from '@/state/talk';
 import { CallScript } from '@/routes/contact/CallScriptModal';
 import { Faq } from '@/routes/contact/FaqModal';
 import { NotRingingHelp } from './CallNotRinging';
@@ -258,6 +269,29 @@ export function CallScreen({
             </div>
           ) : browser && talk ? (
             <div className="pb-2">
+              {canSetVolume() && (
+                <div className="mb-2">
+                  <label className="flex items-center gap-3 text-xs text-ink-600 dark:text-ink-300">
+                    <span className="shrink-0">Their volume</span>
+                    <input
+                      type="range"
+                      className="h-6 min-w-0 flex-1"
+                      min={VOLUME_MIN}
+                      max={VOLUME_MAX}
+                      step={10}
+                      value={talk.volume}
+                      aria-valuetext={`${talk.volume}%`}
+                      onChange={(e) => setTalkVolume(Number(e.target.value))}
+                    />
+                    <span className="w-10 shrink-0 text-right tabular-nums">{talk.volume}%</span>
+                  </label>
+                  {talk.volumeStuck && (
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                      This browser will not let the page change the volume. Use the {device}’s own volume instead.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
