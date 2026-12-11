@@ -253,20 +253,33 @@ export function SignIn() {
             )}
           </form>
         )}
+        {/* The two lines under the card are small words, 16 and 14 px tall and
+            about 19 px apart: small for a thumb. Each link carries an unseen
+            press area 44 px tall (PRESS_UPPER and PRESS_LOWER), laid over the
+            space round it, so the words, their size and their place are as
+            they were. The two areas meet between the lines and do not overlap. */}
         {!sent && (
           <p className="mt-4 text-center text-sm">
-            <Link to="/join" className="text-ink-500 dark:text-ink-400 hover:underline">Have an invite code?</Link>
+            <Link to="/join" className={`text-ink-500 dark:text-ink-400 hover:underline ${PRESS_UPPER}`}>Have an invite code?</Link>
           </p>
         )}
         {/* For test accounts (to-do card #12). The app on the Home Screen has
             no address bar, so the way in has to be on this page. */}
         <p className={`${sent ? 'mt-6' : 'mt-4'} text-center text-xs`}>
-          <Link to="/test-sign-in" className="text-ink-400 dark:text-ink-500 hover:underline">Test device</Link>
+          <Link to="/test-sign-in" className={`text-ink-400 dark:text-ink-500 hover:underline ${PRESS_LOWER}`}>Test device</Link>
         </p>
       </div>
     </div>
   );
 }
+
+// Press areas for the two small links under the card: an unseen layer on the
+// link itself, so it takes no room and moves nothing. The upper link's reaches
+// 18 px above its words and 10 below; the lower one's 9 above and 21 below.
+// With the words 16 and 14 px tall, each comes to 44 px.
+const PRESS = "relative after:absolute after:-inset-x-4 after:content-['']";
+const PRESS_UPPER = `${PRESS} after:-top-[18px] after:-bottom-[10px]`;
+const PRESS_LOWER = `${PRESS} after:-top-[9px] after:-bottom-[21px]`;
 
 function OrDivider() {
   return (
