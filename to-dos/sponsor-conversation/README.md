@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 and 2 of the train are built
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 3 of the train are built
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: This card's thread builds carriages 3 to 5 in order (Look 2), then carriage 6. Each wants a walker's look once it is live.
+next: This card's thread builds carriages 4 and 5 (Look 2), then carriage 6. Each wants a walker's look once it is live.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -29,8 +29,8 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
-- Carriages 1 and 2 are built (pull requests 314 and the one after it). See their ticks under
-  "The train".
+- Carriages 1, 2 and 3 are built (pull requests 314, 315 and the one after). See their ticks
+  under "The train".
 - Each carriage that moves things on the screen wants a walker's look once it is live. None has
   had one yet.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
@@ -233,14 +233,21 @@ move things also name a look.
   on neither; Edit is offered once, on the note its writer may still change.
   *Looked at* as drawn by the check with the site's stylesheet, at 375 and 1280 wide, light and
   dark. *Not looked at:* the live site; an open transcript, recording or email inside a card.
-- [ ] **3. One composer (M).** A new `Composer.tsx` with four tabs. Note holds today's note form
-  whole, its kinds and "When next?" included. Email opens today's email window. Text opens
-  today's text box. Call holds both call buttons, the call script and the FAQ. It takes the
-  place of the Log a note block and of Reach out and For the call. It sits just above the list
-  while the list is newest first. Record a donation moves to the Donations block.
-  *Checked by* `timeline-check`: one composer on the page; for each made-up sponsor the tabs
-  offered are what Reach out offered (no phone on file, no line, the text switch off, an
-  archived sponsor with no composer at all); the next moves open what they opened.
+- [x] **3. One composer (M).** Built 2026-12-11. New `src/routes/contact/Composer.tsx`: a row
+  of tabs, Note, Email, Text and Call, in place of the Reach out, For the call and Log a note
+  blocks. Each tab holds the page's own parts, moved and not rewritten: Note holds `NoteForm`
+  whole with "+ Follow-up"; Email the button that opens `EmailComposer`; Text the button that
+  opens `TextComposer`; Call holds `CallButton`, `TalkButton`, the line about which number
+  rings, Call script and FAQ. Every panel stays on the page while another shows, so a note half
+  typed survives a look at the Call tab. It opens on the tab last pressed on that device
+  (`localStorage`, key `ct.composer.tab`), Note at first. Text is a greyed tab with one line of
+  why where the charity has a line whose text switch is off, and no tab where it has no line.
+  Record a donation moved to sit over the Donations block. An archived sponsor has no composer.
+  *Checked by* `timeline-check`, 20 more checks (422 in all): one composer; its tabs in each of
+  the three text states; every part it holds; one panel shown at a time; the three old blocks
+  gone; Record a donation between People and Donations.
+  *Looked at* as drawn by the check, at 375 and 1280 wide, light and dark, with each panel
+  shown. *Not looked at:* the live site; a press on a tab (the check draws without a browser).
 - [ ] **4. A computer's width: the facts beside the conversation (M).** `Contact.tsx`: from
   `lg` up the page widens and becomes two columns, the conversation on the left and a panel on
   the right holding Last tried and Last answered, Follow-ups, People, Donations, the sponsor's
