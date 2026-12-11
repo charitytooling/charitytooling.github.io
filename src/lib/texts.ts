@@ -171,3 +171,18 @@ export function textRefusalWords(error: string | null | undefined, code?: number
       return 'The text was not sent. Try again in a minute.';
   }
 }
+
+// The texts nobody could put on a sponsor, one group for each number they
+// came from, each group newest first, the groups by their newest text.
+export type TextsFromNumber = { key: string; number: string | null; texts: TextMessage[] };
+export function byNumber(texts: TextMessage[]): TextsFromNumber[] {
+  const groups = new Map<string, TextsFromNumber>();
+  for (const t of texts) {
+    // A text with no number at all stands by itself.
+    const key = t.other_number ?? `none:${t.id}`;
+    const had = groups.get(key);
+    if (had) had.texts.push(t);
+    else groups.set(key, { key, number: t.other_number, texts: [t] });
+  }
+  return [...groups.values()];
+}
