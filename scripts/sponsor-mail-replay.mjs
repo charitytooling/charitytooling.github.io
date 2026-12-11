@@ -347,6 +347,8 @@ function reset({ setUp = true } = {}) {
           mail('m2', { from: `Dana Harlow <${SPONSOR_MAIL}>`, to: REP_MAIL, cc: SPONSOR_MAIL_2, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T09:30:00Z', html: '<html><head><style>p{color:red}</style></head><body><p>Yes &amp; gladly.</p><script>alert(1)</script><p>Send the form.</p></body></html>', files: [{ name: 'pledge-form.pdf', size: 48213 }], snippet: 'Yes & gladly.' }),
           // A reply among colleagues that the sponsor never saw.
           mail('m3', { from: `Rep Two <${REP_TWO_MAIL}>`, to: REP_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T10:00:00Z', text: 'Between us: ask for two tables.' }),
+          // A colleague writes to the rep and copies the sponsor in.
+          mail('m3b', { from: `Rep Two <${REP_TWO_MAIL}>`, to: REP_MAIL, cc: SPONSOR_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T10:30:00Z', text: 'Copying Dana so she has the dates.' }),
           // A draft and a binned mail in the same conversation.
           mail('m4', { from: REP_MAIL, to: SPONSOR_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T11:00:00Z', text: 'A draft never sent.', labels: ['DRAFT'] }),
           mail('m5', { from: SPONSOR_MAIL, to: REP_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-03T12:00:00Z', text: 'Binned.', labels: ['TRASH'] }),
@@ -491,11 +493,11 @@ await check('a conversation is found by the sponsor’s addresses, by its header
   const t = l.body.threads[0];
   assert.equal(t.thread_id, 'thread0001');
   assert.equal(t.subject, 'Spring gala sponsorship');
-  assert.equal(t.count, 2, 'the colleague’s reply, the draft and the binned mail are not counted');
+  assert.equal(t.count, 3, 'the colleague’s private reply, the draft and the binned mail are not counted');
   assert.equal(t.last_direction, 'in');
-  assert.equal(t.last_from_email, SPONSOR_MAIL);
-  assert.equal(t.last_at, '2026-03-03T09:30:00.000Z');
-  assert.equal(t.snippet, 'Yes & gladly.');
+  assert.equal(t.last_from_email, REP_TWO_MAIL);
+  assert.equal(t.last_at, '2026-03-03T10:30:00.000Z');
+  assert.equal(t.snippet, 'Copying Dana so she has the dates.');
   const search = new URL(gmailRequests().find((r) => r.url.includes('/threads?')).url).searchParams.get('q');
   assert.ok(search.includes(`from:${SPONSOR_MAIL}`) && search.includes(`to:${SPONSOR_MAIL_2}`));
   assert.ok(!search.includes(REP_MAIL) && !search.includes('boss@') && !search.includes('anywhere'), search);
@@ -506,9 +508,10 @@ await check('a conversation is opened: the words of the mail the sponsor is on, 
   const o = await fn({ action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' });
   assert.equal(o.status, 200);
   assert.equal(o.body.subject, 'Spring gala sponsorship');
-  assert.deepEqual(o.body.mail.map((m) => m.id), ['m1', 'm2']);
+  assert.deepEqual(o.body.mail.map((m) => m.id), ['m1', 'm2', 'm3b']);
   assert.equal(o.body.left_out, 1, 'the colleague’s reply is counted and not shown');
   const [first, second] = o.body.mail;
+  assert.equal(o.body.mail[2].direction, 'in', 'a colleague\u2019s mail the sponsor was copied on is shown');
   assert.deepEqual([first.direction, first.from_email, first.to_emails], ['out', REP_MAIL, [SPONSOR_MAIL]]);
   assert.equal(first.body_text, 'Would the foundation sponsor a table this spring?');
   assert.deepEqual([second.direction, second.from_name, second.cc_emails], ['in', 'Dana Harlow', [SPONSOR_MAIL_2]]);
@@ -608,7 +611,7 @@ await check('listing and opening keep nothing, change nothing in Gmail, and log 
 await check('a conversation is saved: its row, and one row per mail the sponsor is on, as plain words', async () => {
   const r = await save();
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual([r.body.mail, r.body.added, r.body.left_out], [2, 2, 1]);
+  assert.deepEqual([r.body.mail, r.body.added, r.body.left_out], [3, 3, 1]);
   assert.equal(savedRows().length, 1);
   const row = savedRows()[0];
   assert.equal(r.body.saved_id, row.id);
@@ -616,9 +619,10 @@ await check('a conversation is saved: its row, and one row per mail the sponsor 
     [row.charity_id, row.customer_id, row.user_id, row.gmail_thread_id, row.contact_id, row.subject],
     [CHARITY, CUSTOMER, REP, 'thread0001', DANA, 'Spring gala sponsorship'],
   );
-  assert.deepEqual([row.mail_count, row.in_count, row.last_direction], [2, 1, 'in']);
-  assert.deepEqual([row.first_mail_at, row.last_mail_at], ['2026-03-02T15:00:00.000Z', '2026-03-03T09:30:00.000Z']);
-  assert.deepEqual(savedMail().map((m) => m.gmail_message_id), ['m1', 'm2'], 'not the colleague’s reply, the draft or the binned mail');
+  assert.deepEqual([row.mail_count, row.in_count, row.last_direction], [3, 1, 'in'], 'one of the three is the sponsor’s own');
+  assert.deepEqual([row.first_mail_at, row.last_mail_at], ['2026-03-02T15:00:00.000Z', '2026-03-03T10:30:00.000Z']);
+  assert.deepEqual(savedMail().map((m) => m.gmail_message_id), ['m1', 'm2', 'm3b'], 'not the colleague’s private reply, the draft or the binned mail');
+  assert.deepEqual(savedMail().map((m) => [m.direction, m.from_sponsor]), [['out', false], ['in', true], ['in', false]], 'a colleague who copied the sponsor in is not the sponsor');
   const second = savedMail()[1];
   assert.deepEqual([second.thread_id, second.charity_id, second.customer_id], [row.id, CHARITY, CUSTOMER]);
   assert.deepEqual([second.direction, second.from_email, second.rfc_message_id], ['in', SPONSOR_MAIL, '<m2@mail.example>']);
@@ -644,13 +648,13 @@ await check('saving again brings in mail that has arrived since, and writes noth
     mail('m8', { from: REP_MAIL, to: SPONSOR_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-06T14:00:00Z', text: 'The form is attached.' }),
   );
   const again = await save();
-  assert.deepEqual([again.body.saved_id, again.body.mail, again.body.added], [first.body.saved_id, 3, 1]);
+  assert.deepEqual([again.body.saved_id, again.body.mail, again.body.added], [first.body.saved_id, 4, 1]);
   assert.equal(savedRows().length, 1);
-  assert.deepEqual(savedMail().map((m) => m.gmail_message_id), ['m1', 'm2', 'm8']);
-  assert.deepEqual([savedRows()[0].mail_count, savedRows()[0].last_direction, savedRows()[0].last_mail_at], [3, 'out', '2026-03-06T14:00:00.000Z']);
+  assert.deepEqual(savedMail().map((m) => m.gmail_message_id), ['m1', 'm2', 'm3b', 'm8']);
+  assert.deepEqual([savedRows()[0].mail_count, savedRows()[0].last_direction, savedRows()[0].last_mail_at], [4, 'out', '2026-03-06T14:00:00.000Z']);
   const third = await save();
-  assert.deepEqual([third.body.mail, third.body.added], [3, 0]);
-  assert.equal(savedMail().length, 3);
+  assert.deepEqual([third.body.mail, third.body.added], [4, 0]);
+  assert.equal(savedMail().length, 4);
 });
 
 await check('a save that stops half-way is finished by saving again', async () => {
@@ -661,7 +665,7 @@ await check('a save that stops half-way is finished by saving again', async () =
   assert.equal(savedMail().length, 0);
   db.refuseMail = false;
   const again = await save();
-  assert.deepEqual([again.status, again.body.mail, again.body.added], [200, 2, 2]);
+  assert.deepEqual([again.status, again.body.mail, again.body.added], [200, 3, 3]);
   assert.equal(savedRows().length, 1);
 });
 
@@ -705,7 +709,7 @@ await check('untag: the rep who saved it takes it off, and the saved copy is del
   await save('thread0001');
   google.requests = [];
   const u = await fn({ action: 'untag', saved_id: r.body.saved_id });
-  assert.deepEqual([u.status, u.body], [200, { ok: true, removed: 2 }]);
+  assert.deepEqual([u.status, u.body], [200, { ok: true, removed: 3 }]);
   assert.deepEqual([savedRows().length, savedMail().length], [0, 0]);
   assert.equal(google.requests.length, 0, 'taking it off asks Google nothing');
   const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
@@ -723,9 +727,9 @@ await check('untag: an admin of the charity may; another rep, another charity’
   table('charity_members').find((m) => m.user_id === REP).deactivated_at = '2026-04-01T00:00:00Z';
   const off = await fn({ action: 'untag', saved_id: r.body.saved_id });
   assert.deepEqual([off.status, off.body], [403, { error: 'forbidden' }]);
-  assert.deepEqual([savedRows().length, savedMail().length], [1, 2]);
+  assert.deepEqual([savedRows().length, savedMail().length], [1, 3]);
   const admin = await fn({ action: 'untag', saved_id: r.body.saved_id }, { user: ADMIN });
-  assert.deepEqual([admin.status, admin.body], [200, { ok: true, removed: 2 }]);
+  assert.deepEqual([admin.status, admin.body], [200, { ok: true, removed: 3 }]);
   assert.deepEqual([savedRows().length, savedMail().length], [0, 0]);
 });
 
@@ -733,7 +737,7 @@ await check('untag still works after the mailbox can no longer be read', async (
   const r = await save();
   env.SPONSOR_MAIL_DOMAINS = undefined;
   const u = await fn({ action: 'untag', saved_id: r.body.saved_id });
-  assert.deepEqual([u.status, u.body], [200, { ok: true, removed: 2 }]);
+  assert.deepEqual([u.status, u.body], [200, { ok: true, removed: 3 }]);
 });
 
 await check('saving and taking off log no address, subject or word', async () => {

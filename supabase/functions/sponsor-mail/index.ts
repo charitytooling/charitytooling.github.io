@@ -226,6 +226,8 @@ async function save(
       .eq('customer_id', a.customerId)
       .eq('gmail_thread_id', a.threadId)
       .maybeSingle();
+  // Every address the search used belongs to one of the sponsor's people.
+  const fromSponsor = (m: Mail) => !!m.from_email && a.personOf.has(m.from_email);
   let { data: row, error } = await find();
   if (noTable(error)) throw new Refused(503, 'not-ready');
   if (error) throw new Refused(500, 'failed');
@@ -257,6 +259,7 @@ async function save(
         rfc_message_id: m.rfc_message_id,
         sent_at: m.sent_at,
         direction: m.direction,
+        from_sponsor: fromSponsor(m),
         from_name: m.from_name,
         from_email: m.from_email,
         to_emails: m.to_emails,
@@ -288,7 +291,7 @@ async function save(
       subject: a.mail[0].subject,
       contact_id: contactId,
       mail_count: total,
-      in_count: a.mail.filter((m) => m.direction === 'in').length,
+      in_count: a.mail.filter(fromSponsor).length,
       first_mail_at: a.mail[0].sent_at,
       last_mail_at: last.sent_at,
       last_direction: last.direction,

@@ -77,6 +77,9 @@ create table if not exists public.sponsor_mail_messages (
   sent_at timestamptz,
   -- 'out': the rep sent it. 'in': anyone else did.
   direction text not null check (direction in ('in', 'out')),
+  -- True when one of the sponsor's own addresses sent it. A colleague's mail
+  -- that the sponsor was copied on is 'in' and not from the sponsor.
+  from_sponsor boolean not null default false,
   from_name text,
   from_email text,
   to_emails text[] not null default '{}',
