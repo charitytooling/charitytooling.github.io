@@ -185,7 +185,7 @@ function over(callId: string, reason: string) {
 // A sponsor on a faint line is hard to hear, and the computer's own volume
 // only goes so far (the owner's test calls, 2026-12-10). Twilio's code lets a
 // page pass the other side's sound through its own steps before it is played,
-// so it is passed through a volume control: up to three times as loud, with
+// so it is passed through a volume control: up to five times as loud, with
 // the loudest peaks rounded off so a voice that is suddenly near does not
 // crackle. This changes only what the rep hears. The recording is made at
 // Twilio and is not touched.
@@ -196,7 +196,10 @@ function over(callId: string, reason: string) {
 
 const VOLUME_KEY = 'ct.talk.volume';
 export const VOLUME_MIN = 50;
-export const VOLUME_MAX = 300;
+// Three times as loud at first; five since 2026-12-11, on the owner's word
+// after trying it on a call. Past about 300% a voice at an ordinary level is
+// rounded off hard and sounds rough: the top of the range is for faint lines.
+export const VOLUME_MAX = 500;
 
 function keptVolume(): number {
   try {
@@ -237,7 +240,7 @@ function soundContext(): AudioContext | null {
   return soundCtx;
 }
 
-// Sound comes in already multiplied by the volume, so as much as three times
+// Sound comes in already multiplied by the volume, so as much as five times
 // full strength. It is brought back into range and shaped: unchanged up to
 // seven tenths of full strength, then eased toward full, never past it.
 const CEILING = VOLUME_MAX / 100;
