@@ -5,7 +5,10 @@
 // download there opens the file over the app with no way back, so it goes to
 // the share sheet instead ("Save to Files", Mail, a spreadsheet app).
 
-function isInstalledApp(): boolean {
+// Whether the page runs as the app on a phone's Home Screen. Exported for a
+// file that takes a while to gather: the share sheet opens only straight from
+// a press, so there the person presses once more to save it.
+export function isInstalledApp(): boolean {
   try {
     return (
       window.matchMedia?.('(display-mode: standalone)').matches === true ||

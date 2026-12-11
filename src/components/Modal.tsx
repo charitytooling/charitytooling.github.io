@@ -5,9 +5,12 @@ type Props = {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  // A wider panel on a tablet or a computer, for a window with a wide table
+  // (a sponsor's years on DAF Metrics). On a phone it is as wide as any other.
+  wide?: boolean;
 };
 
-export function Modal({ title, children, onClose }: Props) {
+export function Modal({ title, children, onClose, wide = false }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -55,7 +58,10 @@ export function Modal({ title, children, onClose }: Props) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom"
+        className={[
+          'w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom',
+          wide ? 'sm:max-w-2xl' : '',
+        ].join(' ')}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
