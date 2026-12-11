@@ -47,8 +47,25 @@ const OWN_MOVES = ['touchstart', 'wheel', 'keydown', 'pointerdown'] as const;
 // not make is undone. A touch, the wheel, a key or a click ends the hold at
 // once, so nobody is ever pulled back.
 //
+// What that was, read on an iPhone on 2026-12-11: the page said it was at the
+// top (`scrollY` 0) while the screen showed it 40px down. The "Loading..." page
+// is as tall as the screen with Safari's bars small, which is 40px more than
+// the screen with the bar at full size, and Safari's own scroll view came to
+// rest that 40px down on it after the page had asked for the top. The page
+// was never told, so it still believed 0, and a browser drops a scroll to 0,0
+// from a page that believes it is there already: the second send to the top,
+// when the sponsor loaded, did nothing. So the page is sent to 1 and then to
+// 0 (`reallyToTop`): the first is a real move, so the second is carried out,
+// and nothing is painted in between. Once when `key` changes and once more a
+// frame later, when the taller page has reached Safari.
+//
 // Not on Back or Forward: there the browser puts the page where it was, and
 // that is left to it.
+function reallyToTop(): void {
+  window.scrollTo({ top: 1, left: 0 });
+  window.scrollTo({ top: 0, left: 0 });
+}
+
 export function useStartAtTop(key: string | null): void {
   // How the page was reached, as it stands when `key` changes. Read through a
   // ref so that a later change to the address alone (a parameter dropped,
@@ -59,13 +76,18 @@ export function useStartAtTop(key: string | null): void {
     if (!key) return;
     scrollAppToTop();
     if (!byLink.current) return;
+    reallyToTop();
     const back = () => {
       if (window.scrollY !== 0) window.scrollTo({ top: 0, left: 0 });
     };
     let over = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (!over) reallyToTop();
+    });
     const end = () => {
       if (over) return;
       over = true;
+      window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       window.removeEventListener('scroll', back);
       for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
