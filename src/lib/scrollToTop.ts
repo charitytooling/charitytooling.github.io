@@ -30,9 +30,18 @@ export function useScrollToTopAfterDraw(): () => void {
 }
 
 // How long a page opened by a link is held at its top (see below).
-const SETTLE_MS = 700;
+const SETTLE_MS = 1000;
 // What a person does to move the page themselves. Any of these ends the hold.
 const OWN_MOVES = ['touchstart', 'wheel', 'keydown', 'pointerdown'] as const;
+// When, after the page is sent to its top, it is nudged (see below), and how
+// long each nudge leaves between its two moves.
+const NUDGE_AT_MS = [120, 400, 850];
+const NUDGE_GAP_MS = 60;
+// Nudges under way, across every hold: while one is, no hold undoes its move.
+let nudging = 0;
+// The nudge is for iOS alone, where the fault it mends lives. This is the
+// test index.css uses for iOS: only it knows `-webkit-touch-callout`.
+const IOS = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none');
 
 // For a page that must open at its top: a sponsor's page. Each time `key`
 // changes to something (the sponsor in the address, then the sponsor loaded)
@@ -41,11 +50,9 @@ const OWN_MOVES = ['touchstart', 'wheel', 'keydown', 'pointerdown'] as const;
 // When the page was opened by a link, it is also held there for a moment. A
 // sponsor opened from the middle of the Ledger was seen on an iPhone to start
 // a little way down, its heading partly under the top bar, though the page
-// had been sent to the top: the long list goes, a short "Loading..." page
-// stands in for it, the sponsor's page arrives, and somewhere in that Safari
-// moves the page again by itself. So for SETTLE_MS any scroll the person did
-// not make is undone. A touch, the wheel, a key or a click ends the hold at
-// once, so nobody is ever pulled back.
+// had been sent to the top. So for SETTLE_MS any scroll the person did not
+// make is undone. A touch, the wheel, a key or a click ends the hold at once,
+// so nobody is ever pulled back.
 //
 // What that was, read on an iPhone on 2026-12-11: the page said it was at the
 // top (`scrollY` 0) while the screen showed it 40px down. The "Loading..." page
@@ -54,18 +61,18 @@ const OWN_MOVES = ['touchstart', 'wheel', 'keydown', 'pointerdown'] as const;
 // rest that 40px down on it after the page had asked for the top. The page
 // was never told, so it still believed 0, and a browser drops a scroll to 0,0
 // from a page that believes it is there already: the second send to the top,
-// when the sponsor loaded, did nothing. So the page is sent to 1 and then to
-// 0 (`reallyToTop`): the first is a real move, so the second is carried out,
-// and nothing is painted in between. Once when `key` changes and once more a
-// frame later, when the taller page has reached Safari.
+// when the sponsor loaded, did nothing, and the hold saw no scroll to undo.
+//
+// So on iOS the page is nudged: sent to 1, and to 0 a moment later. The first
+// is a real move, so the second is carried out, and Safari's view comes into
+// line with the page. Both moves in one go, before the paint, did not do it
+// (tried in pull request 241, and seen to fail); the same two moves 60ms
+// apart, made by hand once Safari had settled, did. So the nudge is made a
+// few times through the hold, the two moves apart each time. One pixel for
+// 60ms is not seen. A touch ends the hold and every nudge still to come.
 //
 // Not on Back or Forward: there the browser puts the page where it was, and
 // that is left to it.
-function reallyToTop(): void {
-  window.scrollTo({ top: 1, left: 0 });
-  window.scrollTo({ top: 0, left: 0 });
-}
-
 export function useStartAtTop(key: string | null): void {
   // How the page was reached, as it stands when `key` changes. Read through a
   // ref so that a later change to the address alone (a parameter dropped,
@@ -76,23 +83,41 @@ export function useStartAtTop(key: string | null): void {
     if (!key) return;
     scrollAppToTop();
     if (!byLink.current) return;
-    reallyToTop();
     const back = () => {
-      if (window.scrollY !== 0) window.scrollTo({ top: 0, left: 0 });
+      if (!nudging && window.scrollY !== 0) window.scrollTo({ top: 0, left: 0 });
     };
     let over = false;
-    const frame = window.requestAnimationFrame(() => {
-      if (!over) reallyToTop();
-    });
+    const timers: number[] = [];
+    // A nudge whose second move has not been made yet, so the hold can make
+    // it at once if it ends in between.
+    let half: number | null = null;
+    const settle = () => {
+      if (half === null) return;
+      window.clearTimeout(half);
+      half = null;
+      nudging -= 1;
+    };
+    const nudge = () => {
+      if (over || half !== null) return;
+      nudging += 1;
+      window.scrollTo({ top: 1, left: 0 });
+      half = window.setTimeout(() => {
+        settle();
+        window.scrollTo({ top: 0, left: 0 });
+      }, NUDGE_GAP_MS);
+    };
     const end = () => {
       if (over) return;
       over = true;
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
+      for (const t of timers) window.clearTimeout(t);
+      // Ended by the person halfway through a nudge: the nudge is dropped and
+      // the page is left to their finger, one pixel down at most.
+      settle();
       window.removeEventListener('scroll', back);
       for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
     };
-    const timer = window.setTimeout(end, SETTLE_MS);
+    timers.push(window.setTimeout(end, SETTLE_MS));
+    if (IOS) for (const at of NUDGE_AT_MS) timers.push(window.setTimeout(nudge, at));
     window.addEventListener('scroll', back, { passive: true });
     for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
     return end;
