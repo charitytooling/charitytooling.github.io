@@ -37,7 +37,11 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - A sponsor's email replies: both routes are costed under "Not built". The owner chose route A
   on 2026-12-11 and that nothing of it is built until their first real look at real mail (card
   #21's look 1). Nothing of either route is built.
-- The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice.
+- The Activity page past 1,000 rows: the owner chose to wait until a charity sees the notice,
+  and kept it held when asked again that evening.
+- What only the owner can do for this card (the addresses and the word for looks 1, 2 and 10)
+  is also on the Owner's list, card #24 (`to-dos/owners-list.md`). The card stays open for the
+  walker's looks.
 - Three tie-ins were asked for the same day and are listed under "Not built": the Activity
   page's filters in its address (built), a "By" picker on History (built), and links into
   Activity from members' rows (built) and the digest email (built, and its function deployed).
@@ -141,9 +145,9 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   text in show in History under a Texts chip, and the newest text in offers "Reply".
 - [ ] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
   phone width, with the bottom bar not covering the last line.
-- [ ] **10. The digest email's links.** On the Digests page, "Send test now" sends the activity
-  digest to the super admin's own inbox. It is a send to a real inbox, so it is the owner's
-  word at the time. Over one charity, each name under "People contacted" opens Activity for
+- [ ] **10. The digest email's links.** On Admin, Activity digests, "Send test" on a
+  recipient's row sends that recipient their digest at once. It is a send to a real inbox, so
+  it is the owner's word at the time. Over one charity, each name under "People contacted" opens Activity for
   that rep, last 7 days; over several, the names are plain and one "Open Activity" line has a
   link for each charity, which moves the top bar to that charity first.
 

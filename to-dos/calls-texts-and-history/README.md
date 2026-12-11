@@ -80,7 +80,7 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 3. **Try Call here on a phone**, with the slider, and press "My phone is not ringing" once while the phone rings.
 4. **Move the line to the first charity**, on the owner's yes. Since 2026-12-11 this is a button on the sandbox charity's admin page and not a statement: see "A line is kept from Admin", above. The line no longer takes its switches with it: Call here, calls coming in and texts come back off on the first charity, and the recording notice on. An admin of the first charity should look at "Recording notice" in Settings before its first real call. Then the owner proves a phone there and makes one call.
 5. **Step 2, calls coming in, is built and hidden** (pull request 213, 2026-12-11): "Step 2 as built". What is left, in order: its migration in the SQL editor; then, each on the owner's yes, the two addresses on the number at Twilio, the line's switch, and one real call in from a second phone.
-6. **Live transcription** is researched and not built: "To research next: live transcription", which since 2026-12-11 ends in "The way recommended", with its cost and what is still unknown. Build nothing for it before the owner decides.
+6. **Live transcription: the owner said "Yes, build it" on 2026-12-11.** It is to be designed and built behind a switch on each phone line that stays off until the owner has the lawyer's answer on the recording notice. Not started: a build thread starts when one is free. "To research next: live transcription" ends in "The way recommended", with its cost and what is still unknown.
 7. **Step 5, texts, is built and hidden** (pull requests 229, 235 and 236, 2026-12-11): "Step 5, texts, as built". Sending still waits on the texting registration at Twilio, which only the owner can make. All three are merged and the two functions are deployed. What is left, in order: the migration in the SQL editor; then, each the owner's, the registration, the number's address for incoming texts, the line's switch, and one real text.
 8. **Steps 3 and 4**: one real use and one test email each, on the owner's yes. "What closes this card" has them.
 
@@ -403,6 +403,8 @@ Items 1 to 5 are done, as of 2026-12-10. What comes next is the list under "Star
 ### To research next: live transcription
 
 The owner asked on 2026-12-10 whether a call could be transcribed live, so the words show in the app while the call is going on, and said not to build it yet: research it first, here. The six points below are what a session knew going in. What was then read is under them: "Read on Twilio's pages, 2026-12-10", "Read on 2026-12-11", and "The way recommended". Nothing has been tried or built.
+
+**The owner decided on 2026-12-11: "Yes, build it".** Designed and built behind a switch on each phone line, which stays off until the owner has the lawyer's answer on the recording notice. That answer, and the lawyer's, are on the Owner's list, card #24 (`to-dos/owners-list.md`). Nothing is built yet.
 
 **What to find out, in order**
 
