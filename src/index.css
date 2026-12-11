@@ -37,6 +37,12 @@
     position: sticky;
     top: var(--top-bar-height, 0px);
   }
+  /* For something a button scrolls to (scrollIntoView): it stops just under
+     the top bar, with the gap a page's first line has under the bar (the
+     shell's pt-2), and not behind the bar. With no top bar it has no height. */
+  .scroll-under-top-bar {
+    scroll-margin-top: calc(var(--top-bar-height, 0px) + 0.5rem);
+  }
   /* For a layer inside one tab of the tab bar that must reach the bar's bottom
      edge, through the padding .safe-bottom adds under the tabs (TutorialFog). */
   .safe-bottom-reach {
