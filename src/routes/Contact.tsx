@@ -148,6 +148,21 @@ export function ContactPage() {
   useStartAtTop(footFirst ? null : loadedId);
   // Or at its foot, where the conversation's newest line is.
   useStartAtFoot(footFirst ? loadedId : null, footRef);
+  // The composer sticks to the foot of the screen, and `position: sticky`
+  // holds to the nearest box that scrolls. The shell's <main> is written as
+  // one (Layout.tsx), though it is the page that scrolls, so inside it nothing
+  // ever sticks. While this page is open with the switch on, <main> is told
+  // it does not scroll; it is put back when the page is left.
+  useEffect(() => {
+    if (!footFirst) return;
+    const main = document.querySelector<HTMLElement>('main[data-shell="main"]');
+    if (!main) return;
+    const was = main.style.overflowY;
+    main.style.overflowY = 'visible';
+    return () => {
+      main.style.overflowY = was;
+    };
+  }, [footFirst]);
 
   // Email on a Calendar row lands here with ?compose=<person id>. Open the
   // composer on that person once, then drop the parameter so a reload or the
