@@ -15,6 +15,7 @@ import {
   hasOutcome,
   inChip,
   mergeTimeline,
+  pickedRep,
   type ActivityFilters,
   type ActivityOutcome,
   type NoteDetail,
@@ -128,7 +129,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
 
   const team = teammates.data ?? [];
   // A teammate picked before the list of them changed falls back to everyone.
-  const repId = rep === 'all' ? null : rep === 'me' ? user?.id ?? null : isAdmin && team.some((t) => t.user_id === rep) ? rep : null;
+  const repId = pickedRep(rep, { userId: user?.id ?? null, isAdmin, mates: team.map((t) => t.user_id) });
   const mine = forRep(all, repId);
   const chips = chipsFor(mine);
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
