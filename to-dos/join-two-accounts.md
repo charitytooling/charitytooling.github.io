@@ -2,7 +2,7 @@
 name: "Join two accounts into one, with the history moved across"
 number: 19
 group: gated
-status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built
+status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down
 summary: >
   Several people hold more than one account, one for each email address. Card #11 lets the
   owner keep one account for a person and take the spare ones out of their charities, but what
@@ -17,6 +17,27 @@ blocker: Steps 2 to 4 of "Before anything is built": the live schema check, the 
 ---
 
 # Join two accounts into one (#19)
+
+## Pick up here
+
+Saved on 2026-12-10, when the session that took this card from parked to gated wound down. Everything it changed is on `main`: pull requests 171 and 195, and the one that added this section. It wrote nothing on the live site and never read the live database. A session on another computer needs only this repo and the owner.
+
+**Where it stands.**
+
+- **Answered:** the owner wants it. A join will rarely be needed, but the tool is to be ready when it is (step 1, under "The ask").
+- **Drafted, not checked:** the list of 48 columns that point at an account, each with a rule, from this repo's migrations only (step 2, under "Every column that points at an account: a draft"). CaseTooling's columns are missing.
+- **Written, never run:** the read-only query that checks the list against the live schema ("The check against the live schema"). There was no Postgres server on the Mac it was written on to try it against.
+- **Not started:** telling the other apps' owners (step 3), and a copy of the database (step 4).
+- **Nothing is designed or built.** No migration, no function, no screen.
+
+**What is left, in order.** Every step needs the owner's word or the owner's hands.
+
+1. **The owner runs the query** in the Supabase SQL editor and pastes the result into a session. It reads the catalogue of tables and columns and no row, so the result holds no person's details. If the editor reports an error, nothing has changed, and the session mends the query.
+2. **A session sets the result against the draft**, in a docs-only pull request. A column in the result and not in the draft gets a draft rule. A column in the draft and not in the result is marked as never made live. CaseTooling's columns are added, with rules suggested for its owner.
+3. **The owner reads the draft rules.** The one most in doubt: whether past app time and sponsor visits move to the kept account, which changes past totals on Admin, Users and in the activity digest.
+4. **The owner tells CostTooling's and CaseTooling's owners**, with the rules for their tables as suggestions.
+5. **The owner says how a copy of the database is made** (see "A copy of the database"), and it is made. Nothing after this step happens before the copy exists.
+6. **Only then the design.** As this card reads the owner's answer: one database function, run by a super admin from Admin, Users, one pair of accounts at a time, inside one transaction, with a read-only preview first. It has to answer each point under "What the list found", starting with the spare account that cannot be deleted and the note author that a trigger keeps fixed. Every join is tried on the copy before it runs on the live database.
 
 ## The ask
 
