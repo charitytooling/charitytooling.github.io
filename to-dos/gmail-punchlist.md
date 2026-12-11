@@ -110,7 +110,7 @@ Each is built and live and has never been seen working with real mail.
   typed opens with that domain on its Mail domains card) waits until the owner next adds a real
   charity, or says to make a sandbox one for it.
   Seen in part 2026-12-11 by a walker, as the owner on the live site: the box is there. The walk
-  found two faults, both mended the same day in the pull request that added this line and not
+  found two faults, both mended the same day in pull request 296 and not
   yet looked at: a click on a label of the form did not put the cursor in its box (every label
   of the form now does), and a mail domain that is not one got no word until "Create charity"
   was pressed (it is now said on leaving the box, and goes as soon as it is put right).
