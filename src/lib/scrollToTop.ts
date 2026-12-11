@@ -45,6 +45,15 @@ export function useScrollToTopAfterDraw(): () => void {
 // entry's state) and a typed address has no state, which tells the two apart.
 // The app's first page has a number by the time this runs, so a reload is
 // left to the browser too.
+//
+// On iOS the page is also held at its top for a moment, the way a sponsor's
+// page is (see useStartAtTop below, which says what the hold is and why). In
+// Safari on an iPhone with its bar at full size, the Calendar, Search, the
+// Ledger and a sponsor's page opened by a typed address were seen to come to
+// rest 40px down although each had been sent to the top: each is short when
+// first painted, 40px taller than the screen, and Safari's own scroll view
+// settles that far down a moment later. Only on iOS, so nothing changes
+// anywhere else.
 export function useTopOnNewPage(): void {
   const { pathname } = useLocation();
   // Read through a ref: how the page was reached matters only as it stands
@@ -56,6 +65,7 @@ export function useTopOnNewPage(): void {
     const seenEntry = (window.history.state as { idx?: number } | null)?.idx != null;
     if (reachedBy.current === 'POP' && seenEntry) return;
     scrollAppToTop();
+    if (IOS) return holdAtTop();
   }, [pathname]);
 }
 
@@ -117,43 +127,62 @@ export function useStartAtTop(key: string | null): void {
     if (!key) return;
     scrollAppToTop();
     if (!byLink.current) return;
-    const back = () => {
-      if (!nudging && window.scrollY !== 0) window.scrollTo({ top: 0, left: 0 });
-    };
-    let over = false;
-    const timers: number[] = [];
-    // A nudge whose second move has not been made yet, so the hold can make
-    // it at once if it ends in between.
-    let half: number | null = null;
-    const settle = () => {
-      if (half === null) return;
-      window.clearTimeout(half);
-      half = null;
-      nudging -= 1;
-    };
-    const nudge = () => {
-      if (over || half !== null) return;
-      nudging += 1;
-      window.scrollTo({ top: 1, left: 0 });
-      half = window.setTimeout(() => {
-        settle();
-        window.scrollTo({ top: 0, left: 0 });
-      }, NUDGE_GAP_MS);
-    };
-    const end = () => {
-      if (over) return;
-      over = true;
-      for (const t of timers) window.clearTimeout(t);
-      // Ended by the person halfway through a nudge: the nudge is dropped and
-      // the page is left to their finger, one pixel down at most.
-      settle();
-      window.removeEventListener('scroll', back);
-      for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
-    };
-    timers.push(window.setTimeout(end, SETTLE_MS));
-    if (IOS) for (const at of NUDGE_AT_MS) timers.push(window.setTimeout(nudge, at));
-    window.addEventListener('scroll', back, { passive: true });
-    for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
-    return end;
+    return holdAtTop();
   }, [key]);
+}
+
+// Holds under way, so that the app's own scroll can end them (below).
+const holds = new Set<() => void>();
+
+// End every hold at the top that is under way. For a scroll the app itself
+// makes on arriving at a page (the Update page going to the field a link
+// named): without this the hold would take it for a stray scroll and undo it.
+export function releaseTopHold(): void {
+  for (const end of [...holds]) end();
+}
+
+// Hold the page at its top for SETTLE_MS, or until the person moves it, with
+// the nudges on iOS. What it is for is said above useStartAtTop. The page has
+// already been sent to the top. Returns what ends the hold early.
+function holdAtTop(): () => void {
+  const back = () => {
+    if (!nudging && window.scrollY !== 0) window.scrollTo({ top: 0, left: 0 });
+  };
+  let over = false;
+  const timers: number[] = [];
+  // A nudge whose second move has not been made yet, so the hold can make
+  // it at once if it ends in between.
+  let half: number | null = null;
+  const settle = () => {
+    if (half === null) return;
+    window.clearTimeout(half);
+    half = null;
+    nudging -= 1;
+  };
+  const nudge = () => {
+    if (over || half !== null) return;
+    nudging += 1;
+    window.scrollTo({ top: 1, left: 0 });
+    half = window.setTimeout(() => {
+      settle();
+      window.scrollTo({ top: 0, left: 0 });
+    }, NUDGE_GAP_MS);
+  };
+  const end = () => {
+    if (over) return;
+    over = true;
+    for (const t of timers) window.clearTimeout(t);
+    // Ended by the person halfway through a nudge: the nudge is dropped and
+    // the page is left to their finger, one pixel down at most.
+    settle();
+    holds.delete(end);
+    window.removeEventListener('scroll', back);
+    for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
+  };
+  timers.push(window.setTimeout(end, SETTLE_MS));
+  if (IOS) for (const at of NUDGE_AT_MS) timers.push(window.setTimeout(nudge, at));
+  window.addEventListener('scroll', back, { passive: true });
+  for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
+  holds.add(end);
+  return end;
 }
