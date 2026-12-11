@@ -306,6 +306,66 @@ same(tl.emailNoteWords('Email sent: Our gala\nMaterials: One-pager', 'Our gala')
 const edited = tl.coreTimeline({ notes: [note('n-ed', { kind: 'email', body: 'Email sent: Thank you for meeting. She wrote back the same day.', created_at: at(2, 1) })], calls: [], emails: [email('e2')], followUps: [] });
 same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Thank you for meeting. She wrote back the same day.'], 'an edited note stays with its email and is shown whole');
 
+// --- The next move a line offers -------------------------------------------------------
+
+{
+  // Hand-made lines, newest first, so each rule is tried on its own.
+  let n = 0;
+  const line = (over) => ({ key: `k${++n}`, source: 'calls', channel: 'call', at: at(n), direction: 'out', repId: REP, contactId: PERSON, customerId: SPONSOR, label: 'Call', outcome: 'No answer', tone: 'bad', attempt: 'tried', typed: false, text: null, detail: { call: { other_number: '+15553010177' }, note: null, facts: null }, ...over });
+  const moves = (list) => [...tl.followOns(list).entries()].map(([k, v]) => `${k}:${v.label}`);
+
+  const two = [line({ key: 'new' }), line({ key: 'old' })];
+  same(moves(two), ['new:Call again'], 'only the newest unanswered call offers "Call again"');
+  same(tl.followOns(two).get('new'), { kind: 'call', label: 'Call again', contactId: PERSON, number: null }, 'for the person it was with; a call out carries no number to match');
+
+  same(moves([line({ key: 'a', attempt: 'answered', tone: 'good', outcome: 'Answered, 3 min' }), line({ key: 'b' })]), [], 'an answered call since: nothing to call again');
+  same(moves([line({ key: 'm', source: 'notes', channel: 'note', attempt: 'answered', label: 'Meeting', outcome: null, tone: 'plain', detail: {} }), line({ key: 'b' })]), [], 'a meeting since: the sponsor was reached, so no "Call again"');
+  same(moves([line({ key: 'h', source: 'notes', typed: true, outcome: null, tone: 'plain', detail: {} }), line({ key: 'b' })]), [], 'a rep’s own call note since: they have tried again, and the older call offers nothing');
+
+  const vm = line({ key: 'vm', direction: 'in', label: 'Call in', outcome: 'Voicemail, 23 sec', tone: 'plain', attempt: null });
+  same(tl.followOns([vm]).get('vm'), { kind: 'call', label: 'Call back', contactId: PERSON, number: '+15553010177' }, 'a voicemail offers "Call back", and carries the number it came from');
+  same(moves([line({ key: 'missed', direction: 'in', attempt: null, outcome: 'Missed: nobody took it' })]), ['missed:Call back'], 'so does a missed call');
+
+  const mailLine = (over) => line({ source: 'email_log', channel: 'email', label: 'Email', outcome: 'Sent', tone: 'plain', detail: { email: {}, note: null }, ...over });
+  same(moves([mailLine({ key: 'e1' }), mailLine({ key: 'e2' })]), ['e1:Write again'], 'only the newest email offers "Write again"');
+  same(moves([mailLine({ key: 'e1', outcome: 'Delivered', tone: 'good' })]), ['e1:Write again'], 'a delivered email offers it');
+  same(moves([mailLine({ key: 'e1', outcome: 'Bounced: it did not arrive', tone: 'bad' }), mailLine({ key: 'e2' })]), [], 'a bounce offers nothing, and the older email under it offers nothing either');
+  same(moves([mailLine({ key: 'e1', outcome: 'Marked as spam by the reader', tone: 'bad' })]), [], 'nor does a spam complaint');
+
+  const textLine = (over) => line({ source: 'text_messages', channel: 'text', label: 'Text in', direction: 'in', outcome: null, tone: 'plain', attempt: 'answered', detail: { other_number: '+15553010188' }, ...over });
+  same(tl.followOns([textLine({ key: 't1' })]).get('t1'), { kind: 'text', label: 'Reply', contactId: PERSON, number: '+15553010188' }, 'a text in offers "Reply", to the number it came from');
+  same(moves([textLine({ key: 't1', outcome: 'Asked to stop', tone: 'bad' })]), [], 'a text that asked to stop offers no reply');
+  same(moves([textLine({ key: 't1', direction: 'out', label: 'Text', attempt: 'tried', outcome: 'Delivered', tone: 'good' }), textLine({ key: 't2' })]), [], 'once the rep has texted back, the older text in offers nothing');
+
+  same(moves([line({ key: 'c1' }), mailLine({ key: 'e1' }), line({ key: 'c2' }), mailLine({ key: 'e2' })]), ['c1:Call again', 'e1:Write again'], 'one of each kind at most');
+  same(moves([line({ key: 'x1' }), line({ key: 'y1', customerId: 'other' }), line({ key: 'x2' })]), ['x1:Call again', 'y1:Call again'], 'each sponsor has its own, as the Activity page needs');
+  same(moves([line({ key: 'n1', source: 'notes', channel: 'note', outcome: null, tone: 'plain', attempt: null, detail: {} })]), [], 'a note offers nothing');
+  same(moves([]), [], 'and no lines, no moves');
+
+  // What must be on file before the page offers a move.
+  const on = (over = {}) => ({ phone: '(555) 301-0177', email: 'dana@example.com', mayText: true, ...over });
+  const again = { kind: 'call', label: 'Call again', contactId: PERSON, number: null };
+  const back = { kind: 'call', label: 'Call back', contactId: PERSON, number: '+15553010177' };
+  const write = { kind: 'email', label: 'Write again', contactId: PERSON, number: null };
+  const reply = { kind: 'text', label: 'Reply', contactId: PERSON, number: '+15553010177' };
+  ok(tl.mayFollowOn(again, on()) && !tl.mayFollowOn(again, on({ phone: null })) && !tl.mayFollowOn(again, on({ phone: '  ' })), 'a call needs a number on file');
+  ok(tl.mayFollowOn(again, on({ phone: '+44 20 7946 0000' })), 'calling again works for a number the line cannot ring: the rep’s own dialer takes it');
+  ok(tl.mayFollowOn(back, on()) && tl.mayFollowOn(back, on({ phone: '555.301.0177 ext 4' })), 'a call back goes ahead when the number on file is the one that rang, however it is written');
+  ok(!tl.mayFollowOn(back, on({ phone: '(555) 301-0199' })), 'and is not offered when the number on file is another one');
+  ok(tl.mayFollowOn(write, on()) && !tl.mayFollowOn(write, on({ email: null })) && !tl.mayFollowOn(write, on({ email: ' ' })), 'an email needs an address');
+  ok(tl.mayFollowOn(write, on({ phone: null })), 'and no phone');
+  ok(tl.mayFollowOn(reply, on()), 'a reply is offered to the number the text came from');
+  ok(!tl.mayFollowOn(reply, on({ mayText: false })), 'not where the line may not text');
+  ok(!tl.mayFollowOn(reply, on({ phone: '(555) 301-0199' })), 'not to another number than the one that texted');
+  ok(!tl.mayFollowOn(reply, on({ phone: null })), 'and not with no number on file');
+
+  // On the made-up sponsor: the newest call is one nobody answered, but a
+  // meeting came after it, so only the newest email offers a move.
+  const real = tl.followOns(items);
+  ok([...real.values()].every((v) => ['call', 'email', 'text'].includes(v.kind)) && real.size <= 3, 'the sponsor’s own History offers three moves at most');
+  ok([...real.keys()].every((k) => byKey.has(k)), 'each on a line that is there');
+}
+
 // --- History, as the page would write it ---------------------------------------------
 
 // Drawn to text, not to a screen: this shows the list draws without an error
@@ -379,6 +439,15 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   };
 
   const html = draw(props, emails);
+  ok(!html.includes('mt-1.5 text-sm'), 'a page that draws no next moves has no row for one');
+  {
+    const offered = [];
+    const withMoves = draw({ ...props, renderFollowOn: (m) => { offered.push(m); return `[[${m.label}]]`; } }, emails);
+    const want = tl.followOns(tl.coreTimeline({ notes: props.notes, calls: props.calls, emails, followUps: props.followUps }));
+    same(offered.map((m) => m.label).sort(), [...want.values()].map((m) => m.label).sort(), 'History asks the page to draw exactly the moves the rule gives');
+    ok(offered.length > 0 && offered.every((m) => withMoves.includes(`[[${m.label}]]`)), 'and what the page draws for each is on its line');
+    ok(!draw({ ...props, renderFollowOn: () => null }, emails).includes('mt-1.5 text-sm'), 'where the page offers nothing, the line has no empty row');
+  }
   const page = text(html);
   for (const words of [
     'Last tried', 'Last answered', 'All', 'Calls', 'Emails', 'Notes',
@@ -512,6 +581,14 @@ same([tl.dayHeading(at(0), new Date(NOW)), tl.dayHeading(at(1), new Date(NOW))],
     ok(page.includes(words), `Activity says "${words}"`);
   }
   ok(asRep.includes('href="/contact/' + SPONSOR + '"'), 'each line links to its sponsor');
+  {
+    const writes = asRep.match(/href="\/contact\/[^"]*\?compose=[^"]*"[^>]*>Write again</g) ?? [];
+    const opens = asRep.match(/>Open to (call again|call back|reply)</g) ?? [];
+    ok(writes.length <= 1 && opens.length <= 1, 'one sponsor: at most one "Write again" and one "Open to call ..." on the page');
+    ok(writes.length + opens.length >= 1, 'and at least one next move is offered');
+    ok(writes.every((w) => w.includes(`/contact/${SPONSOR}?compose=`)), '"Write again" opens the sponsor’s page with the email window asked for');
+    ok(!/<button[^>]*>(Call again|Call back|Reply|Write again)</.test(asRep), 'nothing is called or sent from the list itself: the moves are links to the sponsor');
+  }
   ok(!asRep.includes(`value="${OTHER_REP}"`), 'a rep who is no admin cannot pick out a teammate');
   ok(!/Follow-up/.test(page), 'follow-ups are the Calendar’s, not this page’s');
   ok(!asRep.includes('<iframe') && !/Edit|Delete|transcript/.test(page), 'the page reads only: no email body, no transcript, nothing to change');

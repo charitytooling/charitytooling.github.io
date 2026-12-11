@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   displayName,
@@ -38,6 +38,7 @@ import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
 import { SponsorTimeline } from './contact/timeline/Timeline';
+import { mayFollowOn, type FollowOn } from '@/lib/timeline';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
@@ -104,6 +105,9 @@ export function ContactPage() {
   const textsOn = useLineTexts(calling.line?.id);
   const texts = useCustomerTexts(id, calling.hasTables, textsOn);
   const [textOpen, setTextOpen] = useState(false);
+  // Who the text window is for when it was opened from a line in History;
+  // null means the primary person, as the Text button.
+  const [textTo, setTextTo] = useState<string | null>(null);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [micTestOpen, setMicTestOpen] = useState(false);
@@ -135,10 +139,12 @@ export function ContactPage() {
   // Email on a Calendar row lands here with ?compose=<person id>. Open the
   // composer on that person once, then drop the parameter so a reload or the
   // back button does not open it again.
+  // The Activity page's "Write again" lands here the same way; "primary"
+  // stands for the sponsor's primary person.
   const composeParam = searchParams.get('compose');
   useEffect(() => {
     if (!loadedId || !composeParam) return;
-    setComposeTo(composeParam);
+    setComposeTo(composeParam === 'primary' ? null : composeParam);
     setComposerOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
@@ -255,6 +261,84 @@ export function ContactPage() {
   // their own, else the sponsor.
   const callWho =
     (primaryPhone?.trim() ? `${primary?.first_name ?? ''} ${primary?.last_name ?? ''}`.trim() : '') || name;
+
+  // Who a call or a text reaches for one person, as phone-call and phone-text
+  // work it out: that person's own number, else the sponsor's front door.
+  // `id` null is the primary person. A person who is no longer on the sponsor
+  // answers null, and nothing is offered for them.
+  const reachFor = (id: string | null) => {
+    const person = id ? sortedContacts(c).find((p) => p.id === id) ?? null : primary ?? null;
+    if (id && !person) return null;
+    const own = person?.phone?.trim() || null;
+    const phone = own || c.website_phone?.trim() || c.filing_phone?.trim() || null;
+    const who = (own ? `${person?.first_name ?? ''} ${person?.last_name ?? ''}`.trim() : '') || name;
+    return { person, phone, who };
+  };
+  const textReach = reachFor(textTo) ?? reachFor(null);
+  const textToNumber = usNumber(textReach?.phone);
+
+  // A line's next move in History (Call again, Call back, Write again,
+  // Reply), drawn with the same call button and the same two windows as the
+  // buttons at the top of the page, for the person the line was with.
+  const renderFollowOn = (next: FollowOn): ReactNode => {
+    if (isArchived) return null;
+    const LINK = 'text-accent hover:underline disabled:opacity-50';
+    const reach = reachFor(next.contactId);
+    if (!reach) return null;
+    // mayFollowOn says what must be on file, and that a call or a text that
+    // came in is answered only at the number it came from.
+    if (!mayFollowOn(next, { phone: reach.phone, email: reach.person?.email, mayText: textOffered })) return null;
+    if (next.kind === 'call') {
+      return (
+        <CallButton
+          className={LINK}
+          charityId={c.charity_id}
+          customerId={c.id}
+          contactId={reach.person?.id ?? null}
+          phone={reach.phone}
+          who={reach.who}
+          lockedFor={lockedFor}
+          onDialerNote={() => {
+            createNote.mutate({
+              charity_id: c.charity_id,
+              customer_id: c.id,
+              kind: 'call',
+              body: 'Initiated call',
+              ...(withPeople && reach.person ? { contact_id: reach.person.id } : {}),
+            });
+          }}
+        >
+          {next.label}
+        </CallButton>
+      );
+    }
+    if (next.kind === 'email') {
+      return (
+        <button
+          type="button"
+          className={LINK}
+          onClick={() => {
+            setComposeTo(next.contactId);
+            setComposerOpen(true);
+          }}
+        >
+          {next.label}
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className={LINK}
+        onClick={() => {
+          setTextTo(next.contactId);
+          setTextOpen(true);
+        }}
+      >
+        {next.label}
+      </button>
+    );
+  };
 
   async function onRestore() {
     try {
@@ -443,7 +527,10 @@ export function ContactPage() {
                 <button
                   type="button"
                   className={REACH_BUTTON}
-                  onClick={() => setTextOpen(true)}
+                  onClick={() => {
+                    setTextTo(null);
+                    setTextOpen(true);
+                  }}
                   disabled={!textNumber}
                   title={
                     !callPhone
@@ -638,6 +725,7 @@ export function ContactPage() {
             isAdmin={isCharityAdmin}
             people={allContacts}
             teammates={team}
+            renderFollowOn={renderFollowOn}
           />
         )}
       </section>
@@ -653,18 +741,20 @@ export function ContactPage() {
         />
       )}
 
-      {textOpen && textOffered && textNumber && calling.line && !isArchived && (
+      {textOpen && textOffered && textToNumber && calling.line && !isArchived && (
         <TextComposer
+          // A different person starts with an empty box.
+          key={textToNumber}
           charityId={c.charity_id}
           customerId={c.id}
-          contactId={primary?.id ?? null}
-          who={callWho}
-          number={textNumber}
+          contactId={textReach?.person?.id ?? null}
+          who={textReach?.who ?? callWho}
+          number={textToNumber}
           charityName={charityName}
           lineNumber={calling.line.phone_number}
           lockedFor={lockedFor}
           hasEarlierTexts={(texts.data ?? []).some(
-            (t) => t.direction === 'outbound' && t.other_number === textNumber && t.status !== 'refused' && t.status !== 'failed',
+            (t) => t.direction === 'outbound' && t.other_number === textToNumber && t.status !== 'refused' && t.status !== 'failed',
           )}
           onClose={() => setTextOpen(false)}
         />

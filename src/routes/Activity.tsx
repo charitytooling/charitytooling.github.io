@@ -7,6 +7,7 @@ import {
   chipsFor,
   coreTimeline,
   dayHeading,
+  followOns,
   forRep,
   hasOutcome,
   inChip,
@@ -108,6 +109,10 @@ export function ActivityList({ charityId }: { charityId: string }) {
     // MORE_SOURCES never changes length, so neither does this list.
     [activity.data, ...moreItems],
   );
+
+  // Each sponsor's next move, worked out over everyone's lines: a teammate's
+  // later call quiets "call again" on mine.
+  const next = useMemo(() => followOns(all), [all]);
 
   const team = teammates.data ?? [];
   // A teammate picked before the list of them changed falls back to everyone.
@@ -252,6 +257,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
                   {group.items.map((item) => {
                     const who = whoOf(item);
                     const sponsor = item.customerId ? activity.data?.sponsors.get(item.customerId) ?? 'A sponsor' : null;
+                    const move = item.customerId ? next.get(item.key) ?? null : null;
                     return (
                       <li key={item.key} className="py-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-500 dark:text-ink-400">
@@ -275,6 +281,23 @@ export function ActivityList({ charityId }: { charityId: string }) {
                           <p className="text-sm whitespace-pre-wrap break-words line-clamp-2 text-ink-700 dark:text-ink-200">
                             {item.text}
                           </p>
+                        )}
+                        {move && (
+                          // Nothing is called or sent from this list: a slip of
+                          // the thumb on a long page should not ring anyone.
+                          // "Write again" opens the sponsor's page with the
+                          // email window ready; a call or a text opens the page,
+                          // where History offers it with its own checks.
+                          <Link
+                            to={
+                              move.kind === 'email'
+                                ? `/contact/${item.customerId}?compose=${move.contactId ?? 'primary'}`
+                                : `/contact/${item.customerId}`
+                            }
+                            className="mt-1 inline-block text-sm text-accent hover:underline"
+                          >
+                            {move.kind === 'email' ? move.label : `Open to ${move.label.toLowerCase()}`}
+                          </Link>
                         )}
                       </li>
                     );
