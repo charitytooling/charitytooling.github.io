@@ -64,9 +64,13 @@ export function InstallPrompt() {
   return null;
 }
 
-// The card both prompts share: the app's own icon, the words, and the buttons
-// under them. On a phone it spans the screen above the tabs; on anything wider
-// it is a small card in the bottom right corner, clear of the list.
+// The card both prompts share: the app's own icon, the words, and the buttons.
+// On a phone it floats above the tabs, the buttons under the words. On
+// anything wider it is one row in the page's own flow, under the top bar and
+// as wide as the page's column: it takes its own room and scrolls away with
+// the page, so at no width does it sit over a list. (As a card floating in
+// the bottom right corner it covered the ends of the rows on any screen
+// narrower than about 1,500px.) Layout.tsx draws it before <main> for this.
 function Shell({
   children,
   action,
@@ -80,10 +84,10 @@ function Shell({
     <div
       role="region"
       aria-label="Install CharityTooling"
-      className="install-prompt fixed inset-x-3 bottom-24 z-30 sm:inset-x-auto sm:right-4 sm:w-[22rem]"
+      className="install-prompt fixed inset-x-3 bottom-24 z-30 sm:static sm:z-auto sm:mx-auto sm:w-full sm:max-w-3xl sm:px-4 sm:pt-3"
     >
-      <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10 dark:border-ink-700 dark:bg-ink-900 dark:shadow-black/40">
-        <div className="flex items-start gap-3">
+      <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10 dark:border-ink-700 dark:bg-ink-900 dark:shadow-black/40 sm:flex sm:items-center sm:gap-3 sm:p-3 sm:shadow-sm">
+        <div className="flex items-start gap-3 sm:min-w-0 sm:flex-1 sm:items-center">
           <img
             src="/icon.svg"
             alt=""
@@ -96,7 +100,7 @@ function Shell({
             {children}
           </div>
         </div>
-        <div className="mt-3 flex items-center justify-end gap-1">
+        <div className="mt-3 flex items-center justify-end gap-1 sm:mt-0 sm:shrink-0">
           <button
             type="button"
             onClick={onDismiss}
