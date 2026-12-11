@@ -89,6 +89,13 @@ and tick each here with its number.
     "Last tried". The panel is as tall as its words, so it does not scroll on its own, and the
     heading is seen only by scrolling the page to its top. Expected: the panel's top just under
     the top bar.
+    **Mended the same day:** the panel now sticks under the top bar, at the bar's height
+    (`--top-bar-height`, kept by `TopBar.tsx`) and 8 points more, and is no taller than the room
+    between the top bar and the tab bar. On a stand-in with made-up records, in headless Chrome
+    at 1024 and at 1440 wide: the top bar ends at 57, the panel starts at 65 and its heading at
+    82, with the page at its foot and halfway up; at the page's top the panel is where the page
+    puts it. Two checks hold it. Not yet seen on the live site. The band under the composer and
+    Details-and-back, below, are left as they are.
   - **Seen on a phone:** the long sponsor (18 lines) and a short one (4) rest with the newest
     line whole and 33 points clear of the composer, opened by address, from a Ledger row and
     from a name on Activity. Back puts the Ledger where it was (656); Forward comes to the same

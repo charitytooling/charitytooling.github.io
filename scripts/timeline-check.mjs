@@ -1194,6 +1194,11 @@ same(
       const times = [...history(foot).matchAll(/<time dateTime="([^"]*)"/g)].map((m) => m[1]);
       ok(times.length > 2 && times.every((t, i) => i === 0 || times[i - 1] <= t), 'History is oldest first, its newest line at the foot');
       ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block lg:sticky/.test(foot), 'beside it, on a computer, the details stay in view');
+      // The app's top bar sticks to the top of the window too: the panel
+      // rests under it, not 8 points from the top with its head behind it.
+      const detailsClass = /data-region="details" class="([^"]*)"/.exec(foot)?.[1] ?? '';
+      ok(detailsClass.includes('lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)]') && !/lg:top-\d/.test(detailsClass), 'and rest under the app’s top bar, not behind it');
+      ok(detailsClass.includes('lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)]') && detailsClass.includes('lg:overflow-y-auto'), 'no taller than the room between the top bar and the tab bar, scrolling on their own');
       ok(!all.includes('data-part="foot-composer"') && !all.includes('data-part="fold"') && !all.includes('data-part="title"') && !all.includes('lg:sticky'), 'where `?foot=0` is asked, none of this is on the page');
       const offAgain = page({ query: '?foot=0' });
       ok(!offAgain.includes('data-part="foot-composer"'), '`?foot=0` asks for the page as it was');
