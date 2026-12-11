@@ -44,6 +44,8 @@ const OTHER_CHARITY_REP = randomUUID();
 const CUSTOMER = randomUUID();
 const QUIET_CUSTOMER = randomUUID();
 const NO_ADDRESS_CUSTOMER = randomUUID();
+const DANA = randomUUID();
+const ADMIN = randomUUID();
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SERVICE_ACCOUNT = 'reader@made-up-project.example';
@@ -57,18 +59,19 @@ const KEY_JSON = JSON.stringify({
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, users: {}, asked: [] };
+const db = { tables: {}, users: {}, asked: [], writes: [], noTables: false, refuseMail: false };
 const table = (name) => (db.tables[name] ??= []);
 
 class Query {
-  constructor(name) {
+  constructor(name, key) {
     this.name = name;
+    this.key = key;
     this.op = 'select';
     this.filters = [];
     this.one = null;
     this.max = null;
   }
-  select() { return this; }
+  select() { if (this.op !== 'select') this.returning = true; return this; }
   insert(rows) { this.op = 'insert'; this.rows = Array.isArray(rows) ? rows : [rows]; return this; }
   update(patch) { this.op = 'update'; this.patch = patch; return this; }
   delete() { this.op = 'delete'; return this; }
@@ -81,11 +84,20 @@ class Query {
   then(resolve, reject) { return Promise.resolve(this.run()).then(resolve, reject); }
   run() {
     db.asked.push(`${this.op} ${this.name}`);
+    if (this.op !== 'select') db.writes.push({ op: this.op, table: this.name, key: this.key });
+    // Before the migration is run the two tables are not there.
+    if (db.noTables && this.name.startsWith('sponsor_mail_')) return { data: null, error: { code: 'PGRST205', message: 'Could not find the table in the schema cache' } };
+    if (db.refuseMail && this.op === 'insert' && this.name === 'sponsor_mail_messages') return { data: null, error: { code: '57014', message: 'canceled' } };
     const rows = table(this.name);
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
     if (this.op === 'insert') {
       for (const r of this.rows) {
+        // The table's own rule: one row per rep, sponsor and conversation.
+        if (this.name === 'sponsor_mail_threads' && rows.some((x) => x.user_id === r.user_id && x.customer_id === r.customer_id && x.gmail_thread_id === r.gmail_thread_id)) {
+          return { data: null, error: { code: '23505', message: 'duplicate key' } };
+        }
+        if (this.name === 'sponsor_mail_messages') assert.ok(!rows.some((x) => x.thread_id === r.thread_id && x.gmail_message_id === r.gmail_message_id), 'a mail is never written twice');
         const row = { id: randomUUID(), ...r };
         rows.push(row);
         out.push(row);
@@ -109,10 +121,10 @@ class Query {
   }
 }
 
-function fakeClient(_url, _key, opts) {
+function fakeClient(_url, key, opts) {
   const bearer = opts?.global?.headers?.Authorization ?? '';
   return {
-    from: (name) => new Query(name),
+    from: (name) => new Query(name, key),
     auth: {
       getUser: async () => {
         // The Auth server reads who the token is for. Here: its `sub`.
@@ -279,10 +291,16 @@ async function fn(body, { user = REP, bearer, methods } = {}) {
 
 const gmailRequests = () => google.requests.filter((r) => r.url.includes('gmail.googleapis.com'));
 const writes = () => db.asked.filter((a) => !a.startsWith('select '));
+const savedRows = () => table('sponsor_mail_threads');
+const savedMail = () => table('sponsor_mail_messages');
+const save = (threadId = 'thread0001', opts) => fn({ action: 'save', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: threadId }, opts);
 
 function reset({ setUp = true } = {}) {
   db.tables = {};
   db.asked = [];
+  db.writes = [];
+  db.noTables = false;
+  db.refuseMail = false;
   logged.length = 0;
   google.requests = [];
   google.tokensFor = [];
@@ -298,16 +316,19 @@ function reset({ setUp = true } = {}) {
     // An address on the Workspace that nobody has proved is theirs.
     [UNPROVED_REP]: { email: `not.proved@${WORKSPACE}`, email_confirmed_at: null },
     [OTHER_CHARITY_REP]: { email: `other@${WORKSPACE}`, email_confirmed_at: proved },
+    // An admin of the charity whose own mailbox is not on the Workspace.
+    [ADMIN]: { email: 'admin@mailbox.example', email_confirmed_at: proved },
   };
   // Each has signed in with Google as their own address at some time.
   for (const u of Object.values(db.users)) u.identities = [{ provider: 'email', identity_data: { email: u.email } }, { provider: 'google', identity_data: { email: u.email } }];
   for (const id of Object.keys(db.users)) table('profiles').push({ id, is_super_admin: false });
   for (const id of [REP, REP_TWO, OUTSIDE_REP, UNPROVED_REP]) table('charity_members').push({ charity_id: CHARITY, user_id: id, role: 'rep', deactivated_at: null });
   table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OTHER_CHARITY_REP, role: 'admin', deactivated_at: null });
+  table('charity_members').push({ charity_id: CHARITY, user_id: ADMIN, role: 'admin', deactivated_at: null });
   table('customers').push({ id: CUSTOMER, charity_id: CHARITY, display_name: 'Harlow Community Foundation' });
   table('customers').push({ id: QUIET_CUSTOMER, charity_id: CHARITY, display_name: 'Quiet Trust' });
   table('customers').push({ id: NO_ADDRESS_CUSTOMER, charity_id: CHARITY, display_name: 'No Address Fund' });
-  table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: 'Dana@Harlow.example ' });
+  table('customer_contacts').push({ id: DANA, customer_id: CUSTOMER, charity_id: CHARITY, email: 'Dana@Harlow.example ' });
   table('customer_contacts').push({ id: randomUUID(), customer_id: CUSTOMER, charity_id: CHARITY, email: SPONSOR_MAIL_2 });
   // A person with no address, one whose address is the rep's own, and one
   // whose "address" tries to widen the search.
@@ -452,13 +473,13 @@ await check('if Google names any other mailbox for the token, nothing is offered
 
 await check('a sponsor with no address on file: an empty list, and Google is not asked', async () => {
   const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: NO_ADDRESS_CUSTOMER });
-  assert.deepEqual([l.status, l.body], [200, { ok: true, addresses: 0, threads: [], next_page_token: null }]);
+  assert.deepEqual([l.status, l.body], [200, { ok: true, addresses: 0, threads: [], next_page_token: null, can_save: false }]);
   assert.equal(google.requests.length, 0);
 });
 
 await check('a rep with no mail for the sponsor: an empty list', async () => {
   const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: QUIET_CUSTOMER });
-  assert.deepEqual([l.status, l.body], [200, { ok: true, addresses: 1, threads: [], next_page_token: null }]);
+  assert.deepEqual([l.status, l.body], [200, { ok: true, addresses: 1, threads: [], next_page_token: null, can_save: true }]);
 });
 
 await check('a conversation is found by the sponsor’s addresses, by its headers alone', async () => {
@@ -508,7 +529,7 @@ await check('a conversation the sponsor is not on cannot be opened through a spo
 
 await check('one rep asking for another rep’s mailbox is refused before anything is read', async () => {
   for (const key of ['mailbox', 'as', 'email', 'user_id', 'sub', 'impersonate']) {
-    for (const action of ['status', 'list', 'open']) {
+    for (const action of ['status', 'list', 'open', 'save', 'untag']) {
       const r = await fn({ action, charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0900', [key]: key === 'user_id' ? REP_TWO : REP_TWO_MAIL });
       assert.deepEqual([r.status, r.body], [400, { error: 'own-mailbox-only' }], `${action} with ${key}`);
     }
@@ -556,6 +577,9 @@ await check('a request with a field missing or malformed is refused', async () =
     { action: 'open', charity_id: CHARITY, customer_id: CUSTOMER },
     { action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: '../messages/m6' },
     { action: 'list', charity_id: CHARITY, customer_id: CUSTOMER, page_token: 'a b' },
+    { action: 'save', charity_id: CHARITY, customer_id: CUSTOMER },
+    { action: 'untag' },
+    { action: 'untag', saved_id: 'thread0001' },
   ]) {
     const r = await fn(body);
     assert.deepEqual([r.status, r.body], [400, { error: 'missing-fields' }], JSON.stringify(body));
@@ -577,6 +601,145 @@ await check('listing and opening keep nothing, change nothing in Gmail, and log 
   const all = logged.join('\n');
   assert.ok(!all.includes('@'), 'no address in the log');
   for (const word of ['Spring', 'gala', 'gladly', 'Harlow', 'Dana']) assert.ok(!all.includes(word), `"${word}" is not in the log`);
+});
+
+// --- Saving a conversation on a sponsor, and taking it off -------------------------
+
+await check('a conversation is saved: its row, and one row per mail the sponsor is on, as plain words', async () => {
+  const r = await save();
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.mail, r.body.added, r.body.left_out], [2, 2, 1]);
+  assert.equal(savedRows().length, 1);
+  const row = savedRows()[0];
+  assert.equal(r.body.saved_id, row.id);
+  assert.deepEqual(
+    [row.charity_id, row.customer_id, row.user_id, row.gmail_thread_id, row.contact_id, row.subject],
+    [CHARITY, CUSTOMER, REP, 'thread0001', DANA, 'Spring gala sponsorship'],
+  );
+  assert.deepEqual([row.mail_count, row.in_count, row.last_direction], [2, 1, 'in']);
+  assert.deepEqual([row.first_mail_at, row.last_mail_at], ['2026-03-02T15:00:00.000Z', '2026-03-03T09:30:00.000Z']);
+  assert.deepEqual(savedMail().map((m) => m.gmail_message_id), ['m1', 'm2'], 'not the colleague’s reply, the draft or the binned mail');
+  const second = savedMail()[1];
+  assert.deepEqual([second.thread_id, second.charity_id, second.customer_id], [row.id, CHARITY, CUSTOMER]);
+  assert.deepEqual([second.direction, second.from_email, second.rfc_message_id], ['in', SPONSOR_MAIL, '<m2@mail.example>']);
+  assert.equal(second.body_text, 'Yes & gladly.\nSend the form.');
+  assert.deepEqual(second.attachments, [{ name: 'pledge-form.pdf', size: 48213 }]);
+  assert.ok(!('everyone' in second) && !JSON.stringify(savedMail()).includes('Between us'));
+  assert.ok(db.writes.length > 0 && db.writes.every((w) => w.key === 'service-key'), 'only the function, as the service role, writes');
+  assert.ok(google.requests.every((r) => r.method === 'GET' || r.url === 'https://oauth2.googleapis.com/token'), 'nothing is changed in Gmail');
+  assert.ok(!google.requests.some((r) => r.url.includes('/attachments/')), 'no file is fetched');
+  assert.equal(google.tokensFor[0].sub, REP_MAIL);
+});
+
+await check('a saved conversation is marked in the list for the rep who saved it', async () => {
+  const r = await save();
+  const mine = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(mine.body.threads[0].saved_id, r.body.saved_id);
+  assert.equal(mine.body.can_save, true);
+});
+
+await check('saving again brings in mail that has arrived since, and writes nothing twice', async () => {
+  const first = await save();
+  google.mailboxes[REP_MAIL][0].messages.push(
+    mail('m8', { from: REP_MAIL, to: SPONSOR_MAIL, subject: 'Re: Spring gala sponsorship', at: '2026-03-06T14:00:00Z', text: 'The form is attached.' }),
+  );
+  const again = await save();
+  assert.deepEqual([again.body.saved_id, again.body.mail, again.body.added], [first.body.saved_id, 3, 1]);
+  assert.equal(savedRows().length, 1);
+  assert.deepEqual(savedMail().map((m) => m.gmail_message_id), ['m1', 'm2', 'm8']);
+  assert.deepEqual([savedRows()[0].mail_count, savedRows()[0].last_direction, savedRows()[0].last_mail_at], [3, 'out', '2026-03-06T14:00:00.000Z']);
+  const third = await save();
+  assert.deepEqual([third.body.mail, third.body.added], [3, 0]);
+  assert.equal(savedMail().length, 3);
+});
+
+await check('a save that stops half-way is finished by saving again', async () => {
+  db.refuseMail = true;
+  const stopped = await save();
+  assert.deepEqual([stopped.status, stopped.body], [500, { error: 'failed' }]);
+  assert.equal(savedRows().length, 1);
+  assert.equal(savedMail().length, 0);
+  db.refuseMail = false;
+  const again = await save();
+  assert.deepEqual([again.status, again.body.mail, again.body.added], [200, 2, 2]);
+  assert.equal(savedRows().length, 1);
+});
+
+await check('only a conversation the sponsor is on, in the caller’s own mailbox, can be saved', async () => {
+  for (const id of ['thread0002', 'thread0003', 'thread0900', 'thread9999']) {
+    const r = await save(id);
+    assert.deepEqual([r.status, r.body], [404, { error: 'not-found' }], id);
+  }
+  const two = await save('thread0001', { user: REP_TWO });
+  assert.deepEqual([two.status, two.body], [404, { error: 'not-found' }], 'rep two cannot save a conversation from rep one’s mailbox');
+  assert.deepEqual(db.writes, []);
+});
+
+await check('nothing is saved for a rep whose domain is not allowed, for another charity’s rep, or when Google refuses', async () => {
+  const outside = await save('thread0001', { user: OUTSIDE_REP });
+  assert.deepEqual([outside.status, outside.body], [403, { error: 'not-available' }]);
+  const other = await save('thread0001', { user: OTHER_CHARITY_REP });
+  assert.deepEqual([other.status, other.body], [403, { error: 'forbidden' }]);
+  google.refuseToken = { status: 400, error: 'invalid_grant' };
+  const refused = await save();
+  assert.deepEqual([refused.status, refused.body], [502, { error: 'google-refused' }]);
+  assert.deepEqual(db.writes, []);
+});
+
+await check('before the tables exist: the list still works and offers no save, and a save says not-ready', async () => {
+  db.noTables = true;
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([l.status, l.body.threads.length, l.body.can_save], [200, 1, false]);
+  const quiet = await fn({ action: 'list', charity_id: CHARITY, customer_id: QUIET_CUSTOMER });
+  assert.deepEqual([quiet.status, quiet.body.can_save], [200, false]);
+  const s = await save();
+  assert.deepEqual([s.status, s.body], [503, { error: 'not-ready' }]);
+  const u = await fn({ action: 'untag', saved_id: randomUUID() });
+  assert.deepEqual([u.status, u.body], [503, { error: 'not-ready' }]);
+});
+
+await check('untag: the rep who saved it takes it off, and the saved copy is deleted', async () => {
+  const r = await save();
+  await save('thread0001');
+  google.requests = [];
+  const u = await fn({ action: 'untag', saved_id: r.body.saved_id });
+  assert.deepEqual([u.status, u.body], [200, { ok: true, removed: 2 }]);
+  assert.deepEqual([savedRows().length, savedMail().length], [0, 0]);
+  assert.equal(google.requests.length, 0, 'taking it off asks Google nothing');
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(l.body.threads[0].saved_id, null);
+  const twice = await fn({ action: 'untag', saved_id: r.body.saved_id });
+  assert.deepEqual([twice.status, twice.body], [404, { error: 'not-found' }]);
+});
+
+await check('untag: an admin of the charity may; another rep, another charity’s admin and a member switched off may not', async () => {
+  const r = await save();
+  for (const user of [REP_TWO, OTHER_CHARITY_REP]) {
+    const no = await fn({ action: 'untag', saved_id: r.body.saved_id }, { user });
+    assert.deepEqual([no.status, no.body], [403, { error: 'forbidden' }]);
+  }
+  table('charity_members').find((m) => m.user_id === REP).deactivated_at = '2026-04-01T00:00:00Z';
+  const off = await fn({ action: 'untag', saved_id: r.body.saved_id });
+  assert.deepEqual([off.status, off.body], [403, { error: 'forbidden' }]);
+  assert.deepEqual([savedRows().length, savedMail().length], [1, 2]);
+  const admin = await fn({ action: 'untag', saved_id: r.body.saved_id }, { user: ADMIN });
+  assert.deepEqual([admin.status, admin.body], [200, { ok: true, removed: 2 }]);
+  assert.deepEqual([savedRows().length, savedMail().length], [0, 0]);
+});
+
+await check('untag still works after the mailbox can no longer be read', async () => {
+  const r = await save();
+  env.SPONSOR_MAIL_DOMAINS = undefined;
+  const u = await fn({ action: 'untag', saved_id: r.body.saved_id });
+  assert.deepEqual([u.status, u.body], [200, { ok: true, removed: 2 }]);
+});
+
+await check('saving and taking off log no address, subject or word', async () => {
+  const r = await save();
+  await fn({ action: 'untag', saved_id: r.body.saved_id });
+  const all = logged.join('\n');
+  assert.ok(logged.length >= 2 && !all.includes('@'));
+  for (const word of ['Spring', 'gala', 'gladly', 'Harlow', 'Dana']) assert.ok(!all.includes(word));
 });
 
 say(`\n${passed} checks passed.`);

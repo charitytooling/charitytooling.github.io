@@ -18,6 +18,17 @@
 //     One of those conversations, with each mail's words. Only mail the
 //     sponsor is on; a reply among colleagues is left out and counted.
 //     Nothing is kept.
+//   save    { charity_id, customer_id, thread_id }
+//     Keeps that conversation on the sponsor: one row for the conversation
+//     (sponsor_mail_threads) and one per mail the sponsor is on
+//     (sponsor_mail_messages), as plain words, with attachment names and no
+//     files. Saving again brings in mail that has arrived since; a mail
+//     already kept is not written twice. From then on every member of the
+//     charity reads it on the sponsor's page.
+//   untag   { saved_id }
+//     Takes a saved conversation off: its row and every mail under it are
+//     deleted. The rep who saved it, or an admin of the charity. Google is
+//     not asked, so it works even after the mailbox can no longer be read.
 //
 // Whose mailbox: the caller's own sign-in address, as the Auth server gives
 // it, and no other. No request can name a mailbox: one that tries (`mailbox`,
@@ -43,7 +54,7 @@
 // subject or a word of a mail.
 
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
-import { isOAuthClientToken, requireUser, userClient } from '../_shared/supabase.ts';
+import { isOAuthClientToken, requireUser, serviceClient, userClient } from '../_shared/supabase.ts';
 import {
   GoogleRefusal,
   allowedDomains,
@@ -63,6 +74,12 @@ import {
 } from '../_shared/sponsor_mail.ts';
 
 type AsCaller = ReturnType<typeof userClient>;
+type Service = ReturnType<typeof serviceClient>;
+type DbError = { code?: string; message?: string } | null;
+
+// The database's words for "that table is not there": the migration has not
+// been run yet.
+const noTable = (e: DbError) => !!e && (e.code === '42P01' || e.code === 'PGRST205');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Gmail's ids for a conversation are short hex words.
@@ -132,7 +149,12 @@ function ownMailbox(req: Request, user: Caller): { mailbox: string; key: string 
 
 // The sponsor's addresses, read as the caller: the database's own rules decide
 // whether this person may see this sponsor at all.
-async function addressesOf(supabase: AsCaller, charityId: string, customerId: string, mailbox: string): Promise<string[]> {
+async function addressesOf(
+  supabase: AsCaller,
+  charityId: string,
+  customerId: string,
+  mailbox: string,
+): Promise<{ addresses: string[]; personOf: Map<string, string> }> {
   const { data: sponsor, error } = await supabase
     .from('customers')
     .select('id, charity_id')
@@ -143,20 +165,28 @@ async function addressesOf(supabase: AsCaller, charityId: string, customerId: st
   if (!sponsor) throw new Refused(404, 'not-found');
   const { data: people, error: peopleError } = await supabase
     .from('customer_contacts')
-    .select('email')
+    .select('id, email')
     .eq('customer_id', customerId)
     .eq('charity_id', charityId)
     .not('email', 'is', null)
     .limit(200);
   if (peopleError) throw new Refused(500, 'failed');
-  return sponsorAddresses((people ?? []).map((p) => (p as { email: string | null }).email), mailbox);
+  const rows = (people ?? []) as { id: string; email: string | null }[];
+  const addresses = sponsorAddresses(rows.map((p) => p.email), mailbox);
+  // Which of the sponsor's people an address belongs to: the first on file.
+  const personOf = new Map<string, string>();
+  for (const p of rows) {
+    const a = cleanAddress(p.email);
+    if (a && addresses.includes(a) && !personOf.has(a)) personOf.set(a, p.id);
+  }
+  return { addresses, personOf };
 }
 
 // A member of the charity, and not switched off in it. The read of the sponsor
 // above is fenced by the database as well; this is the function's own fence.
-async function requireMember(supabase: AsCaller, userId: string, charityId: string) {
+async function requireMember(supabase: AsCaller, userId: string, charityId: string): Promise<{ admin: boolean }> {
   const { data: profile } = await supabase.from('profiles').select('is_super_admin').eq('id', userId).maybeSingle();
-  if ((profile as { is_super_admin?: boolean } | null)?.is_super_admin) return;
+  if ((profile as { is_super_admin?: boolean } | null)?.is_super_admin) return { admin: true };
   const { data: m } = await supabase
     .from('charity_members')
     .select('role, deactivated_at')
@@ -165,6 +195,7 @@ async function requireMember(supabase: AsCaller, userId: string, charityId: stri
     .maybeSingle();
   const member = m as { role?: string; deactivated_at?: string | null } | null;
   if (!member || member.deactivated_at) throw new Refused(403, 'forbidden');
+  return { admin: member.role === 'admin' };
 }
 
 const shown = (m: Mail) => ({
@@ -179,6 +210,94 @@ const shown = (m: Mail) => ({
   body_text: m.body_text,
   attachments: m.attachments,
 });
+
+// Keeps a conversation on a sponsor. The conversation's row first, then each
+// mail not kept yet, then the row's counts: a save that stops half-way leaves
+// what it wrote, and saving again finishes it.
+async function save(
+  service: Service,
+  a: { charityId: string; customerId: string; userId: string; threadId: string; mail: Mail[]; personOf: Map<string, string> },
+): Promise<{ saved_id: string; mail: number; added: number }> {
+  const find = () =>
+    service
+      .from('sponsor_mail_threads')
+      .select('id')
+      .eq('user_id', a.userId)
+      .eq('customer_id', a.customerId)
+      .eq('gmail_thread_id', a.threadId)
+      .maybeSingle();
+  let { data: row, error } = await find();
+  if (noTable(error)) throw new Refused(503, 'not-ready');
+  if (error) throw new Refused(500, 'failed');
+  if (!row) {
+    const made = await service
+      .from('sponsor_mail_threads')
+      .insert({ charity_id: a.charityId, customer_id: a.customerId, user_id: a.userId, gmail_thread_id: a.threadId, subject: a.mail[0].subject })
+      .select('id')
+      .maybeSingle();
+    // Saved a moment ago from another tab: use that row.
+    if (made.error?.code === '23505') ({ data: row, error } = await find());
+    else ({ data: row, error } = made);
+    if (error || !row) throw new Refused(500, 'failed');
+  }
+  const savedId = (row as { id: string }).id;
+
+  const { data: have, error: haveError } = await service.from('sponsor_mail_messages').select('gmail_message_id').eq('thread_id', savedId);
+  if (noTable(haveError)) throw new Refused(503, 'not-ready');
+  if (haveError) throw new Refused(500, 'failed');
+  const held = new Set(((have ?? []) as { gmail_message_id: string }[]).map((m) => m.gmail_message_id));
+  const fresh = a.mail.filter((m) => !held.has(m.gmail_message_id));
+  if (fresh.length > 0) {
+    const { error: mailError } = await service.from('sponsor_mail_messages').insert(
+      fresh.map((m) => ({
+        thread_id: savedId,
+        charity_id: a.charityId,
+        customer_id: a.customerId,
+        gmail_message_id: m.gmail_message_id,
+        rfc_message_id: m.rfc_message_id,
+        sent_at: m.sent_at,
+        direction: m.direction,
+        from_name: m.from_name,
+        from_email: m.from_email,
+        to_emails: m.to_emails,
+        cc_emails: m.cc_emails,
+        subject: m.subject,
+        snippet: m.snippet,
+        body_text: m.body_text,
+        attachments: m.attachments,
+      })),
+    );
+    if (mailError) throw new Refused(500, 'failed');
+  }
+
+  // The sponsor's person the conversation is with: the first of their
+  // addresses found on it, oldest mail first.
+  let contactId: string | null = null;
+  for (const m of a.mail) {
+    const hit = m.everyone.find((x) => a.personOf.has(x));
+    if (hit) {
+      contactId = a.personOf.get(hit) ?? null;
+      break;
+    }
+  }
+  const last = a.mail[a.mail.length - 1];
+  const total = held.size + fresh.length;
+  const { error: sumError } = await service
+    .from('sponsor_mail_threads')
+    .update({
+      subject: a.mail[0].subject,
+      contact_id: contactId,
+      mail_count: total,
+      in_count: a.mail.filter((m) => m.direction === 'in').length,
+      first_mail_at: a.mail[0].sent_at,
+      last_mail_at: last.sent_at,
+      last_direction: last.direction,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', savedId);
+  if (sumError) throw new Refused(500, 'failed');
+  return { saved_id: savedId, mail: total, added: fresh.length };
+}
 
 Deno.serve(async (req) => {
   const pre = handleOptions(req);
@@ -220,20 +339,40 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (action !== 'list' && action !== 'open') return json({ error: 'unknown-action' }, { status: 400 }, origin);
+    if (action === 'untag') {
+      const savedId = str('saved_id');
+      if (!UUID.test(savedId)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
+      const service = serviceClient();
+      const { data: row, error } = await service.from('sponsor_mail_threads').select('id, charity_id, user_id').eq('id', savedId).maybeSingle();
+      if (noTable(error)) return json({ error: 'not-ready' }, { status: 503 }, origin);
+      if (error) throw new Refused(500, 'failed');
+      const saved = row as { id: string; charity_id: string; user_id: string | null } | null;
+      if (!saved) return json({ error: 'not-found' }, { status: 404 }, origin);
+      // Still a member of the charity, and either the rep who saved it or an admin.
+      const { admin } = await requireMember(supabase, user.id, saved.charity_id);
+      if (saved.user_id !== user.id && !admin) return json({ error: 'forbidden' }, { status: 403 }, origin);
+      const { data: gone, error: mailError } = await service.from('sponsor_mail_messages').delete().eq('thread_id', saved.id).select('id');
+      if (mailError) throw new Refused(500, 'failed');
+      const { error: rowError } = await service.from('sponsor_mail_threads').delete().eq('id', saved.id);
+      if (rowError) throw new Refused(500, 'failed');
+      log({ action, removed: (gone ?? []).length, by: saved.user_id === user.id ? 'saver' : 'admin' });
+      return json({ ok: true, removed: (gone ?? []).length }, {}, origin);
+    }
+
+    if (action !== 'list' && action !== 'open' && action !== 'save') return json({ error: 'unknown-action' }, { status: 400 }, origin);
 
     const charityId = str('charity_id');
     const customerId = str('customer_id');
     if (!UUID.test(charityId) || !UUID.test(customerId)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
     if ('off' in own) return json({ error: 'not-available' }, { status: 403 }, origin);
     await requireMember(supabase, user.id, charityId);
-    const addresses = await addressesOf(supabase, charityId, customerId, own.mailbox);
+    const { addresses, personOf } = await addressesOf(supabase, charityId, customerId, own.mailbox);
 
     if (action === 'list') {
       // No address on file: there is nothing to look for, and Google is not asked.
       if (addresses.length === 0) {
         log({ action, addresses: 0, threads: 0 });
-        return json({ ok: true, addresses: 0, threads: [], next_page_token: null }, {}, origin);
+        return json({ ok: true, addresses: 0, threads: [], next_page_token: null, can_save: false }, {}, origin);
       }
       const pageToken = str('page_token');
       if (pageToken && !/^[0-9a-zA-Z_-]{1,256}$/.test(pageToken)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
@@ -251,6 +390,7 @@ Deno.serve(async (req) => {
           const last = mail[mail.length - 1];
           threads.push({
             thread_id: t.id,
+            saved_id: null as string | null,
             subject: mail[0].subject,
             count: mail.length,
             last_at: last.sent_at,
@@ -261,11 +401,30 @@ Deno.serve(async (req) => {
           });
         }
       }
-      log({ action, addresses: addresses.length, threads: threads.length, more: !!page.nextPageToken });
-      return json({ ok: true, addresses: addresses.length, threads, next_page_token: page.nextPageToken ?? null }, {}, origin);
+      // Which of them this rep has already saved on this sponsor. While the
+      // tables are not there, nothing is, and the page offers no Save.
+      let canSave = true;
+      if (threads.length > 0) {
+        const { data: kept, error: keptError } = await supabase
+          .from('sponsor_mail_threads')
+          .select('id, gmail_thread_id')
+          .eq('user_id', user.id)
+          .eq('customer_id', customerId)
+          .in('gmail_thread_id', threads.map((t) => t.thread_id));
+        if (keptError) canSave = false;
+        for (const k of (kept ?? []) as { id: string; gmail_thread_id: string }[]) {
+          const t = threads.find((x) => x.thread_id === k.gmail_thread_id);
+          if (t) t.saved_id = k.id;
+        }
+      } else {
+        const { error: probeError } = await supabase.from('sponsor_mail_threads').select('id').limit(1);
+        if (probeError) canSave = false;
+      }
+      log({ action, addresses: addresses.length, threads: threads.length, more: !!page.nextPageToken, can_save: canSave });
+      return json({ ok: true, addresses: addresses.length, threads, next_page_token: page.nextPageToken ?? null, can_save: canSave }, {}, origin);
     }
 
-    // open
+    // open and save
     const threadId = str('thread_id');
     if (!THREAD_ID.test(threadId)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
     if (addresses.length === 0) return json({ error: 'not-found' }, { status: 404 }, origin);
@@ -273,8 +432,13 @@ Deno.serve(async (req) => {
     const { mail, leftOut } = sponsorMail(await gmailThreadFull(token, threadId), own.mailbox, addresses);
     // A conversation the sponsor is not on is not this sponsor's, whatever its id.
     if (mail.length === 0) return json({ error: 'not-found' }, { status: 404 }, origin);
-    log({ action, mail: mail.length, left_out: leftOut });
-    return json({ ok: true, thread_id: threadId, subject: mail[0].subject, mail: mail.map(shown), left_out: leftOut }, {}, origin);
+    if (action === 'open') {
+      log({ action, mail: mail.length, left_out: leftOut });
+      return json({ ok: true, thread_id: threadId, subject: mail[0].subject, mail: mail.map(shown), left_out: leftOut }, {}, origin);
+    }
+    const kept = await save(serviceClient(), { charityId, customerId, userId: user.id, threadId, mail, personOf });
+    log({ action, mail: kept.mail, added: kept.added, left_out: leftOut });
+    return json({ ok: true, ...kept, left_out: leftOut }, {}, origin);
   } catch (err) {
     if (err instanceof Response) return refusal(err, origin);
     if (err instanceof Refused) return json({ error: err.message }, { status: err.status }, origin);
