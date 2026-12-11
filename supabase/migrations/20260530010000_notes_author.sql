@@ -32,7 +32,7 @@ create trigger notes_set_created_by
 
 -- Let charity members read profile rows of other members in any shared
 -- charity, so NoteList can show "william" next to a note authored by
--- william@clickplumbing.com. Scoped via charity_members so a member of
+-- william@example.com. Scoped via charity_members so a member of
 -- charity X cannot see profiles of members of an unrelated charity Y.
 drop policy if exists "members read profiles of co-members" on public.profiles;
 create policy "members read profiles of co-members"
