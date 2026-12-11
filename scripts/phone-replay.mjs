@@ -44,7 +44,7 @@ const LINE = randomUUID();
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, files: new Map(), signals: [] };
+const db = { tables: {}, files: new Map(), signals: [], asked: [] };
 const table = (name) => (db.tables[name] ??= []);
 
 class Query {
@@ -97,6 +97,8 @@ class Query {
     return Promise.resolve(this.run()).then(resolve, reject);
   }
   run() {
+    // Every question put to the database, so a check can say none was.
+    db.asked.push(`${this.op} ${this.name}`);
     const rows = table(this.name);
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
@@ -315,13 +317,16 @@ function readToken(token, secret) {
 const browserOf = (userId) => `client:rep_${userId.replace(/-/g, '')}`;
 const CA = (c) => 'CA' + c.repeat(32);
 
-async function transcriptHook(payload, { token = SUB.token, tamper = false } = {}) {
+// `signature`: left out, the message is signed as Twilio signs it; null, it
+// carries no signature at all; anything else is sent as it is.
+async function transcriptHook(payload, { token = SUB.token, tamper = false, signature } = {}) {
   const raw = JSON.stringify(payload);
   const hash = createHash('sha256').update(raw).digest('hex');
   const query = `?step=transcript&bodySHA256=${hash}`;
+  const signed = signature === undefined ? sign(token, HOOK + query, null) : signature;
   const res = await handlers['phone-webhook'](new Request(`http://inside.local/phone-webhook${query}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-twilio-signature': sign(token, HOOK + query, null) },
+    headers: { 'content-type': 'application/json', ...(signed == null ? {} : { 'x-twilio-signature': signed }) },
     body: tamper ? raw.replace('spring', 'autumn') : raw,
   }));
   return res.status;
@@ -348,6 +353,7 @@ function reset({ lineAccount = SUB.sid, talk = false } = {}) {
   db.tables = {};
   db.files = new Map();
   db.signals = [];
+  db.asked = [];
   db.refuseNotes = false;
   twilio.requests = [];
   twilio.failCalls = false;
@@ -721,6 +727,46 @@ await check("a transcript Twilio refuses keeps all of Twilio's reasons, with no 
   await settle();
   assert.equal(requestsTo('/v3/Transcriptions').length, 1);
   assert.equal(theCall(other).last_error, 'transcript: request as the example: 403 46009 Account must accept the addendum');
+});
+
+await check('a transcript message Twilio did not sign is refused before anything is looked up, whatever recording it names', async () => {
+  reset();
+  // A recording no call here has, in the charity's account and in one Twilio
+  // does not know under the main account.
+  const unknown = { id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: 'RE' + 'c'.repeat(32), sentences: [{ audioChannelIndex: 1, startTimeSeconds: 1, text: 'The spring round.' }] };
+  const stranger = { ...unknown, accountId: 'AC' + 'c'.repeat(32) };
+
+  assert.equal(await transcriptHook(unknown, { signature: null }), 403, 'no signature at all');
+  assert.equal(await transcriptHook(stranger, { signature: null }), 403);
+  assert.deepEqual(db.asked, [], 'nothing is looked up');
+  assert.deepEqual(twilio.requests, [], 'and nothing is asked of Twilio');
+
+  assert.equal(await transcriptHook(unknown, { signature: 'nonsense' }), 403);
+  assert.equal(await transcriptHook(unknown, { token: 'someone-else' }), 403);
+  assert.equal(await transcriptHook(stranger, { token: 'someone-else' }), 403);
+  assert.equal(await transcriptHook(unknown, { tamper: true }), 403, 'signed, and the body changed on the way');
+  assert.deepEqual(db.asked, [], 'still nothing is looked up');
+
+  // Signed by Twilio, about a recording that is not ours or is already filed: nothing to do.
+  assert.equal(await transcriptHook(unknown), 204);
+  assert.deepEqual(db.asked, ['select calls']);
+
+  // The same holds for a recording a call here does have: unsigned, the call is not touched.
+  const id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  await hook('go', id, { Digits: '1' });
+  await hook('whisper', id, { CallSid: 'CAchild' });
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '65', DialCallSid: 'CAchild' });
+  const RE = 'RE' + 'd'.repeat(32);
+  await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '65', CallSid: 'CAx' });
+  await settle();
+  const ours = { ...unknown, sourceId: RE, sentences: [{ audioChannelIndex: 1, startTimeSeconds: 1, text: 'Not said.' }] };
+  const before = db.asked.length;
+  assert.equal(await transcriptHook(ours, { signature: null }), 403);
+  assert.equal(await transcriptHook(ours, { signature: 'nonsense' }), 403);
+  assert.equal(db.asked.length, before);
+  assert.equal(theCall(id).transcript_status, 'pending');
+  assert.equal(theCall(id).transcript ?? null, null);
 });
 
 await check('a transcript is read whichever way its status is written, and one with no words says what did come', async () => {

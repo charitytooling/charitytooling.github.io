@@ -759,6 +759,16 @@ async function onTranscript(
   const recordingSid = typeof body?.sourceId === 'string' ? body.sourceId : '';
   if (!accountSid || !/^RE[0-9a-fA-F]{32}$/.test(recordingSid)) return refuse(400, 'no-recording');
 
+  // The signature comes first, as it does for `talk`: one address for every
+  // transcript, so the account the message names is all there is to check it
+  // against, and nothing is looked up for a message Twilio did not sign. For
+  // a JSON body Twilio signs the address, which carries the body's hash.
+  if (!signature) return refuse(403, 'forbidden');
+  if (!bodyHash || (await sha256Hex(raw)) !== bodyHash.toLowerCase()) return refuse(403, 'forbidden');
+  if (!(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields: null }))) {
+    return refuse(403, 'forbidden');
+  }
+
   const { data: found } = await svc
     .from('calls')
     .select(CALL_FIELDS)
@@ -768,12 +778,6 @@ async function onTranscript(
   // Not ours, or already filed and Twilio's copy gone: nothing to do.
   if (!call) return ok();
   if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
-
-  // For a JSON body Twilio signs the address, which carries the body's hash.
-  if (!bodyHash || (await sha256Hex(raw)) !== bodyHash.toLowerCase()) return refuse(403, 'forbidden');
-  if (!(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields: null }))) {
-    return refuse(403, 'forbidden');
-  }
 
   // Twilio writes the status in capitals, "COMPLETED", where its page shows
   // small letters. The first transcript it ever sent us (2026-12-11) was
