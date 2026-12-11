@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { CallButton } from '@/components/CallButton';
+import { CallsInBanner } from './Calls';
 import { TalkButton } from '@/components/TalkButton';
 import { Chip, LaterBox } from '@/components/FollowUpParts';
 import { useActiveCharity } from '@/state/activeCharity';
@@ -120,6 +121,8 @@ export function CalendarPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-4">
+      {/* Card #7, step 2: calls to the charity's line that nobody took. Nothing shows when there are none. */}
+      <CallsInBanner charityId={activeCharityId} />
       <header className="card space-y-3">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold">Calendar</h1>

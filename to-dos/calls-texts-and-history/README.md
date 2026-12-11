@@ -53,7 +53,7 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 2. **Read the first transcript** in the test sponsor's History, and say whether each turn sits under the right side.
 3. **Try Call here on a phone**, with the slider, and press "My phone is not ringing" once while the phone rings.
 4. **Move the line to the first charity**, on the owner's yes, as step 3 of the older hand-over says. The line takes its switches with it: Call here on, and the recording notice as it is then. An admin of the first charity should look at "Recording notice" in Settings before its first real call. Then the owner proves a phone there and makes one call.
-5. **Step 2, calls coming in**, as its own pull request, **once the owner has answered its nine open calls**: "Step 2, calls coming in: what is open before a build". Build nothing of it before then.
+5. **Step 2, calls coming in, is built and hidden** (pull request PRNUM, 2026-12-11): "Step 2 as built". What is left, in order: its migration in the SQL editor; then, each on the owner's yes, the two addresses on the number at Twilio, the line's switch, and one real call in from a second phone.
 6. **Live transcription** is researched and not built: "To research next: live transcription", which since 2026-12-11 ends in "The way recommended", with its cost and what is still unknown. Build nothing for it before the owner decides.
 7. **Step 5, texts**, waits on the texting registration, which waits on the ticket's answer.
 8. **Steps 3 and 4**: one real use and one test email each, on the owner's yes. "What closes this card" has them.
@@ -82,6 +82,7 @@ A later session, working without the owner under the run's standing yeses, with 
 - **The super admin's "Phone line" card lists the Call here steps** (pull request 202): the Standard API key in the charity's sub-account, the function secret and how it is named and shaped, and the line's switch. A charity with no line gets them under the steps at Twilio. A charity with a line reads "Call here is on for this line", or "off", with the three steps. Where the switch cannot be read the card says nothing about it. A sandbox charity with a line shows the same. The New charity page is not changed. Checked by rendering the card to text for each case with made-up rows; **not yet looked at on the live site**: a super admin opens Admin, Charities, the sandbox charity that holds the line, and should read "Call here is on for this line" under the number.
 - **Step 2 was read against its design and not built.** The design leaves nine calls open, the first of them where a call coming in rings, which "Talk here as built" hands to step 2, and the second leaning on whether the recording notice stays off. They are in "Step 2, calls coming in: what is open before a build", each with a pick, and were sent to the run's main session for the owner's one sheet. No answer had come when this was written.
 - **The live-transcription research is finished as far as reading goes** (points 2, 3 and 5, and the rest of 4): "Read on 2026-12-11" and "The way recommended". In short: Twilio's own live transcription, the pieces kept in a small table and read by the call screen every second or so, the batch transcript kept as the record; about $0.027 a minute more. An edge function cannot hold a socket for a whole call, so the other way would need a server this app does not have. Six things only a real call can say are listed there.
+- **The owner answered step 2's nine calls the same morning: "picks are fine"**, relayed by the run's main session. Step 2 was then built to those picks, in pull request PRNUM: "Step 2 as built". The yes did not cover any change at Twilio, switching a line's incoming calls on, or any real call.
 - **To render the card without a browser:** from the repo's top folder, a Node script that sets a made-up `VITE_SUPABASE_URL` and key and an empty `WebSocket` class, starts Vite in middleware mode, loads the card with `ssrLoadModule`, seeds a `QueryClient` with the rows (`['phone_tables']`, `['phone_line', <charity>]`, `['phone_line_talks', <line>]`) and prints `renderToStaticMarkup`. Nothing is fetched.
 
 ### Start here, 2026-12-10 evening (replaced by the one above)
@@ -456,7 +457,7 @@ Twilio's own live transcription, started in the instructions that dial the spons
 
 Read on 2026-12-11 by a session told to build step 2 only if its design left nothing open. It leaves these open, so nothing of step 2 is built. What is settled is under "Calls coming in" and "How it works": Twilio asks `phone-webhook` before the line rings; the caller's number is matched, digits only, to the charity's sponsors and their contacts; one match files the call there; none, or more than one, goes to "Calls to file"; an unanswered call takes a voicemail, recorded and transcribed like a call; a missed call sends a push message. `calls.direction` already allows `inbound`, and only `outbound` is ever written.
 
-Each has the session's pick first. None is the owner's answer.
+Each has the session's pick first. **Answered the same morning: the owner said "picks are fine"**, so the picks are the answers, and "Step 2 as built" is built on them.
 
 1. **Where a call coming in rings.** "Talk here as built" leaves it to step 2. **Pick: the rep's proved phone only**, and the browser later. The browser rings only while the app is open in a tab, and its pass is built so that it cannot take calls.
 2. **Is a call coming in recorded, and what does the caller hear first.** The design plays the notice before anyone rings. The line's notice switch is off, and whether it stays off is the owner's, unanswered. **Pick: one switch for both directions.** On, the caller hears the notice and then it rings. Off, nothing is said and the call is recorded all the same, as a call going out is. Other answers: a call coming in always plays the notice; or is not recorded while the switch is off.
@@ -469,6 +470,63 @@ Each has the session's pick first. None is the owner's answer.
 9. **Switching it on.** The number's address for a call coming in, at Twilio, has to point at `phone-webhook`: a change at Twilio. **Pick: a switch on the line, off to start, so the build merges and deploys with nothing changed; the sandbox charity's line first; the address set on the owner's yes.**
 
 Step 2 also owes a migration: new endings for a call (missed, voicemail), where a voicemail's audio is, and the line's switch. Not known: what the line does today when someone calls it. That is read at Twilio or by calling the number.
+
+### Step 2 as built
+
+Pull request PRNUM, 2026-12-11, built to the nine picks above after the owner said "picks are fine". The merge changes nothing anyone can see or hear: no line takes calls until its switch is on, and the number at Twilio does not point here yet.
+
+What happens to a call coming in, once a line takes calls:
+
+- **Twilio asks `phone-webhook`** at `?step=incoming`. The message is checked against Twilio's signature for the account it names, the line is found by the number that was called, and a line with its switch off answers `<Reject/>`, which Twilio does not bill.
+- **The notice follows the line's one switch.** On: the caller hears "This call to" the charity "is recorded", or the line's own wording, before anything rings. Off: nothing is said, and the call is recorded all the same.
+- **Matching.** The caller's ten digits are compared with the phones of the charity's sponsors (on a person, from the website, from the filing), whatever shape they were typed in. Exactly one sponsor that is not archived: the call is theirs, and the person's too if exactly one person has the number. None, or more than one: it is nobody's yet.
+- **Who rings.** The rep who is locked in with that sponsor, on their proved phone. Nobody locked in, or that rep has no proved phone: every admin with a proved phone, all at once, ten at most. Never the phone that is calling. A number that matched no one sponsor rings nobody.
+- **Press 1.** A phone that rings shows the charity's number and hears "Call for" the charity, "from" the sponsor. "Press 1 to take it." The first to press 1 is joined and the call becomes theirs; a second is told someone else has it. A rep's own voicemail presses nothing.
+- **Twenty seconds**, then the line says "You have reached" the charity. "Nobody can take your call right now. Please leave a message after the tone." and records up to two minutes.
+- **On record.** A call that was taken ends as a call going out does: a call note for the rep who took it ("Took a call through the app, 3 min. Recorded."), the recording on two channels, the transcript, with the caller as the first channel. A call nobody took is `missed`, or `voicemail` once a message of two seconds or more arrives; it writes no note, so it opens no approach and is no contact. A message with nothing on it is deleted at Twilio and the call stays missed.
+- **The push**, once: to the rep who is locked in, or the admins when nobody is: "Missed call", the sponsor's name "called and nobody could take it". For a number that matched no one sponsor, to the admins: "A call to file". Never the number.
+
+On the site:
+
+- **A sponsor's page** shows its missed calls and voicemails at the top of History, each with the same two folds a call has.
+- **Calls that came in**, at `/calls`: "Calls to return", one line for each sponsor who called and has not been in touch with since, and "Calls to file", with **File it under a sponsor** (pick the sponsor, then the person if wanted, and whether to save the number on that person) and **Not a sponsor**. The Calendar shows one line that leads there, only while there is something on either list.
+- All of it shows nothing until a call has come in, which cannot happen before the migration and the switch.
+
+The pieces:
+
+- **Migration `20261211070000_phone_calls_in.sql`:** `phone_lines.inbound_enabled`, off to start; two more endings for a call, `missed` and `voicemail`; `calls.rang_user_ids`, `filed_at`, `filed_by`, `set_aside_at`, `set_aside_by`; and `file_call` and `set_call_aside`, for any member of the call's charity. It swaps one check for a wider one, so the SQL editor will ask before running it. Safe to run twice.
+- **`phone-webhook`:** six new steps (`incoming`, `in-status`, `in-screen`, `in-take`, `in-after`, `in-voicemail`), and `recording` and `transcript` learn which side is the rep on a call that came in. The push is sent from a file of its own beside it, so no other function changes. `phone-call` is not changed.
+- **`scripts/phone-replay.mjs`:** 29 checks, six of them new.
+
+To switch it on, in this order:
+
+1. Run the migration in the SQL editor. Read back: `select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'calls' and column_name in ('rang_user_ids','filed_at','filed_by','set_aside_at','set_aside_by')) as call_columns, (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'phone_lines' and column_name = 'inbound_enabled') as line_switch, (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('file_call','set_call_aside')) as functions, (select pg_get_constraintdef(oid) like '%voicemail%' from pg_constraint where conname = 'calls_status') as status_widened, (select count(*) from public.phone_lines where inbound_enabled) as lines_taking_calls;` should answer 5, 1, 2, true, 0.
+2. Deploy `phone-webhook` from an up-to-date `main`. Either order with step 1 is safe: before the migration the function cannot read the switch and turns every call away.
+3. **On the owner's yes, at Twilio**, on the charity's number, under its voice settings: "A call comes in" set to the function's address with `?step=incoming`, and "Call status changes" to the same address with `?step=in-status`, both POST. The address is the one the functions already give Twilio for every other step. No session does this without the owner.
+4. **On the owner's yes**, in the SQL editor: `update public.phone_lines set inbound_enabled = true where id = '<the line's id>';`.
+5. **One real call in**, from a second phone whose number is on the test sponsor, in the sandbox charity. Then one from a number no sponsor has.
+
+Decided while building, and easy to change:
+
+- **A locked-in rep with no proved phone** is passed over and the admins ring.
+- **The notice is said before the voicemail greeting too**, when the switch is on.
+- **A withheld or foreign number** is kept as no number, and waits in "Calls to file" as "Number withheld".
+- **A missed call is closed when the ringing stops**, before any message. The message, if one comes, turns it into a voicemail.
+- **"Calls to return" has one line for each sponsor**, the newest call, and any note of contact after it takes it off. It does not yet say whose it is.
+- **The push is not behind a setting.** Whoever has push on gets it.
+- **Saving the number on a person replaces the number they have**, and says so before it does.
+- **An admin's phone that is calling the line** is never one of the phones that ring.
+
+Not checked, because it cannot be from here:
+
+- **Anything against Twilio.** The replay proves the function's own logic against Twilio's pages as read on 2026-12-11.
+- **Whether one phone's voicemail picking up stops the other admins' phones ringing.** Twilio's page says "the first call to pick up is connected" and does not say whether that is decided before or after the press of 1. If it is before, a call that rings several admins can be cut short by one voicemail, and the caller then gets the line's own voicemail.
+- **Whether Twilio tells us when a caller hangs up while it rings.** `in-status`, the second address, is there for that. Without it such a call would stay "ringing" on its row.
+- **Which token signs a call coming in to a sub-account's number.** The function takes the sub-account's or the main account's, as it does for every other message.
+- **The migration against a database.** It was read, not run: there is no local database on this Mac with Docker off.
+- **The look in a browser.** The lists were rendered to text in Node with made-up rows. The filing panel was not rendered at all.
+
+To look at the screens before any real call, once the migration has run: in the SQL editor, in the sandbox charity only, make one call to file with `insert into public.calls (charity_id, line_id, direction, status, other_number, ended_at, recording_status, transcript_status) select l.charity_id, l.id, 'inbound', 'missed', '+15555550123', now(), 'none', 'none' from public.phone_lines l where l.active limit 1 returning id;`. The Calendar then shows "Calls that came in · 1 to file", `/calls` lists it under "Calls to file" as (555) 555-0123, and **File it under a sponsor** on the test sponsor moves it to that sponsor's History as "Missed call" and to "Calls to return". Delete it afterwards with `delete from public.calls where direction = 'inbound' and other_number = '+15555550123';`.
 
 ### What a session may not do here
 
@@ -483,7 +541,7 @@ Written 2026-12-07, when the owner asked what is left. The card closes when all 
 | Step | Where it stands | What closes it |
 |---|---|---|
 | 1. Calls from the app | Working end to end in a sandbox charity since 2026-12-10; transcripts refused until Twilio's AI/ML addendum is accepted | One transcript in History, then the line moved to the first charity and one call there |
-| 2. Calls coming in | Not built; its rule is met, step 1 has made real calls | A build. The owner put browser calling first |
+| 2. Calls coming in | Built and hidden, pull request PRNUM, 2026-12-11: "Step 2 as built" | Its migration, the number's two addresses at Twilio, the line's switch, and one real call in |
 | 3. Materials | Live | One real link and one real file sent in an email, and the History note read |
 | 4. A meeting link | Switched on 2026-12-07, never used | The owner saves a link in Settings, then one email sent with it on the live site. See "Step 4 as built" |
 | 5. Texts | Not built | Twilio's texting registration for the charity, then a build |
