@@ -288,8 +288,9 @@ export function MetricsPage() {
                 <HistogramStrip rows={filtered} />
               </div>
 
-              {/* Table */}
-              <div ref={tableRef} className="card">
+              {/* Table. A page turn scrolls to its top: the headings stop
+                  under the top bar, not behind it. */}
+              <div ref={tableRef} className="card scroll-under-top-bar">
                 {/* Only the table scrolls sideways on a phone; the pager under
                     it stays put. */}
                 <div className="overflow-x-auto">
@@ -472,7 +473,7 @@ function HowItIsWorkedOut({
 }) {
   const quiet = `$${(NET_FLOW_QUIET / 1000).toLocaleString('en-US')}k`;
   return (
-    <details ref={detailsRef} className="card text-sm">
+    <details ref={detailsRef} className="card scroll-under-top-bar text-sm">
       <summary className="cursor-pointer select-none font-semibold">How these are worked out</summary>
       <div className="mt-3 space-y-3 text-xs leading-relaxed text-ink-600 dark:text-ink-300">
         <dl className="space-y-2">
@@ -623,6 +624,8 @@ function ChipRow({
           <button
             key={v}
             type="button"
+            // Colour alone says which are on; this says it to a screen reader.
+            aria-pressed={selected.includes(v)}
             onClick={() => onToggle(v)}
             className={[
               'rounded-full px-2.5 py-1 text-xs',
