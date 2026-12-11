@@ -31,7 +31,7 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 |---|---|
 | Twilio | As in the older hand-over, and also: one Standard API key in the first charity's sub-account, for Call here, and Twilio's AI/ML addendum accepted **in that sub-account only**. The other two charities have no profile at Twilio yet, as far as this card knows. The ticket about the main profile's classing was not looked at again. |
 | The line in the app | One row in `phone_lines`, **still under a sandbox charity**. Active. Call here on (`talk_enabled`), its Twilio app made. **Recording notice off** (`notice_enabled` false): no session turned it; it was turned in Settings after the switch went live. |
-| Functions | `phone-call` version 5, deployed 2026-12-11 00:38 UTC at pull request 188. `phone-webhook` version 9, deployed 01:34 UTC at pull request 193. Neither has changed on `main` since. Secrets: the two Twilio secrets, and one `TWILIO_VOICE_KEY_` secret named for the sub-account, all set by the owner. |
+| Functions | `phone-call` version 5, deployed 2026-12-11 00:38 UTC at pull request 188. `phone-webhook` version 10, deployed 06:17 UTC at pull request 200 (version 9 was 01:34 UTC at pull request 193). Neither has changed on `main` since. Secrets: the two Twilio secrets, and one `TWILIO_VOICE_KEY_` secret named for the sub-account, all set by the owner. |
 | Migrations | All five of this card's are run and read back: `20261207090000_materials.sql`, `20261207150000_phone_calls.sql`, `20261207180000_meeting_links.sql`, `20261210200000_phone_talk_here.sql` and `20261211010000_phone_notice_switch.sql`. |
 | Calls on record | Sixteen, all in the sandbox charity on its test sponsor, ten of them completed: eleven with Call, five with Call here. Ten History notes written by calls, all there too. One proved phone in `rep_phones`, the owner's. |
 | Call | Works end to end: the rep's phone rings, 1 is pressed, the sponsor rings, the notice when it is on, the recording, the History note. |
@@ -53,8 +53,8 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 2. **Read the first transcript** in the test sponsor's History, and say whether each turn sits under the right side.
 3. **Try Call here on a phone**, with the slider, and press "My phone is not ringing" once while the phone rings.
 4. **Move the line to the first charity**, on the owner's yes, as step 3 of the older hand-over says. The line takes its switches with it: Call here on, and the recording notice as it is then. An admin of the first charity should look at "Recording notice" in Settings before its first real call. Then the owner proves a phone there and makes one call.
-5. **Step 2, calls coming in**, as its own pull request.
-6. **Live transcription** is researched and not built: "To research next: live transcription". Build nothing for it before the owner decides.
+5. **Step 2, calls coming in**, as its own pull request, **once the owner has answered its nine open calls**: "Step 2, calls coming in: what is open before a build". Build nothing of it before then.
+6. **Live transcription** is researched and not built: "To research next: live transcription", which since 2026-12-11 ends in "The way recommended", with its cost and what is still unknown. Build nothing for it before the owner decides.
 7. **Step 5, texts**, waits on the texting registration, which waits on the ticket's answer.
 8. **Steps 3 and 4**: one real use and one test email each, on the owner's yes. "What closes this card" has them.
 
@@ -62,15 +62,27 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 
 - The tutorial's picture of the sponsor page still shows the old row of buttons. It is the tutorial's, not this card's.
 - Nobody has looked at "Call here" on a Calendar row.
-- The super admin's "Phone line" card, from pull request 147, lists the steps at Twilio for a new line, and not the Call here steps: the API key, its secret and the switch.
-- `phone-webhook` answers 204 to an unsigned transcript message about a recording it does not know. It writes nothing; it could refuse first.
+- ~~The super admin's "Phone line" card, from pull request 147, lists the steps at Twilio for a new line, and not the Call here steps: the API key, its secret and the switch.~~ Done later on 2026-12-11, in pull request 202: "Since the wind-down", below.
+- ~~`phone-webhook` answers 204 to an unsigned transcript message about a recording it does not know. It writes nothing; it could refuse first.~~ Done later on 2026-12-11, in pull request 200, and deployed: "Since the wind-down", below.
+- The "Phone line" card does not say that transcripts need Twilio's AI/ML addendum accepted in each charity's sub-account. It is accepted in one sub-account only, and a line in another would record calls and file no transcript.
 - Each statement this card ran in the SQL editor is kept there as a private query, under a name the dashboard made up. Each holds a file or one statement and nothing else, and the owner may delete them.
 
 **How a session works here, what changed**
 
-- Checks: `npm run lint`, `npm run build` and `node scripts/phone-replay.mjs`, **22 checks** since pull request 193. The rest of "How a session works here", in the older hand-over, still holds.
+- Checks: `npm run lint`, `npm run build` and `node scripts/phone-replay.mjs`, **23 checks** since pull request 200 (22 since 193). The rest of "How a session works here", in the older hand-over, still holds.
 - To look at the call screens without a call: build the site with a throwaway Vite config that points `@twilio/voice-sdk` at a small fake module, and serve the build with a stand-in backend that answers `phone-call` with a `calls` row and lets a check move that row's `status`. Fake the page's microphone too, since the browser pane will not hand one over. Delete the throwaway config before committing.
 - Every function deploy went from a copy checked out at `origin/main` as fetched, with nothing changed in it, after reading that no call was in progress. Each function was then asked once with made-up values: `phone-call` answers 401 with no sign-in; `phone-webhook` answers 404 for a call that does not exist and 403 to an unsigned `talk` step.
+
+**Since the wind-down, 2026-12-11 morning (UTC)**
+
+A later session, working without the owner under the run's standing yeses, with no call placed and nothing touched at Twilio or in the database:
+
+- **`phone-webhook` refuses a transcript message Twilio did not sign, before it looks anything up** (pull request 200, merged 06:16 UTC). The signature and the body's hash are checked first, against the account the message names, as the `talk` steps do. A signed message about a recording that is not ours is still answered 204. The replay script has a check for it, the twenty-third, which fails against the function as it was.
+- **Deployed 06:17 UTC**, `phone-webhook` alone, version 9 to 10, from `main` as fetched at that merge, unpacked into an empty folder, with `--use-api` and no sign-in check. Whether a call was in progress could not be read from that session; the change touches the transcript step alone, so a call under way is carried the same by either version. Asked once each with made-up values, before and after: an unsigned transcript message answered 204 before and **403 after**; a call that does not exist 404; an unsigned `talk` step 403.
+- **The super admin's "Phone line" card lists the Call here steps** (pull request 202): the Standard API key in the charity's sub-account, the function secret and how it is named and shaped, and the line's switch. A charity with no line gets them under the steps at Twilio. A charity with a line reads "Call here is on for this line", or "off", with the three steps. Where the switch cannot be read the card says nothing about it. A sandbox charity with a line shows the same. The New charity page is not changed. Checked by rendering the card to text for each case with made-up rows; **not yet looked at on the live site**: a super admin opens Admin, Charities, the sandbox charity that holds the line, and should read "Call here is on for this line" under the number.
+- **Step 2 was read against its design and not built.** The design leaves nine calls open, the first of them where a call coming in rings, which "Talk here as built" hands to step 2, and the second leaning on whether the recording notice stays off. They are in "Step 2, calls coming in: what is open before a build", each with a pick, and were sent to the run's main session for the owner's one sheet. No answer had come when this was written.
+- **The live-transcription research is finished as far as reading goes** (points 2, 3 and 5, and the rest of 4): "Read on 2026-12-11" and "The way recommended". In short: Twilio's own live transcription, the pieces kept in a small table and read by the call screen every second or so, the batch transcript kept as the record; about $0.027 a minute more. An edge function cannot hold a socket for a whole call, so the other way would need a server this app does not have. Six things only a real call can say are listed there.
+- **To render the card without a browser:** from the repo's top folder, a Node script that sets a made-up `VITE_SUPABASE_URL` and key and an empty `WebSocket` class, starts Vite in middleware mode, loads the card with `ssrLoadModule`, seeds a `QueryClient` with the rows (`['phone_tables']`, `['phone_line', <charity>]`, `['phone_line_talks', <line>]`) and prints `renderToStaticMarkup`. Nothing is fetched.
 
 ### Start here, 2026-12-10 evening (replaced by the one above)
 
@@ -361,7 +373,7 @@ Items 1 to 5 are done, as of 2026-12-10. What comes next is the list under "Star
 
 ### To research next: live transcription
 
-The owner asked on 2026-12-10 whether a call could be transcribed live, so the words show in the app while the call is going on, and said not to build it yet: research it first, here. Nothing below has been read on Twilio's pages or tried. It is what a session knew going in, for the next session to check, not findings.
+The owner asked on 2026-12-10 whether a call could be transcribed live, so the words show in the app while the call is going on, and said not to build it yet: research it first, here. The six points below are what a session knew going in. What was then read is under them: "Read on Twilio's pages, 2026-12-10", "Read on 2026-12-11", and "The way recommended". Nothing has been tried or built.
 
 **What to find out, in order**
 
@@ -374,7 +386,7 @@ The owner asked on 2026-12-10 whether a call could be transcribed live, so the w
 
 **Read on Twilio's pages, 2026-12-10**
 
-Four pages were read: the `<Transcription>` TwiML page, the Realtime Transcription resource page, the US voice pricing page, and the `<Stream>` page. This answers most of point 1 and part of points 4 and 6. Points 2, 3 and 5 are not looked at yet.
+Four pages were read: the `<Transcription>` TwiML page, the Realtime Transcription resource page, the US voice pricing page, and the `<Stream>` page. This answers most of point 1 and part of points 4 and 6. Points 2, 3 and 5 were read the next day, below.
 
 - **It exists and fits the shape of our calls.** It is started from TwiML with `<Start><Transcription>`, or on a call already going with a REST request. It can transcribe either side or both, and each piece of text says which side it came from, so the rep's words and the sponsor's can be told apart. Text within one side arrives in order; across the two sides the order is not promised.
 - **Where the words go:** to a web address of ours, as a POST for each piece, with events for started, content, stopped and error. A content event carries the text, a confidence, the side, a sequence number, and whether it is final. Partial words are optional and off unless asked for.
@@ -385,7 +397,78 @@ Four pages were read: the `<Transcription>` TwiML page, the Realtime Transcripti
 - **Not stated on the pages read:** whether it is GA or beta, how late the words arrive beyond "near real-time", and whether `<Start><Transcription>` may sit before a `<Dial>` in the same TwiML (the `<Stream>` page says Twilio goes on to the next instruction after `<Start>`, which suggests yes, and it is not said for transcription).
 - **What this means for a build, as a guess to check:** start it in the TwiML that dials the sponsor, land the pieces in `phone-webhook`, keep them in a table, and show them on the call screen, which now exists (pull request 180) and is the natural place. The open work is points 2 and 3: how the page sees the pieces arrive, and whether the live text replaces the batch transcript.
 
+**Read on 2026-12-11: points 2, 3 and 5, and the rest of point 4**
+
+Read signed in to nothing, by a session that built none of it: Twilio's `<Transcription>` page (its first two fifths word for word, the rest through a summary), its Realtime Transcription resource page, its US voice prices, five pages of its Voice JavaScript SDK, seven of Supabase's pages on Realtime and Edge Functions, and five of MDN's on speech recognition in a browser. Where a page did not say, this says so.
+
+*Point 2, how the words reach the open page*
+
+- **The app uses no Supabase Realtime today.** Nothing in `src/` opens a channel. The call screen reads the call's row every 2.5 seconds while the call is going (`useCall` in `src/state/phone.ts`).
+- **What Twilio sends.** One POST for each utterance, "partial or final". A piece carries the call's id at Twilio, a sequence number, the side (`Track`), whether it is final, the words with a confidence, and a time of day in UTC. With partial words off, which is the default, only finals come. [`<Transcription>`](https://www.twilio.com/docs/voice/twiml/transcription)
+- **How many a minute is not on the page**, and nor is what ends an utterance, or any figure for the delay beyond "near real-time". It has to be counted on a real call. A guess, to check: ten to thirty a minute for two people talking, finals only.
+- **What each costs us.** Each piece is one call of `phone-webhook`. Supabase's Pro plan includes 2 million function calls a month and charges $2 for each million after; the Free plan includes 500,000. A thousand minutes of calls at thirty pieces a minute is 30,000. Which plan this shared project is on was not read. [Edge Functions pricing](https://supabase.com/docs/guides/functions/pricing)
+- **Not stated, and it matters:** whether these messages carry Twilio's signature, and whether the body is a form or JSON. `phone-webhook` refuses anything unsigned, so the first real message decides how the new step checks it.
+- **Three ways for the page to see the pieces arrive:**
+  1. **Ask again every second or so.** `phone-webhook` writes each final piece to a small table, and the call screen reads the rows after the last one it has, while the call is answered and the screen is open. Nothing new is switched on in the shared project, and who may read is the row-level rule the `calls` table already has. The words show up to a second and a half late, on top of Twilio's own delay.
+  2. **Realtime, Postgres Changes.** The page subscribes to the table's inserts. The table has to be added to the project's `supabase_realtime` publication, and Supabase checks every change against every subscriber's rights, on one thread. At one or two readers a call that is nothing. Pro includes 500 connections at once and 5 million messages a month, then $10 for each 1,000 connections and $2.50 for each million messages; Free includes 200 and 2 million. [Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes), [Realtime pricing](https://supabase.com/docs/guides/realtime/pricing)
+  3. **Realtime, Broadcast.** `phone-webhook` sends each piece with one plain HTTP request, with no socket held, to a private channel that only signed-in members allowed by a rule may listen to. It is the quickest, and it is one more thing to set up and to keep right: the rule lives on `realtime.messages`, apart from the tables' rules. [Broadcast](https://supabase.com/docs/guides/realtime/broadcast)
+- **Recommended: the first.** It needs no new service on a project other apps share, it is the way the call screen already works, and a second's delay does not matter to someone reading along. Move to Broadcast only if the delay is felt.
+
+*Point 3, what to keep afterwards*
+
+- **Twilio does not keep the live words.** They are delivered to our address and nowhere else, unless a Conversation Intelligence service is set up to store them. The resource has a create and a stop, and no way to fetch a transcript later. So ours would be the only copy, and a piece that never arrives is lost: what Twilio does when our address is slow or down is not stated. [Realtime Transcription resource](https://www.twilio.com/docs/voice/api/realtime-transcription-resource)
+- **A live piece has no time within the call**, only the time of day it was sent. The batch transcript gives each sentence its seconds from the start, which is what History shows beside each turn. Word timings can be asked for (`enableProviderData`), and the page does not say what they are counted from.
+- **Order.** Within one side the pieces come in order. Across the two sides the order is not promised, so two people talking over each other may read out of turn.
+- **Price.** Live is $0.027 a minute and the batch transcript $0.024. Both together are $0.051 a minute. Whether the live price is for each side or for the call is not stated; both sides use two of a call's four forks, so it could be $0.054 by itself. The first invoice will say.
+- **Recommended: keep both to begin with.** The live words are for the screen during the call. The batch transcript stays the record in History: it is proven, it has the times, and it is made from the stored recording, so nothing is lost if a live piece is. The live rows are deleted once the batch transcript is ready. Where the batch transcript fails, the live words are kept and shown in its place, marked as the live ones. After a month of real calls, read the two side by side; if the live one is as good, the batch one can go and each minute costs $0.024 less.
+
+*Point 4, the part that was left: can an edge function hold the socket*
+
+- **No, not for a whole call.** A Supabase edge function can be a websocket server, and it is shut down at its wall-clock limit like any other: 150 seconds on Free, 400 seconds on Pro and above. A call can run two hours. So Media Streams with a speech service of our own would need a server somewhere else, which this app does not have. That leaves Twilio's own live transcription as the only way that adds no server. [Edge Functions limits](https://supabase.com/docs/guides/functions/limits), [websockets](https://supabase.com/docs/guides/functions/websockets)
+
+*Point 5, with Call here*
+
+- **The page can reach both sides' audio.** The SDK's `call.getRemoteStream()` gives the other side's sound as a stream, and since version 2.17.0 a "remote audio processor" is handed that sound before it is played. The app is on 2.19.1 and already uses one: it is how "Their volume" works (`src/state/talk.ts`). The SDK has nothing of its own that writes words. [Call](https://www.twilio.com/docs/voice/sdks/javascript/twiliocall), [AudioProcessor](https://www.twilio.com/docs/voice/sdks/javascript/twilioaudioprocessor)
+- **A browser can turn a stream into words, in some browsers.** `SpeechRecognition.start()` takes an audio track; without one it listens to the microphone. MDN marks the whole feature "Limited availability", and its table of browsers and versions did not load, so which browsers take a track was not read. MDN's example is a track from an audio file; a call's track is not mentioned. Two recognisers at once, one for each side, is not mentioned either. [SpeechRecognition.start()](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/start)
+- **Where the sound goes.** "On some browsers, speech recognition uses a server-based recognition engine by default. Your audio is sent to a web service". That would be the sponsor's voice going to the browser maker's service, which is in none of our agreements. `processLocally` keeps it on the computer, and needs a language pack downloaded once. [SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)
+- **It does not change the answer.** Call, where the rep's own phone rings, has no sound in the browser at all, so Twilio's way is needed whatever Call here does, and two ways would be two things to keep working. In the browser the words would live in one tab: nothing reaches a teammate or History unless the page sends them up. What it would save is the $0.027 a minute, on Call here alone. Worth one afternoon's trial some day, with on-device recognition only. Not the way to build first.
+
+**The way recommended, 2026-12-11**
+
+Twilio's own live transcription, started in the instructions that dial the sponsor, with the pieces landing in `phone-webhook`, kept in a small table, and read by the call screen every second or so. The batch transcript stays as it is.
+
+| Part | What it is | Cost |
+|---|---|---|
+| The live words | `<Start><Transcription>` before the `<Dial>`, both sides, finals only | $0.027 a minute, or twice that if it is charged for each side |
+| The record | The batch transcript, as today | $0.024 a minute, as today |
+| Our side | One call of `phone-webhook` for each piece, and one small read a second from each open call screen | Inside the plan's allowance at any use this app will see |
+
+- **What the rep would see:** on the call screen, once the sponsor answers, the words of both sides a moment after they are said, each under "You" or the sponsor's name, newest at the bottom. After the call, History shows the transcript as it does today.
+- **In `phone-webhook`:** the instructions that dial the sponsor gain the `<Start>`; one new step takes a piece, checks it, and writes a final one to the table; the transcript step deletes the call's live rows once the real transcript is filed. All of it behind a switch on the line, off to start, as Call here was.
+- **On the page:** the call screen (pull request 180) reads and shows the rows. A phone-width screen needs a place for them that does not push Hang up away.
+- **A migration:** one table of pieces (the call, the sequence number, the side, the words, when), read by the charity's members and written only by the function, and one switch on `phone_lines`.
+- **Still unknown, and only a real call will say:** whether the pieces are signed and how their body is written; how many come in a minute and how late; whether a `<Start><Transcription>` goes on once the `<Dial>` joins the sponsor (the page says it stops when "the call ends", and `<Stream>` works that way); which side Twilio calls inbound on the rep's leg (a guess: the rep is inbound and the sponsor outbound); whether both sides are two charges; and whether the feature is general release or beta, which no page read says.
+- **The owner's, before a build:** the yes itself; and point 6, the rules. The addendum that covers the batch transcript covers this too, by Twilio's own pages, and it is accepted in one sub-account only. Whether the spoken notice should say more when the words are shown on a screen as they are said is a question for the lawyer who hears the notice.
+
 **What done looks like for this research**: a short section here with the way recommended, its cost a minute for each part, what the rep would see, what it would change in `phone-webhook` and the page, any migration, and what is still unknown, each with the page it came from. Then the owner decides whether to build it. Build nothing before that.
+
+### Step 2, calls coming in: what is open before a build
+
+Read on 2026-12-11 by a session told to build step 2 only if its design left nothing open. It leaves these open, so nothing of step 2 is built. What is settled is under "Calls coming in" and "How it works": Twilio asks `phone-webhook` before the line rings; the caller's number is matched, digits only, to the charity's sponsors and their contacts; one match files the call there; none, or more than one, goes to "Calls to file"; an unanswered call takes a voicemail, recorded and transcribed like a call; a missed call sends a push message. `calls.direction` already allows `inbound`, and only `outbound` is ever written.
+
+Each has the session's pick first. None is the owner's answer.
+
+1. **Where a call coming in rings.** "Talk here as built" leaves it to step 2. **Pick: the rep's proved phone only**, and the browser later. The browser rings only while the app is open in a tab, and its pass is built so that it cannot take calls.
+2. **Is a call coming in recorded, and what does the caller hear first.** The design plays the notice before anyone rings. The line's notice switch is off, and whether it stays off is the owner's, unanswered. **Pick: one switch for both directions.** On, the caller hears the notice and then it rings. Off, nothing is said and the call is recorded all the same, as a call going out is. Other answers: a call coming in always plays the notice; or is not recorded while the switch is off.
+3. **Does the rep press 1 to take the call.** Without it a rep's own voicemail answers, the caller is joined to a personal greeting, and the app's voicemail never happens. **Pick: yes.** The rep's phone shows the charity's number and says "Call from" the sponsor's name, "press 1 to take it".
+4. **Who rings when nobody is locked in, and when the number is unknown.** The design says the charity's admins for both, and not whether at once or in turn. **Pick: a known sponsor with nobody locked in rings every admin with a proved phone at once, and the first to press 1 takes it. An unknown number rings nobody: straight to voicemail and "Calls to file".** That departs from the design, which would ring every admin's own phone for every robocall.
+5. **How long it rings, and quiet hours.** **Pick: 20 seconds, and no quiet hours in this step.**
+6. **The voicemail greeting's words**, spoken by the line. **Pick: "You have reached" the charity's name. "Nobody can take your call right now. Please leave a message after the tone."** Two minutes at most.
+7. **What a missed call or a voicemail does to History and the lock.** A call note opens an approach for whoever wrote it, and nobody answered. **Pick: an answered call writes the note for the rep who took it. A missed call or a voicemail shows in History from the call's own row, writes no note, opens no approach and does not count as contact.**
+8. **Who gets the push message, and who may file an unmatched call.** **Pick: the rep who is locked in, or the admins when nobody is, naming the sponsor and never the number. Any member of the charity may file a call, and filing can save the number on a contact.**
+9. **Switching it on.** The number's address for a call coming in, at Twilio, has to point at `phone-webhook`: a change at Twilio. **Pick: a switch on the line, off to start, so the build merges and deploys with nothing changed; the sandbox charity's line first; the address set on the owner's yes.**
+
+Step 2 also owes a migration: new endings for a call (missed, voicemail), where a voicemail's audio is, and the line's switch. Not known: what the line does today when someone calls it. That is read at Twilio or by calling the number.
 
 ### What a session may not do here
 
@@ -472,7 +555,7 @@ Decided while building, and easy to change:
 
 Not built here:
 
-- **The "Phone line" card for a super admin** (pull request 147) does not yet list the API key and the switch among a new charity's steps.
+- ~~**The "Phone line" card for a super admin** (pull request 147) does not yet list the API key and the switch among a new charity's steps.~~ It does since pull request 202, 2026-12-11.
 - **Calls coming in to the browser.** That is step 2's to decide.
 
 #### The call screen, pull request 180

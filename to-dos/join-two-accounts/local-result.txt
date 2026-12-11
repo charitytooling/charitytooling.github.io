@@ -1,0 +1,74 @@
+Card #19. The card's query, run on 2026-12-11 on a throwaway Postgres 15.14 built from this repo's 51 migrations.
+A first pass: not the live schema. The storage rows are stand-ins, not Supabase's tables. No row of any table was read.
+
+row | of | schema | table | column | type | points_at | can_be_empty | one_row_for_each | triggers_on_a_change
+1 | 69 | public | activity_digest_log | detail | jsonb | json: may name an account inside, read by hand | yes |  | 
+2 | 69 | public | activity_digest_log | recipient_user_id | uuid | auth.users: emptied | yes | (recipient_user_id, period_key) | 
+3 | 69 | public | activity_digest_recipients | charity_ids | uuid[] | no foreign key: a uuid that could be an account | no |  | activity_digest_recipients_updated_at
+4 | 69 | public | activity_digest_recipients | created_by | uuid | auth.users: blocks | yes |  | activity_digest_recipients_updated_at
+5 | 69 | public | activity_digest_recipients | user_id | uuid | auth.users: goes | no |  | activity_digest_recipients_updated_at
+6 | 69 | public | app_sessions | user_id | uuid | auth.users: goes | no |  | 
+7 | 69 | public | approaches | closed_by | uuid | auth.users: emptied | yes |  | 
+8 | 69 | public | approaches | opened_by | uuid | auth.users: emptied | yes |  | 
+9 | 69 | public | approaches | rep_id | uuid | auth.users: emptied | yes | (ein, rep_id) where ((closed_at IS NULL) AND (ein IS NOT NULL) AND (rep_id IS NOT NULL)) | 
+10 | 69 | public | audit_log | actor_id | uuid | auth.users: blocks | yes |  | 
+11 | 69 | public | audit_log | charity_id | uuid | no foreign key: a uuid that could be an account | yes |  | 
+12 | 69 | public | audit_log | diff | jsonb | json: may name an account inside, read by hand | yes |  | 
+13 | 69 | public | audit_log | entity_id | uuid | no foreign key: a uuid that could be an account | no |  | 
+14 | 69 | public | calendar_feeds | user_id | uuid | auth.users: goes | no | (user_id, charity_id) | 
+15 | 69 | public | call_script_items | created_by | uuid | auth.users: blocks | yes |  | call_script_items_updated_at
+16 | 69 | public | call_script_ticks | ticked_by | uuid | auth.users: blocks | yes |  | 
+17 | 69 | public | calls | rep_id | uuid | auth.users: emptied | yes |  | 
+18 | 69 | public | calls | transcript | jsonb | json: may name an account inside, read by hand | yes |  | 
+19 | 69 | public | charities | ach_data_block | jsonb | json: may name an account inside, read by hand | yes |  | charities_guard_is_sandbox
+20 | 69 | public | charities | card_data_block | jsonb | json: may name an account inside, read by hand | yes |  | charities_guard_is_sandbox
+21 | 69 | public | charities | cash_data_block | jsonb | json: may name an account inside, read by hand | yes |  | charities_guard_is_sandbox
+22 | 69 | public | charities | check_data_block | jsonb | json: may name an account inside, read by hand | yes |  | charities_guard_is_sandbox
+23 | 69 | public | charity_access_requests | decided_by | uuid | auth.users: emptied | yes |  | 
+24 | 69 | public | charity_access_requests | user_id | uuid | auth.users: goes | no | (user_id) | 
+25 | 69 | public | charity_members | invited_by | uuid | auth.users: blocks | yes |  | audit_charity_members
+26 | 69 | public | charity_members | user_id | uuid | auth.users: goes | no | (charity_id, user_id) | audit_charity_members, charity_members_guard_test
+27 | 69 | public | charity_verifications | checked_by | uuid | auth.users: emptied | yes |  | charity_verifications_no_edit
+28 | 69 | public | ct_companies | created_by | uuid | auth.users: blocks | yes |  | 
+29 | 69 | public | ct_company_members | invited_by | uuid | auth.users: blocks | yes |  | 
+30 | 69 | public | ct_company_members | user_id | uuid | auth.users: goes | no | (company_id, user_id) | 
+31 | 69 | public | ct_invitations | invited_by | uuid | auth.users: blocks | no |  | 
+32 | 69 | public | ct_join_codes | created_by | uuid | auth.users: blocks | yes |  | 
+33 | 69 | public | ct_projects | data | jsonb | json: may name an account inside, read by hand | no |  | 
+34 | 69 | public | ct_projects | updated_by | uuid | auth.users: blocks | yes |  | 
+35 | 69 | public | customer_contacts | created_by | uuid | auth.users: blocks | yes |  | customer_contacts_bump_completeness, customer_contacts_updated_at
+36 | 69 | public | customer_field_defs | created_by | uuid | auth.users: blocks | yes |  | audit_customer_field_defs, customer_field_defs_updated_at
+37 | 69 | public | customer_field_values | updated_by | uuid | auth.users: blocks | yes |  | audit_customer_field_values, customer_field_values_updated_at
+38 | 69 | public | customer_visits | user_id | uuid | auth.users: goes | no |  | 
+39 | 69 | public | customers | archived_by | uuid | auth.users: blocks | yes |  | audit_customers, customers_completeness, customers_stamp_fit, customers_updated_at
+40 | 69 | public | customers | created_by | uuid | auth.users: blocks | yes |  | audit_customers, customers_completeness, customers_stamp_fit, customers_updated_at
+41 | 69 | public | customers | fit_set_by | uuid | auth.users: emptied | yes |  | audit_customers, customers_completeness, customers_stamp_fit, customers_updated_at
+42 | 69 | public | donations | created_by | uuid | auth.users: blocks | yes |  | audit_donations, donations_stamp_edit
+43 | 69 | public | donations | edited_by | uuid | auth.users: blocks | yes |  | audit_donations, donations_stamp_edit
+44 | 69 | public | donations | receipt_overrides | jsonb | json: may name an account inside, read by hand | yes |  | audit_donations, donations_stamp_edit
+45 | 69 | public | email_log | sent_by | uuid | auth.users: blocks | yes |  | 
+46 | 69 | public | faq_entries | created_by | uuid | auth.users: blocks | yes |  | faq_entries_updated_at
+47 | 69 | public | follow_ups | assigned_to | uuid | auth.users: emptied | yes |  | follow_ups_stamp
+48 | 69 | public | follow_ups | created_by | uuid | auth.users: blocks | yes |  | follow_ups_stamp
+49 | 69 | public | invitations | invited_by | uuid | auth.users: blocks | no |  | 
+50 | 69 | public | join_codes | created_by | uuid | auth.users: blocks | yes |  | 
+51 | 69 | public | materials | created_by | uuid | auth.users: emptied | yes |  | 
+52 | 69 | public | meeting_links | user_id | uuid | auth.users: goes | no | (user_id) | meeting_links_updated_at
+53 | 69 | public | notes | created_by | uuid | auth.users: blocks; public.profiles: emptied | yes |  | notes_block_immutable_fields, notes_check_contact
+54 | 69 | public | notification_preferences | user_id | uuid | auth.users: goes | no | (user_id) | 
+55 | 69 | public | profiles | id | uuid | auth.users: goes | no | (id) | profiles_guard_is_test
+56 | 69 | public | push_subscriptions | user_id | uuid | auth.users: goes | no |  | 
+57 | 69 | public | rep_phones | user_id | uuid | auth.users: goes | no | (user_id) | 
+58 | 69 | public | research_findings | applied_value | jsonb | json: may name an account inside, read by hand | yes |  | research_findings_stamp_review
+59 | 69 | public | research_findings | proposed_value | jsonb | json: may name an account inside, read by hand | no |  | research_findings_stamp_review
+60 | 69 | public | research_findings | reviewed_by | uuid | auth.users: emptied | yes |  | research_findings_stamp_review
+61 | 69 | public | stripe_events | payload | jsonb | json: may name an account inside, read by hand | yes |  | 
+62 | 69 | public | test_sign_ins | approved_by | uuid | auth.users: emptied | yes |  | 
+63 | 69 | public | test_sign_ins | user_id | uuid | auth.users: goes | yes |  | 
+64 | 69 | storage | buckets | owner | uuid | no foreign key: a uuid that could be an account | yes |  | 
+65 | 69 | storage | buckets | owner_id | text | no foreign key: text whose name reads like an account | yes |  | 
+66 | 69 | storage | objects | metadata | jsonb | json: may name an account inside, read by hand | yes |  | 
+67 | 69 | storage | objects | owner | uuid | no foreign key: a uuid that could be an account | yes |  | 
+68 | 69 | storage | objects | owner_id | text | no foreign key: text whose name reads like an account | yes |  | 
+69 | 69 | storage | objects | user_metadata | jsonb | json: may name an account inside, read by hand | yes |  | 
+(69 rows)

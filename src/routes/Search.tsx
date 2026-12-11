@@ -78,7 +78,9 @@ export function SearchPage() {
     data,
     isLoading,
     isError,
-    error,
+    isFetching,
+    isFetchNextPageError,
+    refetch,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -178,13 +180,22 @@ export function SearchPage() {
   });
 
   // Infinite scroll: pull the next page when the last virtual row comes into view.
+  // Not after that page has failed: the last row is still in view then, so it
+  // would be asked for again and again. The Try again button under the list
+  // asks for it instead.
   const virtualItems = rowVirtualizer.getVirtualItems();
   useEffect(() => {
     const last = virtualItems[virtualItems.length - 1];
-    if (last && last.index >= rows.length - 1 && hasNextPage && !isFetchingNextPage) {
+    if (
+      last &&
+      last.index >= rows.length - 1 &&
+      hasNextPage &&
+      !isFetchingNextPage &&
+      !isFetchNextPageError
+    ) {
       fetchNextPage();
     }
-  }, [virtualItems, rows.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [virtualItems, rows.length, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   const activeCount = countActive(filters);
 
@@ -257,7 +268,9 @@ export function SearchPage() {
           <span>
             {isLoading
               ? 'Searching…'
-              : `${rows.length.toLocaleString()} of ${total.toLocaleString()} shown`}
+              : isError && rows.length === 0
+                ? 'Nothing loaded'
+                : `${rows.length.toLocaleString()} of ${total.toLocaleString()} shown`}
           </span>
           <select
             className="bg-transparent text-xs text-ink-600 dark:text-ink-300"
@@ -305,8 +318,16 @@ export function SearchPage() {
             </div>
           )}
 
-          {isError ? (
-            <p className="mt-6 text-sm text-red-600">{(error as Error)?.message ?? 'Search failed.'}</p>
+          {/* A search that failed says so in plain words, never the
+              database's own, and can be tried again. With nothing to show the
+              message stands in for the list. With a list already there (a
+              later page failed, or a quiet refresh did) the list stays. */}
+          {isError && rows.length === 0 ? (
+            <SearchFailed
+              words="Search did not load. It may be busy. Give it a moment and try again."
+              busy={isFetching}
+              onRetry={() => void refetch()}
+            />
           ) : rows.length === 0 && !isLoading ? (
             <p className="mt-6 text-sm text-ink-500 dark:text-ink-400">
               No organizations match these filters.
@@ -344,8 +365,16 @@ export function SearchPage() {
             </div>
           )}
 
-          {isFetchingNextPage && (
-            <p className="py-4 text-center text-xs text-ink-500 dark:text-ink-400">Loading more…</p>
+          {isFetchNextPageError && rows.length > 0 ? (
+            <SearchFailed
+              words="The next results did not load."
+              busy={isFetchingNextPage}
+              onRetry={() => void fetchNextPage()}
+            />
+          ) : (
+            isFetchingNextPage && (
+              <p className="py-4 text-center text-xs text-ink-500 dark:text-ink-400">Loading more…</p>
+            )
           )}
         </div>
       </div>
@@ -358,6 +387,27 @@ export function SearchPage() {
           onClose={() => setSelected(null)}
         />
       )}
+    </div>
+  );
+}
+
+// What Search shows when the database did not answer: plain words and a way
+// to ask again. The error's own message stays off the page.
+function SearchFailed({
+  words,
+  busy,
+  onRetry,
+}: {
+  words: string;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div role="alert" className="mt-6 flex flex-col items-start gap-3 pb-4">
+      <p className="text-sm text-red-600 dark:text-red-400">{words}</p>
+      <button type="button" className="btn-ghost px-4 py-2 text-sm" disabled={busy} onClick={onRetry}>
+        {busy ? 'Trying…' : 'Try again'}
+      </button>
     </div>
   );
 }
