@@ -90,6 +90,11 @@ export function TopBar() {
       <SettingsIcon className="relative h-5 w-5" />
     </>
   );
+  // The charity's Activity page (every call, email and note) was reached by
+  // one link on My activity alone. It sits here, with the Calendar and
+  // Settings, and not in the tab bar: a sixth tab would narrow the five
+  // there, and those are the tutorial's own. Any member may open the page.
+  const activity = <ActivityIcon className="relative h-5 w-5" />;
 
   return (
     <header ref={barRef} data-shell="top" className="sticky top-0 z-20 bg-white/90 dark:bg-ink-900/90 backdrop-blur border-b border-ink-100 dark:border-ink-800">
@@ -113,6 +118,16 @@ export function TopBar() {
         </div>
         {touring ? (
           <div className="flex items-center gap-1">
+            {/* Not named by the tutorial's last card, so not lit on it; like
+                its neighbours it opens nothing while the tutorial is up. */}
+            <button
+              type="button"
+              className={[iconLook, iconTone(false), OVER_FOG_ON_FOCUS].join(' ')}
+              aria-label="Activity: show the last part of the tutorial"
+              onClick={toLastCard}
+            >
+              {activity}
+            </button>
             <button
               type="button"
               className={walkIcon}
@@ -132,6 +147,14 @@ export function TopBar() {
           </div>
         ) : (
           <div className="flex items-center gap-1">
+            <NavLink
+              to="/activity"
+              className={({ isActive }) => [iconLook, iconTone(isActive)].join(' ')}
+              aria-label="Activity"
+              title="Activity"
+            >
+              {activity}
+            </NavLink>
             <NavLink
               to="/calendar"
               className={({ isActive }) => [iconLook, iconTone(isActive)].join(' ')}
@@ -170,6 +193,15 @@ function badgeLabel(d: number): string {
   if (d === 0) return 'due today';
   if (d === 1) return 'in 1 day';
   return `in ${d} days`;
+}
+
+// A pulse line: what has been happening.
+function ActivityIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M3 12h4l3-8 4 16 3-8h4" />
+    </svg>
+  );
 }
 
 export function CalendarIcon(props: React.SVGProps<SVGSVGElement>) {
