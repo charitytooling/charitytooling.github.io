@@ -82,10 +82,17 @@ Each is built and live and has never been seen working with real mail.
 - [ ] **8. Two charities, two mailboxes.** With a mailbox on each charity's domain, switching
   charity switches which mailbox is read. On a computer the charity menu shows "Mail: (address)"
   under each charity, or "Connect a mailbox on (domain)" (pull request 266).
-- [ ] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
+- [x] **9. Settings in three parts** (pull request 281): three jumps at the top, each landing on
   its part, every card still there, Google mailboxes second under Your account. On a phone too.
   Seen in part 2026-12-11 by a session, as the owner on a computer: the three jumps, the three
   headings, and Google mailboxes under Your account. Not yet: pressing each jump, and a phone.
+  Seen 2026-12-11 17:49 UTC by the browser walker, as the owner, on the build before pull
+  request 290: at 1050 wide, light, each of the three jumps lands its heading 80 px down, 23 px
+  under the top bar; at 375 wide, light and dark, the jumps wrap to two rows and each lands its
+  heading at 80 to 82. Every card is there for this sign-in but "Your charities" and "Calendar
+  feed", which have nothing to show it. A browser at phone width, not an iPhone. Small: the
+  Password card still says "magic-link email" where the sign-in page has said "sign-in link"
+  since pull request 208.
 - [ ] **10. Unfiled mail** on the Calls page (pull request 261): mail from an address that is on
   no sponsor can be filed under one or set aside.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
@@ -110,6 +117,10 @@ Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
 four parts (274), the Mail domains card with a domain added, and Settings' Google mailboxes
 section before any connect.
+All four were still there on 2026-12-11 at 17:50 UTC, at 1050 wide, light, seen by the browser
+walker; on a charity's page the "Number and mail" jump lands its part 80 px down. The charity
+menu's line under each charity (pull request 266) reads "Connect a mailbox on (domain)" for all
+three of this sign-in's charities, which has no mailbox connected.
 
 ## To look into
 

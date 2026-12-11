@@ -65,8 +65,10 @@ build the basis of a timeline in the app for all communication?"
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
-- **Seen on the live site:** the chip counts adding up, by the walker on 2026-12-11. Nothing else
-  on this card has been confirmed there by the session that built it.
+- **Seen on the live site** by the browser walker on 2026-12-11, as the owner, in a sandbox
+  charity: item 4 whole (ticked), and items 3, 5 and 6 in part. What is left of each is written
+  under it, and the four faults it found are under "Found by the browser walker". Items 1, 2 and
+  7 are with the owner as questions; 8 and 9 are other threads'.
 
 **The rules that hold.** No real person's or organization's name, address or number goes in the
 repo. The mail service's signing secret is a function secret the owner set; it is never asked
@@ -89,21 +91,40 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
 - [ ] **3. A receipt's email can be read.** Record a test donation and send its receipt. The
   receipt's line in History offers "View the email" and opens the receipt as it was sent.
   Receipts sent before 2026-12-11 have no words kept and offer nothing.
-- [ ] **4. History reads right.** On a sponsor with calls, an email and notes: one list, newest
+  Seen in part 2026-12-11 17:45 UTC by the browser walker, 1050 wide, light: the four receipts
+  already there, the newest sent at 06:43 UTC that day, each do offer "View the email", and it
+  opens to "The app kept no copy of this email's words, only that it was sent." So "offer
+  nothing" above is not what the page does: the page or this line wants changing. The new
+  receipt itself is not made: it is a row and a send, and waits on the owner's typed word.
+- [x] **4. History reads right.** On a sponsor with calls, an email and notes: one list, newest
   first; an app call's own note is not a second line; the chips add up to All and each one
   filters; "Last tried" and "Last answered" name the right lines; times are to the minute; a
   rep's own note can be edited for a day and deleted; a call's or an email's line cannot be
   deleted, only a rep's words on it.
+  Seen 2026-12-11 17:42 to 17:46 UTC by the browser walker, as the owner, first sandbox charity,
+  on two test sponsors (18 calls; 3 emails and a note), at 1050 and 375 wide, light and dark:
+  all of it holds. Edit and Delete on a note were seen and not pressed. At 375 nothing runs off
+  and the bottom bar clears the last line (in a browser, not on an iPhone: item 9 stands).
 - [ ] **5. A line's next move.** A sponsor whose newest app call was not answered shows "Call
   again" under that line and under no older one, and it behaves as the Call button at the top
   does. "Write again" under the newest app email opens the email window on that same person.
   After an answered call or a meeting, "Call again" is gone. An archived sponsor offers none.
   Look only: open a window and close it, place no call.
+  Seen in part 2026-12-11 17:46 UTC by the browser walker, 1050 and 375 wide: "Write again" is
+  under the newest app email only, opens the email window with To filled and Send greyed, and
+  Cancel closes it; after an answered newest call there is no "Call again". Not seen, for want
+  of a row in either sandbox charity: "Call again" under an unanswered newest call, and an
+  archived sponsor. Each needs a test row made, which waits on the owner's typed word.
 - [ ] **6. The Activity page.** From My activity, "The charity's activity" opens `#/activity`.
   7, 30 and 90 days; Everyone and Me for a rep, plus each teammate for an admin; the outcome
   picker; day headings; each line links to its sponsor. On a computer the range chips and both
   pickers share one row. "Write again" lands on the sponsor with the email window open; "Open to
   call again" is on a row of its own under the sponsor's name and opens the sponsor.
+  Seen in part 2026-12-11 17:46 to 17:49 UTC by the browser walker, as the owner, 1050 and 375
+  wide, light and dark, on the build before pull request 292: everything named here holds but
+  "Open to call again", which no row in a sandbox charity shows (the newest calls are answered).
+  At 375 the chips and pickers stack and nothing runs off. Four faults came of it: see "Found by
+  the browser walker" below.
 - [ ] **7. A call back and a reply go to the number that rang.** With a voicemail or a text in
   from a number that is on file for that person, "Call back" or "Reply" shows. Change the
   person's number on file to another one: it is no longer offered.
@@ -111,6 +132,29 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   text in show in History under a Texts chip, and the newest text in offers "Reply".
 - [ ] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
   phone width, with the bottom bar not covering the last line.
+
+## Found by the browser walker, 2026-12-11
+
+Looked at only, nothing mended. Each is small.
+
+1. **"Write again" on the Activity page, for a sponsor with no email on file, opens nothing, and
+   then opens the next sponsor's email window unasked.** Pressed: Activity, "Write again" under
+   the newest email of a test sponsor whose only email was a receipt sent to a typed address.
+   Expected: no "Write again" there (the sponsor's own History offers none), or a window, or
+   words saying why not. Came: the sponsor's page with nothing opened. Then, without leaving the
+   Contact page, another sponsor's address typed in the address bar: that sponsor's email window
+   opened by itself with To filled. Twice. Through the Ledger it does not happen. In
+   `src/routes/Contact.tsx` the `compose` word in the address sets the window open before it is
+   known that there is an address to write to, and it stays set while the page stays mounted.
+2. **The "Whose activity" picker names a teammate with no saved name twice**: the first part of
+   the address, then the same in brackets (`src/routes/Activity.tsx`, where the option is drawn).
+3. **With an outcome picked on the Activity page, the chips still count every line** ("All 26"
+   over a list of 10). With a teammate picked they follow. It may be meant; it reads as a fault.
+4. **At 375 wide, in History, "Last answered" breaks over two lines** beside a one-line "Last
+   tried", and its value wraps.
+
+Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
+address; History's chips are 26 px tall at phone width.
 
 ## The twelve picks, kept by the owner
 
