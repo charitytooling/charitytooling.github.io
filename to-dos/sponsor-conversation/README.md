@@ -1,0 +1,326 @@
+---
+name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
+number: 23
+group: gated
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · nothing is built
+summary: >
+  Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
+  merged into one list, History, on the sponsor's page. The owner does not see it as a central
+  ledger, because it is the tenth block of eleven on the page and reads as rows of small grey
+  words. This card is the design that turns that list into the page: three looks in one mock-up,
+  each a step further than the last, the build as a train of eight small pull requests (the first
+  seven need no migration and no deploy), and the calls for the owner to make.
+next: The owner picks a look and answers the calls under "The calls to make". Then this card's thread builds the train, first carriage first.
+size: L as a train of eight (S · M · M · M · M · S · M · M)
+blocker: The owner's picks. Nothing else: carriages 1 to 7 need no migration and no deploy.
+---
+
+# A sponsor's conversation (#23)
+
+**The mock-up is [mock-up.html](mock-up.html)**, beside this file. Open it in any browser. It has
+a Light and Dark switch, and a tick box that marks in dashed amber everything drawn that the app
+cannot show from what it keeps today. Every name, address, number and word in it is made up.
+
+## Pick up here
+
+Written 2026-12-11 by the thread for card #23. Nothing in the app has changed. The card and the
+mock-up are the whole of the work so far. The next step is the owner's: a look, and the calls
+under "The calls to make", each of which has a pick marked. When they are answered, build "The
+train" in order, one pull request a carriage, and tick each here with its number.
+
+## The ask, in the owner's words
+
+2026-12-11: "we recently worked on adding functionality to add Google mail messages, SMS, and
+phone calls to the app, but I don't see in the graphical user interface a central ledger for all
+the communication we've had with a customer yet, What do we need to do to add this? And if part
+of it is added, what do we need to do to make it beautiful and look great like a real CRM like
+intercom or Zendesk?"
+
+Earlier, from card #22: "a more proper CRM ... where we can see every attempted call, email
+sent, and text message".
+
+**The short answer.** It is added. It is not seen. The data and the merge are done and live
+(card #22). What is missing is the drawing and the place on the page, and two channels that are
+nearly empty for reasons outside this card.
+
+## What exists
+
+- **One list, already.** A sponsor's page has a block headed History: every call, email, note,
+  meeting and follow-up, with texts and saved Google Mail joining it, newest first. Chips filter
+  it and add up to All. "Last tried" and "Last answered" sit above it. The newest call, email and
+  text each offer a next move. Emails say whether they were delivered. A "By" picker shows one
+  person's lines.
+- **The rules** are plain functions in `src/lib/timeline.ts`. Every channel is turned into one
+  shape, a `TimelineItem`: its channel, when, `direction` ('out', 'in' or neither), who did it,
+  who it was with, a label, an outcome and its tone, the words. A new channel joins through
+  `src/routes/contact/timeline/source.ts`.
+- **The drawing** is `src/routes/contact/timeline/Timeline.tsx`, with `textSource.tsx` and
+  `gmailSource.tsx` for the two newer channels.
+- **The charity-wide page** is `src/routes/Activity.tsx`: the same lines for every sponsor, under
+  day headings, each linked to its sponsor.
+- **The check** is `node scripts/timeline-check.mjs`: the rules over made-up rows, then History,
+  the Activity page and a whole sponsor's page drawn to text and read back.
+- **No card covers this.** Card #22 is the looks at what is built and the email replies. Card #7
+  is calls and texts themselves. Card #21 is Google Mail.
+
+## Why it does not read as a central ledger
+
+The run's main session gave three reasons. Each was checked against `main`.
+
+**1. "It is one section far down a long page under a quiet heading." Right, and further down
+than was said.** The page's blocks, in the order `src/routes/Contact.tsx` draws them:
+
+1. the sponsor's name, address and phone
+2. who is approaching
+3. Reach out, For the call, Record
+4. People
+5. Follow-ups
+6. Donations
+7. Log a note
+8. Approach history
+9. My email with this sponsor
+10. **History**
+11. Previous and Next
+
+The reading was that History sits above People. It does not: People is block 4. Only Previous
+and Next are under History. And at a computer's width the page is still one column 768 px wide
+(`max-w-3xl`), so a wide screen shows the same long page with empty space either side.
+
+**2. "It reads as log lines, not as a conversation." Right.** `Line` in `Timeline.tsx` draws each
+entry as a row of small grey words: the label in capitals, the first part of the rep's address,
+the outcome, the date and time. Nothing shows which side spoke: the item's `direction` is used
+only to choose between "From" and "With". There are no day headings on a sponsor's page, though
+`dayHeading` exists and the Activity page uses it. And the list is newest first, with the box a
+rep writes in three blocks above it and the buttons seven blocks above.
+
+**3. "Three channels are nearly empty on the live site." Right for two, partly wrong for the
+third.**
+
+- *Texts: right.* They show only where a line's text switch is on, which waits on the phone
+  company. And the Texts chip is not drawn at zero, so nothing on the page says texts belong here.
+- *Google Mail: right, and it is in two places.* Only conversations a rep saved show in History,
+  under a chip of their own, "Gmail", apart from "Emails". The rep's unsaved mail is a separate
+  block above History.
+- *Calls: partly wrong.* Calls placed through the app are few. But every press of Call that opens
+  the rep's own dialer writes an "Initiated call" note, and a call note typed by hand is filed
+  under Calls. So Calls is not empty where reps are working. What is missing is how those calls
+  ended, which the app cannot know.
+
+**What the three reasons miss.**
+
+- **The sponsor's side is the thin one.** A line from the sponsor can only be a call in, a
+  voicemail, a text in, or a saved Google Mail. A reply to an email the app sent is not kept at
+  all (card #22's route A, chosen and not built). So however well the list is drawn, most of it
+  will be the charity's side until texts are live and route A is built. The looks below are drawn
+  with both sides full, and once more as the live site would show them today.
+- **The Activity page is not the whole ledger.** The text and Google Mail sources answer a
+  sponsor's page only, so Activity shows calls, emails and notes and nothing else.
+- **Writing is in three places.** The buttons are in block 3, the note box is block 7, the next
+  moves are on lines in block 10, and an email or a text is written in a window over the page.
+
+## The three looks
+
+One mock-up, [mock-up.html](mock-up.html), draws all three from one list of made-up rows written
+in the timeline's own shape. Each look is a whole sponsor's page, at a phone's width and a
+computer's. They nest: Look 1 is the first carriage of Look 2, and Look 2 is the middle of
+Look 3. So picking a later look does not throw an earlier one away.
+
+### Look 1 · History first
+
+The list moves up to sit right under Reach out and the note box. Each line gains a mark for its
+channel, a day it belongs to, the rep's initials, and a tag where the sponsor was the one who
+called or wrote. It stays one list, newest first, in one column.
+
+- **Reuses, unchanged:** all of `src/lib/timeline.ts`. `dayHeading` already exists. The folds
+  (transcript, recording, View the email, Read the mail) as they are.
+- **New drawing only:** where two blocks sit in `Contact.tsx`; in `Timeline.tsx`, the mark, the
+  day dividers, the time without the date, initials, the "From them" tag.
+- **Needs data the app does not keep:** nothing.
+- **What it does not do:** it is still a log. It does nothing for a wide screen.
+
+### Look 2 · The conversation
+
+The list becomes the page. What the sponsor said is on the left and what the charity said on the
+right. A text is a bubble with its delivery state. A call is a card with its length, its outcome
+and its recording. An email is a card that opens in place. A rep's notes and follow-ups run down
+the middle as quiet lines. The newest is at the foot, beside one composer with a tab each for
+Note, Email, Text and Call. On a computer the sponsor's facts sit in a panel beside the
+conversation. On a phone they are behind a Details switch.
+
+- **Reuses, unchanged:** everything Look 1 reuses. The outcome and its colour are the item's
+  `outcome` and `tone`. "Reply", "Call back" and "Write again" are `followOns`. The note form,
+  the email window, the text box and both call buttons are today's own, moved under tabs.
+- **New drawing only:** the bubble, the two cards and the quiet line; oldest first with "Show
+  earlier" at the top; the composer; the two-column page and the phone's switch. One small rule
+  is new, and plain enough for `timeline-check`: which side an item sits on. It is the item's
+  `direction`, with one case to settle: a call or email note typed by hand has no direction and
+  records a try by the charity, so it sits on the charity's side.
+- **Needs data the app does not keep:**
+  - *A line of what was said, on a call's card.* The transcript is read only when its fold is
+    opened, and `calls.summary` is a column no function fills. Until one does, the card shows
+    the length, the outcome and the two folds, as now. Filling it is a change to `phone-webhook`
+    and a deploy, and it waits on transcripts, which card #7 is still waiting on.
+  - *An email the sponsor wrote.* It shows only where a rep saved that Google Mail conversation.
+    Route A (card #22) is the mend and is not part of this card.
+- **What it risks:** a composer fixed to the foot of an iPhone's screen, above the tab bar and
+  the call bar, with the keyboard up. This app has had several iPhone scroll faults. So that step
+  is a carriage of its own, late in the train, with a fallback.
+
+### Look 3 · The inbox
+
+Look 2, and the Activity page turned from a list of lines into a list of sponsors: each sponsor
+once, with its newest line, newest first. Pressing one opens its conversation beside the list.
+
+- **Reuses, unchanged:** everything Look 2 reuses, and the Activity page's read, its filters in
+  its address, its By rule and its days. "They wrote last" is the newest item's `direction`.
+  "Did not arrive" is today's `hasOutcome`.
+- **New drawing only:** grouping by sponsor (one more plain rule), the row, the three panes.
+  Texts and saved Google Mail join the Activity read. Members may already read both tables for
+  their charity, so that needs no migration.
+- **Needs data the app does not keep:**
+  - *Who has read what*: the dot, the bold name, the count. Nothing records that a rep has seen
+    a line. It needs a small table and a migration.
+  - *Sponsors beyond the days read.* The list holds only sponsors with a line in the chosen 7,
+    30 or 90 days, and each table is read to its newest 1,000 rows. A full list needs the
+    database view card #22 describes, which the owner chose to leave until a charity needs it.
+- **What it changes that the owner already decided:** pick 12 of card #22's twelve, kept on
+  2026-12-11, is that nothing is called or sent from the Activity page. An inbox whose middle
+  pane cannot reply is half an inbox. It is one of the calls below.
+
+## The train
+
+Eight pull requests, smallest first. Each is shippable alone and leaves the page better than it
+found it. Carriage 1 is Look 1. Carriages 1 to 5 are Look 2. All eight are Look 3. None of the
+first seven needs a migration or a deploy: they are the site's own code, live on merge.
+
+Every carriage keeps `node scripts/timeline-check.mjs` passing as it stands (its 378 checks,
+the next moves among them), and adds its own checks to it. A drawing to text shows what is
+written and inside what. It cannot show where a thing lands on a screen, so the carriages that
+move things also name a look.
+
+- [ ] **1. History first, with days and marks (S).** `Contact.tsx`: History, with Log a note
+  above it, moves up under Reach out. `Timeline.tsx`: day dividers from `dayHeading`, the time
+  without the date, a mark for each channel, initials, a "From them" tag.
+  *Checked by* `timeline-check`, in its drawing of the whole page: History's heading comes
+  before People's and Donations'; each day's heading is drawn once and in order; every line
+  carries the mark of its own channel; the chips still add up.
+- [ ] **2. Sides, bubbles and cards (M).** One rule added to `timeline.ts`: the side an item
+  sits on. `Timeline.tsx` draws by it: a text as a bubble, a call and an email as cards, a note
+  and a follow-up as quiet lines. Still newest first. Edit and Delete on a note stay where the
+  database allows them today.
+  *Checked by* `timeline-check`: the rule over made-up rows of every kind, a typed call note
+  among them; each drawn line carries its side; Edit and Delete are offered by the same gates.
+  *And a look* at 375 and 1280 wide, light and dark, by the browser walker, read-only, in a
+  sandbox charity.
+- [ ] **3. One composer (M).** A new `Composer.tsx` with four tabs. Note holds today's note form
+  whole, its kinds and "When next?" included. Email opens today's email window. Text opens
+  today's text box. Call holds both call buttons, the call script and the FAQ. It takes the
+  place of the Log a note block and of Reach out and For the call. It sits just above the list
+  while the list is newest first. Record a donation moves to the Donations block.
+  *Checked by* `timeline-check`: one composer on the page; for each made-up sponsor the tabs
+  offered are what Reach out offered (no phone on file, no line, the text switch off, an
+  archived sponsor with no composer at all); the next moves open what they opened.
+- [ ] **4. A computer's width: the facts beside the conversation (M).** `Contact.tsx`: from
+  `lg` up the page widens and becomes two columns, the conversation on the left and a panel on
+  the right holding Last tried and Last answered, Follow-ups, People, Donations, the sponsor's
+  overview, Approach history and My email. Below `lg`, a Conversation and Details switch.
+  *Checked by* `timeline-check`: every block is drawn exactly once, in one region or the other.
+  *And a look* at 375, 768, 1024 and 1280 wide, light and dark.
+- [ ] **5. Newest at the foot, with the composer fixed there (M).** The order flips to oldest
+  first. The page opens at its newest line. "Show earlier" is at the top. The composer is fixed
+  to the foot of the screen, above the tab bar. This is the risky one: it meets the keyboard, the
+  call bar, the safe area, the page's own "start at the top" rule and the Ledger's place on Back.
+  The fallback, if an iPhone will not behave, is the composer at the foot of the list and not
+  fixed to the screen.
+  *Checked by* `timeline-check`: the order, and what "Show earlier" adds. *And a look* in the
+  iPhone simulator by the phone walker: the box with the keyboard up, a call going, Back from
+  the Ledger.
+- [ ] **6. Activity reads every channel (S).** `textSource` and `gmailSource` answer the
+  charity-wide scope as well as a sponsor's. No migration: a member may already read both tables
+  for their charity.
+  *Checked by* `timeline-check`, in its drawing of the Activity page, with made-up texts and
+  saved mail: both chips appear and the counts add up; each line links to its sponsor.
+- [ ] **7. The inbox (M).** One rule added to `timeline.ts`: one row for each sponsor, with its
+  newest item. `Activity.tsx` draws two panes from `lg` up, the list and the sponsor's
+  conversation, and the list alone below it. "They wrote last" is a filter beside the others.
+  *Checked by* `timeline-check`: the rule over made-up rows for several sponsors; each sponsor
+  drawn once, newest first; a row links to its sponsor. *And a look* at 375 and 1280.
+- [ ] **8. Read marks (M, a migration).** A small table: one row for a rep and a sponsor, with
+  the time they last opened it. A rep reads and writes only their own rows. The inbox shows a
+  dot and a count from it. The migration is run in the SQL editor on the owner's word.
+  *Checked by* a script of its own on a throwaway database, as `scripts/phone-line-admin-check.sh`
+  does: who may read and write what. And `timeline-check` for the count's rule.
+
+**Not in this train, and where they live.** A line of what was said on a call's card: a change
+to `phone-webhook` to fill `calls.summary`, and a deploy, once card #7's transcripts are on.
+A sponsor's email replies: card #22's route A, after card #21's first real look at real mail.
+The Activity page past 1,000 rows: card #22, waiting by the owner's choice.
+
+## The calls to make
+
+Each has a pick marked. The first five were asked for. The last three turned up in the design.
+
+1. **Which look?**
+   **Pick: Look 2**, the conversation, built as carriages 1 to 5, so Look 1 is live after the
+   first pull request. Look 3 after that, and best once texts are live or route A is built: a
+   list of sponsors sorted by who wrote last earns its place when sponsors write back.
+   Others: Look 1 alone (one small pull request, and it is still a log); all of Look 3 now.
+2. **Where does the conversation sit on the page?**
+   **Pick: right under the sponsor's name, as the main column.** On a computer the facts are a
+   panel on its right. On a phone they are behind a Details switch beside Conversation.
+   Other: one long page as now, with History moved up (Look 1's place).
+3. **What happens to "Log a note", Reach out and the chips?**
+   **Pick: Log a note and Reach out fold into one composer** with four tabs: Note, Email, Text,
+   Call. It opens on the tab the rep used last on that device, so someone calling down a list
+   finds the call buttons already showing. **The chips and the "By" picker stay**, as one slim
+   row above the conversation. "Last tried" and "Last answered" move to the facts panel.
+   Other: keep Reach out as it is at the top of the page, and put only the note box in the
+   composer.
+4. **Do notes sit in the thread or apart?**
+   **Pick: in the thread**, as quiet lines down the middle, follow-ups with them (pick 2 of card
+   #22's twelve stays as it is). The Notes chip shows them alone.
+   Other: a Notes tab of their own beside Conversation and Details.
+5. **What do the empty channels show until texts and Google Mail are live?**
+   **Pick: nothing in the thread** (no empty bubbles, and a chip is still hidden at zero).
+   **The composer's Text tab is shown greyed, with one line of why, only where the charity has a
+   phone line whose text switch is off.** Where there is no line there is no Text tab. Nothing
+   is said of Google Mail until route A is built.
+   Other: hide everything that is not live, as today.
+6. **Newest at the foot, or at the top?**
+   **Pick: at the foot, with the composer fixed there** (carriage 5). It is built last of the
+   sponsor's page carriages because it is the one an iPhone may fight. Until it lands, and if it
+   is dropped, the newest stays on top with the composer just above it.
+7. **Look 3 only: may a rep call or write from the inbox's middle pane?** It changes pick 12 of
+   the twelve kept on 2026-12-11.
+   **Pick: yes, on a computer.** The pane is the sponsor's own conversation with its composer.
+   The list's rows still call and send nothing, which was the worry behind pick 12.
+   Other: the pane is read-only, with an "Open the sponsor" link.
+8. **Read marks (carriage 8, a migration)?**
+   **Pick: not now.** "They wrote last" needs no new data and answers most of "what needs me".
+   Build the marks if reps ask for them.
+
+## Where it plugs in
+
+- `src/lib/timeline.ts`: the item, the merge, the chips, "Last tried" and "Last answered", the
+  next moves, `dayHeading`. Two rules to add: the side an item sits on (carriage 2), one row for
+  each sponsor (carriage 7).
+- `src/routes/contact/timeline/Timeline.tsx`: `SponsorTimeline` and `Line`, where every line is
+  drawn. `textSource.tsx` and `gmailSource.tsx`: each channel's own fold, and the scope each
+  answers (carriage 6).
+- `src/routes/Contact.tsx`: the order of the page's blocks, `renderFollowOn`, the Reach out
+  group, the windows for an email and a text. `src/routes/contact/NoteForm.tsx`,
+  `EmailComposer.tsx`, `TextComposer.tsx`, and `src/components/CallButton.tsx` and
+  `TalkButton.tsx`: what the composer's tabs hold.
+- `src/routes/Activity.tsx` and `src/state/timeline.ts` (`useCharityActivity`): carriages 6
+  and 7.
+- `src/components/Layout.tsx`, `BottomNav.tsx`, `ActiveCallBar.tsx`: what a fixed composer
+  shares the foot of the screen with. `src/lib/scrollToTop.ts` (`useStartAtTop`): the rule
+  carriage 5 has to live with.
+- `scripts/timeline-check.mjs`: where each carriage's checks go.
+
+## The rules that hold
+
+No real person's or organization's name, address or number goes in the repo, the mock-up
+included. Ideas are taken from support and sales tools (a thread, a composer, an inbox). No
+product's artwork, icons or wording is copied. A migration, a deploy and anything written on the
+live site wait on the owner's word.
