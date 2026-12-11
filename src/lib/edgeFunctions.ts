@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { MailList, MailOpened } from './sponsorMail';
+import type { MailDomains, MailList, MailOpened } from './sponsorMail';
 
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>(name, { body });
@@ -264,10 +264,23 @@ export const edgeFunctions = {
   // The rep's own Google Mail with a sponsor. `sponsorMailStatus` says whether
   // their mailbox can be read at all; nothing is shown while it cannot. The
   // function reads only the caller's own mailbox: none of these names one.
-  sponsorMailStatus() {
+  sponsorMailStatus(charityId: string) {
     // `sign_in_with_google`: the mailbox could be read, but this session was
-    // not made by signing in with Google, so it is not.
-    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean }>('sponsor-mail', { action: 'status' });
+    // not made by signing in with Google, so it is not. The charity is named
+    // because each charity has its own list of mail domains.
+    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean }>('sponsor-mail', { action: 'status', charity_id: charityId });
+  },
+  // A charity's own list of mail domains, for a super admin. Each answers with
+  // the list as it now stands. `ready` is false until the table exists;
+  // `key_set` says whether the owner has given the function its Google key.
+  sponsorMailDomains(charityId: string) {
+    return invoke<MailDomains>('sponsor-mail', { action: 'domains', charity_id: charityId });
+  },
+  sponsorMailDomainAdd(args: { charity_id: string; domain: string }) {
+    return invoke<MailDomains>('sponsor-mail', { action: 'domain_add', ...args });
+  },
+  sponsorMailDomainRemove(args: { charity_id: string; domain_id: string }) {
+    return invoke<MailDomains>('sponsor-mail', { action: 'domain_remove', ...args });
   },
   sponsorMailList(args: { charity_id: string; customer_id: string; page_token?: string }) {
     return invoke<MailList>('sponsor-mail', { action: 'list', ...args });

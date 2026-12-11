@@ -5,6 +5,7 @@ import {
   SAVED_LINE_COLUMNS,
   SAVED_MESSAGE_COLUMNS,
   SAVED_THREAD_COLUMNS,
+  type MailDomains,
   type MailList,
   type MailMessage,
   type MailOpened,
@@ -20,9 +21,10 @@ import {
 // by signing in with Google, and this one was not.
 export type MyMailState = 'yes' | 'no' | 'sign-in';
 
-export function useMyMailState(userId: string | null | undefined): MyMailState {
+export function useMyMailState(userId: string | null | undefined, charityId: string): MyMailState {
   const q = useQuery({
-    queryKey: ['sponsor_mail_status', userId],
+    // Asked for each charity: each has its own list of mail domains.
+    queryKey: ['sponsor_mail_status', userId, charityId],
     enabled: !!userId,
     // It changes only when someone sets the Workspace up, so ask rarely.
     staleTime: 30 * 60_000,
@@ -30,7 +32,7 @@ export function useMyMailState(userId: string | null | undefined): MyMailState {
     retry: false,
     queryFn: async (): Promise<MyMailState> => {
       try {
-        const r = await edgeFunctions.sponsorMailStatus();
+        const r = await edgeFunctions.sponsorMailStatus(charityId);
         if (r?.ok !== true) return 'no';
         return r.available === true ? 'yes' : r.sign_in_with_google === true ? 'sign-in' : 'no';
       } catch {
@@ -148,6 +150,42 @@ export function useSavedMailOne(messageId: string | null) {
       const { data, error } = await supabase.from('sponsor_mail_messages').select(SAVED_MESSAGE_COLUMNS).eq('id', messageId!).maybeSingle();
       if (error) throw error;
       return (data as unknown as MailMessage | null) ?? null;
+    },
+  });
+}
+
+// A charity's own list of mail domains, for a super admin on the charity's
+// admin page. Null, never an error, while the function or the table is not
+// there: the card then shows nothing.
+export function useMailDomains(charityId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['sponsor_mail_domains', charityId],
+    enabled,
+    retry: false,
+    queryFn: async (): Promise<MailDomains | null> => {
+      try {
+        const r = await edgeFunctions.sponsorMailDomains(charityId);
+        return r?.ok === true && r.ready ? r : null;
+      } catch {
+        return null;
+      }
+    },
+  });
+}
+
+// Put a domain on the list, or take one off. The function answers with the
+// list as it now stands, which replaces what the card shows. A rep's own
+// "can my mailbox be read" answer may have just changed, so it is asked again.
+export function useChangeMailDomains(charityId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (change: { add: string } | { remove: string }) =>
+      'add' in change
+        ? edgeFunctions.sponsorMailDomainAdd({ charity_id: charityId, domain: change.add })
+        : edgeFunctions.sponsorMailDomainRemove({ charity_id: charityId, domain_id: change.remove }),
+    onSuccess: (r) => {
+      qc.setQueryData(['sponsor_mail_domains', charityId], r.ready ? r : null);
+      qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
     },
   });
 }

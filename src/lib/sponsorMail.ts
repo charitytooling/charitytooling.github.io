@@ -20,6 +20,25 @@ export type MailThread = {
   snippet: string | null;
 };
 
+// A charity's own list of mail domains, as the admin page reads it.
+export type MailDomain = { id: string; domain: string };
+export type MailDomains = {
+  ok: true;
+  // False until the database can keep the list.
+  ready: boolean;
+  // Whether the owner has given the function its Google key.
+  key_set: boolean;
+  domains: MailDomain[];
+};
+
+// What a person typed for a domain, tidied: an address gives up its domain,
+// and a leading "@" or stray capitals are dropped. Null when it is not one
+// plain domain.
+export function tidyDomain(typed: string): string | null {
+  const d = typed.trim().toLowerCase().replace(/^.*@/, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : null;
+}
+
 export type MailList = {
   ok: true;
   // How many of the sponsor's addresses the search used. 0: nobody on this
@@ -125,6 +144,10 @@ export function refusalWords(word: string | null | undefined): string {
       return 'Your mailbox cannot be read from here.';
     case 'forbidden':
       return 'You may not do that.';
+    case 'bad-domain':
+      return 'That is not a domain. Type what comes after the @ in an address, like example.org.';
+    case 'too-many':
+      return 'This list is full. Take a domain off before adding another.';
     default:
       return 'That did not work. Try again.';
   }
