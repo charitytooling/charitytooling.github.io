@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
-import { FilledText, GapNote, NeedsFactTag, hasGaps } from '@/components/FilledText';
+import { BoldHint, FilledText, GapNote, NeedsFactTag, hasGaps } from '@/components/FilledText';
 import { InsertFact } from '@/components/InsertFact';
 import { StarterSetPointer } from '@/components/StarterSetPointer';
+import { withoutBold } from '@/lib/bold';
 import { fillFields, type Filled } from '@/lib/fields';
 import { useFieldValues } from '@/state/fields';
 import { useIsCharityAdmin } from '@/state/profile';
@@ -72,9 +73,11 @@ export function Faq({ charityId, autoFocus = false }: { charityId: string; autoF
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return list;
+    // The words as they read, so a search is not stopped by a `**` in them.
     return list.filter(
       (e) =>
-        e.question.text.toLowerCase().includes(needle) || e.answer.text.toLowerCase().includes(needle),
+        withoutBold(e.question.pieces).toLowerCase().includes(needle) ||
+        withoutBold(e.answer.pieces).toLowerCase().includes(needle),
     );
   }, [list, q]);
 
@@ -392,6 +395,7 @@ function AddForm({
         />
       </div>
       <InsertFact targetRef={answerRef} value={answer} onChange={setAnswer} scope="charity" />
+      <BoldHint />
       {create.error && (
         <p className="text-red-600 text-sm">{(create.error as Error).message}</p>
       )}
@@ -464,6 +468,7 @@ function EditForm({
         />
       </div>
       <InsertFact targetRef={answerRef} value={answer} onChange={setAnswer} scope="charity" />
+      <BoldHint />
       {update.error && (
         <p className="text-red-600 text-sm">{(update.error as Error).message}</p>
       )}

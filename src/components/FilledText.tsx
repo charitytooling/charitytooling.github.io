@@ -1,25 +1,38 @@
 import { Link } from 'react-router-dom';
+import { boldPieces } from '@/lib/bold';
 import { REP_NAME_LABEL, listWords, type Filled } from '@/lib/fields';
 
 // Wording with its fields filled in (to-do card #8). A value reads as plain
 // text. A gap, where a fact is still empty, reads in amber so nobody takes it
-// for part of the sentence.
+// for part of the sentence. Words between a pair of `**` read bold: the rule
+// is in `@/lib/bold`.
 export function FilledText({ filled }: { filled: Filled }) {
   return (
     <>
-      {filled.pieces.map((p, i) =>
-        p.kind === 'gap' ? (
-          <span
-            key={i}
-            className="rounded border border-amber-600/40 bg-amber-500/10 px-1 font-semibold text-amber-700 dark:text-amber-400"
-          >
-            {p.text}
-          </span>
-        ) : (
-          <span key={i}>{p.text}</span>
-        ),
-      )}
+      {boldPieces(filled.pieces).map((p, i) => {
+        const piece =
+          p.kind === 'gap' ? (
+            <span
+              key={i}
+              className="rounded border border-amber-600/40 bg-amber-500/10 px-1 font-semibold text-amber-700 dark:text-amber-400"
+            >
+              {p.text}
+            </span>
+          ) : (
+            <span key={i}>{p.text}</span>
+          );
+        return p.bold ? <strong key={i}>{piece}</strong> : piece;
+      })}
     </>
+  );
+}
+
+// One line under a box whose wording is drawn by `FilledText`.
+export function BoldHint() {
+  return (
+    <p className="text-xs text-ink-500 dark:text-ink-400">
+      Two stars on each side make words bold: **like this** reads as <strong>like this</strong>.
+    </p>
   );
 }
 

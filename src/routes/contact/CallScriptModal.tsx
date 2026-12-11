@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
-import { FilledText, GapNote, hasGaps } from '@/components/FilledText';
+import { BoldHint, FilledText, GapNote, hasGaps } from '@/components/FilledText';
 import { InsertFact } from '@/components/InsertFact';
 import { StarterSetPointer } from '@/components/StarterSetPointer';
 import { fillFields, type FieldValues } from '@/lib/fields';
@@ -288,6 +288,7 @@ function EditList({
       <p className="text-xs text-ink-500 dark:text-ink-400">
         The buttons add a fact to the new item. In an item above, type its name, for example {'{{charity.name}}'}.
       </p>
+      <BoldHint />
       {create.error && <p className="text-red-600 text-sm">{(create.error as Error).message}</p>}
     </div>
   );
