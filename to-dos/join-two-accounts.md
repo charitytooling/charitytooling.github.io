@@ -2,7 +2,7 @@
 name: "Join two accounts into one, with the history moved across"
 number: 19
 group: gated
-status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · the live schema is still unread
+status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · on 2026-12-11 the owner said yes to a session running the query, and it was run once on the live database: 190 lines, every line of the local result among them and agreeing · the other 121 lines are 14 of CharityTooling's own from nine newer migrations, 31 of CaseTooling's, 12 of Supabase's file tables, and 64 on four groups of tables this repo does not name · each has a draft rule, and no existing rule changed
 summary: >
   Several people hold more than one account, one for each email address. Card #11 lets the
   owner keep one account for a person and take the spare ones out of their charities, but what
@@ -11,35 +11,38 @@ summary: >
   2026-12-10 that it is wanted: it will rarely be needed, but the tool has to be there when it
   is. A draft list of every column that points at an account is in this card, with a read-only
   query to check it against the live schema. On 2026-12-11 both were checked on a throwaway
-  database built from this repo's migrations; the live schema, which holds the other apps'
-  tables too, has not been read. Nothing is designed or built.
-next: The owner pastes the read-only query under "The check against the live schema" into the SQL editor and gives the result to a session, which sets it against the draft list and against the local result kept beside this card. The owner also reads the draft rules, tells the other apps' owners, and picks how a copy of the database is made from the ways under "A copy of the database". Design starts only after all of that.
+  database built from this repo's migrations, and then the query was run once on the live
+  database, on the owner's yes. The draft held: every column in it is live. The live project
+  also holds CaseTooling's tables and four more groups of tables that no file in this repo
+  names. Every live column now has a draft rule. Nothing is designed or built.
+next: The owner reads the draft rules, says whose the four groups of tables are that this repo does not name (`cb_`, `ic_`, `kt_`, `ss_`), tells the other apps' owners, and picks how a copy of the database is made from the ways under "A copy of the database". Design starts only after all of that.
 size: L
-blocker: Steps 2 to 4 of "Before anything is built": the live schema check, the other apps' owners, and a copy of the database. Nothing is built before the copy exists.
+blocker: Steps 3 and 4 of "Before anything is built": the other apps' owners, and a copy of the database. Nothing is built before the copy exists.
 ---
 
 # Join two accounts into one (#19)
 
 ## Pick up here
 
-Saved on 2026-12-11, when the card's second session stopped. Its work is on `main` in one docs pull request, after 171, 195 and 197. It wrote nothing on the live site and never read the live database: no SQL editor, no connector, no API read. A session on another computer needs only this repo and the owner.
+Saved on 2026-12-11, when the card's third session stopped. Its work is on `main` in one docs pull request, after 171, 195, 197 and 201. It wrote nothing on the live site. The live database was read once, by another session on the owner's yes: the catalogue of tables and columns, and no row ("The live result, set against the draft"). A session on another computer needs only this repo and the owner.
 
 **Where it stands.**
 
-- **Answered:** the owner wants it. A join will rarely be needed, but the tool is to be ready when it is (step 1, under "The ask").
-- **Checked on a local copy, a first pass:** the list of 48 columns matches a database built from this repo's 51 migrations, column for column. One line was wrong and is mended: an account that wrote a note cannot be deleted. See "Checked on a local copy".
-- **Proven to run, and widened:** the read-only query. The one in the card now also follows chains of foreign keys, lists arrays and JSON columns, and says for each column what must be unique and which triggers fire on a change.
-- **Still unread: the live schema.** The local copy holds only what this repo's migrations make. CaseTooling's tables, anything made live by hand, and Supabase's real sign-in and file tables are not in it.
+- **Answered:** the owner wants it. A join will rarely be needed, but the tool is to be ready when it is (step 1, under "The ask"). On 2026-12-11 the owner said again that the feature is to be built if it can be.
+- **Read: the live schema.** The query in this card was run once in the SQL editor on 2026-12-11. It gave 190 lines on 103 tables.
+- **The draft held.** All 48 columns of the draft are live, and every line the local copy gave is in the live result and agrees with it. No rule changed.
+- **Every live column has a draft rule** (step 2). 14 lines are CharityTooling's own, from nine migrations newer than the local copy. 31 are CaseTooling's. 12 are Supabase's file tables. Nothing was found that was made live by hand.
+- **Found: the project holds more apps than this card knew.** 64 lines are on four groups of tables, `cb_`, `ic_`, `kt_` and `ss_`, that no file in this repo makes or names. One of them has 36 columns that block the delete of an account. Their draft rule is to refuse the join while a row there names the spare account, until their owner gives rules.
 - **Read, not chosen:** the ways to make a copy of the database, each with what it needs from the owner ("A copy of the database").
-- **Not started:** telling the other apps' owners (step 3).
+- **Not started:** telling the other apps' owners (step 4 below).
 - **Nothing is designed or built.** No migration, no function, no screen.
 
 **What is left, in order.** Every step needs the owner's word or the owner's hands.
 
-1. **The owner runs the query** in the Supabase SQL editor and pastes the result into a session. It reads the catalogue of tables and columns and no row, so the result holds no person's details. If the editor reports an error, nothing has changed, and the session mends the query.
-2. **A session sets the result against the draft and against the local result** (`join-two-accounts/local-result.txt`), in a docs-only pull request. A column in the live result and not in the local one is another app's, or was made live by hand: it gets a draft rule. A column in the local result and not in the live one was never made live. CaseTooling's columns are added, with rules suggested for its owner.
+1. **The query is run on the live database.** *Done on 2026-12-11.*
+2. **A session sets the result against the draft and against the local result.** *Done on 2026-12-11: "The live result, set against the draft".*
 3. **The owner reads the draft rules.** The one most in doubt: whether past app time and sponsor visits move to the kept account, which changes past totals on Admin, Users and in the activity digest.
-4. **The owner tells CostTooling's and CaseTooling's owners**, with the rules for their tables as suggestions. CostTooling's owner is also asked whether a project's saved data names an account inside it.
+4. **The owner says whose the four groups of tables are, and tells the other apps' owners**, with the rules for their tables as suggestions. CostTooling's owner is also asked whether a project's saved data names an account inside it. CaseTooling's owner is asked what its "who did it" columns hold, since the database does not know that they name an account.
 5. **The owner picks how a copy of the database is made** (see "A copy of the database"), and it is made. Nothing after this step happens before the copy exists.
 6. **Only then the design.** As this card reads the owner's answer: one database function, run by a super admin from Admin, Users, one pair of accounts at a time, inside one transaction, with a read-only preview first. It has to answer each point under "What the list found", starting with the spare account that cannot be deleted and the note author that a trigger keeps fixed. Every join is tried on the copy before it runs on the live database.
 
@@ -74,20 +77,21 @@ Read on 2026-12-07 for card #11, not worked out further:
 ## Before anything is built
 
 1. **The owner says it is wanted**, and for whom: how many people, and whether their spare accounts hold work worth moving. *Done on 2026-12-10: wanted, for the rare person it happens to, so the tool is ready when it does.*
-2. **Every column that points at an account is listed**, from the live schema and not from memory, for all the apps on the project, with its rule. *Drafted on 2026-12-10 from the migrations in this repo, and checked on 2026-12-11 against a throwaway database built from them: a first pass. Not checked against the live schema, and CaseTooling's columns are missing. The query that checks it is under "The check against the live schema"; it has been run on the local copy only.*
+2. **Every column that points at an account is listed**, from the live schema and not from memory, for all the apps on the project, with its rule. *Drafted on 2026-12-10 from the migrations in this repo, checked on 2026-12-11 against a throwaway database built from them, and then against the live schema the same day: "The live result, set against the draft". Every live column has a draft rule. The rules for other apps' tables are suggestions until their owners answer, and four groups of tables have no known owner yet.*
 3. **The other apps' owners are told**, since their tables are touched. *Not done.*
 4. **A copy of the database to try it on** exists. Without one nothing here is built. *There is none. "A copy of the database" below lists the ways one can be made and what each needs from the owner. The throwaway database of 2026-12-11 was not one: it held this repo's tables only, and it is deleted.*
 
 ## Every column that points at an account: a draft
 
-Drafted on 2026-12-10 from the 47 files then under `supabase/migrations/` and from nothing else. Checked on 2026-12-11 against a throwaway database built from the 51 files there by then: the same 48 columns, no more and no fewer (see "Checked on a local copy"). The live database was not read.
+Drafted on 2026-12-10 from the 47 files then under `supabase/migrations/` and from nothing else. Checked on 2026-12-11 against a throwaway database built from the 51 files there by then: the same 48 columns, no more and no fewer (see "Checked on a local copy"). Checked against the live schema later that day: all 48 are live, and the columns the live schema adds are in the tables marked *live* below (see "The live result, set against the draft").
 
-- **The live schema may differ.** A migration here does nothing until it is pasted into the SQL editor, and a table or column can exist live that no file here made. Step 2 is done only when this list has been checked against the live schema, which is the owner's to read in the Supabase dashboard.
+- **The live schema was read on 2026-12-11.** A migration here does nothing until it is pasted into the SQL editor, and a table or column can exist live that no file here made. The live result showed neither: every account column the migrations make is live, and no account column was found on CharityTooling's or CostTooling's tables that no migration makes.
 - **CostTooling's tables are CostTooling's.** Six columns on its five `ct_` tables are in this repo's migrations. Their rules are for that app's owner; the ones below are a suggestion to take to them.
-- **CaseTooling has no table in these migrations.** Its columns can only come from the live schema or from its own repo. Until they are listed, this list is not complete.
+- **CaseTooling's tables are CaseTooling's.** No migration here makes them. Their columns come from the live result, with rules suggested for that app's owner.
+- **Four more groups of tables are live, and this repo does not say whose they are.** They are listed by prefix and count, not by name.
 - **Every rule is a draft.** The owner changes any of them.
 
-The count is 48 columns: 42 on CharityTooling's tables and 6 on CostTooling's.
+The first count was 48 columns: 42 on CharityTooling's tables and 6 on CostTooling's. Live, 108 columns have a foreign key that leads to an account: 54 on CharityTooling's tables, 6 on CostTooling's, 2 on CaseTooling's and 46 on the four other groups. The database does not know of the rest: CaseTooling keeps 21 more columns that say who did a thing with no foreign key on them.
 
 **The rules.** *Move*: the row names the kept account from then on. *Keep*: the row is left as it is, under the spare account. *Refuse*: the join does not happen while this stands.
 
@@ -171,18 +175,67 @@ The count is 48 columns: 42 on CharityTooling's tables and 6 on CostTooling's.
 | `ct_join_codes.created_by` | blocks | Move. |
 | `ct_projects.updated_by` | blocks | Move. Whether `ct_projects.data` names an account inside it cannot be told from here. |
 
+### CharityTooling, made since the draft: live
+
+Nine migrations are newer than the local copy: calls coming in, texts, a rep's saved mail with a sponsor, and the phone lines' admin. Their columns are live, and each was read in its migration.
+
+| Column | If the spare account were deleted | Draft rule |
+|---|---|---|
+| `calls.filed_by` | emptied | Move. |
+| `calls.set_aside_by` | emptied | Move. |
+| `calls.rang_user_ids` | stays, naming nobody: an array with no foreign key | Keep. It records whose phones a call rang, and only the phone function reads it, while the call rings. |
+| `text_messages.rep_id` | emptied | Move, as `calls.rep_id`. |
+| `text_messages.filed_by` | emptied | Move. |
+| `text_messages.set_aside_by` | emptied | Move. |
+| `text_numbers.agreed_by` | emptied | Move. Who ticked that a person agreed to get texts. |
+| `phone_lines.added_by` | emptied | Move. |
+| `phone_lines.retired_by` | emptied | Move. |
+| `sponsor_mail_domains.added_by` | emptied | Move. |
+| `sponsor_mail_threads.user_id` | emptied | Move, so the person who saved a conversation can still take it off. One row for each account, sponsor and conversation: where the kept account saved the same one, keep. In doubt: the conversation was read from the mailbox of the spare account's Google address, and the kept account may sign in to Google with another. |
+| `sponsor_mail_set_aside.user_id` | goes | Keep. It remembers "not a sponsor" for a conversation in the spare address's own mailbox, by Google's id for it there. |
+| `sponsor_mail_off.user_id` | goes | Keep. One row for each account; the kept account's choice stands. |
+
+`sponsor_mail_messages.attachments` is JSON: the names of a mail's attachments. Not an account, and no rule.
+
+### CaseTooling: a suggestion for its owner. Live
+
+16 tables, 31 lines. Two columns have a foreign key to an account. The other 29 have none, so the database does not know whether they name one: the names say so, and only CaseTooling's owner can confirm it.
+
+| Columns | If the spare account were deleted | Draft rule |
+|---|---|---|
+| `cs_accounts.user_id` | goes | As `profiles.id`: keep. One row for each account. Where the kept account has none, move. |
+| `cs_members.user_id` | goes | As `charity_members.user_id`. One row for each account and case. |
+| 21 `uuid` columns that say who did a thing, on 13 tables: `cs_amendments.written_by`; `cs_cases.created_by`; `cs_connections.made_by`, `ended_by`; `cs_drafts.drafted_by_user`, `decided_by`; `cs_entries.written_by`, `kept_by`; `cs_entry_papers.added_by`; `cs_paper_changes.written_by`; `cs_paper_words.written_by`; `cs_papers.added_by`, `withdrawn_by`, `words_by`; `cs_theme_changes.written_by`; `cs_theme_marks.marked_by`, `removed_by`; `cs_theme_needs.added_by`, `dropped_by`; `cs_themes.added_by`, `set_aside_by` | stays, naming nobody: no foreign key. 13 of them cannot be empty. | Move, if they hold account ids and CaseTooling lets its record be re-attributed. Both are its owner's to say. Until then, refuse the join while a row names the spare account. No trigger fires on a change to any of them. |
+| 7 text columns: `cs_asks.told_by`; `cs_drafts.drafted_by`, `told_by`; `cs_entries.drafted_by`, `told_by`; `cs_themes.said_by`; `cs_theme_changes.was_said_by` | stays | Keep. Text, not an id. What it holds is a question for CaseTooling's owner. |
+| `cs_drafts.paper_ids` | stays | None: by its name an array of papers, not accounts. |
+
+### Four more groups of tables, not this repo's: live
+
+No migration, function or document in this repo makes or names them, and the live result does not say whose they are. They are given here by prefix and count only.
+
+| Prefix | Tables and lines | What the lines are |
+|---|---|---|
+| `ic_` | 27 tables, 56 lines | 42 columns with a foreign key to an account: 36 block a delete, 5 go with the account, 1 is emptied. 2 `uuid` columns and 1 array with no foreign key, and 11 JSON columns. Five rules of one row for each account. A trigger fires on a change to 48 of the 56. |
+| `cb_` | 3 tables, 3 lines | 1 membership column that goes with the account, one row for each account. 2 text columns named as an account, each with a stamp trigger. |
+| `kt_` | 2 tables, 3 lines | 1 membership column that goes with the account, one row for each account. 1 text column named as an account, with a stamp trigger. 1 JSON column. |
+| `ss_` | 2 tables, 2 lines | 1 membership column that goes with the account, one row for each account and desk. 1 author column that is emptied. |
+
+**Draft rule for all four: refuse.** The join does not happen while any row in these tables names the spare account. This repo cannot read what the rows mean or what the triggers do, so it cannot draft a "move" or a "keep" for them. The rule changes when the owner of each app gives its own.
+
+**The same rule for anything not on this list.** A table made after today is not here either. So the draft rule for any column with a foreign key to an account that the join has no rule for is the same: refuse while a row in it names the spare account. The join reads the database's own catalogue when it runs, as the query does.
+
 ### Places that name an account and are not on the list
 
 - **Supabase Auth's own tables**: the ways in, the sessions, and the agents a person approved (card #15). They are Supabase's, not a migration's.
-- **Stored files.** Each file in storage carries the account that put it there. Supabase sets it.
+- **Stored files.** Each file in storage carries the account that put it there. Supabase sets it. Read live on 2026-12-11: no foreign key ties it to the account, so a file outlasts the account and keeps its id. Kept.
 - **Copies inside other rows.** `audit_log.diff` holds old rows whole, and for a membership the log's `entity_id` is the account. Addresses and names are copied as text into `profiles.email`, `charity_access_requests` and `invitations.email`. All of these would be kept.
-- **CaseTooling**, as said above.
+- **Inside JSON.** CostTooling's `ct_projects.data`, and 12 JSON columns on the `ic_` and `kt_` tables, may name an account inside. Not readable from here.
 
 ### What the list found
 
 Read in the migrations on 2026-12-10. The lines marked *tried* were tried on 2026-12-11 with made-up rows on the throwaway local database, in a transaction that was rolled back.
 
-- **The spare account could not simply be deleted.** 23 of the 48 columns block a delete while a row names the account, and `audit_log.actor_id` is one of them with the rule "keep". An account that ever did anything the log recorded would stay, with no way in. What "the spare account is gone" means is a question for the design, after step 4. *Tried: the delete is refused while a note names the account, with or without its audit lines. An account that never did anything is deleted, and its profile goes with it.*
+- **The spare account could not simply be deleted.** 23 of the 48 columns block a delete while a row names the account (live: the same 23 of CharityTooling's and CostTooling's 60, none of CaseTooling's, and 36 on the `ic_` tables), and `audit_log.actor_id` is one of them with the rule "keep". An account that ever did anything the log recorded would stay, with no way in. What "the spare account is gone" means is a question for the design, after step 4. *Tried: the delete is refused while a note names the account, with or without its audit lines. An account that never did anything is deleted, and its profile goes with it.*
 - **A note's author cannot be changed.** `notes_block_immutable_fields` raises "notes.created_by is immutable" on every update. Notes are the heart of the history, so the join has to pass a rule written to stop exactly this. *Tried: that error.*
 - **Who set a sponsor's fit would not move.** `customers_stamp_fit` puts the old `fit_set_by` back, with no error. *Tried: the update reports success and the column still names the spare account.*
 - **A verification check cannot be re-attributed.** `charity_verifications_no_edit` refuses every edit except emptying `checked_by`. Hence "keep". *Tried: the move raises "a check is never edited: enter a new one"; emptying it is allowed.*
@@ -191,11 +244,13 @@ Read in the migrations on 2026-12-10. The lines marked *tried* were tried on 202
 - **A gift would not read "edited".** Since `20261210170000_donation_edit_stamp.sql` the stamp is set only when the gift itself changes. *Read again in the built schema: so it is.*
 - **A test account is fenced in.** Two triggers hold a test account to sandbox charities. Hence "refuse".
 - **Two memberships cannot be folded by a plain move.** *Tried: with both accounts in one charity, moving the spare membership is refused by the table's primary key. The draft rule already leaves the spare row as it is.*
+- **CaseTooling's record would be left naming nobody.** *Seen in the live result: 21 of its columns say who did a thing and have no foreign key. A delete of the spare account is not stopped by them and does not empty them. A join that moved nothing there would leave them pointing at an account that is gone.*
+- **A saved conversation belongs to a mailbox.** *Read in the migrations: `sponsor_mail_threads` and `sponsor_mail_set_aside` carry Google's id for a conversation in one person's mailbox. A spare account exists because the person has a second address, so its mailbox is usually not the kept account's.*
 - **The database does not stop a person getting two digests.** *Seen in the built schema: nothing makes `activity_digest_recipients.user_id` unique, so the "otherwise keep" in its rule is the join's own check to make.*
 
 ## Checked on a local copy
 
-Done on 2026-12-11. **A first pass, not step 2.** The copy was built from this repo's migrations, so it can only show what they make. The live database also holds other apps' tables, and may hold changes made by hand. Step 2 is still done only by the live query.
+Done on 2026-12-11. **A first pass, not step 2.** The copy was built from this repo's migrations, so it can only show what they make. The live database also holds other apps' tables, and may hold changes made by hand. Step 2 was done by the live query later the same day: "The live result, set against the draft".
 
 **What was built.** A Postgres 15.14 server on the Mac, in a folder of its own, listening on a socket in that folder and not on the network. All 51 files under `supabase/migrations/` were replayed in name order, and every one ran clean at the first try. It held no row. It was stopped and deleted when the check was done.
 
@@ -257,8 +312,8 @@ to-dos/join-two-accounts/local-schema.sh remove /path/to/an/empty/folder
 
 Step 2 asks for the list from the live schema. This query gives it. It reads the database's own catalogue of tables and columns and no row of any table, so its result holds no person's details and can be pasted into a chat.
 
-- **It is the owner's to run**: Supabase dashboard, SQL editor, paste the whole of it, Run. A session does not read the live database.
-- **It has been run on a local copy only**, on 2026-12-11, on Postgres 15 ("Checked on a local copy"). It has not been run on the live database. It changes nothing; if the editor reports an error, nothing has happened, and a session mends the query.
+- **It is the owner's to run, or to say yes to**: Supabase dashboard, SQL editor, paste the whole of it, Run. A session does not read the live database without the owner's word for that one read.
+- **It was run on a local copy** on 2026-12-11, on Postgres 15 ("Checked on a local copy"), **and once on the live database** the same day, on the owner's yes ("The live result, set against the draft"). It changes nothing; if the editor reports an error, nothing has happened, and a session mends the query.
 - **It was widened on 2026-12-11.** The first one listed foreign keys to an account or a profile, and uuid columns with an account-like name. It could not see a foreign key that reaches an account through another table, an array, or a JSON column, and it said nothing of what stands in the way of a move.
 - **What it lists**, for every app's tables:
   - every column with a foreign key that leads to an account (`auth.users`), directly or through a profile or any other table, and what the database does with the row if that account is deleted;
@@ -268,7 +323,7 @@ Step 2 asks for the list from the live schema. This query gives it. It reads the
 - **What it says of each**: its type; whether it can be empty; `one_row_for_each`, the unique rules the column is part of, which is where two accounts can collide; and `triggers_on_a_change`, the triggers that fire when the column is updated, which is where a move can be refused or quietly undone.
 - **`row` and `of`**: each line carries its number and the total. If the editor shows fewer lines than `of` says, the result was cut: raise the editor's row limit or export the result, and paste it again.
 - **Left out**: Supabase's own sign-in tables (`auth`) from every part, since they are Supabase's to change. Its other housekeeping schemas (`realtime`, `vault`, `cron`, `net` and the like) are left out of the three looser parts only; a foreign key from them to an account would still show. `storage` is kept in.
-- **What to do with the result**: a session sets it against the draft above and against `join-two-accounts/local-result.txt`. A column in the result and not in the draft needs a rule. A column in the draft and not in the result was never made live. CaseTooling's columns arrive this way.
+- **What to do with the result**: a session sets it against the draft above and against `join-two-accounts/local-result.txt`. A column in the result and not in the draft needs a rule. A column in the draft and not in the result was never made live. CaseTooling's columns arrive this way. *Done once, on 2026-12-11. It is done again whenever a table is added, and before the design is final.*
 
 ```sql
 with recursive
@@ -367,6 +422,47 @@ from listed l
 order by l.nspname, l.relname, l.attname;
 ```
 
+## The live result, set against the draft
+
+Step 2, done on 2026-12-11.
+
+**How the live schema was read.** The owner said yes to a session running the query. It was run once, in the Supabase SQL editor, at about 20:44 UTC on 2026-12-11. The text in the editor was this card's query as it stood on `main`, and its checksum matched before Run. It read the catalogue only, and no row of any table. This card's session never touched the live database: it was handed the result as a text file.
+
+**The result is not in this repo.** It names other apps' tables, and this repo is public. What the card needs from it is written here. To see it again, the query is run again: it is read-only and takes a moment.
+
+**What came back.** 190 lines of 190, on 103 tables: 172 lines in `public` and 18 in `storage`. The local result has 69 lines.
+
+**In the local result or the draft, and not live: none.** All 69 lines of the local result are in the live result, and so all 48 columns of the draft are live. Nothing in the draft was "never made live".
+
+**Every line both results hold agrees**: the type, where the column points and what a delete does, whether it can be empty, the unique rules, and the triggers. The one difference is on Supabase's own `storage.objects`: live, its four lines carry Supabase's "updated at" trigger, which the stand-in table did not have.
+
+**`one_row_for_each` and `triggers_on_a_change` change no rule.** They were read again, line by line, for the 48.
+
+- *Unique rules.* Ten of the 48 columns are part of one: the profile's own id, a membership for each account and charity or company, one access request, one meeting link, one set of notification choices and one proven phone for each account, a calendar feed for each account and charity, a digest log line for each recipient and period, and one open approach for each sponsor and rep. Each is already in its column's rule.
+- *Triggers.* The ones that refuse or undo a move are already in the rules and under "What the list found": on a note's author, on who set a sponsor's fit, on a verification check, on a follow-up's owner, and the two that fence in a test account. Three were read for the first time and change nothing. `research_findings_stamp_review` rewrites who reviewed a finding only when its status changes, so a plain move stands. `meeting_links_updated_at` and `activity_digest_recipients_updated_at` stamp "updated at", so a moved row reads as changed at the moment of the join, as sponsors and contacts do.
+
+**In the live result and not in the local one: 121 lines.**
+
+| Whose | Lines | Where the rules are |
+|---|---|---|
+| CharityTooling's own, from the nine migrations newer than the local copy | 14 | "CharityTooling, made since the draft" |
+| CaseTooling's (`cs_`) | 31 | "CaseTooling: a suggestion for its owner" |
+| Four groups of tables this repo does not name (`ic_` 56, `cb_` 3, `kt_` 3, `ss_` 2) | 64 | "Four more groups of tables, not this repo's" |
+| Supabase's file tables (`storage`) | 12 | Below |
+| Made live by hand | none seen | |
+
+- **Nothing was found that was made by hand.** Every new line on a CharityTooling table is made by one of the nine newer migrations. Seven of the nine make such a column, and all seven show as run; the other two make none, so the result says nothing of them. CostTooling's `ct_` tables gave the same seven lines as the local copy. The query lists only columns that could name an account, so a table or column of another kind made by hand would not show in it.
+- **Every foreign key leads straight to the account.** No column reaches one through another table, apart from `notes.created_by`, which also points at the profile, as the local copy showed.
+- **Supabase's file tables.** 18 lines on six tables. `storage.objects.owner` and `owner_id`, and the same on `storage.buckets`, have no foreign key live: a file outlasts the account that put it there and keeps its id. The rule stands: keep, a file stays where it is. The other 12 lines are Supabase's housekeeping for buckets and for uploads in parts. An upload in parts carries its owner as text for as long as it lasts. No rule.
+- **The project is shared more widely than this card knew.** The card was written for three apps. The live schema holds tables for at least six: CharityTooling, CostTooling, CaseTooling, and the four prefixes above. `docs/multi-app-tenancy.md` says this repo owns every migration; the live result shows at least 50 tables that no migration here makes.
+
+**What the live result cannot say.**
+
+- Whose the four groups of tables are, and what their rows mean.
+- Whether a column with no foreign key holds account ids. The names say so; the rows were not read.
+- What sits inside a JSON column.
+- Anything about Supabase's sign-in tables (`auth`), which the query leaves out.
+
 ## A copy of the database
 
 Step 4, and the one nothing gets past. How it is made is the owner's choice. The ways below were read in Supabase's documents on 2026-12-11 and none was tried against the live project. Prices and labels are as the documents gave them that day.
@@ -405,7 +501,7 @@ Step 4, and the one nothing gets past. How it is made is the owner's choice. The
 - *What it gives*: the tables as live, with sign-in and storage services running locally in containers. Free.
 - *Needs from the owner*: everything way 1 needs, and Docker running, with about 7 GB of memory by Supabase's own advice. Docker is off on this Mac, and the Mac was under heavy load on 2026-12-11.
 
-**What was on the Mac on 2026-12-11.** A Postgres 15.14 server program (Homebrew's `postgresql@15`), the client tools at 18.4, the Supabase CLI at 2.72.7, and Docker installed but not running. The server program is not on the shell's path, which is how the card's first session, if it ran on this Mac, came to write that there was none: it has been here since 2025.
+**What was on the Mac on 2026-12-11.** A Postgres 15.14 server program (Homebrew's `postgresql@15`), the client tools at 18.4, the Supabase CLI at 2.72.7, and Docker installed but not running. The server program is not on the shell's path, which is how the card's first session, if it ran on this Mac, came to write that there was none: it has been here since 2025. Read again at 20:53 UTC the same day, starting nothing: the same programs, the server program in `/usr/local/opt/postgresql@15/bin`, Docker still not running, a load average above 40, and 23 GB free on the disk.
 
 ## How to verify
 
