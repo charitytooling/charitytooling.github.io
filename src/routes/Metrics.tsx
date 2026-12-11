@@ -5,11 +5,13 @@ import { nteeMajorLabel } from '@/lib/bmfLookups';
 import { downloadText } from '@/lib/downloadText';
 import { metricsCsv, metricsCsvName, pageOf } from '@/lib/metricsCsv';
 import { ledgerView } from '@/lib/searchLedgerView';
+import { hasStatusData, HIDEABLE_STATUSES, sponsorFlags, statusCounts } from '@/lib/sponsorFlags';
 import { InLedgerSwitch, LEDGER_WASH } from '@/components/InLedgerSwitch';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useDafMetrics, useLedgerEinSet } from '@/state/orgs';
 import { BubbleChart, HistogramStrip } from './metrics/charts';
 import { MetricDetailModal } from './metrics/MetricDetailModal';
+import { SponsorFlagBadge } from './metrics/SponsorFlagBadge';
 import {
   ASSET_TIERS,
   applyMetricFilters,
@@ -55,6 +57,11 @@ export function MetricsPage() {
 
   const rows = all ?? [];
   const dataset = useMemo(() => datasetSummary(rows), [rows]);
+  // Closed and unconfirmed sponsors. The data behind them may not be loaded
+  // yet: the badges, the Leave out chips, the fold-out's paragraph and the
+  // file's two columns all wait for `hasStatus`.
+  const hasStatus = useMemo(() => hasStatusData(rows), [rows]);
+  const flagged = useMemo(() => statusCounts(rows), [rows]);
   const options = useMemo(() => {
     const types = new Set<string>();
     const states = new Set<string>();
@@ -114,6 +121,7 @@ export function MetricsPage() {
       // No column until the ledger has loaded: a "no" it cannot stand behind
       // is worse than none.
       inLedger: activeCharityId && ledgerEins ? isInLedger : undefined,
+      status: hasStatus,
     });
     void downloadText(metricsCsvName(), csv);
   }
@@ -220,6 +228,18 @@ export function MetricsPage() {
               onToggle={(v) => setFilters((f) => ({ ...f, assetTiers: toggle(f.assetTiers, v) }))}
               labelFor={(id) => ASSET_TIERS.find((t) => t.id === id)?.label ?? id}
             />
+            {hasStatus && (
+              <ChipRow
+                label="Leave out"
+                values={HIDEABLE_STATUSES.map((h) => h.id)}
+                selected={filters.hideStatus}
+                onToggle={(v) => setFilters((f) => ({ ...f, hideStatus: toggle(f.hideStatus, v) }))}
+                labelFor={(id) => {
+                  const h = HIDEABLE_STATUSES.find((x) => x.id === id);
+                  return h ? `${h.label} (${flagged[h.id].toLocaleString()})` : id;
+                }}
+              />
+            )}
           </div>
         )}
       </div>
@@ -305,14 +325,20 @@ export function MetricsPage() {
                           inLedger ? LEDGER_WASH : 'hover:bg-ink-50 dark:hover:bg-ink-800/40',
                         ].join(' ')}
                       >
-                        <td className="max-w-[220px] truncate py-1 pr-2 font-medium" title={r.name ?? r.ein}>
-                          {inLedger && (
-                            <span aria-hidden="true" className="mr-1 text-emerald-800 dark:text-emerald-200">
-                              ✓
+                        <td className="max-w-[260px] py-1 pr-2 font-medium" title={r.name ?? r.ein}>
+                          {/* The name gives way; a badge never does. */}
+                          <div className="flex items-center gap-1">
+                            <span className="min-w-0 truncate">
+                              {inLedger && (
+                                <span aria-hidden="true" className="mr-1 text-emerald-800 dark:text-emerald-200">
+                                  ✓
+                                </span>
+                              )}
+                              {r.name ?? r.ein}
+                              {inLedger && <span className="sr-only">, in your ledger</span>}
                             </span>
-                          )}
-                          {r.name ?? r.ein}
-                          {inLedger && <span className="sr-only">, in your ledger</span>}
+                            {hasStatus && sponsorFlags(r).map((f) => <SponsorFlagBadge key={f.kind} flag={f} />)}
+                          </div>
                         </td>
                         <td className="px-1 text-right">{r.year}</td>
                         <td className="px-1">{r.state ?? ''}</td>
@@ -372,7 +398,7 @@ export function MetricsPage() {
                 </p>
               </div>
 
-              <HowItIsWorkedOut detailsRef={howRef} />
+              <HowItIsWorkedOut detailsRef={howRef} hasStatus={hasStatus} />
             </>
           )}
         </div>
@@ -435,7 +461,15 @@ function PageBtn({
 
 // What the figures, the colours and the marks mean, closed until asked for.
 // The colour table is written from the same numbers that colour the cells.
-function HowItIsWorkedOut({ detailsRef }: { detailsRef: React.RefObject<HTMLDetailsElement> }) {
+function HowItIsWorkedOut({
+  detailsRef,
+  hasStatus,
+}: {
+  detailsRef: React.RefObject<HTMLDetailsElement>;
+  // Whether the data carries the sponsors' statuses; without them the page
+  // has no badges to explain.
+  hasStatus: boolean;
+}) {
   const quiet = `$${(NET_FLOW_QUIET / 1000).toLocaleString('en-US')}k`;
   return (
     <details ref={detailsRef} className="card text-sm">
@@ -476,6 +510,16 @@ function HowItIsWorkedOut({ detailsRef }: { detailsRef: React.RefObject<HTMLDeta
             above the list, turned off, leaves those sponsors out of the cards, the charts, the table and the
             file.
           </HowRow>
+          {hasStatus && (
+            <HowRow term="Closed, Unconfirmed and the other badges">
+              The report&apos;s own notes on a sponsor, beside its name. <em>Closed</em> with a year: thought to
+              have shut down then, so its last figures are old. <em>Unconfirmed</em>: listed as a DAF sponsor
+              without that being confirmed. <em>No data</em> for a year or <em>Skipped a year</em>: thought to be
+              operating, with a gap in its figures. These are the report&apos;s readings, not checked here; open
+              the sponsor to see its exact words. Filters, Leave out, takes closed or unconfirmed sponsors off
+              the list.
+            </HowRow>
+          )}
           <HowRow term="Export CSV">
             Every row the search and filters leave, in the table&apos;s order, not only the page on screen. The
             file is made on this device.
