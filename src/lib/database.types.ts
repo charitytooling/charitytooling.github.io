@@ -462,6 +462,7 @@ export interface Database {
           rfc_message_id: string | null;
           sent_at: string | null;
           direction: 'in' | 'out';
+          from_sponsor: boolean;
           from_name: string | null;
           from_email: string | null;
           to_emails: string[];

@@ -2,11 +2,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { supabase } from '@/lib/supabase';
 import {
+  SAVED_LINE_COLUMNS,
   SAVED_MESSAGE_COLUMNS,
   SAVED_THREAD_COLUMNS,
   type MailList,
   type MailMessage,
   type MailOpened,
+  type SavedLine,
   type SavedThread,
 } from '@/lib/sponsorMail';
 
@@ -116,37 +118,36 @@ export function useSavedMailThreads(customerId: string | null) {
   });
 }
 
-// The same across a charity since a day, for one rep or for all of them.
-export function useSavedMailThreadsSince(charityId: string | null, since: string | null, repId: string | null) {
+// Every saved mail on a sponsor, newest first, without its words. An empty
+// list, never an error, while the tables do not exist or cannot be read.
+export function useSavedMailLines(customerId: string | null) {
   return useQuery({
-    queryKey: ['sponsor_mail_saved', 'charity', charityId, since, repId],
-    enabled: !!charityId && !!since,
+    queryKey: ['sponsor_mail_saved', 'lines', customerId],
+    enabled: !!customerId,
     retry: false,
-    queryFn: async (): Promise<SavedThread[]> => {
-      let q = supabase.from('sponsor_mail_threads').select(SAVED_THREAD_COLUMNS).eq('charity_id', charityId!).gte('last_mail_at', since!);
-      if (repId) q = q.eq('user_id', repId);
-      const { data, error } = await q.order('last_mail_at', { ascending: false }).limit(500);
+    queryFn: async (): Promise<SavedLine[]> => {
+      const { data, error } = await supabase
+        .from('sponsor_mail_messages')
+        .select(SAVED_LINE_COLUMNS)
+        .eq('customer_id', customerId!)
+        .order('sent_at', { ascending: false })
+        .limit(500);
       if (error) return [];
-      return (data ?? []) as unknown as SavedThread[];
+      return (data ?? []) as unknown as SavedLine[];
     },
   });
 }
 
-// A saved conversation's mail, oldest first. Asked when its fold is opened.
-export function useSavedMail(savedId: string | null) {
+// One saved mail whole, with its words. Asked when its fold is opened.
+export function useSavedMailOne(messageId: string | null) {
   return useQuery({
-    queryKey: ['sponsor_mail_saved_mail', savedId],
-    enabled: !!savedId,
+    queryKey: ['sponsor_mail_saved_mail', 'one', messageId],
+    enabled: !!messageId,
     retry: false,
-    queryFn: async (): Promise<MailMessage[]> => {
-      const { data, error } = await supabase
-        .from('sponsor_mail_messages')
-        .select(SAVED_MESSAGE_COLUMNS)
-        .eq('thread_id', savedId!)
-        .order('sent_at', { ascending: true })
-        .limit(500);
+    queryFn: async (): Promise<MailMessage | null> => {
+      const { data, error } = await supabase.from('sponsor_mail_messages').select(SAVED_MESSAGE_COLUMNS).eq('id', messageId!).maybeSingle();
       if (error) throw error;
-      return (data ?? []) as unknown as MailMessage[];
+      return (data as unknown as MailMessage | null) ?? null;
     },
   });
 }

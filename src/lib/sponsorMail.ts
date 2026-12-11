@@ -73,6 +73,25 @@ export type SavedThread = {
   saved_at: string;
 };
 
+// One saved mail as History lists it: who, when and the subject, without its
+// words. The words are read when the mail is opened.
+export type SavedLine = {
+  id: string;
+  thread_id: string;
+  customer_id: string;
+  sent_at: string | null;
+  direction: 'in' | 'out';
+  // One of the sponsor's own addresses sent it.
+  from_sponsor: boolean;
+  from_name: string | null;
+  from_email: string | null;
+  subject: string | null;
+  snippet: string | null;
+  created_at: string;
+};
+
+export const SAVED_LINE_COLUMNS =
+  'id, thread_id, customer_id, sent_at, direction, from_sponsor, from_name, from_email, subject, snippet, created_at';
 export const SAVED_THREAD_COLUMNS =
   'id, charity_id, customer_id, contact_id, user_id, subject, mail_count, in_count, first_mail_at, last_mail_at, last_direction, saved_at';
 export const SAVED_MESSAGE_COLUMNS =
