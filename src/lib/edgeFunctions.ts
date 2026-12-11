@@ -271,11 +271,22 @@ export const edgeFunctions = {
     // because each charity has its own list of mail domains.
     // `connect`: the charity has mail domains of its own (`domains`) and none
     // of the person's Google mailboxes is on one. `address`: the mailbox of
-    // theirs that this charity reads, when one can be.
-    return invoke<{ ok: true; available: boolean; sign_in_with_google?: boolean; connect?: boolean; domains?: string[]; address?: string }>(
-      'sponsor-mail',
-      { action: 'status', charity_id: charityId },
-    );
+    // theirs that this charity reads, when one can be. `reading_off`: the
+    // person turned mail reading off for themself, in Settings.
+    return invoke<{
+      ok: true;
+      available: boolean;
+      sign_in_with_google?: boolean;
+      reading_off?: boolean;
+      connect?: boolean;
+      domains?: string[];
+      address?: string;
+    }>('sponsor-mail', { action: 'status', charity_id: charityId });
+  },
+  // The person's own switch for mail reading. With `off` it is set; without,
+  // only read. `ready` is false until the database can keep the choice.
+  sponsorMailReading(off?: boolean) {
+    return invoke<{ ok: true; ready: boolean; off: boolean }>('sponsor-mail', { action: 'reading', ...(off === undefined ? {} : { off }) });
   },
   // A charity's own list of mail domains, for a super admin. Each answers with
   // the list as it now stands. `ready` is false until the table exists;

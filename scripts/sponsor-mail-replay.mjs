@@ -60,7 +60,7 @@ const KEY_JSON = JSON.stringify({
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, users: {}, asked: [], writes: [], noTables: false, refuseMail: false };
+const db = { tables: {}, users: {}, asked: [], writes: [], noTables: false, refuseMail: false, refuseSwitch: false };
 const table = (name) => (db.tables[name] ??= []);
 
 class Query {
@@ -92,6 +92,12 @@ class Query {
     // Before the migration is run the two tables are not there.
     if (db.noTables && this.name.startsWith('sponsor_mail_')) return { data: null, error: { code: 'PGRST205', message: 'Could not find the table in the schema cache' } };
     if (db.refuseMail && this.op === 'insert' && this.name === 'sponsor_mail_messages') return { data: null, error: { code: '57014', message: 'canceled' } };
+    // A rep's own switch for mail reading: nobody signed in may read or write
+    // that table, only the service role. And a read of it that fails.
+    if (this.name === 'sponsor_mail_off') {
+      assert.equal(this.key, 'service-key', 'the switch table is read and written with the service role only');
+      if (db.refuseSwitch) return { data: null, error: { code: '57014', message: 'canceled' } };
+    }
     const rows = table(this.name);
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
@@ -106,6 +112,12 @@ class Query {
           if (![CHARITY, OTHER_CHARITY].includes(r.charity_id)) return { data: null, error: { code: '23503', message: 'no such charity' } };
           if (rows.some((x) => x.charity_id === r.charity_id && x.domain === r.domain)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
           assert.match(r.domain, /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'the table takes a plain lower-case domain');
+        }
+        // One row per person who turned mail reading off, and nothing in it
+        // but who and when.
+        if (this.name === 'sponsor_mail_off') {
+          assert.deepEqual(Object.keys(r), ['user_id'], 'the switch row holds who, and nothing else');
+          if (rows.some((x) => x.user_id === r.user_id)) return { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
         // And one row per rep, charity and conversation set aside.
         if (this.name === 'sponsor_mail_set_aside' && rows.some((x) => x.user_id === r.user_id && x.charity_id === r.charity_id && x.gmail_thread_id === r.gmail_thread_id)) {
@@ -343,6 +355,7 @@ function reset({ setUp = true } = {}) {
   db.writes = [];
   db.noTables = false;
   db.refuseMail = false;
+  db.refuseSwitch = false;
   logged.length = 0;
   google.requests = [];
   google.tokensFor = [];
@@ -1317,6 +1330,156 @@ await check('where only the secret’s list allows domains, a rep on none of the
   connect(UNPROVED_REP, HARBOR_MAIL);
   assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY }, { user: UNPROVED_REP })).body, { ok: true, available: false });
   assert.equal(google.requests.length, 0);
+});
+
+// --- A rep's own switch for mail reading ----------------------------------------------
+
+const switchRows = () => table('sponsor_mail_off');
+const reading = (body = {}, opts) => fn({ action: 'reading', ...body }, opts);
+// Every action that reads a mailbox, as the rep would ask it.
+const READS = [
+  { action: 'list', charity_id: CHARITY, customer_id: CUSTOMER },
+  { action: 'open', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' },
+  { action: 'save', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001' },
+  { action: 'unfiled', charity_id: CHARITY },
+  { action: 'unfiled', charity_id: CHARITY, q: 'dana' },
+  { action: 'unfiled_open', charity_id: CHARITY, thread_id: 'thread0001', other: SPONSOR_MAIL },
+  { action: 'file', charity_id: CHARITY, customer_id: CUSTOMER, thread_id: 'thread0001', other: SPONSOR_MAIL },
+  { action: 'aside', charity_id: CHARITY, thread_id: 'thread0001' },
+  { action: 'aside_list', charity_id: CHARITY },
+];
+
+await check('the switch starts on: it reads as on, and a rep is offered their mail as before', async () => {
+  const r = await reading();
+  assert.deepEqual([r.status, r.body], [200, { ok: true, ready: true, off: false }]);
+  assert.deepEqual(switchRows(), [], 'reading the switch writes nothing');
+  assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY })).body, { ok: true, available: true, address: REP_MAIL });
+});
+
+await check('a rep turns mail reading off: status says so and nothing else, and Google is never asked', async () => {
+  const r = await reading({ off: true });
+  assert.deepEqual([r.status, r.body], [200, { ok: true, ready: true, off: true }]);
+  assert.deepEqual(switchRows().map((x) => x.user_id), [REP], 'one row: who');
+  for (const charity_id of [CHARITY, OTHER_CHARITY, undefined]) {
+    const s = await fn({ action: 'status', ...(charity_id ? { charity_id } : {}) });
+    assert.deepEqual([s.status, s.body], [200, { ok: true, available: false, reading_off: true }]);
+  }
+  assert.equal(google.requests.length, 0, 'Google is not asked for a token, a profile or a mail');
+});
+
+await check('with reading off, every action that reads a mailbox is refused, in every charity, and nothing is kept', async () => {
+  await reading({ off: true });
+  const before = db.writes.length;
+  for (const body of READS) {
+    const r = await fn(body);
+    assert.deepEqual([r.status, r.body.error], [403, 'not-available'], body.action);
+  }
+  assert.equal(google.requests.length, 0, 'Google is never asked');
+  assert.equal(db.writes.length, before, 'and nothing is written');
+  assert.deepEqual(savedRows(), []);
+});
+
+await check('with reading off, a charity’s own domain list and a connected mailbox change nothing', async () => {
+  await addDomain(WORKSPACE);
+  await reading({ off: true });
+  const s = await fn({ action: 'status', charity_id: CHARITY });
+  assert.deepEqual(s.body, { ok: true, available: false, reading_off: true }, 'no hint to connect or to sign in either');
+  const other = await fn({ action: 'status', charity_id: CHARITY }, { methods: ['password'] });
+  assert.deepEqual(other.body, { ok: true, available: false, reading_off: true });
+  assert.equal(google.requests.length, 0);
+});
+
+await check('turning reading off touches nothing saved: it stays for the charity, and the rep can still take it off', async () => {
+  const kept = await save();
+  assert.equal(kept.status, 200);
+  const mailKept = savedMail().length;
+  await reading({ off: true });
+  assert.equal(savedRows().length, 1, 'the saved conversation stays');
+  assert.equal(savedMail().length, mailKept, 'and so does every mail under it');
+  google.requests = [];
+  const u = await fn({ action: 'untag', saved_id: kept.body.saved_id });
+  assert.deepEqual([u.status, u.body.ok], [200, true]);
+  assert.deepEqual(savedRows(), []);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('turning reading back on: the row is gone and the mailbox is read again', async () => {
+  await reading({ off: true });
+  // Twice is the same as once.
+  assert.deepEqual((await reading({ off: true })).body, { ok: true, ready: true, off: true });
+  assert.equal(switchRows().length, 1);
+  const r = await reading({ off: false });
+  assert.deepEqual([r.status, r.body], [200, { ok: true, ready: true, off: false }]);
+  assert.deepEqual(switchRows(), []);
+  assert.deepEqual((await reading({ off: false })).body, { ok: true, ready: true, off: false });
+  assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY })).body, { ok: true, available: true, address: REP_MAIL });
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.equal(l.body.threads.length, 1);
+});
+
+await check('one rep’s switch is theirs alone: a teammate still reads their own mail, and learns nothing of it', async () => {
+  await reading({ off: true });
+  const two = await fn({ action: 'status', charity_id: CHARITY }, { user: REP_TWO });
+  assert.deepEqual(two.body, { ok: true, available: true, address: REP_TWO_MAIL });
+  assert.deepEqual((await reading({}, { user: REP_TWO })).body, { ok: true, ready: true, off: false }, 'a teammate reads only their own switch');
+  assert.deepEqual((await reading({}, { user: ADMIN })).body, { ok: true, ready: true, off: false }, 'and so does an admin');
+  // A teammate turning theirs on or off does not move the rep's.
+  await reading({ off: true }, { user: REP_TWO });
+  await reading({ off: false }, { user: REP_TWO });
+  assert.deepEqual(switchRows().map((x) => x.user_id), [REP]);
+});
+
+await check('nobody sets another person’s switch: a request that names someone, an agent, and nobody signed in are refused', async () => {
+  for (const extra of [{ user_id: REP_TWO }, { user: REP_TWO }, { email: REP_TWO_MAIL }, { mailbox: REP_TWO_MAIL }]) {
+    const r = await reading({ off: true, ...extra });
+    assert.deepEqual([r.status, r.body.error], [400, 'own-mailbox-only'], Object.keys(extra)[0]);
+  }
+  const agent = `Bearer head.${b64(JSON.stringify({ sub: REP, client_id: 'an-agent', amr: [{ method: 'oauth' }] }))}.sig`;
+  const a = await reading({ off: true }, { bearer: agent });
+  assert.equal(a.status, 403, 'an agent connected for a person does not move their switch');
+  const none = await reading({ off: true }, { bearer: '' });
+  assert.equal(none.status, 401);
+  for (const off of ['true', 1, null, 'off']) {
+    const r = await reading({ off });
+    assert.deepEqual([r.status, r.body.error], [400, 'missing-fields'], String(off));
+  }
+  assert.deepEqual(switchRows(), [], 'nothing was written');
+});
+
+await check('a rep signed in some other way than with Google can still turn reading off, and on', async () => {
+  const r = await reading({ off: true }, { methods: ['password'] });
+  assert.deepEqual(r.body, { ok: true, ready: true, off: true });
+  assert.deepEqual((await reading({ off: false }, { methods: ['magiclink'] })).body, { ok: true, ready: true, off: false });
+});
+
+await check('if the switch cannot be read, nothing is read from Google either', async () => {
+  db.refuseSwitch = true;
+  const s = await fn({ action: 'status', charity_id: CHARITY });
+  assert.deepEqual([s.status, s.body], [200, { ok: true, available: false }]);
+  const l = await fn({ action: 'list', charity_id: CHARITY, customer_id: CUSTOMER });
+  assert.deepEqual([l.status, l.body.error], [403, 'not-available']);
+  assert.equal((await reading()).status, 500);
+  assert.equal((await reading({ off: true })).status, 500);
+  assert.equal(google.requests.length, 0);
+});
+
+await check('before the switch’s table exists: reading is on as before, and the switch says not ready', async () => {
+  db.noTables = true;
+  assert.deepEqual((await fn({ action: 'status', charity_id: CHARITY })).body, { ok: true, available: true, address: REP_MAIL });
+  assert.deepEqual((await reading()).body, { ok: true, ready: false, off: false });
+  for (const off of [true, false]) {
+    const r = await reading({ off });
+    assert.deepEqual([r.status, r.body.error], [503, 'not-ready']);
+  }
+});
+
+await check('the switch logs that it was moved, and no address or id', async () => {
+  await reading({ off: true });
+  await fn({ action: 'status', charity_id: CHARITY });
+  await reading({ off: false });
+  const all = logged.join('\n');
+  assert.ok(logged.length >= 3 && !all.includes('@') && !all.includes(REP));
+  assert.ok(all.includes('switched-off'), 'status says why in the log');
 });
 
 say(`\n${passed} checks passed.`);

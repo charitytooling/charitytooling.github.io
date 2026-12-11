@@ -16,7 +16,8 @@ import { MailMessages } from './MailMessages';
 export function MyMail({ charityId, customerId, userId }: { charityId: string; customerId: string; userId: string | null }) {
   const { state, address, domains } = useMyMail(userId, charityId);
   const [open, setOpen] = useState(false);
-  if (state === 'no') return null;
+  // 'off': they turned mail reading off for themself in Settings.
+  if (state === 'no' || state === 'off') return null;
   if (state === 'connect') {
     // This charity reads mail on domains of its own, and none of this
     // person's Google mailboxes is on one. They can connect one in Settings.
