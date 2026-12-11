@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
-import { edgeFunctions, functionRefusal, type ReceiptPreview } from '@/lib/edgeFunctions';
+import { edgeFunctions, functionRefusal, type ReceiptEdits, type ReceiptPreview } from '@/lib/edgeFunctions';
 import { isGateOpen } from '@/lib/donationGate';
 import {
   formishFromCharity,
@@ -278,6 +278,12 @@ function RecordForm({
   // The receipt as the function shows it before anything is saved. While it
   // is set, this form is the review: the PDF, the email, "Back" and the send.
   const [review, setReview] = useState<ReceiptPreview | null>(null);
+  // Counts the reviews shown, so each one starts its edit boxes afresh from
+  // what the function answered.
+  const [reviewNo, setReviewNo] = useState(0);
+  // The edits last shown on a review, so they are still there after Back and
+  // another look. None yet: a gift that keeps edits is shown with its own.
+  const [edits, setEdits] = useState<ReceiptEdits | undefined>(undefined);
   // The function that answered is from before previews. The form then sends
   // as it always has, with no review first.
   const [noPreview, setNoPreview] = useState(false);
@@ -298,8 +304,10 @@ function RecordForm({
   };
 
   const look = useMutation({
-    mutationFn: async () => {
-      const asked = fields();
+    // With edits: the receipt as those edits make it. With none named, a gift
+    // that already keeps edits is shown with them.
+    mutationFn: async (overrides?: ReceiptEdits) => {
+      const asked = { ...fields(), ...(overrides ? { overrides } : {}) };
       try {
         const answer = await edgeFunctions.previewReceipt(asked);
         // Anything that is not a preview is treated as none.
@@ -313,9 +321,12 @@ function RecordForm({
         throw e;
       }
     },
-    onSuccess: (answer) => {
-      if (answer) setReview(answer);
-      else setNoPreview(true);
+    onSuccess: (answer, asked) => {
+      if (answer) {
+        setReview(answer);
+        setReviewNo((n) => n + 1);
+        if (asked) setEdits(asked);
+      } else setNoPreview(true);
     },
   });
 
@@ -323,7 +334,14 @@ function RecordForm({
     mutationFn: async () => {
       const gift = fields();
       try {
-        return await edgeFunctions.sendReceipt({ ...gift, notes: notes || undefined });
+        return await edgeFunctions.sendReceipt({
+          ...gift,
+          notes: notes || undefined,
+          // The edits of the review on screen, which is the receipt that was
+          // seen. Named only when the function can keep them; sent empty,
+          // they clear what the gift kept before.
+          ...(review?.edits ? { overrides: review.overrides ?? {} } : {}),
+        });
       } catch (e) {
         const refusal = await functionRefusal(e);
         if (refusal?.error === 'receipt-not-sent' && typeof refusal.donation_id === 'string') {
@@ -358,10 +376,17 @@ function RecordForm({
     return (
       <Modal title="Review the receipt" onClose={onClose}>
         <ReceiptReview
+          key={reviewNo}
           review={review}
           sending={send.isPending}
           sendLabel={sendLabel}
-          onBack={() => setReview(null)}
+          updating={look.isPending}
+          updateError={look.error ? (look.error as Error).message : null}
+          onUpdate={(overrides) => look.mutate(overrides)}
+          onBack={() => {
+            look.reset();
+            setReview(null);
+          }}
           onSend={() => send.mutate()}
         />
       </Modal>
@@ -456,7 +481,7 @@ function RecordForm({
               disabled={!amount || look.isPending}
               onClick={() => {
                 send.reset();
-                look.mutate();
+                look.mutate(edits);
               }}
             >
               {look.isPending ? 'Making the receipt...' : 'Review receipt'}
@@ -470,19 +495,111 @@ function RecordForm({
 
 // The receipt before it goes: the PDF the function made and the email it
 // would send with it. Nothing is saved until the send button here is pressed.
+// What stands where a receipt's number will be, on a preview: the function's
+// `NUMBER_WHEN_SENT`.
+const NUMBER_STAND_IN = '(given when sent)';
+
 function ReceiptReview({
   review,
   sending,
   sendLabel,
+  updating,
+  updateError,
+  onUpdate,
   onBack,
   onSend,
 }: {
   review: ReceiptPreview;
   sending: boolean;
   sendLabel: string;
+  // A new preview is being made from the edit boxes.
+  updating: boolean;
+  updateError: string | null;
+  onUpdate: (overrides: ReceiptEdits) => void;
   onBack: () => void;
   onSend: () => void;
 }) {
+  // The edit boxes, when the function says this receipt can be edited. Each
+  // starts from what this review was made with, or from what the records
+  // print. A box emptied, or left as the records have it, is no edit.
+  const canEdit = review.edits === true && !!review.defaults;
+  const defaults = review.defaults ?? { donor_name: '', donor_address: '', to_email: '', email_subject: '' };
+  const made = review.overrides ?? {};
+  const [boxes, setBoxes] = useState({
+    donor_name: made.donor_name ?? defaults.donor_name,
+    donor_address: made.donor_address ?? defaults.donor_address,
+    to_email: made.to_email ?? defaults.to_email,
+    email_subject: made.email_subject ?? defaults.email_subject,
+    email_note: made.email_note ?? '',
+  });
+  const [editing, setEditing] = useState(!review.would_send || Object.keys(made).length > 0);
+  const typed = (): ReceiptEdits => {
+    const out: ReceiptEdits = {};
+    for (const key of ['donor_name', 'donor_address', 'to_email', 'email_subject'] as const) {
+      const value = boxes[key].trim();
+      if (value && value !== defaults[key]) out[key] = value;
+    }
+    if (boxes.email_note.trim()) out.email_note = boxes.email_note.trim();
+    return out;
+  };
+  const inOrder = (e: ReceiptEdits) =>
+    JSON.stringify([e.donor_name, e.donor_address, e.to_email, e.email_subject, e.email_note].map((v) => v ?? null));
+  // What is typed is not what the receipt above shows. It is shown first,
+  // and only then sent: nothing goes that was not seen.
+  const unseen = canEdit && inOrder(typed()) !== inOrder(made);
+  const box = (key: keyof typeof boxes) => ({
+    className: 'field',
+    value: boxes[key],
+    disabled: sending || updating,
+    onChange: (e: { target: { value: string } }) => setBoxes((b) => ({ ...b, [key]: e.target.value })),
+  });
+  const editBoxes = canEdit && (
+    <div className="space-y-2 border-t border-ink-100 dark:border-ink-800 pt-3">
+      <button type="button" className="text-accent text-sm" onClick={() => setEditing((v) => !v)}>
+        {editing ? 'Hide the edit boxes' : 'Edit this receipt'}
+      </button>
+      {editing && (
+        <div className="space-y-2">
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            These change this gift&rsquo;s receipt only, not the sponsor&rsquo;s record. Amount, date and method are
+            changed with Back.
+          </p>
+          <div>
+            <label className="label">Donor&rsquo;s name, as printed</label>
+            <input {...box('donor_name')} />
+          </div>
+          <div>
+            <label className="label">Donor&rsquo;s address, as printed</label>
+            <input {...box('donor_address')} />
+          </div>
+          <div>
+            <label className="label">Send to</label>
+            <input type="email" {...box('to_email')} />
+          </div>
+          <div>
+            <label className="label">Subject</label>
+            <input {...box('email_subject')} />
+            {boxes.email_subject.includes(NUMBER_STAND_IN) && (
+              <p className="text-xs text-ink-500 dark:text-ink-400 mt-1">
+                &ldquo;{NUMBER_STAND_IN}&rdquo; becomes the receipt&rsquo;s number when it is sent.
+              </p>
+            )}
+          </div>
+          <div>
+            <label className="label">A note above the message (optional)</label>
+            <textarea rows={3} {...box('email_note')} />
+          </div>
+          {updateError && <p className="text-red-600 text-sm">{updateError}</p>}
+          {unseen && (
+            <button type="button" className="btn-ghost w-full" disabled={sending || updating} onClick={() => onUpdate(typed())}>
+              {updating ? 'Making the receipt...' : 'Show my changes'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   // The PDF as an address the browser can show. It is let go when the review
   // closes.
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -501,11 +618,17 @@ function ReceiptReview({
     return (
       <div className="space-y-3">
         <p className="text-sm">{review.reason ?? 'No receipt would be sent for this gift.'}</p>
+        {canEdit && (
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            To send this one receipt somewhere, type an address under &ldquo;Send to&rdquo; and show the changes.
+          </p>
+        )}
+        {editBoxes}
         <div className="flex gap-2 pt-2">
-          <button type="button" className="btn-ghost flex-1" onClick={onBack} disabled={sending}>
+          <button type="button" className="btn-ghost flex-1" onClick={onBack} disabled={sending || updating}>
             Back
           </button>
-          <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={sending}>
+          <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={sending || updating || unseen}>
             {sending ? 'Saving...' : 'Save gift'}
           </button>
         </div>
@@ -559,11 +682,17 @@ function ReceiptReview({
           />
         </div>
       )}
+      {editBoxes}
+      {unseen && (
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          The receipt above does not show your changes yet. Show them before sending.
+        </p>
+      )}
       <div className="flex gap-2 pt-2">
-        <button type="button" className="btn-ghost flex-1" onClick={onBack} disabled={sending}>
+        <button type="button" className="btn-ghost flex-1" onClick={onBack} disabled={sending || updating}>
           Back
         </button>
-        <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={sending}>
+        <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={sending || updating || unseen}>
           {sending ? 'Sending...' : sendLabel}
         </button>
       </div>
@@ -584,6 +713,8 @@ function previewRefusalWords(refusal: { error: string; [k: string]: unknown } | 
       return 'Your sign-in has ended. Sign in again, then record the gift.';
     case 'forbidden':
       return 'You are not a member of this charity.';
+    case 'receipt-edit-not-an-address':
+      return '"Send to" needs one email address.';
     default:
       return `The receipt could not be shown: ${refusal.error}. Nothing was saved.`;
   }

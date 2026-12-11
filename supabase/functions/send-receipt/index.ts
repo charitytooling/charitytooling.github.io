@@ -9,12 +9,14 @@
 //   received_date: string,                 // YYYY-MM-DD
 //   reference?: string,
 //   notes?: string,
+//   overrides?: { donor_name?, donor_address?, to_email?, email_subject?, email_note? } | null,
+//                                          // edits for this one receipt; see `ReceiptEdits`
 // }
 //
 // Or, to see the receipt a save would send without saving or sending:
 //   { preview: { ...the same fields, but for `notes` } }
 // It answers `{ ok, preview: true, would_send, reason, pdf_base64, email,
-// replaces_note }` and writes nothing. The fields sit inside `preview` so
+// replaces_note, edits, overrides, defaults }` and writes nothing. The fields sit inside `preview` so
 // that a copy of this function from before previews existed finds none of the
 // fields it needs and refuses with `missing-fields`, and does not take the
 // request for a save.
@@ -24,7 +26,7 @@
 // Answers, besides `{ ok, donation_id, receipt_number }`:
 //   400 / 404  { error }   refused before anything was written: `missing-fields`,
 //                          `customer-not-found`, `donation-not-found`,
-//                          `charity-not-found`
+//                          `charity-not-found`, `receipt-edit-not-an-address`
 //   502        { error: 'receipt-not-sent', cause: 'send-failed', reason, donation_id, receipt_number }
 //                          the gift is saved and its receipt was not stored or
 //                          not sent. Send again with that `donation_id`, or the
@@ -56,6 +58,7 @@ interface Body {
   received_date: string;
   reference?: string;
   notes?: string;
+  overrides?: unknown;
 }
 
 Deno.serve(async (req) => {
@@ -86,6 +89,7 @@ Deno.serve(async (req) => {
         received_date: p.received_date,
         reference: p.reference,
         donation_id: p.donation_id,
+        ...('overrides' in p ? { overrides: p.overrides ?? null } : {}),
       });
       return json({ ok: true, preview: true, ...preview }, {}, origin);
     }
@@ -109,6 +113,7 @@ Deno.serve(async (req) => {
       notes: body.notes,
       donation_id: body.donation_id,
       created_by: caller.id,
+      ...('overrides' in body ? { overrides: body.overrides ?? null } : {}),
     });
 
     // Fan out instant push to teammates with `new_donation` enabled.

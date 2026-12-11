@@ -57,7 +57,7 @@ const LONG_DISCLAIMER =
 
 // --- A Supabase client that keeps its rows in memory --------------------------
 
-const db = { tables: {}, files: new Map(), uploads: [], numbersAsked: 0, clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false };
+const db = { tables: {}, files: new Map(), uploads: [], numbersAsked: 0, clock: new Date('2026-12-10T16:05:30Z'), raceOnce: null, refuseNotes: false, noEditsColumn: false };
 const table = (name) => (db.tables[name] ??= []);
 
 // The function reads the time for the day a receipt is issued. Here "now" is
@@ -89,10 +89,12 @@ class Query {
     this.returning = false;
     this.one = null;
   }
-  select() {
+  select(cols) {
     if (this.op !== 'select') this.returning = true;
+    else this.cols = cols;
     return this;
   }
+  limit() { return this; }
   insert(rows) {
     this.op = 'insert';
     this.rows = Array.isArray(rows) ? rows : [rows];
@@ -115,6 +117,15 @@ class Query {
     const rows = table(this.name);
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
+    // A database from before `donations.receipt_overrides`, when a check asks
+    // for one: naming the column is an error, as it is there.
+    if (this.name === 'donations' && db.noEditsColumn) {
+      const named =
+        (this.op === 'select' && String(this.cols ?? '').includes('receipt_overrides')) ||
+        (this.op === 'insert' && this.rows.some((r) => 'receipt_overrides' in r)) ||
+        (this.op === 'update' && 'receipt_overrides' in this.patch);
+      if (named) return { data: null, error: { code: '42703', message: 'column donations.receipt_overrides does not exist' } };
+    }
     if (this.op === 'insert') {
       // A History note the database turns away, when a check asks for that.
       if (this.name === 'notes' && db.refuseNotes) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "notes"' } };
@@ -302,6 +313,7 @@ function reset() {
   db.files = new Map();
   db.uploads = [];
   db.numbersAsked = 0;
+  db.noEditsColumn = false;
   db.raceOnce = null;
   db.refuseNotes = false;
   db.clock = new Date('2026-12-10T16:05:30Z'); // 10:05 in the morning in Texas
@@ -1074,6 +1086,131 @@ await check('a preview is refused for the reasons a save is', async () => {
   const short = await preview({ charity_id: CHARITY, customer_id: SPONSOR, method: 'check', received_date: '2026-12-10' });
   assert.deepEqual([short.status, short.body.error], [400, 'missing-fields']);
   assert.equal(everything(), before);
+});
+
+// --- One receipt's edits ----------------------------------------------------------
+
+const EDITS = {
+  donor_name: 'The Harlow Family',
+  donor_address: 'PO Box 12, Riverton, TX 75010',
+  to_email: 'books@harlow.example',
+  email_subject: 'Thank you: receipt (given when sent)',
+  email_note: 'Avery, thank you for coming by.\nSee you in spring.',
+};
+
+await check('a preview with edits shows them on the receipt and its email, says what the boxes start from, and writes nothing', async () => {
+  const before = everything();
+  const plain = await preview(gift());
+  assert.deepEqual([plain.body.edits, plain.body.overrides], [true, null]);
+  assert.deepEqual(plain.body.defaults, {
+    donor_name: 'Harlow Community Foundation',
+    donor_address: '7 Sample Avenue, Riverton, TX 75010',
+    to_email: 'avery@harlow.example',
+    email_subject: 'Donation receipt #(given when sent) from Brightside Fund',
+  });
+  const p = await preview(gift({ overrides: EDITS }));
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual(p.body.overrides, EDITS);
+  assert.deepEqual(p.body.defaults, plain.body.defaults, 'the boxes start from the records, whatever is typed');
+  const seen = readPdf(pdfOf(p.body));
+  keep('receipt-preview-edited.pdf', pdfOf(p.body));
+  const at = seen.text.indexOf('Received with thanks from');
+  assert.deepEqual(seen.text.slice(at + 1, at + 4), ['The Harlow Family', 'PO Box 12, Riverton, TX 75010', 'avery@harlow.example'], seen.text.join(' | '));
+  assert.ok(!seen.text.includes('Harlow Community Foundation') && !seen.text.includes('7 Sample Avenue, Riverton, TX 75010'));
+  assert.equal(p.body.email.to, 'books@harlow.example');
+  assert.equal(p.body.email.subject, 'Thank you: receipt (given when sent)');
+  assert.ok(p.body.email.html.startsWith('<p style="margin:0 0 12px">Avery, thank you for coming by.<br/>See you in spring.</p>'), p.body.email.html.slice(0, 120));
+  assert.ok(p.body.email.html.includes(plain.body.email.html.trim()), 'the message itself is whole, under the note');
+  assert.equal(everything(), before);
+});
+
+await check('a gift saved with edits: its receipt and email carry them, the gift keeps them, and the sponsor’s record does not change', async () => {
+  const sponsorBefore = JSON.stringify([table('customers'), table('customer_contacts')]);
+  const r = await save(gift({ overrides: EDITS }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(gifts()[0].receipt_overrides, EDITS);
+  const pdf = readPdf(stored(CHARITY, r.body.donation_id));
+  assert.ok(pdf.text.includes('The Harlow Family') && pdf.text.includes('PO Box 12, Riverton, TX 75010'), pdf.text.join(' | '));
+  keep('receipt-edited.pdf', stored(CHARITY, r.body.donation_id));
+  const email = mail.sent[0];
+  assert.equal(email.to, 'books@harlow.example');
+  assert.equal(email.subject, 'Thank you: receipt 2612101005', 'the number goes where its stand-in was');
+  assert.ok(email.html.startsWith('<p style="margin:0 0 12px">Avery, thank you for coming by.<br/>See you in spring.</p>'));
+  assert.equal(table('email_log')[0].to_email, 'books@harlow.example');
+  assert.equal(JSON.stringify([table('customers'), table('customer_contacts')]), sponsorBefore);
+  // The preview a moment before was this receipt, but for the number.
+  reset();
+  const p = await preview(gift({ overrides: EDITS }));
+  const numbered = (t) => t.replaceAll('(given when sent)', '2612101005');
+  assert.deepEqual(readPdf(pdfOf(p.body)).text.map(numbered), pdf.text);
+  assert.deepEqual([numbered(p.body.email.subject), numbered(p.body.email.html)], [email.subject, email.html]);
+});
+
+await check('a gift’s edits are kept by a save that sends none, replaced by one that sends some, and cleared by one that sends them empty', async () => {
+  const a = await save(gift({ overrides: EDITS }));
+  // A copy of the app from before edits, or a card payment: no `overrides`.
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  const b = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.deepEqual(gifts()[0].receipt_overrides, EDITS);
+  assert.ok(readPdf(stored(CHARITY, a.body.donation_id)).text.includes('The Harlow Family'));
+  assert.equal(mail.sent[1].to, 'books@harlow.example');
+  // A preview of that gift starts from what it keeps.
+  const p = await preview(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.deepEqual(p.body.overrides, EDITS);
+  // New edits replace the kept ones whole.
+  db.clock = new Date('2026-12-10T16:25:00Z');
+  await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000, overrides: { donor_name: 'Harlow Trust' } }));
+  assert.deepEqual(gifts()[0].receipt_overrides, { donor_name: 'Harlow Trust' });
+  assert.equal(mail.sent[2].to, 'avery@harlow.example');
+  // Sent empty, they are cleared, and the receipt is the records' again.
+  db.clock = new Date('2026-12-10T16:30:00Z');
+  await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000, overrides: { donor_name: '  ' } }));
+  assert.equal(gifts()[0].receipt_overrides, null);
+  assert.ok(readPdf(stored(CHARITY, a.body.donation_id)).text.includes('Harlow Community Foundation'));
+  assert.equal(gifts().length, 1);
+});
+
+await check('a sponsor whose person has no email: a receipt sent to an address typed for it goes, and the person’s record stays empty', async () => {
+  const p = await preview(gift({ customer_id: NO_EMAIL_SPONSOR, overrides: { to_email: 'office@quietstreet.example' } }));
+  assert.deepEqual([p.body.would_send, p.body.email.to, p.body.defaults.to_email], [true, 'office@quietstreet.example', '']);
+  const r = await save(gift({ customer_id: NO_EMAIL_SPONSOR, overrides: { to_email: 'office@quietstreet.example' } }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(mail.sent[0].to, 'office@quietstreet.example');
+  assert.ok(gifts()[0].receipt_sent_at);
+  const pdf = readPdf(stored(CHARITY, r.body.donation_id));
+  assert.ok(!pdf.text.some((t) => t.includes('@')), 'the page prints the donor’s own address, and they have none');
+  assert.ok(!table('customer_contacts').find((c) => c.customer_id === NO_EMAIL_SPONSOR)?.email);
+});
+
+await check('an edit that is not an address is refused, for a preview and for a save, and nothing is written', async () => {
+  const before = everything();
+  const p = await preview(gift({ overrides: { to_email: 'not an address' } }));
+  assert.deepEqual([p.status, p.body.error], [400, 'receipt-edit-not-an-address']);
+  const r = await save(gift({ overrides: { to_email: 'two@x.example, three@x.example' } }));
+  assert.deepEqual([r.status, r.body.error], [400, 'receipt-edit-not-an-address']);
+  assert.equal(everything(), before);
+});
+
+await check('edits are only the boxes there are: anything else sent is dropped, and a long one is cut', async () => {
+  const r = await save(gift({ overrides: { donor_name: 'x'.repeat(500), amount_cents: 1, html: '<b>no</b>', email_note: 7 } }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(gifts()[0].receipt_overrides, { donor_name: 'x'.repeat(200) });
+  assert.equal(gifts()[0].amount_cents, 25000);
+});
+
+await check('a database from before edits: a preview says they cannot be made, and gifts save, edit and send as before', async () => {
+  db.noEditsColumn = true;
+  const p = await preview(gift());
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual([p.body.edits, p.body.would_send], [false, true]);
+  const a = await save(gift());
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  db.clock = new Date('2026-12-10T16:20:00Z');
+  const b = await save(gift({ donation_id: a.body.donation_id, amount_cents: 30000 }));
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal(mail.sent.length, 2);
+  assert.ok(!('receipt_overrides' in gifts()[0]));
 });
 
 console.log(`\n${passed} passed, ${failed.length} failed`);
