@@ -153,6 +153,35 @@ export function useTextsToFile(charityId: string | null | undefined) {
   });
 }
 
+// The texts of the last thirty days that a member said were not from a
+// sponsor, newest first, so that a wrong press can be taken back. Asked only
+// once the question above has been answered, so a database without the table
+// is refused once and not twice. Null where the table does not exist.
+export function useTextsSetAside(charityId: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['texts', 'set-aside', charityId],
+    enabled: enabled && !!charityId,
+    staleTime: 30_000,
+    refetchInterval: (query) => (query.state.data === null ? false : 2 * 60_000),
+    retry: false,
+    queryFn: async (): Promise<TextMessage[] | null> => {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
+      const { data, error } = await supabase
+        .from('text_messages')
+        .select(TEXT_COLUMNS)
+        .eq('charity_id', charityId!)
+        .eq('direction', 'inbound')
+        .is('customer_id', null)
+        .not('set_aside_at', 'is', null)
+        .gte('created_at', since)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) return null;
+      return (data ?? []) as unknown as TextMessage[];
+    },
+  });
+}
+
 // Files a text that matched no one sponsor, and the others from its number,
 // under a sponsor and optionally one of its people. The database lets any
 // member of the charity.
@@ -172,7 +201,8 @@ export function useFileText() {
 }
 
 // Says a text that came in, and the others from its number, were not from a
-// sponsor. They leave "Texts to file" and stay on record.
+// sponsor. They leave "Texts to file" and stay on record. With `aside` false
+// it takes that back, and they return to "Texts to file".
 export function useSetTextAside() {
   const qc = useQueryClient();
   return useMutation({

@@ -7,7 +7,7 @@ import { useContacts, useUpdateContact } from '@/state/contacts';
 import { displayName, useCustomers } from '@/state/customers';
 import { useCallsIn, useFileCall, useSetCallAside } from '@/state/phone';
 import { byNumber, keywordLine, type TextsFromNumber } from '@/lib/texts';
-import { useFileText, useSetTextAside, useTextsToFile } from '@/state/texts';
+import { useFileText, useSetTextAside, useTextsSetAside, useTextsToFile } from '@/state/texts';
 import { CallDetails } from './contact/CallDetails';
 
 // Calls that came in to the charity's line and nobody took (card #7, step 2).
@@ -18,6 +18,9 @@ import { CallDetails } from './contact/CallDetails';
 //
 // A third list since step 5, "Texts to file": texts from a number no one
 // sponsor has, one entry for each number.
+//
+// At the foot, what a member set aside as "Not a sponsor", calls and then
+// texts, each with "Put it back": a wrong press can be taken back.
 //
 // Nothing is here until the phone_calls_in migration has run and a line
 // takes calls (for texts, the text_messages migration and a number pointed
@@ -93,6 +96,7 @@ export function CallsPage() {
   const { activeCharityId } = useActiveCharity();
   const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = useCallsInLists(activeCharityId);
   const { groups: textsToFile, loading: textsLoading } = useTextNumbersToFile(activeCharityId);
+  const textsSetAside = useTextNumbersSetAside(activeCharityId);
   // The sponsors are read for a text to file even when no call came in.
   const textSponsors = useCustomers(textsToFile.length > 0 ? (activeCharityId ?? null) : null);
   const sponsors = callSponsors.length > 0 ? callSponsors : (textSponsors.data ?? []);
@@ -192,6 +196,21 @@ export function CallsPage() {
           </ul>
         </section>
       )}
+
+      {textsSetAside.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Texts not from a sponsor ({textsSetAside.length})</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Texts someone here said were not from a sponsor. Put a number back if that was a mistake, and every
+            text from it returns to the texts to file.
+          </p>
+          <ul className="space-y-2">
+            {textsSetAside.map((group) => (
+              <TextSetAside key={group.key} group={group} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -224,16 +243,23 @@ function SetAside({ call }: { call: CallIn }) {
 // How many of a number's texts show before "Show all".
 const TEXTS_SHOWN = 3;
 
-// One number's texts that nobody could put on a sponsor.
-function TextToFile({ group, sponsors }: { group: TextsFromNumber; sponsors: Sponsor[] }) {
-  const [filing, setFiling] = useState(false);
+// The numbers whose texts a member set aside. The question is asked only once
+// the texts to file have been answered: where the table does not exist that
+// one is refused, and this one is never sent.
+function useTextNumbersSetAside(charityId: string | null | undefined): TextsFromNumber[] {
+  const toFile = useTextsToFile(charityId);
+  const aside = useTextsSetAside(charityId, Array.isArray(toFile.data));
+  return useMemo(() => byNumber(aside.data ?? []), [aside.data]);
+}
+
+// The top of a number's entry: the number, when its newest text came, and the
+// texts themselves, the newest few until "Show all".
+function TextsOfNumber({ group }: { group: TextsFromNumber }) {
   const [all, setAll] = useState(false);
-  const aside = useSetTextAside();
-  const file = useFileText();
   const newest = group.texts[0];
   const shown = all ? group.texts : group.texts.slice(0, TEXTS_SHOWN);
   return (
-    <li className="card space-y-2">
+    <>
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{group.number ? prettyNumber(group.number) : 'Number withheld'}</span>
         <span className="text-xs text-ink-500 dark:text-ink-400">{new Date(newest.created_at).toLocaleString()}</span>
@@ -260,6 +286,41 @@ function TextToFile({ group, sponsors }: { group: TextsFromNumber; sponsors: Spo
           {all ? 'Show the newest only' : `Show all ${group.texts.length} texts from this number`}
         </button>
       )}
+    </>
+  );
+}
+
+// A number's texts set aside, and the way back. The database takes back every
+// unfiled text from the number, as it set them aside.
+function TextSetAside({ group }: { group: TextsFromNumber }) {
+  const back = useSetTextAside();
+  return (
+    <li className="card space-y-2">
+      <TextsOfNumber group={group} />
+      <div>
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={back.isPending}
+          onClick={() => back.mutate({ textId: group.texts[0].id, aside: false })}
+        >
+          Put it back
+        </button>
+      </div>
+      {back.error && <p className="text-sm text-red-600">Could not put it back. Try again.</p>}
+    </li>
+  );
+}
+
+// One number's texts that nobody could put on a sponsor.
+function TextToFile({ group, sponsors }: { group: TextsFromNumber; sponsors: Sponsor[] }) {
+  const [filing, setFiling] = useState(false);
+  const aside = useSetTextAside();
+  const file = useFileText();
+  const newest = group.texts[0];
+  return (
+    <li className="card space-y-2">
+      <TextsOfNumber group={group} />
       {filing ? (
         <FileIt
           id={newest.id}
