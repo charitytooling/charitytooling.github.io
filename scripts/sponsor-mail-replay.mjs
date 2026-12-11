@@ -680,6 +680,8 @@ await check('nothing is saved for a rep whose domain is not allowed, for another
   assert.deepEqual([outside.status, outside.body], [403, { error: 'not-available' }]);
   const other = await save('thread0001', { user: OTHER_CHARITY_REP });
   assert.deepEqual([other.status, other.body], [403, { error: 'forbidden' }]);
+  const link = await save('thread0001', { methods: ['otp'] });
+  assert.deepEqual([link.status, link.body], [403, { error: 'not-available' }], 'a session opened by a sign-in link saves nothing');
   google.refuseToken = { status: 400, error: 'invalid_grant' };
   const refused = await save();
   assert.deepEqual([refused.status, refused.body], [502, { error: 'google-refused' }]);
