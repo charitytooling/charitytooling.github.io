@@ -400,11 +400,11 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
             <div className={`${ITEM} tut-swipe`} style={at(1)}>
               <span
                 aria-hidden="true"
-                className="tut-fade pointer-events-none absolute inset-0 rounded-2xl bg-emerald-500/[0.10] dark:bg-emerald-500/[0.15]"
+                className="tut-fade pointer-events-none absolute inset-0 rounded-2xl bg-emerald-500/[0.30] dark:bg-emerald-500/[0.35]"
                 style={at(2.2)}
               />
               <div className="relative font-semibold">Tolliver Family Fund</div>
-              <div className={`relative ${SUB}`}>Riverton · $1.8M revenue</div>
+              <div className="relative text-xs text-ink-600 dark:text-ink-300">Riverton · $1.8M revenue</div>
               <Finger d={0.8} hold className="tut-finger-left" />
             </div>
           </div>

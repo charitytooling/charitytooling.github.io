@@ -15,6 +15,7 @@ import {
   assetRevenueTier,
   nteeMajorLabel,
   type OrgType,
+  type RatioKind,
   type Preset,
   type SearchFilters,
 } from '@/lib/bmfLookups';
@@ -37,10 +38,13 @@ import { ledgerView, readShowInLedger, shownLine, writeShowInLedger } from '@/li
 
 // The one green that says "in your ledger": washed across a result's row, and
 // filling the In ledger switch above the list, so the switch is also the key
-// to the rows. See-through, so the page shows under it in both themes; the
-// strengths were picked so the name, the grey line and the coloured ratio
-// words all still read over it.
-const LEDGER_WASH = 'bg-emerald-500/[0.10] dark:bg-emerald-500/[0.15]';
+// to the rows. See-through, so the page shows under it in both themes, and
+// strong enough to be seen at a glance (the person asked for it much stronger
+// than the first 10% and 15%). At this strength the row's usual greys and
+// coloured words are too dim over it, so an in-ledger row draws each one step
+// darker on the light page and one step lighter on the dark one: the ON_WASH
+// classes below. With those, every word on a green row is 5.2 to 1 or better.
+const LEDGER_WASH = 'bg-emerald-500/[0.30] dark:bg-emerald-500/[0.35]';
 
 const SORT_OPTIONS: { label: string; key: SortKey; dir: 'asc' | 'desc' }[] = [
   { label: 'Revenue (high → low)', key: 'revenue', dir: 'desc' },
@@ -531,9 +535,23 @@ const SEARCH_LOCK_TONE: Record<NonNullable<ReturnType<typeof searchLockLine>>['t
   blocked: 'text-red-700 dark:text-red-300',
 };
 
-// The app's blue is the one row colour too dim over the green in the dark
-// theme (about 3.2 to 1), so there it is a lighter blue on an in-ledger row.
-const ON_WASH_ACCENT = 'dark:text-blue-400';
+// What an in-ledger row uses in place of its usual text colours, so they
+// still read over the green (see LEDGER_WASH).
+const ON_WASH_SUB = 'text-ink-600 dark:text-ink-300';
+const ON_WASH_ACCENT = 'text-blue-800 dark:text-blue-300';
+const ON_WASH_LOCK_TONE: typeof SEARCH_LOCK_TONE = {
+  mine: ON_WASH_ACCENT,
+  held: 'text-amber-800 dark:text-amber-300',
+  open: 'text-sky-800 dark:text-sky-300',
+  blocked: 'text-red-800 dark:text-red-300',
+};
+const ON_WASH_TIER: Record<RatioKind, string> = {
+  endowed: 'text-violet-700 dark:text-violet-300',
+  'reserve-rich': 'text-sky-800 dark:text-sky-300',
+  balanced: ON_WASH_SUB,
+  lean: 'text-amber-800 dark:text-amber-300',
+  'assets-only': ON_WASH_SUB,
+};
 
 // The switch above the list, and the key to the rows' green: pressed, it is
 // filled with that green and results already in the ledger are drawn in it;
@@ -564,7 +582,7 @@ function InLedgerSwitch({
       className={[
         'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors sm:ml-auto',
         on
-          ? `border-emerald-500/50 text-emerald-800 hover:border-emerald-500/80 dark:text-emerald-200 ${LEDGER_WASH}`
+          ? `border-emerald-600/60 text-emerald-900 hover:border-emerald-600 dark:border-emerald-400/60 dark:text-emerald-100 dark:hover:border-emerald-400 ${LEDGER_WASH}`
           : 'border-ink-300 text-ink-700 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-200 dark:hover:bg-ink-800',
       ].join(' ')}
     >
@@ -573,7 +591,7 @@ function InLedgerSwitch({
         className={[
           'flex h-3.5 w-3.5 items-center justify-center rounded border',
           on
-            ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-ink-950'
+            ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-400 dark:text-ink-950'
             : 'border-ink-400 dark:border-ink-500',
         ].join(' ')}
       >
@@ -747,15 +765,15 @@ function OrgRow({
             {org.is_daf_sponsor && (
               <span
                 className={[
-                  'shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent',
-                  inLedger ? ON_WASH_ACCENT : '',
+                  'shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium',
+                  inLedger ? ON_WASH_ACCENT : 'text-accent',
                 ].join(' ')}
               >
                 DAF
               </span>
             )}
           </div>
-          <div className="truncate text-xs text-ink-500 dark:text-ink-400">
+          <div className={`truncate text-xs ${inLedger ? ON_WASH_SUB : 'text-ink-500 dark:text-ink-400'}`}>
             {[org.city, org.state].filter(Boolean).join(', ')}
             {org.ntee_major ? ` · ${nteeMajorLabel(org.ntee_major)}` : ''} · EIN {org.ein}
           </div>
@@ -763,8 +781,7 @@ function OrgRow({
             <div
               className={[
                 'text-[11px] font-medium leading-tight',
-                SEARCH_LOCK_TONE[lock.tone],
-                inLedger && lock.tone === 'mine' ? ON_WASH_ACCENT : '',
+                (inLedger ? ON_WASH_LOCK_TONE : SEARCH_LOCK_TONE)[lock.tone],
               ].join(' ')}
             >
               {lock.text}
@@ -777,7 +794,7 @@ function OrgRow({
           </div>
           {tier ? (
             <div
-              className={`whitespace-nowrap text-[11px] font-medium leading-tight ${tier.textClass}`}
+              className={`whitespace-nowrap text-[11px] font-medium leading-tight ${inLedger ? ON_WASH_TIER[tier.kind] : tier.textClass}`}
               title={`Assets ÷ Revenue${tier.ratio != null ? ` = ${tier.detail}` : ' — assets only, no revenue reported'}`}
             >
               {tier.caption}
@@ -791,7 +808,14 @@ function OrgRow({
         rel="noopener noreferrer"
         title={`Search Google for "${org.name}"`}
         aria-label={`Search Google for ${org.name}`}
-        className="relative shrink-0 rounded-lg bg-ink-100 px-2 py-1 text-xs font-medium text-ink-600 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700"
+        // On a green row the button is see-through too, so it sits in the
+        // green and not on it as a grey block.
+        className={[
+          'relative shrink-0 rounded-lg px-2 py-1 text-xs font-medium',
+          inLedger
+            ? 'bg-white/60 text-ink-700 hover:bg-white/90 dark:bg-ink-950/40 dark:text-ink-200 dark:hover:bg-ink-950/70'
+            : 'bg-ink-100 text-ink-600 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700',
+        ].join(' ')}
       >
         Google&nbsp;↗
       </a>
