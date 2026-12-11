@@ -624,6 +624,18 @@ export function markOf(item: Pick<TimelineItem, 'channel' | 'source'>): Timeline
   return item.source === 'follow_ups' ? 'follow-up' : item.channel;
 }
 
+// The side of the conversation a line sits on: the sponsor's, the charity's,
+// or neither. It is the line's own direction, with one case to settle: a call
+// or an email note typed by hand has no direction, and records a try by the
+// charity, so it sits on the charity's side. A meeting takes two, and a
+// research note or a follow-up was said to nobody: neither side.
+export type TimelineSide = 'them' | 'us' | 'none';
+export function sideOf(item: Pick<TimelineItem, 'direction' | 'typed' | 'channel'>): TimelineSide {
+  if (item.direction === 'in') return 'them';
+  if (item.direction === 'out') return 'us';
+  return item.typed && (item.channel === 'call' || item.channel === 'email') ? 'us' : 'none';
+}
+
 // Two letters for a person, from their name or from the first part of their
 // address: "Rep One" and "rep.one" are both RO, "morgan" is MO.
 export function initialsOf(name: string | null | undefined): string {
