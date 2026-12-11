@@ -251,7 +251,7 @@ const ROBOT = `<script>(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const say = (s) => fetch('/standin/beat?stage=' + encodeURIComponent(s)).catch(() => {});
   const rows = () => [...document.querySelectorAll('[data-index]')];
-  const count = () => [...document.querySelectorAll('span')].map((s) => s.textContent).find((t) => /shown$/.test(t)) || '?';
+  const count = () => [...document.querySelectorAll('span')].map((s) => s.textContent).find((t) => /shown( ·|$)/.test(t)) || '?';
   const until = async (f, ms = 20000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout'); await sleep(100); } };
   try {
     await until(() => location.hash.startsWith('#/search') && rows().length > 0);
@@ -270,7 +270,7 @@ const ROBOT = `<script>(async () => {
     say('scrolled ' + count() + ' y=' + Math.round(scrollY) + ' drawn=' + rows().length);
     window.scrollTo(0, 0);
     await sleep(1000);
-    const row = rows().find((r) => !r.textContent.includes('In ledger'));
+    const row = rows().find((r) => !r.querySelector('[data-in-ledger]'));
     const el = row.querySelector('[style*="pan-y"]');
     const b = el.getBoundingClientRect();
     const x = b.left + 60, y = b.top + b.height / 2;
@@ -279,7 +279,7 @@ const ROBOT = `<script>(async () => {
     for (let i = 1; i <= 12; i++) { pe('pointermove', i * 12); await sleep(16); }
     pe('pointerup', 144);
     await sleep(1500);
-    say('swiped inLedger=' + row.textContent.includes('In ledger'));
+    say('swiped inLedger=' + !!row.querySelector('[data-in-ledger]'));
     say('done');
   } catch (e) { say('error ' + e.message); }
 })();</script>`;

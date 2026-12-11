@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useActiveCharity } from '@/state/activeCharity';
@@ -33,6 +33,14 @@ import { useApproachSignalsFor, useApproachesTable, useCharityApproaches } from 
 import { approachView, normEin, searchLockLine, type Approach } from '@/lib/approaches';
 import { OrgDetailModal } from './search/OrgDetailModal';
 import { useScrollToTopAfterDraw } from '@/lib/scrollToTop';
+import { ledgerView, readShowInLedger, shownLine, writeShowInLedger } from '@/lib/searchLedgerView';
+
+// The one green that says "in your ledger": washed across a result's row, and
+// filling the In ledger switch above the list, so the switch is also the key
+// to the rows. See-through, so the page shows under it in both themes; the
+// strengths were picked so the name, the grey line and the coloured ratio
+// words all still read over it.
+const LEDGER_WASH = 'bg-emerald-500/[0.10] dark:bg-emerald-500/[0.15]';
 
 const SORT_OPTIONS: { label: string; key: SortKey; dir: 'asc' | 'desc' }[] = [
   { label: 'Revenue (high → low)', key: 'revenue', dir: 'desc' },
@@ -95,6 +103,39 @@ export function SearchPage() {
   const [optimisticAdded, setOptimisticAdded] = useState<Set<string>>(() => new Set());
   const isInLedger = (ein: string) => !!ledgerEins?.has(ein) || optimisticAdded.has(ein);
 
+  // The In ledger switch. On (as it starts), a result already in the ledger is
+  // drawn in the ledger's green; off, it is left out of the list. A row added
+  // while it is off stays where it is, in green, until the switch is turned
+  // or the search changes: it should not vanish under the finger that swiped
+  // it. `searchLedgerView.ts` does the sorting out.
+  const [showInLedger, setShowInLedger] = useState(() => readShowInLedger());
+  const [stayed, setStayed] = useState<Set<string>>(() => new Set());
+  const keepShown = (ein: string) => {
+    if (showInLedger) return;
+    setStayed((prev) => (prev.has(ein) ? prev : new Set(prev).add(ein)));
+  };
+  useEffect(() => {
+    setStayed((prev) => (prev.size ? new Set() : prev));
+  }, [filters, sort]);
+  function toggleShowInLedger() {
+    const next = !showInLedger;
+    setShowInLedger(next);
+    setStayed((prev) => (prev.size ? new Set() : prev));
+    writeShowInLedger(next);
+    toTopAfterDraw();
+  }
+  const view = useMemo(
+    () =>
+      ledgerView(
+        rows,
+        (ein) => !!ledgerEins?.has(ein) || optimisticAdded.has(ein),
+        showInLedger || !activeCharityId,
+        stayed,
+      ),
+    [rows, ledgerEins, optimisticAdded, showInLedger, activeCharityId, stayed],
+  );
+  const shownRows = view.visible;
+
   // Card #6: say on each result whether the sponsor is being approached, by
   // this charity or for another, once the database can say.
   const { user } = useAuth();
@@ -140,6 +181,7 @@ export function SearchPage() {
   function addOrgToLedger(org: BmfOrg) {
     if (!activeCharityId || isInLedger(org.ein)) return;
     dismissHint();
+    keepShown(org.ein);
     setOptimisticAdded((prev) => new Set(prev).add(org.ein));
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(15);
     addToLedger.mutate(
@@ -172,30 +214,41 @@ export function SearchPage() {
     const top = Math.round(el.getBoundingClientRect().top + window.scrollY);
     setListTop((was) => (was === top ? was : top));
   });
+  const rowKey = useCallback((index: number) => shownRows[index]?.ein ?? index, [shownRows]);
   const rowVirtualizer = useWindowVirtualizer({
-    count: rows.length,
+    count: shownRows.length,
     estimateSize: () => 66,
     overscan: 8,
     scrollMargin: listTop,
+    // A row's measured height is kept under its EIN, not its place in the
+    // list: the In ledger switch takes rows out from the middle, and the rows
+    // after them must keep their own heights, not the ones of the old places.
+    getItemKey: rowKey,
   });
 
   // Infinite scroll: pull the next page when the last virtual row comes into view.
   // Not after that page has failed: the last row is still in view then, so it
   // would be asked for again and again. The Try again button under the list
   // asks for it instead.
+  // Also when every loaded result is in the ledger and hidden: no row is in
+  // view then, and the next page may hold one that is not.
   const virtualItems = rowVirtualizer.getVirtualItems();
+  const allHidden = shownRows.length === 0 && rows.length > 0;
   useEffect(() => {
     const last = virtualItems[virtualItems.length - 1];
-    if (
-      last &&
-      last.index >= rows.length - 1 &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      !isFetchNextPageError
-    ) {
+    const atEnd = last ? last.index >= shownRows.length - 1 : allHidden;
+    if (atEnd && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
       fetchNextPage();
     }
-  }, [virtualItems, rows.length, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+  }, [
+    virtualItems,
+    shownRows.length,
+    allHidden,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  ]);
 
   const activeCount = countActive(filters);
 
@@ -264,14 +317,24 @@ export function SearchPage() {
           </button>
         </div>
 
-        <div className="mx-auto mt-2 flex max-w-3xl items-center justify-between gap-2 text-xs text-ink-500 dark:text-ink-400">
-          <span>
+        {/* The count, the In ledger switch and the sort. On a phone the three
+            do not fit on one line, so the count takes the first and the switch
+            and the sort share the second. */}
+        <div className="mx-auto mt-2 flex max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-ink-500 dark:text-ink-400">
+          <span className={activeCharityId ? 'w-full sm:w-auto' : ''}>
             {isLoading
               ? 'Searching…'
               : isError && rows.length === 0
                 ? 'Nothing loaded'
-                : `${rows.length.toLocaleString()} of ${total.toLocaleString()} shown`}
+                : shownLine(shownRows.length, total, view.hidden)}
           </span>
+          {activeCharityId && (
+            <InLedgerSwitch
+              on={showInLedger}
+              count={isLoading ? null : view.inLedger}
+              onToggle={toggleShowInLedger}
+            />
+          )}
           <select
             className="bg-transparent text-xs text-ink-600 dark:text-ink-300"
             value={sortIdx}
@@ -332,10 +395,21 @@ export function SearchPage() {
             <p className="mt-6 text-sm text-ink-500 dark:text-ink-400">
               No organizations match these filters.
             </p>
+          ) : allHidden ? (
+            <p className="mt-6 text-sm text-ink-500 dark:text-ink-400">
+              {hasNextPage
+                ? 'Every result loaded so far is already in your ledger, and those are hidden.'
+                : 'Every organization that matches is already in your ledger, and those are hidden.'}{' '}
+              <button type="button" className="font-medium text-accent" onClick={toggleShowInLedger}>
+                Show them
+              </button>
+            </p>
           ) : (
             <div ref={listRef} className="relative" style={{ height: rowVirtualizer.getTotalSize() }}>
               {virtualItems.map((vi) => {
-                const org = rows[vi.index];
+                const org = shownRows[vi.index];
+                // The list can get shorter between two draws (the switch).
+                if (!org) return null;
                 return (
                   <div
                     key={org.ein}
@@ -356,7 +430,11 @@ export function SearchPage() {
                       inLedger={isInLedger(org.ein)}
                       lock={lockLine(org.ein)}
                       canAdd={!!activeCharityId}
-                      onOpen={() => setSelected(org)}
+                      onOpen={() => {
+                        // It can be added from the sheet that opens, too.
+                        keepShown(org.ein);
+                        setSelected(org);
+                      }}
                       onAdd={() => addOrgToLedger(org)}
                     />
                   </div>
@@ -452,6 +530,64 @@ const SEARCH_LOCK_TONE: Record<NonNullable<ReturnType<typeof searchLockLine>>['t
   open: 'text-sky-700 dark:text-sky-300',
   blocked: 'text-red-700 dark:text-red-300',
 };
+
+// The app's blue is the one row colour too dim over the green in the dark
+// theme (about 3.2 to 1), so there it is a lighter blue on an in-ledger row.
+const ON_WASH_ACCENT = 'dark:text-blue-400';
+
+// The switch above the list, and the key to the rows' green: pressed, it is
+// filled with that green and results already in the ledger are drawn in it;
+// not pressed, it is an outline and they are left out. The number is how many
+// of the loaded results are in the ledger. The pill is the Ledger page's Show
+// archived pill, in green.
+function InLedgerSwitch({
+  on,
+  count,
+  onToggle,
+}: {
+  on: boolean;
+  // null while the first search is out.
+  count: number | null;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      aria-label={`Show results in ledger${count != null ? `, ${count.toLocaleString()} loaded` : ''}`}
+      title={
+        on
+          ? 'Results already in your ledger are shown in this green. Press to hide them.'
+          : 'Results already in your ledger are hidden. Press to show them.'
+      }
+      className={[
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors sm:ml-auto',
+        on
+          ? `border-emerald-500/50 text-emerald-800 hover:border-emerald-500/80 dark:text-emerald-200 ${LEDGER_WASH}`
+          : 'border-ink-300 text-ink-700 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-200 dark:hover:bg-ink-800',
+      ].join(' ')}
+    >
+      <span
+        aria-hidden="true"
+        className={[
+          'flex h-3.5 w-3.5 items-center justify-center rounded border',
+          on
+            ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-ink-950'
+            : 'border-ink-400 dark:border-ink-500',
+        ].join(' ')}
+      >
+        {on && (
+          <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2.5 6.5 5 9l4.5-5.5" />
+          </svg>
+        )}
+      </span>
+      In ledger
+      {count != null && <span className="tabular-nums opacity-70">{count.toLocaleString()}</span>}
+    </button>
+  );
+}
 
 function OrgRow({
   org,
@@ -581,23 +717,40 @@ function OrgRow({
         onPointerUp={(e) => endGesture(e, true)}
         onPointerCancel={(e) => endGesture(e, false)}
         style={{ touchAction: 'pan-y' }}
-        className={[
-          'relative z-10 flex w-full select-none items-center gap-2 border-l-4',
-          inLedger
-            ? 'border-l-emerald-500 bg-emerald-100/60 dark:border-l-emerald-500 dark:bg-emerald-950/40'
-            : 'border-l-transparent bg-ink-50 dark:bg-ink-950',
-        ].join(' ')}
+        data-in-ledger={inLedger ? '' : undefined}
+        className="relative z-10 flex w-full select-none items-center gap-2 bg-ink-50 px-2 dark:bg-ink-950 sm:px-3"
       >
+        {/* In the ledger: one soft green across the whole row, the same green
+            as the In ledger switch above the list. It is a layer of its own
+            over the row's solid colour, so the row still covers the swipe
+            strip behind it, and so it can come in gently when a row is added
+            (at once where the device asks for less motion). The button and
+            the link after it are `relative` to stay above it. */}
+        <span
+          aria-hidden="true"
+          className={[
+            'pointer-events-none absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none',
+            LEDGER_WASH,
+            inLedger ? 'opacity-100' : 'opacity-0',
+          ].join(' ')}
+        />
         <button
           type="button"
           onClick={handleClick}
-          className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 text-left active:bg-ink-100/60 dark:active:bg-ink-800/60"
+          className="relative flex min-w-0 flex-1 items-center justify-between gap-3 py-3 text-left active:bg-ink-100/60 dark:active:bg-ink-800/60"
         >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate font-medium">{org.name}</span>
+            {/* The colour is not the only word for it: a screen reader hears it. */}
+            {inLedger && <span className="sr-only">, in your ledger.</span>}
             {org.is_daf_sponsor && (
-              <span className="shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">
+              <span
+                className={[
+                  'shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent',
+                  inLedger ? ON_WASH_ACCENT : '',
+                ].join(' ')}
+              >
                 DAF
               </span>
             )}
@@ -607,18 +760,22 @@ function OrgRow({
             {org.ntee_major ? ` · ${nteeMajorLabel(org.ntee_major)}` : ''} · EIN {org.ein}
           </div>
           {lock && (
-            <div className={`text-[11px] font-medium leading-tight ${SEARCH_LOCK_TONE[lock.tone]}`}>{lock.text}</div>
+            <div
+              className={[
+                'text-[11px] font-medium leading-tight',
+                SEARCH_LOCK_TONE[lock.tone],
+                inLedger && lock.tone === 'mine' ? ON_WASH_ACCENT : '',
+              ].join(' ')}
+            >
+              {lock.text}
+            </div>
           )}
         </div>
         <div className="shrink-0 text-right">
           <div className="text-sm font-semibold tabular-nums">
             {org.revenue != null ? compactMoney(org.revenue) : '—'}
           </div>
-          {inLedger ? (
-            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
-              ✓ In ledger
-            </span>
-          ) : tier ? (
+          {tier ? (
             <div
               className={`whitespace-nowrap text-[11px] font-medium leading-tight ${tier.textClass}`}
               title={`Assets ÷ Revenue${tier.ratio != null ? ` = ${tier.detail}` : ' — assets only, no revenue reported'}`}
@@ -634,7 +791,7 @@ function OrgRow({
         rel="noopener noreferrer"
         title={`Search Google for "${org.name}"`}
         aria-label={`Search Google for ${org.name}`}
-        className="shrink-0 rounded-lg bg-ink-100 px-2 py-1 text-xs font-medium text-ink-600 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700"
+        className="relative shrink-0 rounded-lg bg-ink-100 px-2 py-1 text-xs font-medium text-ink-600 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700"
       >
         Google&nbsp;↗
       </a>
