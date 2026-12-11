@@ -62,7 +62,7 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 
 - The tutorial's picture of the sponsor page still shows the old row of buttons. It is the tutorial's, not this card's.
 - Nobody has looked at "Call here" on a Calendar row.
-- ~~The super admin's "Phone line" card, from pull request 147, lists the steps at Twilio for a new line, and not the Call here steps: the API key, its secret and the switch.~~ Done later on 2026-12-11, in pull request 201: "Since the wind-down", below.
+- ~~The super admin's "Phone line" card, from pull request 147, lists the steps at Twilio for a new line, and not the Call here steps: the API key, its secret and the switch.~~ Done later on 2026-12-11, in pull request 202: "Since the wind-down", below.
 - ~~`phone-webhook` answers 204 to an unsigned transcript message about a recording it does not know. It writes nothing; it could refuse first.~~ Done later on 2026-12-11, in pull request 200, and deployed: "Since the wind-down", below.
 - The "Phone line" card does not say that transcripts need Twilio's AI/ML addendum accepted in each charity's sub-account. It is accepted in one sub-account only, and a line in another would record calls and file no transcript.
 - Each statement this card ran in the SQL editor is kept there as a private query, under a name the dashboard made up. Each holds a file or one statement and nothing else, and the owner may delete them.
@@ -79,7 +79,7 @@ A later session, working without the owner under the run's standing yeses, with 
 
 - **`phone-webhook` refuses a transcript message Twilio did not sign, before it looks anything up** (pull request 200, merged 06:16 UTC). The signature and the body's hash are checked first, against the account the message names, as the `talk` steps do. A signed message about a recording that is not ours is still answered 204. The replay script has a check for it, the twenty-third, which fails against the function as it was.
 - **Deployed 06:17 UTC**, `phone-webhook` alone, version 9 to 10, from `main` as fetched at that merge, unpacked into an empty folder, with `--use-api` and no sign-in check. Whether a call was in progress could not be read from that session; the change touches the transcript step alone, so a call under way is carried the same by either version. Asked once each with made-up values, before and after: an unsigned transcript message answered 204 before and **403 after**; a call that does not exist 404; an unsigned `talk` step 403.
-- **The super admin's "Phone line" card lists the Call here steps** (pull request 201): the Standard API key in the charity's sub-account, the function secret and how it is named and shaped, and the line's switch. A charity with no line gets them under the steps at Twilio. A charity with a line reads "Call here is on for this line", or "off", with the three steps. Where the switch cannot be read the card says nothing about it. A sandbox charity with a line shows the same. The New charity page is not changed. Checked by rendering the card to text for each case with made-up rows; **not yet looked at on the live site**: a super admin opens Admin, Charities, the sandbox charity that holds the line, and should read "Call here is on for this line" under the number.
+- **The super admin's "Phone line" card lists the Call here steps** (pull request 202): the Standard API key in the charity's sub-account, the function secret and how it is named and shaped, and the line's switch. A charity with no line gets them under the steps at Twilio. A charity with a line reads "Call here is on for this line", or "off", with the three steps. Where the switch cannot be read the card says nothing about it. A sandbox charity with a line shows the same. The New charity page is not changed. Checked by rendering the card to text for each case with made-up rows; **not yet looked at on the live site**: a super admin opens Admin, Charities, the sandbox charity that holds the line, and should read "Call here is on for this line" under the number.
 - **To render the card without a browser:** from the repo's top folder, a Node script that sets a made-up `VITE_SUPABASE_URL` and key and an empty `WebSocket` class, starts Vite in middleware mode, loads the card with `ssrLoadModule`, seeds a `QueryClient` with the rows (`['phone_tables']`, `['phone_line', <charity>]`, `['phone_line_talks', <line>]`) and prints `renderToStaticMarkup`. Nothing is fetched.
 
 ### Start here, 2026-12-10 evening (replaced by the one above)
@@ -482,7 +482,7 @@ Decided while building, and easy to change:
 
 Not built here:
 
-- ~~**The "Phone line" card for a super admin** (pull request 147) does not yet list the API key and the switch among a new charity's steps.~~ It does since pull request 201, 2026-12-11.
+- ~~**The "Phone line" card for a super admin** (pull request 147) does not yet list the API key and the switch among a new charity's steps.~~ It does since pull request 202, 2026-12-11.
 - **Calls coming in to the browser.** That is step 2's to decide.
 
 #### The call screen, pull request 180
