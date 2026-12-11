@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A sponsor's conversation. Mock-up</title>
+<!--
+  Mock-up for to-do card #23 (to-dos/sponsor-conversation/README.md).
+  One self-contained file: open it in any browser. It loads nothing from anywhere.
+  Nothing here is real data: the charity, the sponsors, the people, the addresses, the
+  numbers and every word said are made up.
+
+  mock-up.html#dark opens in the dark theme. mock-up.html#flags marks what needs data
+  the app does not keep. Both can be given: mock-up.html#dark,flags
+
+  Every frame is drawn by the script at the foot from ONE list of made-up rows, ITEMS,
+  written in the shape src/lib/timeline.ts already answers in (channel, direction, label,
+  outcome, tone, text, who it was with, who did it). A field the timeline does not give
+  today is listed under EXTRA on its row, so what is new is easy to see.
+-->
+<style>
+  :root {
+    --page:#eef2f7; --page-text:#0f172a; --page-muted:#475569; --page-card:#ffffff; --page-line:#dbe2ea;
+  }
+  body.dark { --page:#0b1220; --page-text:#e2e8f0; --page-muted:#94a3b8; --page-card:#111a2c; --page-line:#1e293b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--page-text); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width:1660px; margin:0 auto; padding:24px 16px 72px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  h2.look { font-size:1.2rem; margin:44px 0 2px; padding-top:20px; border-top:1px solid var(--page-line); }
+  p.lead { margin:0 0 14px; color:var(--page-muted); max-width:86ch; }
+  p.sub { margin:0 0 16px; color:var(--page-muted); max-width:92ch; font-size:.92rem; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin:14px 0 8px; position:sticky; top:0; z-index:5; background:var(--page); padding:8px 0; }
+  .seg { display:inline-flex; border:1px solid var(--page-line); border-radius:10px; overflow:hidden; background:var(--page-card); }
+  .seg button { border:0; background:transparent; color:var(--page-muted); padding:8px 12px; font:inherit; font-size:.875rem; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:#2563eb; color:#fff; }
+  .controls label { font-size:.875rem; color:var(--page-muted); display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+  .controls a { font-size:.875rem; color:#2563eb; }
+  .frames { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; }
+  .col { min-width:0; }
+  .col > h3 { font-size:.95rem; margin:0 0 2px; }
+  .col > p.note { margin:0 0 10px; color:var(--page-muted); font-size:.84rem; max-width:46ch; }
+  .col.wide > p.note { max-width:110ch; }
+  .scroller { overflow-x:auto; max-width:100%; padding-bottom:6px; }
+  table.what { border-collapse:collapse; margin:18px 0 0; font-size:.84rem; max-width:1280px; background:var(--page-card); border:1px solid var(--page-line); border-radius:12px; overflow:hidden; }
+  table.what th, table.what td { text-align:left; vertical-align:top; padding:10px 14px; border-bottom:1px solid var(--page-line); }
+  table.what th { width:22%; font-weight:600; }
+  table.what tr:last-child th, table.what tr:last-child td { border-bottom:0; }
+  code { font-size:.82em; background:rgba(100,116,139,.16); padding:1px 5px; border-radius:5px; }
+
+  /* ---- the app's look: its Tailwind ink scale, its accent, its type ---- */
+  .skin { --bg:#f8fafc; --surface:#ffffff; --line:#e2e8f0; --soft:#f1f5f9; --text:#0f172a; --body:#334155; --muted:#64748b; --faint:#94a3b8;
+          --chip:#f1f5f9; --chip-text:#334155; --accent:#2563eb; --accent-soft:rgba(37,99,235,.1); --good:#15803d; --bad:#dc2626; --warn:#b45309;
+          --them:#e2e8f0; --them-text:#0f172a; --quiet:#f1f5f9; --shadow:0 1px 2px rgba(15,23,42,.06); --frame:#0f172a; }
+  .skin.dark { --bg:#020617; --surface:#0f172a; --line:#1e293b; --soft:#1e293b; --text:#f1f5f9; --body:#e2e8f0; --muted:#94a3b8; --faint:#64748b;
+          --chip:#1e293b; --chip-text:#e2e8f0; --accent-soft:rgba(37,99,235,.24); --good:#4ade80; --bad:#f87171; --warn:#fcd34d;
+          --them:#1e293b; --them-text:#f1f5f9; --quiet:#111c31; --shadow:none; --frame:#334155; }
+  .phone.short { height:640px; }
+  .phone, .desk { color:var(--text); background:var(--bg); display:flex; flex-direction:column; overflow:hidden; font-size:14px; line-height:1.45; box-shadow:0 20px 50px rgba(2,6,23,.22); }
+  .phone { width:375px; max-width:100%; height:830px; border-radius:36px; border:10px solid var(--frame); }
+  .desk { width:1200px; height:900px; border-radius:14px; border:1px solid var(--frame); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 16px; background:var(--surface); border-bottom:1px solid var(--line); font-weight:600; font-size:.92rem; flex:none; }
+  .topbar span { color:var(--muted); font-size:.75rem; font-weight:500; }
+  .middle { flex:1; min-height:0; overflow:auto; }
+  .tabs { display:flex; justify-content:center; gap:0; padding:7px 4px 9px; background:var(--surface); border-top:1px solid var(--line); font-size:.68rem; color:var(--muted); flex:none; box-shadow:0 -2px 12px rgba(15,23,42,.08); }
+  .tabs span { flex:0 1 150px; text-align:center; }
+  .tabs b { color:var(--accent); font-weight:600; }
+  .pad { padding:10px 14px 16px; }
+  .narrow { max-width:768px; margin:0 auto; }
+  .card { background:var(--surface); border:1px solid var(--soft); border-radius:16px; padding:14px 16px; margin-bottom:12px; box-shadow:var(--shadow); }
+  .skin:not(.dark) .card { border-color:#eef2f6; }
+  .h { font-weight:600; font-size:1.3rem; line-height:1.25; }
+  .h2 { font-weight:600; font-size:.95rem; margin:0 0 8px; }
+  .s { color:var(--muted); font-size:.8rem; }
+  .xs { color:var(--muted); font-size:.72rem; }
+  .lab { font-size:.68rem; font-weight:600; color:var(--muted); margin:0 0 6px; text-transform:uppercase; letter-spacing:.04em; }
+  .ic { width:14px; height:14px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .link { color:var(--accent); font-weight:500; cursor:pointer; }
+  .good { color:var(--good); } .bad { color:var(--bad); } .plain { color:var(--body); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:12px; padding:9px 12px; font:inherit; font-size:.85rem; font-weight:500; background:var(--chip); color:var(--text); }
+  .btn.primary { background:var(--accent); color:#fff; }
+  .btn small { display:block; font-weight:400; font-size:.66rem; opacity:.75; text-align:center; }
+  .btn[disabled] { opacity:.5; }
+  .reach { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .reach .btn { flex-direction:column; gap:2px; padding:9px 4px; }
+  .field { border:1px solid var(--line); border-radius:12px; padding:9px 12px; background:var(--surface); color:var(--faint); font-size:.88rem; }
+  .strip { display:flex; align-items:center; gap:8px; background:var(--accent-soft); border-radius:12px; padding:7px 12px; font-size:.78rem; margin-bottom:12px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .chips.one-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+  .chips.one-row::-webkit-scrollbar { display:none; }
+  .chip { flex:none; border:1px solid var(--line); background:var(--surface); color:var(--chip-text); border-radius:999px; padding:3px 11px; font-size:.72rem; font-weight:500; white-space:nowrap; }
+  .chip i { font-style:normal; color:var(--faint); margin-left:3px; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .chip.on i { color:rgba(255,255,255,.8); }
+  .by { margin-left:auto; flex:none; font-size:.72rem; color:var(--muted); border:1px solid var(--line); border-radius:8px; padding:3px 8px; background:var(--surface); white-space:nowrap; }
+  .last { display:flex; flex-wrap:wrap; gap:2px 20px; font-size:.75rem; color:var(--muted); }
+  .last b { color:var(--text); font-weight:500; }
+  .av { width:26px; height:26px; border-radius:999px; flex:none; display:inline-flex; align-items:center; justify-content:center; font-size:.6rem; font-weight:700; letter-spacing:.02em; }
+  .av.rep { background:var(--accent-soft); color:var(--accent); }
+  .skin.dark .av.rep { color:#93c5fd; }
+  .av.them { background:var(--them); color:var(--them-text); }
+  .av.big { width:36px; height:36px; font-size:.75rem; }
+  .mark { width:26px; height:26px; border-radius:999px; flex:none; display:inline-flex; align-items:center; justify-content:center; background:var(--chip); color:var(--muted); }
+  .mark.sm { width:18px; height:18px; background:transparent; }
+  .mark.sm .ic { width:12px; height:12px; }
+
+  /* ---- today's lines, as History draws them now ---- */
+  .old li { list-style:none; padding:10px 0; border-bottom:1px solid var(--soft); }
+  .old { margin:0; padding:0; }
+  .old li:last-child { border-bottom:0; }
+  .old .top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; font-size:.72rem; color:var(--muted); }
+  .old .top b { text-transform:uppercase; letter-spacing:.04em; font-weight:500; }
+  .old .whochip { background:var(--chip); border-radius:999px; padding:1px 8px; font-size:.68rem; margin:0 6px; }
+  .old p { margin:2px 0 0; font-size:.86rem; }
+  .pmap { display:flex; flex-direction:column; gap:5px; width:230px; }
+  .pmap div { border:1px solid var(--page-line); background:var(--page-card); border-radius:8px; padding:5px 10px; font-size:.76rem; color:var(--page-muted); }
+  .pmap div.hi { border-color:#2563eb; color:#fff; background:#2563eb; font-weight:600; }
+  .pmap div.gone { text-decoration:line-through; opacity:.55; }
+  .pmap div.fix { border-style:dashed; }
+  .pmap p { margin:6px 0 0; font-size:.74rem; color:var(--page-muted); }
+  .maps { display:flex; gap:22px; flex-wrap:wrap; }
+  .maps h4 { margin:0 0 6px; font-size:.8rem; }
+
+  /* ---- look 1: the list, moved up and given marks and days ---- */
+  .day { display:flex; align-items:center; gap:10px; margin:14px 0 8px; font-size:.68rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .day::before, .day::after { content:""; flex:1; height:1px; background:var(--line); }
+  .feed { margin:0; padding:0; }
+  .feed .fl { display:flex; gap:10px; padding:9px 0; position:relative; }
+  .feed .fl:not(:last-child)::after { content:""; position:absolute; left:12.5px; top:38px; bottom:0; width:1px; background:var(--line); }
+  .feed .b { flex:1; min-width:0; }
+  .feed .top { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; font-size:.78rem; }
+  .feed .top b { font-weight:600; }
+  .feed .top time { margin-left:auto; color:var(--muted); font-size:.72rem; }
+  .feed .with { font-size:.72rem; color:var(--muted); }
+  .feed p { margin:2px 0 0; font-size:.86rem; color:var(--body); }
+  .feed .in-tag { font-size:.66rem; font-weight:600; border-radius:999px; padding:0 7px; background:var(--them); color:var(--them-text); }
+  .folds { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:5px; font-size:.76rem; }
+
+  /* ---- looks 2 and 3: the conversation ---- */
+  .thread { padding:4px 14px 12px; }
+  .msg { display:flex; gap:8px; margin:8px 0; align-items:flex-start; }
+  .msg.out { justify-content:flex-end; }
+  .msg .stack { max-width:82%; min-width:0; display:flex; flex-direction:column; }
+  .desk .msg .stack { max-width:66%; }
+  .msg.out .stack { align-items:flex-end; }
+  .msg.in .stack { align-items:flex-start; }
+  .bubble { border-radius:18px; padding:8px 12px; font-size:.88rem; }
+  .msg.in .bubble { background:var(--them); color:var(--them-text); border-bottom-left-radius:5px; }
+  .msg.out .bubble { background:var(--accent); color:#fff; border-bottom-right-radius:5px; }
+  .meta { display:flex; align-items:center; gap:5px; margin-top:3px; font-size:.68rem; color:var(--muted); }
+  .item { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:9px 12px; width:100%; box-shadow:var(--shadow); }
+  .msg.in .item { border-bottom-left-radius:5px; }
+  .msg.out .item { border-bottom-right-radius:5px; }
+  .item.bad-edge { border-color:var(--bad); }
+  .item .ih { display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; font-size:.78rem; }
+  .item .ih b { font-weight:600; }
+  .item .with { font-size:.72rem; color:var(--muted); margin-top:1px; }
+  .item .subj { font-weight:600; font-size:.88rem; margin-top:4px; }
+  .item p { margin:3px 0 0; font-size:.86rem; color:var(--body); }
+  .item .clip { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .said { margin:6px 0 0; padding:5px 10px; border-left:3px solid var(--line); font-size:.84rem; color:var(--body); }
+  .said span { color:var(--muted); font-size:.72rem; display:block; }
+  .player { display:flex; align-items:center; gap:9px; margin-top:7px; font-size:.7rem; color:var(--muted); }
+  .player .play { width:24px; height:24px; border-radius:999px; background:var(--accent); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .player .play::after { content:""; border-left:7px solid #fff; border-top:4.5px solid transparent; border-bottom:4.5px solid transparent; margin-left:2px; }
+  .player .bar { flex:1; height:4px; border-radius:2px; background:var(--line); position:relative; min-width:90px; }
+  .player .bar i { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:2px; background:var(--accent); }
+  .opened[hidden] { display:none; }
+  .opened { margin-top:8px; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .opened .eh { padding:6px 10px; font-size:.72rem; color:var(--muted); border-bottom:1px solid var(--line); }
+  .opened .eb { padding:10px 12px; font-size:.84rem; background:#fff; color:#0f172a; }
+  .opened .eb p { color:#0f172a; margin:0 0 7px; }
+  .rednote { color:var(--bad); font-size:.74rem; margin-top:4px; }
+  .next { margin-top:4px; font-size:.82rem; }
+  .quiet { display:flex; justify-content:center; margin:10px 0; }
+  .quiet > div { max-width:88%; background:var(--quiet); border-radius:12px; padding:7px 12px; font-size:.82rem; color:var(--body); }
+  .desk .quiet > div { max-width:70%; }
+  .quiet .qh { display:flex; align-items:center; gap:6px; font-size:.68rem; color:var(--muted); margin-bottom:1px; }
+  .earlier { text-align:center; font-size:.76rem; margin:8px 0 2px; }
+  .hold { text-align:center; font-size:.72rem; color:var(--muted); margin:6px auto 2px; max-width:92%; }
+
+  .composer { flex:none; background:var(--surface); border-top:1px solid var(--line); padding:7px 12px 9px; }
+  .composer.boxed { border:1px solid var(--line); border-radius:16px; margin:0 0 12px; box-shadow:var(--shadow); }
+  .ctabs { display:flex; gap:2px; margin-bottom:6px; }
+  .ctabs button { border:0; background:transparent; font:inherit; font-size:.8rem; font-weight:500; color:var(--muted); padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+  .ctabs button[aria-selected="true"] { background:var(--accent-soft); color:var(--accent); }
+  .skin.dark .ctabs button[aria-selected="true"] { color:#93c5fd; }
+  .ctabs button[disabled] { opacity:.45; cursor:default; }
+  .cpanel { display:none; }
+  .cpanel.on { display:block; }
+  .crow { display:flex; align-items:center; gap:8px; }
+  .crow .field { flex:1; min-width:0; padding:8px 12px; }
+  .crow .btn { padding:8px 13px; }
+  .cmore { display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px; margin-top:6px; font-size:.72rem; color:var(--muted); }
+  .cmore .chip { padding:2px 9px; }
+  .field.tall { min-height:62px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+  .seg2 { display:flex; background:var(--chip); border-radius:10px; padding:3px; margin-top:9px; }
+  .seg2 button { flex:1; border:0; background:transparent; font:inherit; font-size:.8rem; font-weight:500; color:var(--muted); padding:5px; border-radius:8px; cursor:pointer; }
+  .seg2 button[aria-pressed="true"] { background:var(--surface); color:var(--text); box-shadow:var(--shadow); }
+  .head2 { flex:none; background:var(--surface); border-bottom:1px solid var(--line); padding:10px 14px; }
+  .head2 .h { font-size:1.1rem; }
+  .filters { flex:none; padding:7px 14px; border-bottom:1px solid var(--line); background:var(--bg); display:flex; align-items:center; gap:8px; }
+  .convo { display:flex; flex-direction:column; min-height:0; height:100%; }
+  .convo .scroll { flex:1; min-height:0; overflow:auto; }
+  .facts .card { padding:12px 14px; margin-bottom:10px; }
+  .facts .row { display:flex; gap:9px; padding:7px 0; border-bottom:1px solid var(--soft); font-size:.82rem; align-items:flex-start; }
+  .facts .row:last-child { border-bottom:0; padding-bottom:0; }
+  .facts .row b { font-weight:600; display:block; }
+  .facts dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:3px 12px; font-size:.8rem; }
+  .facts dt { color:var(--muted); } .facts dd { margin:0; }
+  .cols2 { display:grid; grid-template-columns:minmax(0,1fr) 330px; height:100%; }
+  .cols2 > .left { border-right:1px solid var(--line); min-width:0; min-height:0; }
+  .cols2 > .right { overflow:auto; padding:12px; min-height:0; }
+  .cols3 { display:grid; grid-template-columns:310px minmax(0,1fr) 290px; height:100%; }
+  .cols3 > div { min-height:0; min-width:0; }
+  .cols3 > .list { border-right:1px solid var(--line); background:var(--surface); display:flex; flex-direction:column; }
+  .cols3 > .left { border-right:1px solid var(--line); }
+  .cols3 > .right { overflow:auto; padding:12px; }
+  .listhead { padding:12px 14px 8px; border-bottom:1px solid var(--line); flex:none; }
+  .listhead .h2 { margin-bottom:6px; }
+  .rows { flex:1; min-height:0; overflow:auto; }
+  .srow { display:flex; gap:10px; padding:10px 14px; border-bottom:1px solid var(--soft); position:relative; }
+  .srow.on { background:var(--accent-soft); }
+  .srow.on::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent); }
+  .srow .b { flex:1; min-width:0; }
+  .srow .n { display:flex; justify-content:space-between; gap:8px; font-size:.86rem; font-weight:500; }
+  .srow .n span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .srow .n time { font-size:.68rem; color:var(--muted); font-weight:400; flex:none; }
+  .srow .l { display:flex; align-items:center; gap:5px; font-size:.78rem; color:var(--muted); margin-top:1px; }
+  .srow .l span.t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .srow .tags { display:flex; gap:6px; margin-top:4px; align-items:center; }
+  .tag { font-size:.64rem; font-weight:600; border-radius:999px; padding:1px 8px; white-space:nowrap; }
+  .tag.wait { background:var(--accent-soft); color:var(--accent); }
+  .skin.dark .tag.wait { color:#93c5fd; }
+  .tag.badt { background:rgba(220,38,38,.12); color:var(--bad); }
+  .tag.plain { background:var(--chip); color:var(--chip-text); }
+  .srow.unread .n span:first-child { font-weight:700; }
+  .dot { width:8px; height:8px; border-radius:999px; background:var(--accent); flex:none; margin-top:6px; }
+  .count { background:var(--accent); color:#fff; border-radius:999px; font-size:.62rem; font-weight:700; padding:0 6px; }
+
+  /* ---- marks for what needs data the app does not keep ---- */
+  .flag { position:relative; display:block; width:100%; }
+  .flag.side { display:inline-flex; width:auto; }
+  body.flags .flag { outline:2px dashed #d97706; outline-offset:2px; border-radius:8px; }
+  body.flags .flag::after { content:attr(data-flag); position:absolute; right:8px; top:-9px; font-size:10px; line-height:1.3; font-weight:600; background:#d97706; color:#fff; padding:1px 7px; border-radius:6px; white-space:nowrap; z-index:2; }
+  body.flags .flag.side::after { right:auto; left:calc(100% + 7px); top:50%; transform:translateY(-50%); }
+  body:not(.flags) .flagkey { display:none; }
+  .flagkey { font-size:.8rem; color:#b45309; }
+  body.dark .flagkey { color:#fcd34d; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-call" viewBox="0 0 24 24"><path d="M6 3h3l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></symbol>
+  <symbol id="i-email" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-gmail" viewBox="0 0 24 24"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7"/><path d="M3 7l9 6 9-6"/><path d="M19 15v6M16 18l3 3 3-3"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-due" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>A sponsor's conversation</h1>
+  <p class="lead">Morgan and Riley are reps for Brightside Example Fund and are approaching Harlow Example Foundation. Every call, email, text and note with Harlow is already kept and already merged into one list. Below is that same list drawn three ways, each a step further than the one before, so the first look is also the first part of the second and third. Every name, address, number and word is made up.</p>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-theme="light" aria-pressed="true">Light</button>
+      <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+    </div>
+    <label><input type="checkbox" id="flags"> Mark what needs data the app does not keep</label>
+    <a href="#today">Today</a><a href="#look-1">Look 1</a><a href="#look-2">Look 2</a><a href="#look-3">Look 3</a>
+    <span class="flagkey">Dashed amber: drawn here, and not something the app can show from what it keeps today.</span>
+  </div>
+  <p class="sub">Each frame scrolls. Four things can be pressed: the composer's tabs (Note, Email, Text, Call), the phone's Conversation and Details switch, "View the email" on the newest email in Looks 2 and 3, and the two controls above. Nothing else does anything.</p>
+
+  <div class="skin" id="skin">
+
+  <h2 class="look" id="today">Today: where History sits, and how a line reads</h2>
+  <p class="sub">The list exists. It is the tenth block of eleven on a sponsor's page, under a plain heading, newest first, each entry a row of small grey words. Nothing says which side spoke. At a computer's width the page is the same single column, 768 px wide.</p>
+  <div class="frames">
+    <div class="col">
+      <h3>The page, block by block</h3>
+      <p class="note">The order in <code>src/routes/Contact.tsx</code> on <code>main</code>.</p>
+      <div data-map="today"></div>
+    </div>
+    <div class="col">
+      <h3>Four lines, as History draws them now</h3>
+      <p class="note">Phone width. The same made-up rows as in every frame below.</p>
+      <div data-frame="today"></div>
+    </div>
+  </div>
+
+  <h2 class="look" id="look-1">Look 1 · History first</h2>
+  <p class="sub">The smallest step. The list moves up to sit right under the ways to reach the sponsor and the note box, and each line gains a channel mark, a day it belongs to, the rep's initials and a tag where the sponsor was the one who called or wrote. It stays one list, newest first, one column. Nothing a rep does today moves or changes.</p>
+  <div class="frames">
+    <div class="col">
+      <h3>Order on the page</h3>
+      <p class="note">Two blocks move. None is taken away.</p>
+      <div data-map="l1"></div>
+    </div>
+    <div class="col">
+      <h3>Phone, 375 wide</h3>
+      <p class="note">Shown one short scroll down: the sponsor's name and Reach out are just above.</p>
+      <div data-frame="l1-phone"></div>
+    </div>
+    <div class="col wide">
+      <h3>Computer, 1200 wide</h3>
+      <p class="note">Shown one short scroll down. Unchanged from today in its shape: one 768 px column with empty space either side. Look 1 does nothing for a wide screen.</p>
+      <div class="scroller"><div data-frame="l1-desk"></div></div>
+    </div>
+  </div>
+  <table class="what">
+    <tr><th>Reuses, unchanged</th><td>All of <code>src/lib/timeline.ts</code>: the item, the merge, the chips and their counts, Last tried and Last answered, the next moves, the By picker's rule. <code>dayHeading</code> already exists for the Activity page. The folds (transcript, recording, View the email, Read the mail) as they are.</td></tr>
+    <tr><th>New drawing only</th><td>Where the History and Log a note blocks sit in <code>Contact.tsx</code>. In <code>Timeline.tsx</code>: a mark for each channel, day dividers, the time without the date, initials in place of the first part of the rep's address, a "From them" tag off the item's own <code>direction</code>.</td></tr>
+    <tr><th>Needs data the app does not keep</th><td>Nothing.</td></tr>
+  </table>
+
+  <h2 class="look" id="look-2">Look 2 · The conversation</h2>
+  <p class="sub">The list becomes the page. What the sponsor said sits on the left, what the charity said on the right, and a rep's notes and follow-ups run down the middle as quiet lines. A text is a bubble, a call and an email are cards that open in place. The newest is at the foot, beside one composer with a tab for each way of reaching the sponsor. On a computer the sponsor's facts sit beside it; on a phone they are one press away.</p>
+  <div class="frames">
+    <div class="col">
+      <h3>Order on the page</h3>
+      <p class="note" style="max-width:30ch">Two blocks fold into the composer. The rest move to the side panel, or to Details on a phone.</p>
+      <div data-map="l2"></div>
+    </div>
+    <div class="col">
+      <h3>Phone, 375 wide</h3>
+      <p class="note">Opens at the newest line. Press Details for the people, follow-ups and donations.</p>
+      <div data-frame="l2-phone"></div>
+    </div>
+    <div class="col">
+      <h3>Phone, before texts and Google Mail are live</h3>
+      <p class="note">What a sponsor shows on the live site today: calls, emails and notes. The Text tab is there and greyed, with the reason, only where the charity has a phone line.</p>
+      <div data-frame="l2-phone-now"></div>
+    </div>
+    <div class="col wide">
+      <h3>Computer, 1200 wide</h3>
+      <p class="note">The conversation is the main column and scrolls on its own; the composer stays at its foot; the facts stay in view on the right.</p>
+      <div class="scroller"><div data-frame="l2-desk"></div></div>
+    </div>
+  </div>
+  <table class="what">
+    <tr><th>Reuses, unchanged</th><td>Everything Look 1 reuses. The side an item sits on comes from the item's own <code>direction</code> ('in', 'out', or neither). The outcome and its colour are <code>outcome</code> and <code>tone</code>. "Reply", "Call back" and "Write again" are <code>followOns</code>, drawn by the page as now. The note form, the email window, the text box and both call buttons are today's own, moved under tabs.</td></tr>
+    <tr><th>New drawing only</th><td>The bubble, the call card, the email card and the quiet note line in <code>Timeline.tsx</code>. Oldest first with the newest at the foot, and "Show earlier" at the top. A composer component holding the four tabs. The two-column page from <code>lg</code> up and the Conversation and Details switch below it. One small plain rule to add beside the others, checkable with made-up rows: which side an item sits on. It is the item's direction, and a call or email note typed by hand, which has none, counts as the charity's.</td></tr>
+    <tr><th>Needs data the app does not keep</th><td><b>A line of what was said, on a call's card.</b> The transcript is read only when its fold is opened, and <code>calls.summary</code> is a column no function fills. Until one does, the card shows the length, the outcome and the two folds, as now. <b>An email the sponsor wrote</b> shows only where a rep saved that Google Mail conversation by hand (card #22's route A is the mend, and is not part of this card). Everything else drawn is kept today.</td></tr>
+  </table>
+
+  <h2 class="look" id="look-3">Look 3 · The inbox</h2>
+  <p class="sub">Look 2, and the Activity page turned from a list of lines into a list of sponsors: each sponsor once, with its newest line, newest first. Pressing one opens its conversation beside the list. "They wrote last" is worked out from the lines themselves. Which sponsors a rep has not read yet is not.</p>
+  <div class="frames">
+    <div class="col wide">
+      <h3>Computer, 1200 wide</h3>
+      <p class="note">Sponsors on the left, the conversation in the middle, the facts on the right. The middle and right panes are Look 2's own.</p>
+      <div class="scroller"><div data-frame="l3-desk"></div></div>
+    </div>
+    <div class="col">
+      <h3>Phone, 375 wide</h3>
+      <p class="note">The list alone. A press opens the sponsor's page, which is Look 2's phone frame.</p>
+      <div data-frame="l3-phone"></div>
+    </div>
+  </div>
+  <table class="what">
+    <tr><th>Reuses, unchanged</th><td>Everything Look 2 reuses, and the Activity page's read (<code>useCharityActivity</code>), its filters in the address, its By rule and its days. The newest line of each sponsor is the first item for that sponsor in the merged list. "They wrote last" is that item's <code>direction</code>; "Did not arrive" is today's <code>hasOutcome</code>.</td></tr>
+    <tr><th>New drawing only</th><td>The grouping by sponsor (one more plain rule), the row, the three panes. Texts and saved Google Mail join the Activity read: both sources answer a sponsor's page only today, so Activity shows calls, emails and notes and nothing else.</td></tr>
+    <tr><th>Needs data the app does not keep</th><td><b>Who has read what</b>: the dot, the bold name and the count. Nothing records that a rep has seen a line. It needs a small table and a migration. <b>Sponsors beyond the days read</b>: the list holds only sponsors with a line in the chosen 7, 30 or 90 days, and each table is read to its newest 1,000 rows; a full list needs the database view card #22 describes. <b>A reply in the middle pane</b> breaks one of the twelve picks kept on 2026-12-11 (nothing is called or sent from the Activity page), so it is the owner's call.</td></tr>
+  </table>
+
+  </div>
+</div>
+
+<script>
+// ---------- made-up rows, in the timeline's own shape ----------
+const SPONSOR = 'Harlow Example Foundation';
+const REPS = { me: { name: 'Morgan', ini: 'MO', address: 'morgan' }, riley: { name: 'Riley', ini: 'RI', address: 'riley' } };
+const PEOPLE = { dana: { name: 'Dana Example', ini: 'DE' }, lee: { name: 'Lee Example', ini: 'LE' } };
+// EXTRA lists what the timeline's item does not carry today.
+const ITEMS = [
+  { day: 'Mon 30 Nov', at: '9:40 AM', channel: 'note', direction: null, rep: 'riley', label: 'Research', outcome: null, tone: 'plain',
+    text: 'Funds youth programs in the county. The grants committee meets in the middle of each month.' },
+  { day: 'Mon 30 Nov', at: '10:12 AM', channel: 'email', direction: 'out', rep: 'me', contact: 'dana', label: 'Email', outcome: 'Delivered', tone: 'good',
+    text: 'Introducing Brightside Example Fund', to: 'dana@example.com' },
+  { day: 'Wed 2 Dec', at: '9:05 AM', channel: 'call', direction: 'out', rep: 'me', contact: 'dana', label: 'Call', outcome: 'No answer', tone: 'bad', text: null },
+  { day: 'Wed 2 Dec', at: '2:31 PM', channel: 'call', direction: 'out', rep: 'me', contact: 'dana', label: 'Call', outcome: 'Answered, 6 min', tone: 'good', facts: 'recorded',
+    text: 'Dana wants the one-page summary before the committee meets on the 14th.', recording: '6:02',
+    EXTRA: { said: 'Send me the one-page summary and I will take it to the committee.' } },
+  { day: 'Wed 2 Dec', at: '2:48 PM', channel: 'email', direction: 'out', rep: 'me', contact: 'dana', label: 'Email', outcome: 'Delivered', tone: 'good',
+    text: 'The one-page summary, as promised', to: 'dana@example.com' },
+  { day: 'Wed 2 Dec', at: '2:50 PM', channel: 'note', direction: null, rep: 'me', label: 'Follow-up', outcome: null, tone: 'plain',
+    text: 'Check Dana has what she needs', due: 'Due Tue 8 Dec · Morgan', followUp: true },
+  { day: 'Mon 7 Dec', at: '8:47 AM', channel: 'gmail', direction: 'in', rep: 'me', contact: 'dana', label: 'Gmail', outcome: 'Received', tone: 'plain',
+    text: 'Re: The one-page summary, as promised', snippet: 'Thanks, Morgan. One question before the committee meets: how many families did the program reach last year?' },
+  { day: 'Tue 8 Dec', at: '11:20 AM', channel: 'call', direction: 'in', rep: null, contact: 'dana', label: 'Call in', outcome: 'Missed: nobody took it', tone: 'bad', text: null },
+  { day: 'Tue 8 Dec', at: '11:42 AM', channel: 'text', direction: 'out', rep: 'me', contact: 'dana', label: 'Text', outcome: 'Delivered', tone: 'good',
+    text: 'Hi Dana, it is Morgan at Brightside Example Fund. Sorry I missed you. Is 2 tomorrow a good time to call?' },
+  { day: 'Tue 8 Dec', at: '12:05 PM', channel: 'text', direction: 'in', rep: null, contact: 'dana', label: 'Text in', outcome: null, tone: 'plain',
+    text: '2 works. Use my direct line.' },
+  { day: 'Wed 9 Dec', at: '2:00 PM', channel: 'call', direction: 'out', rep: 'me', contact: 'dana', label: 'Call', outcome: 'Answered, 12 min', tone: 'good', facts: 'recorded',
+    text: null, recording: '12:11', EXTRA: { said: 'The committee liked it. They want last year’s numbers in writing by Friday.' } },
+  { day: 'Wed 9 Dec', at: '2:20 PM', channel: 'note', direction: null, rep: 'me', label: 'Note', outcome: null, tone: 'plain',
+    text: 'Numbers in writing by Friday. Dana asked me to copy Lee.' },
+  { day: 'Today', at: '9:15 AM', channel: 'email', direction: 'out', rep: 'me', contact: 'lee', label: 'Email', outcome: 'Bounced: it did not arrive', tone: 'bad',
+    text: 'Last year’s numbers for the committee', to: 'lee@example.com' },
+  { day: 'Today', at: '9:32 AM', channel: 'email', direction: 'out', rep: 'me', contact: 'dana', label: 'Email', outcome: 'Delivered', tone: 'good',
+    text: 'Last year’s numbers for the committee', to: 'dana@example.com', next: 'Write again',
+    body: ['Hi Dana,', 'Here are last year’s numbers in writing, as the committee asked: 412 families reached, across three neighborhoods, on a budget of $186,000.', 'I tried Lee’s address first and it bounced. Could you pass this on?', 'Morgan'] },
+  { day: 'Today', at: '10:05 AM', channel: 'text', direction: 'in', rep: null, contact: 'dana', label: 'Text in', outcome: null, tone: 'plain',
+    text: 'Got the numbers, thank you. I will pass them to Lee.', next: 'Reply' },
+];
+// The live site today: no texts until the campaign is approved, no Google Mail unless a rep saved it.
+const NOW_ITEMS = ITEMS.filter((i) => i.channel !== 'text' && i.channel !== 'gmail');
+
+const INBOX = [
+  { name: SPONSOR, at: '10:05 AM', ch: 'text', line: 'Text in · Got the numbers, thank you. I will pass them to Lee.', rep: null, on: true, tag: ['wait', 'They wrote last'] },
+  { name: 'Quillfeather Example Trust', at: '8:58 AM', ch: 'text', line: 'Text in · Could you send that again?', rep: 'riley', tag: ['wait', 'They wrote last'], unread: 2 },
+  { name: 'Tamsin Example Family Fund', at: 'Yesterday', ch: 'call', line: 'Call in · Missed: nobody took it', rep: null, tag: ['wait', 'They called last'], unread: 1 },
+  { name: 'Northgate Example Co.', at: 'Yesterday', ch: 'call', line: 'Call · No answer', rep: 'me' },
+  { name: 'Alder Example Hardware', at: 'Wed 9 Dec', ch: 'email', line: 'Email · Bounced: it did not arrive', rep: 'riley', tag: ['badt', 'Did not arrive'] },
+  { name: 'Pennywhistle Example Bank', at: 'Wed 9 Dec', ch: 'note', line: 'Meeting · Met their giving lead at the chamber breakfast', rep: 'me' },
+  { name: 'Marrow Lane Example Dental', at: 'Tue 8 Dec', ch: 'gmail', line: 'Gmail · Received · Re: Sponsoring the spring drive', rep: 'riley', tag: ['wait', 'They wrote last'] },
+  { name: 'Finch & Example Roofing', at: 'Mon 7 Dec', ch: 'call', line: 'Call · Answered, 4 min', rep: 'me' },
+];
+
+// ---------- small pieces ----------
+const ic = (name) => `<svg class="ic"><use href="#i-${name}"/></svg>`;
+const iconOf = (it) => (it.followUp ? 'due' : it.channel);
+const mark = (it, sm) => `<span class="mark${sm ? ' sm' : ''}">${ic(iconOf(it))}</span>`;
+const repAv = (id) => (id ? `<span class="av rep" title="${REPS[id].name}">${REPS[id].ini}</span>` : '');
+const themAv = (id) => `<span class="av them" title="${id ? PEOPLE[id].name : 'The sponsor'}">${id ? PEOPLE[id].ini : 'HE'}</span>`;
+const withWords = (it) => {
+  if (!it.contact) return '';
+  const n = PEOPLE[it.contact].name;
+  return it.channel === 'email' ? `To ${n}` : it.direction === 'in' ? `From ${n}` : `With ${n}`;
+};
+const flag = (words, html, side) => `<span class="flag${side ? ' side' : ''}" data-flag="${words}">${html}</span>`;
+const days = (items, each) => {
+  let out = '', day = null;
+  for (const it of items) {
+    if (it.day !== day) { day = it.day; out += `<div class="day">${day}</div>`; }
+    out += each(it);
+  }
+  return out;
+};
+const chipCounts = (items) => {
+  const n = (c) => items.filter((i) => i.channel === c).length;
+  const list = [['All', items.length], ['Calls', n('call')], ['Emails', n('email')], ['Texts', n('text')], ['Gmail', n('gmail')], ['Notes', n('note')]];
+  // As chipsFor does: Texts and Gmail are offered only once they have something to show.
+  return list.filter(([l, c]) => (l === 'Texts' || l === 'Gmail' ? c > 0 : true));
+};
+const chips = (items, oneRow) =>
+  `<div class="chips${oneRow ? ' one-row' : ''}">${chipCounts(items).map(([l, c], i) => `<span class="chip${i === 0 ? ' on' : ''}">${l} <i>${c}</i></span>`).join('')}</div>`;
+// As lastTried and lastAnswered would say of the rows drawn.
+const last = (items) => `<div class="last"><span>Last tried <b>today (email)</b></span><span>Last answered <b>${items.some((i) => i.channel === 'text') ? 'today (text)' : '2 days ago (call)'}</b></span></div>`;
+const tabsBar = (on) => `<div class="tabs">${['Update', 'Contact', 'Ledger', 'Search', 'Admin'].map((t) => `<span>${t === on ? `<b>${t}</b>` : t}</span>`).join('')}</div>`;
+const topbar = `<div class="topbar">Brightside Example Fund <span>Morgan</span></div>`;
+
+// ---------- today ----------
+function oldLine(it) {
+  const who = it.rep ? `<span class="whochip">${REPS[it.rep].address}</span>` : '';
+  const out = it.outcome ? `<span class="${it.tone}" style="font-weight:500">${it.outcome}${it.facts ? `<span style="color:var(--muted);font-weight:400"> · ${it.facts}</span>` : ''}</span>` : '';
+  const when = `12/${it.day === 'Today' ? 11 : it.day.replace(/\D/g, '')}/2026, ${it.at}`;
+  return `<li><div class="top"><span><b>${it.label}</b>${who}${out}</span><span>${when}</span></div>
+    ${withWords(it) ? `<div class="xs">${withWords(it)}</div>` : ''}${it.text ? `<p>${it.text}</p>` : ''}
+    ${it.channel === 'email' ? `<div class="folds"><span class="link" style="font-size:.72rem">View the email</span></div>` : ''}
+    ${it.recording ? `<div class="folds"><span class="link">Read the transcript</span><span class="link">Play the recording</span></div>` : ''}
+    ${it.next ? `<div class="next"><span class="link">${it.next}</span></div>` : ''}</li>`;
+}
+function todayFrame() {
+  const four = [...NOW_ITEMS].reverse().slice(0, 4);
+  return `<div class="phone short">${topbar}<div class="middle"><div class="pad">
+    <div class="hold" style="margin-bottom:10px">Nine blocks are above this one. Scrolled to the foot of the page.</div>
+    <div class="card"><div class="h2">History</div>${last(NOW_ITEMS)}<div style="height:8px"></div>${chips(NOW_ITEMS)}
+      <ul class="old">${four.map(oldLine).join('')}</ul></div>
+    <div class="card s" style="text-align:center">Previous · 12 of 88 · Next</div>
+  </div></div>${tabsBar('Contact')}</div>`;
+}
+
+// ---------- look 1 ----------
+function feedLine(it) {
+  const inTag = it.direction === 'in' ? `<span class="in-tag">From them</span>` : '';
+  const out = it.outcome ? `<span class="${it.tone}" style="font-weight:500">${it.outcome}</span>${it.facts ? `<span class="xs">· ${it.facts}</span>` : ''}` : '';
+  const folds = [];
+  if (it.channel === 'email') folds.push('View the email');
+  if (it.channel === 'gmail') folds.push('Read the mail');
+  if (it.recording) folds.push('Read the transcript', 'Play the recording');
+  return `<div class="fl">${mark(it)}<div class="b">
+    <div class="top"><b>${it.label}</b>${inTag}${out}<time>${it.at}</time></div>
+    <div class="with">${[withWords(it), it.due].filter(Boolean).join(' · ')}${it.rep ? `${withWords(it) || it.due ? ' · ' : ''}by ${REPS[it.rep].name}` : ''}</div>
+    ${it.text ? `<p>${it.text}</p>` : ''}${it.snippet ? `<p class="s">${it.snippet}</p>` : ''}
+    ${it.tone === 'bad' && it.channel === 'email' ? `<div class="rednote">Sent to ${it.to}. Check the address before writing again.</div>` : ''}
+    ${folds.length ? `<div class="folds">${folds.map((f) => `<span class="link">${f}</span>`).join('')}</div>` : ''}
+    ${it.next ? `<div class="next"><span class="link">${it.next}</span></div>` : ''}
+  </div>${repAv(it.rep)}</div>`;
+}
+function header1() {
+  return `<div class="card"><div class="h">${SPONSOR}</div><div class="s">dana@example.com - (555) 010-0142</div>
+      <div class="xs" style="margin-top:6px">Last contacted 12/11/2026 (today)</div></div>
+    <div class="strip">${ic('note')} You are approaching this sponsor, since 30 Nov.</div>
+    <div class="card"><div class="lab">Reach out</div><div class="reach">
+      <span class="btn primary">${ic('call')}Call<small>rings my phone</small></span><span class="btn">${ic('mic')}Call here<small>in this app</small></span>
+      <span class="btn">${ic('text')}Text<small>from our number</small></span><span class="btn">${ic('email')}Email<small>write to them</small></span></div></div>
+    <div class="card" data-start><div class="h2">Log a note</div>
+      <div class="chips" style="margin-bottom:8px">${['Call', 'Email', 'Meeting', 'Research', 'Other'].map((k, i) => `<span class="chip${i === 0 ? ' on' : ''}">${k}</span>`).join('')}</div>
+      <div class="field">What happened?</div></div>`;
+}
+function look1(kind) {
+  const newest = [...ITEMS].reverse();
+  const body = `${header1()}
+    <div class="card"><div class="h2">History</div>${last(ITEMS)}<div style="height:8px"></div>${chips(ITEMS)}
+      <div class="feed">${days(newest, feedLine)}</div></div>
+    <div class="card"><div class="h2">People (2)</div><div class="s">Dana Example · Lee Example</div></div>
+    <div class="card"><div class="h2">Follow-ups</div><div class="s">Send the numbers in writing · due today</div></div>`;
+  return `<div class="${kind}">${topbar}<div class="middle"><div class="pad narrow">${body}</div></div>${tabsBar('Contact')}</div>`;
+}
+
+// ---------- looks 2 and 3: the conversation ----------
+function threadItem(it) {
+  if (it.direction === null) {
+    return `<div class="quiet"><div><div class="qh">${mark(it, true)}${it.label} · ${REPS[it.rep].name} · ${it.at}</div>${it.text}${it.due ? `<div class="xs">${it.due}</div>` : ''}</div></div>`;
+  }
+  const side = it.direction;
+  const av = side === 'in' ? themAv(it.contact) : repAv(it.rep);
+  const next = it.next ? `<div class="next"><span class="link">${it.next}</span></div>` : '';
+  let inner;
+  if (it.channel === 'text') {
+    inner = `<div class="bubble">${it.text}</div>
+      <div class="meta">${mark(it, true)}Text${it.outcome ? ` · <span class="${it.tone}">${it.outcome}</span>` : ''} · ${it.at}</div>${next}`;
+  } else if (it.channel === 'call') {
+    inner = `<div class="item${it.tone === 'bad' && side === 'in' ? ' bad-edge' : ''}">
+      <div class="ih">${mark(it, true)}<b>${it.label}</b><span class="${it.tone}" style="font-weight:500">${it.outcome}</span>${it.facts ? `<span class="xs">· ${it.facts}</span>` : ''}</div>
+      <div class="with">${withWords(it)}</div>
+      ${it.EXTRA ? flag('no excerpt is kept', `<div class="said"><span>${PEOPLE[it.contact].name.split(' ')[0]} said</span>${it.EXTRA.said}</div>`) : ''}
+      ${it.recording ? `<div class="player"><span class="play"></span><span class="bar"><i></i></span>${it.recording}</div>
+        <div class="folds"><span class="link">Read the transcript</span></div>` : ''}
+      ${it.text ? `<p>${it.text}</p>` : ''}
+    </div><div class="meta">${it.at}${it.rep ? ` · ${REPS[it.rep].name}` : ''}</div>${next}`;
+  } else {
+    const gm = it.channel === 'gmail';
+    const body = it.body
+      ? `<div class="opened" hidden><div class="eh"><b>To</b> ${it.to} · <b>Subject</b> ${it.text}</div><div class="eb">${it.body.map((p) => `<p>${p}</p>`).join('')}</div></div>
+         <div class="folds"><span class="link" data-open>View the email</span></div>`
+      : `${it.snippet ? `<p class="clip">${it.snippet}</p>` : ''}<div class="folds"><span class="link">${gm ? 'Read the mail' : 'View the email'}</span></div>`;
+    const card = `<div class="item${it.tone === 'bad' ? ' bad-edge' : ''}">
+      <div class="ih">${mark(it, true)}<b>${gm ? 'Email' : it.label}</b>${gm ? '' : `<span class="${it.tone}" style="font-weight:500">${it.outcome}</span>`}</div>
+      <div class="with">${withWords(it)}${gm ? ' · saved from Morgan’s Google Mail' : ''}</div>
+      <div class="subj">${it.text}</div>${body}
+      ${it.tone === 'bad' ? `<div class="rednote">Sent to ${it.to}. Check the address before writing again.</div>` : ''}
+    </div><div class="meta">${it.at}${!gm && it.rep ? ` · ${REPS[it.rep].name}` : ''}</div>${next}`;
+    inner = gm ? flag('only if a rep saved it', card) : card;
+  }
+  const stack = `<div class="stack">${inner}</div>`;
+  return `<div class="msg ${side}">${side === 'in' ? av + stack : stack + av}</div>`;
+}
+function thread(items, note) {
+  return `<div class="thread"><div class="earlier"><span class="link">Show earlier</span></div>${note ? `<div class="hold">${note}</div>` : ''}${days(items, threadItem)}</div>`;
+}
+function composer(opts = {}) {
+  const tab = (id, label, icon, off) =>
+    `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === 'note'}"${off ? ' disabled' : ''}>${ic(icon)}${label}</button>`;
+  const big = opts.big;
+  return `<div class="composer${opts.boxed ? ' boxed' : ''}" data-composer>
+    <div class="ctabs" role="tablist">${tab('note', 'Note', 'note')}${tab('email', 'Email', 'email')}${opts.noText === 'hide' ? '' : tab('text', 'Text', 'text', opts.noText === 'grey')}${tab('call', 'Call', 'call')}</div>
+    <div class="cpanel on" data-panel="note">
+      ${big ? `<div class="field tall">What happened?</div>` : `<div class="crow"><div class="field">What happened?</div><span class="btn primary">Save</span></div>`}
+      ${big ? `<div class="cmore">${['Call', 'Email', 'Meeting', 'Research', 'Other'].map((k, i) => `<span class="chip${i === 0 ? ' on' : ''}">${k}</span>`).join('')}
+        <span>With Dana Example</span><span class="link">When next?</span><span class="btn primary" style="margin-left:auto;padding:7px 14px">Save note</span></div>`
+        : `<div class="cmore"><span class="chip">Call ▾</span><span>With Dana Example ▾</span><span class="link">When next?</span></div>`}
+    </div>
+    <div class="cpanel" data-panel="email">
+      <div class="crow"><div class="field">Write to Dana Example...</div><span class="btn primary">Open</span></div>
+      <div class="cmore"><span>To dana@example.com</span><span>Opens today's email window: templates, materials, your signature.</span></div>
+    </div>
+    <div class="cpanel" data-panel="text">
+      <div class="crow"><div class="field">Text Dana Example...</div><span class="btn primary">Send</span></div>
+      <div class="cmore"><span>To (555) 010-0142, from the charity's number</span><span>0 of 160</span></div>
+    </div>
+    <div class="cpanel" data-panel="call">
+      <div class="two"><span class="btn primary">${ic('call')} Call <small>rings my phone</small></span><span class="btn">${ic('mic')} Call here <small>in this app</small></span></div>
+      <div class="cmore"><span>Dana Example, (555) 010-0142. Recorded.</span><span class="link">Call script</span><span class="link">FAQ</span></div>
+    </div>
+    ${opts.noText === 'grey' ? `<div class="cmore" style="margin-top:7px">Texts start when the phone company approves the charity's number.</div>` : ''}
+  </div>`;
+}
+function facts(now) {
+  return `<div class="facts">
+    <div class="card">${last(now ? NOW_ITEMS : ITEMS).replace('class="last"', 'class="last" style="flex-direction:column"')}</div>
+    <div class="card"><div class="h2">Follow-ups</div>
+      <div class="row">${ic('due')}<div><b>Send the numbers in writing</b><span class="xs">Due today · Morgan</span></div></div>
+      <div class="row"><span class="link" style="font-size:.8rem">+ Follow-up</span></div></div>
+    <div class="card"><div class="h2">People (2)</div>
+      <div class="row"><span class="av them">DE</span><div><b>Dana Example</b><span class="xs">Grants manager · primary<br>dana@example.com<br>(555) 010-0142</span></div></div>
+      <div class="row"><span class="av them">LE</span><div><b>Lee Example</b><span class="xs">lee@example.com <span class="bad">· bounced today</span></span></div></div></div>
+    <div class="card"><div class="h2">Donations</div><div class="s">None yet.</div><div class="row" style="border:0"><span class="link" style="font-size:.8rem">+ Record a donation</span></div></div>
+    <div class="card"><div class="h2">About</div><dl><dt>Website</dt><dd>harlow.example</dd><dt>Gives to</dt><dd>Youth programs</dd><dt>Approach</dt><dd>Morgan, since 30 Nov</dd></dl></div>
+    ${now ? '' : `<div class="card"><div class="h2">My email with this sponsor</div><div class="s">2 conversations in your Google Mail · 1 saved here</div></div>`}
+    <div class="card s" style="text-align:center">Previous · 12 of 88 · Next</div>
+  </div>`;
+}
+function head2(phone) {
+  return `<div class="head2"><div style="display:flex;gap:10px;align-items:center"><span class="av them big">HE</span>
+      <div style="min-width:0"><div class="h">${SPONSOR}</div><div class="s">${phone ? 'Dana Example · (555) 010-0142' : 'Dana Example · dana@example.com · (555) 010-0142'}</div></div></div>
+    ${phone ? `<div class="seg2" data-switch><button type="button" aria-pressed="true" data-show="convo">Conversation</button><button type="button" aria-pressed="false" data-show="details">Details</button></div>` : ''}</div>`;
+}
+const filters = (items) => `<div class="filters">${chips(items, true)}<span class="by">By Everyone ▾</span></div>`;
+
+function look2Phone(now) {
+  const items = now ? NOW_ITEMS : ITEMS;
+  return `<div class="phone">${topbar}${head2(true)}
+    <div class="middle" data-pane="convo" style="display:flex;flex-direction:column;overflow:hidden">
+      ${filters(items)}<div class="convo"><div class="scroll" data-foot>${thread(items)}</div></div>
+    </div>
+    <div class="middle" data-pane="details" style="display:none"><div class="pad">${facts(now)}</div></div>
+    ${composer({ noText: now ? 'grey' : null })}${tabsBar('Contact')}</div>`;
+}
+function look2Desk() {
+  return `<div class="desk">${topbar}<div class="middle" style="overflow:hidden"><div class="cols2">
+    <div class="left convo">${head2(false)}${filters(ITEMS)}<div class="scroll" data-foot>${thread(ITEMS)}</div>${composer({ big: true })}</div>
+    <div class="right">${facts(false)}</div>
+  </div></div>${tabsBar('Contact')}</div>`;
+}
+
+// ---------- look 3 ----------
+function inboxRow(r) {
+  const tag = r.tag ? `<span class="tag ${r.tag[0]}">${r.tag[1]}</span>` : '';
+  const count = r.unread ? flag('not kept', `<span class="count">${r.unread} new</span>`, true) : '';
+  return `<div class="srow${r.on ? ' on' : ''}${r.unread ? ' unread' : ''}">
+    <span class="av them big">${r.name.split(' ').slice(0, 2).map((w) => w[0]).join('')}</span>
+    <div class="b"><div class="n"><span>${r.name}</span><time>${r.at}</time></div>
+      <div class="l"><span class="mark sm">${ic(r.ch)}</span><span class="t">${r.line}</span>${r.rep ? `<span class="xs" style="margin-left:auto;flex:none">${REPS[r.rep].ini}</span>` : ''}</div>
+      ${tag || count ? `<div class="tags">${tag}${count}</div>` : ''}</div></div>`;
+}
+function inboxList() {
+  return `<div class="listhead"><div class="h2">Activity</div>
+      <div class="chips one-row"><span class="chip on">All <i>8</i></span><span class="chip">They wrote last <i>4</i></span><span class="chip">Unanswered <i>2</i></span><span class="chip">Did not arrive <i>1</i></span></div>
+      <div class="cmore"><span class="by" style="margin:0">By Everyone ▾</span><span class="by" style="margin:0">7 days ▾</span></div></div>
+    <div class="rows">${INBOX.map(inboxRow).join('')}<div class="hold" style="padding:10px">Sponsors with a line in the last 7 days.</div></div>`;
+}
+function look3Desk() {
+  return `<div class="desk">${topbar}<div class="middle" style="overflow:hidden"><div class="cols3">
+    <div class="list">${inboxList()}</div>
+    <div class="left convo">${head2(false)}${filters(ITEMS)}<div class="scroll" data-foot>${thread(ITEMS)}</div>${composer({ big: true })}</div>
+    <div class="right">${facts(false)}</div>
+  </div></div>${tabsBar('')}</div>`;
+}
+function look3Phone() {
+  return `<div class="phone">${topbar}<div class="middle" style="background:var(--surface);display:flex;flex-direction:column;overflow:hidden">${inboxList()}</div>${tabsBar('')}</div>`;
+}
+
+// ---------- the page maps ----------
+const MAPS = {
+  today: { rows: ['Sponsor: name, address, phone', 'Who is approaching', 'Reach out · For the call · Record', 'People', 'Follow-ups', 'Donations', 'Log a note', 'Approach history', 'My email with this sponsor', '*History', 'Previous · Next'], foot: 'History is block 10 of 11.' },
+  l1: { rows: ['Sponsor: name, address, phone', 'Who is approaching', 'Reach out · For the call · Record', 'Log a note', '*History', 'People', 'Follow-ups', 'Donations', 'Approach history', 'My email with this sponsor', 'Previous · Next'], foot: 'History is block 5, right under the note box.' },
+  l2: { rows: ['Sponsor: name, address, phone', '*The conversation', '+Composer: Note · Email · Text · Call', '-Reach out (now the composer’s tabs)', '-Log a note (now the Note tab)', '~Last tried · Last answered', '~Follow-ups', '~People', '~Donations · Record a donation', '~About · Who is approaching', '~My email with this sponsor', '~Previous · Next'], foot: 'Dashed: the side panel on a computer, Details on a phone.' },
+};
+function pageMap(key) {
+  const m = MAPS[key];
+  const row = (r) => {
+    const c = r[0] === '*' ? 'hi' : r[0] === '+' ? 'hi' : r[0] === '-' ? 'gone' : r[0] === '~' ? 'fix' : '';
+    return `<div class="${c}">${c ? r.slice(1) : r}</div>`;
+  };
+  return `<div class="pmap">${m.rows.map(row).join('')}<p>${m.foot}</p></div>`;
+}
+
+// ---------- draw, and the few things that can be pressed ----------
+const FRAMES = {
+  today: todayFrame, 'l1-phone': () => look1('phone'), 'l1-desk': () => look1('desk'),
+  'l2-phone': () => look2Phone(false), 'l2-phone-now': () => look2Phone(true), 'l2-desk': look2Desk,
+  'l3-desk': look3Desk, 'l3-phone': look3Phone,
+};
+document.querySelectorAll('[data-frame]').forEach((el) => { el.innerHTML = FRAMES[el.dataset.frame](); });
+document.querySelectorAll('[data-map]').forEach((el) => { el.innerHTML = pageMap(el.dataset.map); });
+// A conversation opens at its newest line.
+const toFoot = () => document.querySelectorAll('[data-foot]').forEach((el) => { el.scrollTop = el.scrollHeight; });
+toFoot();
+// Look 1 opens where its History is: one short scroll down the page.
+document.querySelectorAll('[data-start]').forEach((el) => { const m = el.closest('.middle'); m.scrollTop = el.offsetTop - m.offsetTop - 10; });
+document.querySelectorAll('[data-composer]').forEach((c) => {
+  c.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+    c.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    c.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('on', p.dataset.panel === b.dataset.tab));
+    toFoot();
+  }));
+});
+// The newest email opens in place.
+document.querySelectorAll('[data-open]').forEach((l) => l.addEventListener('click', () => {
+  const box = l.closest('.item').querySelector('.opened');
+  box.hidden = !box.hidden;
+  l.textContent = box.hidden ? 'View the email' : 'Hide the email';
+  if (!box.hidden) box.scrollIntoView({ block: 'nearest' });
+}));
+document.querySelectorAll('[data-switch]').forEach((s) => {
+  const frame = s.closest('.phone');
+  s.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    s.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    frame.querySelectorAll('[data-pane]').forEach((p) => { p.style.display = p.dataset.pane === b.dataset.show ? (p.dataset.pane === 'convo' ? 'flex' : 'block') : 'none'; });
+    frame.querySelector('[data-composer]').style.display = b.dataset.show === 'convo' ? '' : 'none';
+    toFoot();
+  }));
+});
+const skin = document.getElementById('skin');
+const setTheme = (t) => {
+  skin.classList.toggle('dark', t === 'dark');
+  document.body.classList.toggle('dark', t === 'dark');
+  document.querySelectorAll('[data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
+};
+document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+const flagsBox = document.getElementById('flags');
+flagsBox.addEventListener('change', () => document.body.classList.toggle('flags', flagsBox.checked));
+const asked = location.hash.replace('#', '').split(',');
+if (asked.includes('dark')) setTheme('dark');
+if (asked.includes('flags')) { flagsBox.checked = true; document.body.classList.add('flags'); }
+</script>
+</body>
+</html>
