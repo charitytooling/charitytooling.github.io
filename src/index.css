@@ -258,6 +258,26 @@ main[data-shell='main']:has([data-sticky-header]) {
   overflow-x: clip;
 }
 
+/* ---- The receipt in its review (ReceiptFrame in DonationModal.tsx) -----------
+   The frame is laid out at the page's own size and scaled to the room there
+   is. In the installed app an iPhone pads the page it draws in the frame by
+   the screen's safe areas, so where those are known the frame is that much
+   bigger and is moved back by as much before it is scaled. Where they are
+   nothing, both rules say the same. */
+.receipt-frame {
+  width: var(--receipt-width);
+  height: var(--receipt-height);
+  transform: scale(var(--receipt-scale));
+}
+@supports (padding: env(safe-area-inset-top)) {
+  .receipt-frame {
+    width: calc(var(--receipt-width) + env(safe-area-inset-left) + env(safe-area-inset-right));
+    height: calc(var(--receipt-height) + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+    transform: scale(var(--receipt-scale))
+      translate(calc(-1 * env(safe-area-inset-left)), calc(-1 * env(safe-area-inset-top)));
+  }
+}
+
 /* ---- Install prompt (src/components/InstallPrompt.tsx) ----------------------
    It rises into place once. With motion turned off it is simply there. */
 .install-prompt {

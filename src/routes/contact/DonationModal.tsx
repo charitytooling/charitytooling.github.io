@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { supabase } from '@/lib/supabase';
@@ -722,6 +722,13 @@ const PAGE_HEIGHT = 792;
 // narrow as the form showed only the page's top left quarter. So the frame is
 // laid out at the page's size and then scaled, whole, to the width there is.
 // A browser that fits the page to its frame draws the same page either way.
+//
+// In the installed app on an iPhone the page it draws is also pushed in by
+// the screen's safe areas (the notch above, the home bar below), though the
+// frame is nowhere near them: 62 and 34 px on an iPhone 17 Pro, so the receipt
+// sat low and its foot was cut off. The frame is made that much bigger and
+// moved back by as much (`.receipt-frame` in index.css), which is nothing at
+// all wherever the safe areas are nothing: Safari, and every computer.
 function ReceiptFrame({ url }: { url: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
@@ -745,8 +752,14 @@ function ReceiptFrame({ url }: { url: string }) {
         <iframe
           title="The receipt"
           src={`${url}#toolbar=0&navpanes=0&view=FitH`}
-          className="absolute left-0 top-0 max-w-none origin-top-left border-0 bg-white"
-          style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: `scale(${scale})` }}
+          className="receipt-frame absolute left-0 top-0 max-w-none origin-top-left border-0 bg-white"
+          style={
+            {
+              '--receipt-width': `${PAGE_WIDTH}px`,
+              '--receipt-height': `${PAGE_HEIGHT}px`,
+              '--receipt-scale': scale,
+            } as CSSProperties
+          }
         />
       )}
     </div>
