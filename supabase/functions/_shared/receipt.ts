@@ -34,7 +34,7 @@
 // `node scripts/receipt-replay.mjs` runs all of this against stand-ins.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { dayOnClock, donorAsPrinted, plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
+import { dayOnClock, donorAsPrinted, LOGO_MAX_BYTES, plainDate, plainMethod, renderReceiptPdf } from './pdf.ts';
 import {
   assembleEmail,
   escapeHtml,
@@ -43,6 +43,11 @@ import {
 } from './payment_email.ts';
 
 const BUCKET = 'receipts';
+// Where a charity's logo for its receipts is kept, as
+// "<charity_id>/<file name>" (`charities.receipt_logo_path`).
+const LOGO_BUCKET = 'receipt-logos';
+// How long a receipt waits for its logo before it goes without one.
+const LOGO_WAIT_MS = 4000;
 
 export interface IssueReceiptArgs {
   client: SupabaseClient;
@@ -299,11 +304,48 @@ interface GiftOnPaper {
   edits: ReceiptEdits | null;
 }
 
+// The charity's logo, as the bytes of its file, or null. A logo is never a
+// reason for a receipt not to go: a charity with none, a database from
+// before logos, a path that is not in the charity's own folder, a file that
+// is gone, too large, refused or slow to come all end the same way, with the
+// receipt the charity sent before it had a logo. Whether the file is a
+// picture the page can carry is `readLogo`'s to say, in pdf.ts.
+async function logoFor(supabase: SupabaseClient, charity: Record<string, unknown>): Promise<Uint8Array | null> {
+  const path = filled(charity.receipt_logo_path);
+  if (!path || !path.startsWith(`${String(charity.id)}/`)) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const waited = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), LOGO_WAIT_MS);
+    });
+    const got = await Promise.race([supabase.storage.from(LOGO_BUCKET).download(path), waited]);
+    if (!got) {
+      console.error('receipt logo: left out, the file took too long to come');
+      return null;
+    }
+    if (got.error || !got.data) {
+      console.error('receipt logo: left out,', got.error?.message ?? 'no file');
+      return null;
+    }
+    if (got.data.size > LOGO_MAX_BYTES) {
+      console.error('receipt logo: left out, the file is too large');
+      return null;
+    }
+    return new Uint8Array(await got.data.arrayBuffer());
+  } catch (err) {
+    console.error('receipt logo: left out,', err instanceof Error ? err.message : err);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // The receipt's PDF, from the records as they stand and this receipt's edits.
-function renderFor(parties: Parties, gift: GiftOnPaper): Promise<Uint8Array> {
+async function renderFor(supabase: SupabaseClient, parties: Parties, gift: GiftOnPaper): Promise<Uint8Array> {
   const { charity, customer, primaryContact, donorEmail } = parties;
   return renderReceiptPdf({
     charity,
+    logo: await logoFor(supabase, charity),
     // The primary person goes alongside the sponsor, so the page can print
     // the donor's name and email without reading dropped columns off
     // customers.
@@ -462,7 +504,7 @@ export async function previewReceipt(args: PreviewReceiptArgs): Promise<PreviewR
   if (!toEmail) {
     return { would_send: false, reason: NO_EMAIL_PREVIEW_REASON, pdf_base64: null, email: null, ...about };
   }
-  const pdf = await renderFor(parties, gift);
+  const pdf = await renderFor(args.client, parties, gift);
   const sender = senderOf(parties.charity);
   return {
     would_send: true,
@@ -579,7 +621,7 @@ export async function issueReceipt(args: IssueReceiptArgs): Promise<IssueReceipt
   const path = `${args.charity_id}/${donationId}.pdf`;
   let sent: { subject: string; html: string; id: string | null };
   try {
-    const pdf = await renderFor(parties, onPaper);
+    const pdf = await renderFor(supabase, parties, onPaper);
 
     const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, pdf, {
       contentType: 'application/pdf',
