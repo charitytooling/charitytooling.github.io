@@ -28,7 +28,10 @@ export interface BoldPiece extends FilledPiece {
   bold: boolean;
 }
 
-const MARKER = /(?<!\*)\*\*(?!\*)/g;
+// A run of stars; only a run of exactly two is a marker. Written without a
+// look-behind, which Safari before 16.4 cannot read: one in this file would
+// stop the whole app from loading on an older iPhone.
+const STARS = /\*+/g;
 const BLANK_LINE = /\n[ \t\r]*\n/;
 
 type Part = { marker: true } | { marker: false; kind: FilledPiece['kind']; text: string };
@@ -41,7 +44,8 @@ function parts(pieces: FilledPiece[]): Part[] {
       continue;
     }
     let at = 0;
-    for (const m of p.text.matchAll(MARKER)) {
+    for (const m of p.text.matchAll(STARS)) {
+      if (m[0].length !== 2) continue;
       if (m.index > at) out.push({ marker: false, kind: 'text', text: p.text.slice(at, m.index) });
       out.push({ marker: true });
       at = m.index + 2;

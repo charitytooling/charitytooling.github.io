@@ -51,6 +51,16 @@ const { boldPieces, withoutBold, fillFields, draw } = await import(pathToFileURL
 rmSync(out, { recursive: true, force: true });
 
 let checks = 0;
+
+// Safari before 16.4 cannot read a look-behind in a pattern, and one anywhere
+// in the app's script stops the whole app from loading there.
+{
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(join(root, 'src/lib/bold.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.equal(/\(\?<[!=]/.test(source), false, 'no look-behind in src/lib/bold.ts');
+  checks += 1;
+}
+
 const same = (got, want, what) => {
   assert.deepEqual(got, want, what);
   checks += 1;
