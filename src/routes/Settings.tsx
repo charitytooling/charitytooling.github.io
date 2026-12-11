@@ -28,6 +28,8 @@ import { PhoneSection } from './settings/PhoneSection';
 import { RecordingNoticeSection } from './settings/RecordingNoticeSection';
 import { YourNameForm } from './settings/YourNameForm';
 import { askConfirm } from '@/components/ConfirmDialog';
+import { PageGroup } from '@/components/PageGroup';
+import { JumpRow } from './admin/JumpRow';
 
 type Prefs = {
   followups_due: boolean;
@@ -114,160 +116,166 @@ export function SettingsPage() {
   const ios = isIOS();
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 space-y-4">
+    <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">
       <h1 className="text-xl font-semibold">Settings</h1>
 
-      <section className="card space-y-3">
-        <div>
-          <h2 className="font-semibold">Account</h2>
-          <p className="text-sm text-ink-500 dark:text-ink-400">{user?.email}</p>
-        </div>
-        <YourNameForm />
-        <button type="button" className="btn-ghost w-full" onClick={() => signOut()}>
-          Sign out
-        </button>
-      </section>
+      {/* The page was one column of a dozen cards, and the one a person came
+          for could be the ninth. Three named parts, and a jump to each. A
+          card that has nothing to show still hides itself. */}
+      <JumpRow
+        jumps={[
+          { id: 'settings-account', label: 'Your account' },
+          { id: 'settings-reach', label: 'Calls, mail and meetings' },
+          { id: 'settings-app', label: 'The app' },
+        ]}
+      />
 
-      <LeaveCharitySection />
-
-      <AgentsSection />
-
-      <section className="card space-y-3">
-        <div>
-          <h2 className="font-semibold">Appearance</h2>
-        </div>
-        <ThemeToggle />
-      </section>
-
-      <section className="card space-y-3">
-        <div>
-          <h2 className="font-semibold">Tutorial</h2>
-          <p className="text-xs text-ink-500 dark:text-ink-400">A one-minute walk through the tabs.</p>
-        </div>
-        <button type="button" className="btn-ghost w-full" onClick={() => openTutorial()}>
-          Show the tutorial
-        </button>
-      </section>
-
-      <PhoneSection />
-      <RecordingNoticeSection />
-
-      <section className="card space-y-3">
-        <h2 className="font-semibold">Password</h2>
-        <p className="text-xs text-ink-500 dark:text-ink-400">
-          Optional. Set a password to sign in without waiting for a magic-link email.
-          You can keep using magic links either way.
-        </p>
-        <PasswordForm />
-      </section>
-
-      <EmailSignatureCard />
-
-      <MailboxesSection />
-
-      <MeetingLinkSection />
-
-      <CalendarFeedSection />
-
-      <section className="card space-y-3">
-        <h2 className="font-semibold">Contact queue order</h2>
-        <p className="text-xs text-ink-500 dark:text-ink-400">
-          Controls Previous/Next on the Contact page and the order on the Update page, plus which sponsor opens when you tap "Contact" in the nav.
-        </p>
-        <ContactSortPicker />
-      </section>
-
-      <section className="card space-y-3">
-        <h2 className="font-semibold">Notifications</h2>
-        {!pushSupported() ? (
-          <p className="text-sm text-ink-500 dark:text-ink-400">
-            This browser does not support push notifications.
-          </p>
-        ) : ios && !standalone ? (
-          <p className="text-sm text-ink-500 dark:text-ink-400">
-            To receive notifications on iPhone or iPad, first install the app via Share -&gt; Add to Home Screen.
-            Then open the installed app and tap "Enable" here.
-          </p>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-sm">
-                  Status: <span className="font-medium">{isSubscribed === null ? '...' : isSubscribed ? 'Enabled' : 'Not enabled'}</span>
-                </p>
-                <p className="text-xs text-ink-500 dark:text-ink-400">Permission: {perm}</p>
-              </div>
-              {isSubscribed ? (
-                <button type="button" className="btn-ghost" onClick={disable}>
-                  Disable
-                </button>
-              ) : (
-                <button type="button" className="btn-primary" onClick={enable} disabled={perm === 'denied'}>
-                  Enable
-                </button>
-              )}
-            </div>
-            {pushError && <p className="text-red-600 text-sm">{pushError}</p>}
-            {perm === 'denied' && (
-              <p className="text-xs text-ink-500 dark:text-ink-400">
-                You denied notifications. Re-enable them in your browser/OS settings, then return here.
-              </p>
-            )}
-          </>
-        )}
-
-        {prefsQuery.data && (
-          <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-3">
-            <ToggleRow
-              label="Daily follow-ups due"
-              description="An 8am digest when you have follow-ups due today."
-              checked={prefsQuery.data.followups_due}
-              onChange={(v) => updatePrefs.mutate({ followups_due: v })}
-            />
-            <ToggleRow
-              label="Weekly update reminder"
-              description="Monday morning, when you have 10+ incomplete sponsors."
-              checked={prefsQuery.data.update_queue_weekly}
-              onChange={(v) => updatePrefs.mutate({ update_queue_weekly: v })}
-            />
-            <ToggleRow
-              label="New donation by teammate"
-              description="Instant notification when a charity teammate records a gift."
-              checked={prefsQuery.data.new_donation}
-              onChange={(v) => updatePrefs.mutate({ new_donation: v })}
-            />
-            <ToggleRow
-              label="Invited to a new charity"
-              description="When you're added to a new charity."
-              checked={prefsQuery.data.invited_to_charity}
-              onChange={(v) => updatePrefs.mutate({ invited_to_charity: v })}
-            />
+      <PageGroup id="settings-account" title="Your account" about="Who you are here, how you sign in, and which Google mailboxes are yours.">
+        <section className="card space-y-3">
+          <div>
+            <h2 className="font-semibold">Account</h2>
+            <p className="text-sm text-ink-500 dark:text-ink-400">{user?.email}</p>
           </div>
-        )}
-      </section>
-
-      <section className="card space-y-3">
-        <div>
-          <h2 className="font-semibold">App version</h2>
+          <YourNameForm />
+          <button type="button" className="btn-ghost w-full" onClick={() => signOut()}>
+            Sign out
+          </button>
+        </section>
+        <MailboxesSection />
+        <section className="card space-y-3">
+          <h2 className="font-semibold">Password</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            If the app feels stuck on an old version, this clears the cached
-            app files and reloads the latest build. You stay signed in.
+            Optional. Set a password to sign in without waiting for a magic-link email.
+            You can keep using magic links either way.
           </p>
-        </div>
-        <button
-          type="button"
-          className="btn-ghost w-full"
-          onClick={async () => {
-            if (reloading) return;
-            if (!(await askConfirm('Clear cached app files and reload?', { confirmLabel: 'Reload' }))) return;
-            setReloading(true);
-            await hardReloadForUpdate();
-          }}
-          disabled={reloading}
-        >
-          {reloading ? 'Updating...' : 'Check for updates & reload'}
-        </button>
-      </section>
+          <PasswordForm />
+        </section>
+        <AgentsSection />
+        <LeaveCharitySection />
+      </PageGroup>
+
+      <PageGroup id="settings-reach" title="Calls, mail and meetings" about="What a sponsor hears and reads from you.">
+        <PhoneSection />
+        <RecordingNoticeSection />
+        <EmailSignatureCard />
+        <MeetingLinkSection />
+        <CalendarFeedSection />
+      </PageGroup>
+
+      <PageGroup id="settings-app" title="The app" about="How the app looks and behaves for you.">
+        <section className="card space-y-3">
+          <h2 className="font-semibold">Contact queue order</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Controls Previous/Next on the Contact page and the order on the Update page, plus which sponsor opens when you tap "Contact" in the nav.
+          </p>
+          <ContactSortPicker />
+        </section>
+        <section className="card space-y-3">
+          <h2 className="font-semibold">Notifications</h2>
+          {!pushSupported() ? (
+            <p className="text-sm text-ink-500 dark:text-ink-400">
+              This browser does not support push notifications.
+            </p>
+          ) : ios && !standalone ? (
+            <p className="text-sm text-ink-500 dark:text-ink-400">
+              To receive notifications on iPhone or iPad, first install the app via Share -&gt; Add to Home Screen.
+              Then open the installed app and tap "Enable" here.
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm">
+                    Status: <span className="font-medium">{isSubscribed === null ? '...' : isSubscribed ? 'Enabled' : 'Not enabled'}</span>
+                  </p>
+                  <p className="text-xs text-ink-500 dark:text-ink-400">Permission: {perm}</p>
+                </div>
+                {isSubscribed ? (
+                  <button type="button" className="btn-ghost" onClick={disable}>
+                    Disable
+                  </button>
+                ) : (
+                  <button type="button" className="btn-primary" onClick={enable} disabled={perm === 'denied'}>
+                    Enable
+                  </button>
+                )}
+              </div>
+              {pushError && <p className="text-red-600 text-sm">{pushError}</p>}
+              {perm === 'denied' && (
+                <p className="text-xs text-ink-500 dark:text-ink-400">
+                  You denied notifications. Re-enable them in your browser/OS settings, then return here.
+                </p>
+              )}
+            </>
+          )}
+
+          {prefsQuery.data && (
+            <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-3">
+              <ToggleRow
+                label="Daily follow-ups due"
+                description="An 8am digest when you have follow-ups due today."
+                checked={prefsQuery.data.followups_due}
+                onChange={(v) => updatePrefs.mutate({ followups_due: v })}
+              />
+              <ToggleRow
+                label="Weekly update reminder"
+                description="Monday morning, when you have 10+ incomplete sponsors."
+                checked={prefsQuery.data.update_queue_weekly}
+                onChange={(v) => updatePrefs.mutate({ update_queue_weekly: v })}
+              />
+              <ToggleRow
+                label="New donation by teammate"
+                description="Instant notification when a charity teammate records a gift."
+                checked={prefsQuery.data.new_donation}
+                onChange={(v) => updatePrefs.mutate({ new_donation: v })}
+              />
+              <ToggleRow
+                label="Invited to a new charity"
+                description="When you're added to a new charity."
+                checked={prefsQuery.data.invited_to_charity}
+                onChange={(v) => updatePrefs.mutate({ invited_to_charity: v })}
+              />
+            </div>
+          )}
+        </section>
+        <section className="card space-y-3">
+          <div>
+            <h2 className="font-semibold">Appearance</h2>
+          </div>
+          <ThemeToggle />
+        </section>
+        <section className="card space-y-3">
+          <div>
+            <h2 className="font-semibold">Tutorial</h2>
+            <p className="text-xs text-ink-500 dark:text-ink-400">A one-minute walk through the tabs.</p>
+          </div>
+          <button type="button" className="btn-ghost w-full" onClick={() => openTutorial()}>
+            Show the tutorial
+          </button>
+        </section>
+        <section className="card space-y-3">
+          <div>
+            <h2 className="font-semibold">App version</h2>
+            <p className="text-xs text-ink-500 dark:text-ink-400">
+              If the app feels stuck on an old version, this clears the cached
+              app files and reloads the latest build. You stay signed in.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-ghost w-full"
+            onClick={async () => {
+              if (reloading) return;
+              if (!(await askConfirm('Clear cached app files and reload?', { confirmLabel: 'Reload' }))) return;
+              setReloading(true);
+              await hardReloadForUpdate();
+            }}
+            disabled={reloading}
+          >
+            {reloading ? 'Updating...' : 'Check for updates & reload'}
+          </button>
+        </section>
+      </PageGroup>
     </div>
   );
 }
