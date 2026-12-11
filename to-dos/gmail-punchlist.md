@@ -122,6 +122,14 @@ Each is built and live and has never been seen working with real mail.
   card shows only to someone the charity in view offers mail to, so the whole look needs an
   address on a mail domain: it is the owner's, after the first real look. A session can see
   only whether the switch is drawn.
+  Seen drawn 2026-12-11 18:55 to 18:56 UTC by the browser walker, as the owner, first sandbox
+  charity, at 1050 and 375 wide, light and dark, after the deploy and the migration: under
+  Google mailboxes, a tick box "Read my Google Mail with sponsors", ticked, with "On. Only you
+  see your mail, and nothing is kept until you save a conversation on a sponsor. Turn this off
+  and the app reads none of your mailboxes, in any charity. Nobody else sees whether this is on
+  or off." under it. The words and the box are one label, 68 px tall on a computer and 100 at
+  375; nothing runs off. Not pressed: it changes the owner's own account in every charity. The
+  rest of this look stays the owner's.
 - [ ] **13a. The mail domain box on New charity** (pull request 289). As the owner, Admin, New
   charity shows "Mail domain (optional)" under the receipt disclaimer. Typing something that is
   not a domain stops the form with the reason and makes nothing. Making a charity is a live
