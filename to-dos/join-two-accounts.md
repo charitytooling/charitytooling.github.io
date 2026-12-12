@@ -2,7 +2,7 @@
 name: "Join two accounts into one, with the history moved across"
 number: 19
 group: gated
-status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · on 2026-12-11 the owner said yes to a session running the query, and it was run once on the live database: 190 lines, every line of the local result among them and agreeing · the other 121 lines are 14 of CharityTooling's own from nine newer migrations, 31 of CaseTooling's, 12 of Supabase's file tables, and 64 on four groups of tables this repo does not name · each has a draft rule, and no existing rule changed · the owner said the same day that CostTooling and CaseTooling are their own, so nobody else has to be told, and picked how the copy is made: a dump of the live schema with no rows, loaded into a Postgres on this Mac · the lines for that dump are in the card and were rehearsed on a throwaway database · the copy is not made yet
+status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · on 2026-12-11 the owner said yes to a session running the query, and it was run once on the live database: 190 lines, every line of the local result among them and agreeing · the other 121 lines are 14 of CharityTooling's own from nine newer migrations, 31 of CaseTooling's, 12 of Supabase's file tables, and 64 on four groups of tables this repo does not name · each has a draft rule, and no existing rule changed · the owner said the same day that CostTooling and CaseTooling are their own, so nobody else has to be told, and picked how the copy is made: a dump of the live schema with no rows, loaded into a Postgres on this Mac · the lines for that dump are in the card and were rehearsed on a throwaway database · the owner asked to see the lines the same day and was shown them · when the card's third session stopped, early on 2026-12-12 UTC, the dump was not made, and so the copy is not made yet
 summary: >
   Several people hold more than one account, one for each email address. Card #11 lets the
   owner keep one account for a person and take the spare ones out of their charities, but what
@@ -24,7 +24,7 @@ blocker: Step 4 of "Before anything is built": a copy of the database. The way i
 
 ## Pick up here
 
-Saved on 2026-12-11, when the card's third session stopped. Its work is on `main` in one docs pull request, after 171, 195, 197 and 201. It wrote nothing on the live site. The live database was read once, by another session on the owner's yes: the catalogue of tables and columns, and no row ("The live result, set against the draft"). A session on another computer needs only this repo and the owner.
+Saved at 00:33 UTC on 2026-12-12, when the card's third session stopped. Its work is on `main` in docs pull requests 327 and 329, after 171, 195, 197 and 201, and this section's last edit is in one more. It wrote nothing on the live site. The live database was read once, by another session on the owner's yes: the catalogue of tables and columns, and no row ("The live result, set against the draft"). A session on another computer needs only this repo and the owner.
 
 **Where it stands.**
 
@@ -36,7 +36,10 @@ Saved on 2026-12-11, when the card's third session stopped. Its work is on `main
 - **Answered on 2026-12-11: the owner owns CostTooling and CaseTooling.** Asked who owns the two apps, the owner said "I own both". So no message goes to anybody, and the rules for those apps' tables are the owner's own to read and change with the rest.
 - **Answered from CostTooling's code: a project's saved data names no account.** See "CostTooling: a suggestion for its owner".
 - **Chosen on 2026-12-11: how the copy is made.** A dump of the live schema with no rows, loaded into a Postgres on this Mac. The lines the owner types are under "The owner's pick", and were rehearsed on a throwaway database. The copy itself is not made.
+- **Shown, not yet typed: the dump lines.** On 2026-12-11 the owner asked to see the eight lines and was shown them, as they stand under "The owner's pick". When this session stopped, the folder `~/card19-copy` was not on this Mac, so none had been run. No session has anything to do on step 5 until the owner says the files are there, or pastes an error's text.
+- **Kept outside the repo, on this Mac: the live result.** The 190 lines the check on the copy is set against are in this run's shared notes folder as `card-19-live-result.txt`, beside the rules as a five-minute sheet, `card-19-rules-message-copy.md`. On another computer the tallies in "The live result, set against the draft" stand in for the first, and the tables under "Every column that points at an account" for the second.
 - **Still open: whose the four groups of tables are**, and what CaseTooling's "who did it" columns hold.
+- **Not yet asked: the rest of the sheet.** They are listed under "Waiting for the owner" below, each with this card's pick.
 - **Nothing is designed or built.** No migration, no function, no screen.
 
 **What is left, in order.** Every step needs the owner's word or the owner's hands.
@@ -47,6 +50,17 @@ Saved on 2026-12-11, when the card's third session stopped. Its work is on `main
 4. **The other apps' owners are told.** *Not needed: on 2026-12-11 the owner said CostTooling and CaseTooling are their own.* Left of it: the owner says whose the four groups of tables are, and what CaseTooling's "who did it" columns hold, since the database does not know that they name an account.
 5. **The owner picks how a copy of the database is made, and it is made.** *Picked on 2026-12-11: way 1.* Left of it: the owner types the lines under "The owner's pick" in their own terminal, and a session builds the copy from the files and checks it. Nothing after this step happens before the copy exists.
 6. **Only then the design.** As this card reads the owner's answer: one database function, run by a super admin from Admin, Users, one pair of accounts at a time, inside one transaction, with a read-only preview first. It has to answer each point under "What the list found", starting with the spare account that cannot be deleted and the note author that a trigger keeps fixed. Every join is tried on the copy before it runs on the live database.
+
+**Waiting for the owner**, to be asked one at a time. The pick is this card's draft rule, and the owner's word changes it.
+
+1. Whose are the `ic_`, `cb_`, `kt_` and `ss_` tables? *Pick: a join is refused while a row there names the spare account, until this is answered.*
+2. Do past app time and sponsor visits move to the kept account? It changes past totals on Admin, Users and in the activity digest. *Pick: move.*
+3. After a join, is the spare account blocked, or does its address become a second way into the kept account? *Pick: blocked.*
+4. Where the two accounts hold different roles in a charity, does the kept account's role stand? *Pick: yes.*
+5. Do CaseTooling's "who did it" columns hold account ids? The database does not say so. *Guess: yes.*
+6. May a join put a CaseTooling case's record under the kept account? *Pick: move.*
+7. Does a sponsor conversation the spare account saved move with it? *Pick: yes, as the table under "CharityTooling, made since the draft" says.*
+8. Does the owner have the database password? If not, a reset is a change on the live project, to be said before it is done.
 
 ## The ask
 
