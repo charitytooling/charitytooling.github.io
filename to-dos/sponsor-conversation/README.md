@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on")
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on") · the browser walker's look at it on the live site found the details panel behind the top bar at a computer's width, mended and seen mended the same day (pull request 337) · the thread stopped 2026-12-12 with nothing open
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. Still to try, on a real iPhone: the note box and the text box with the keyboard up, which the simulator would not show; if it misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. The browser walker looks at carriages 1 to 4 and 6 on the live site. Carriage 7 (the inbox) waits for texts to be live or route A.
+next: Carriage 5 is the default. Still to try, on a real iPhone: the note box and the text box with the keyboard up, which the simulator would not show; if it misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Two small things the browser walker measured are left as they are, each wanting a look in a browser if mended: at rest the composer sits about 30 points above the tab bar, and on a phone Details and then Conversation leaves the page at its top. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -31,6 +31,24 @@ carriages 1 to 5; then carriage 6; carriage 7 (the inbox) best once texts are li
 built; carriage 8 (read marks) not now. Build "The train" in order, one pull request a carriage,
 and tick each here with its number.
 
+- **Where it stands, 2026-12-12, for a new session:** carriages 1 to 6 are live and nothing
+  of this card's is open: no pull request, no branch with work that is not on `main`, no
+  migration or deploy owed, no test row or setting left on the live site (the thread never
+  wrote there). Nothing is asked for next. What could be picked up, smallest first, each at
+  the owner's word:
+  1. On a phone, Details and then Conversation leaves the page at its top. To send it to its
+     foot, give `useStartAtFoot` in `src/routes/Contact.tsx` a key that changes when the switch
+     comes back to Conversation (today its key is the sponsor loaded). Wants a look on a phone.
+  2. At rest the composer sits 28 to 32 points above the tab bar, and 5 when stuck. The mark
+     the page opens at (`data-part="foot"`, `scroll-mb-20`) stops 80 points above the foot of
+     the screen and the tab bar is 64 to 69 tall; a smaller margin there closes the band.
+     Wants an iPhone's look, since the newest line must stay clear of the composer.
+  3. The note box and the text box with an iPhone's keyboard up: never seen, on the simulator
+     or the live site. A real iPhone is the only way.
+  4. Carriage 7, the inbox, once texts are live or route A is built.
+  To see any of it without the live site: `scripts/standin-backend.mjs` (its head says how to
+  build for it and start it; `LEDGER=40` gives the made-up charity sponsors to open), and
+  `node scripts/timeline-check.mjs` draws the page and runs the card's 488 checks.
 - Carriages 1 to 4 and 6 are built and live (pull requests 314 to 317, 318 for the rest of 4,
   and 319 for 6). See their ticks under "The train".
 - **Carriage 5 is how a sponsor's page is for everyone**, since 2026-12-11, at the owner's
