@@ -2,7 +2,7 @@
 name: "The sponsor's timeline: the looks nobody has made yet, and what is left to build"
 number: 22
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the "By" picker and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, mended the same day in pull request 347 and not yet seen on the live site · wound down 2026-12-12 with nothing owed
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the "By" picker and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, mended the same day in pull request 347 and not yet seen on the live site · wound down 2026-12-12 with nothing owed · look 9 passed the same day on an iOS 26.4 simulator, in Safari and in the installed app, and a second person's note now stands on a sandbox sponsor for the "By" picker's look
 summary: >
   A sponsor's History is one list of every call, email, note, meeting and follow-up, with texts
   and saved Google Mail joining it; an Activity page shows the same across the charity; the
@@ -12,7 +12,7 @@ summary: >
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
   not built: one is built, one waits by the owner's choice, and a sponsor's email replies go by
   route A, chosen by the owner, and wait on card #21's first real look.
-next: The walker's look at pull request 347's mend: on the Activity page an archived sponsor is offered no next move (look 5, which says how). The walker's look at the "By" picker, once a second person has a line on a sandbox sponsor; the rest of looks 3 to 9, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
+next: The walker's look at pull request 347's mend: on the Activity page an archived sponsor is offered no next move (look 5, which says how). The walker's look at the "By" picker: a second person has a line on a sandbox sponsor since 2026-12-12 (a test account's note on "Test sponsor, card 17", kept for that look and then deleted by the phone walker). Look 9 passed on an iPhone simulator on 2026-12-12. The rest of looks 3 to 8, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
 size: S for the looks · a sponsor's email replies are an L by either route
 blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
@@ -177,8 +177,15 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   person's number on file to another one: it is no longer offered.
 - [ ] **8. Texts on the timeline**, once a line's text switch is on (card #7): a text out and a
   text in show in History under a Texts chip, and the newest text in offers "Reply".
-- [ ] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
+- [x] **9. On an iPhone**, in Safari and in the installed app: History and the Activity page at
   phone width, with the bottom bar not covering the last line.
+  Seen 2026-12-12, 04:24 to 04:26 UTC, by the phone walker on an iPhone 17 Pro simulator, iOS
+  26.4, light, on the build `index-DJJKlmli.js`, in the first sandbox charity, Safari as the
+  first test account and the installed app as the second: it holds in both. The Activity page
+  fits (the range chips, "Everyone", "Any outcome", and the chips All 27, Calls 18, Emails 4,
+  Notes 5), nothing runs off, and scrolled to its end its last line is whole above the bottom
+  bar. A sponsor's History ends with its newest line whole above the composer and the bottom
+  bar. A name on Activity opens that sponsor's page at its foot. Not seen: dark theme.
 - [ ] **10. The digest email's links.** On Admin, Activity digests, "Send test" on a
   recipient's row sends that recipient their digest at once. It is a send to a real inbox, so
   it is the owner's word at the time. Over one charity, each name under "People contacted" opens Activity for
