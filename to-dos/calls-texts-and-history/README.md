@@ -101,6 +101,12 @@ Live transcription is being built in two pull requests, to twelve picks the owne
 - **The call screen: skipped.** It is drawn only once a call is starting or live, so it cannot be reached without starting one.
 - **Next, once the migration is run:** the Phone line card should gain a part beginning "Live words are off for this line" with a button "Turn live words on", to be read and not pressed until the owner says.
 
+**On the live site after the migration, 2026-12-12, 18:24 to 18:26 UTC,** by the browser walker, as the owner in the first sandbox charity, on the build `index-5huNYszU.js` (loaded twice, after the deploys of `6a55c69` and `f4b13b9` had ended). Every line's switch is off.
+
+- **Admin, the sandbox charity's Phone line card: passes, at 1280 by 800 light and 375 by 812 dark.** Below the "Name as registered at Twilio" box and above "Move this line to another charity" there is now a part: "Live words are off for this line, so a call shows no words while it goes on. The transcript still comes to History afterwards.", a fold "What they need first" (closed; it names Twilio's AI/ML addendum, the cost by the minute from the first ring, the calls listened to, how long the words are kept, and the recording notice) and a button "Turn live words on", 48 tall, 167 wide at 1280 and 309 at 375, nothing running off. Not pressed.
+- **History on the test sponsor with 18 calls: passes.** It reads as before, with no "Read the live words". The console has no refused request: `call_live_words` answers 200 once for the check and once for each of the nine answered calls that have no transcript, and the page shows no words for any of them.
+- **"Play the recording", on the owner's word relayed by the main session: passes.** One press on one test call opened a player in the call's line (the browser's own, 523 by 54, "0:00 / 0:01"), with the button turned to "Hide the recording". The file is fetched through a signed address only when it is played; the test recording is 1.2 seconds long and played to its end. Nothing was saved to the Mac: no new file in Downloads or on the Desktop. The player's own menu would offer a download; it was not opened. Folded again afterwards.
+
 ### Texts: start here, 2026-12-11
 
 Step 5 is built, merged, deployed and switched off. What is left is at Twilio and with the owner. The thread's fuller note is `handoff-notes/texts-build.md`, outside the repo.
