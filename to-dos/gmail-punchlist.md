@@ -45,7 +45,12 @@ made and each piece under "Not built" is built or dropped.
   - So Settings can now show the switch, and nothing is owed for item 16 but look 16a.
 - **Next for a session:** nothing to build or switch on. Items 14, 15 and 17 wait on the first
   real look. Look 13a is seen in part (the box, its hint and the word on leaving the box, not a
-  charity made with a domain); 16a is not made.
+  charity made with a domain). Look 16a is seen in part: the switch drawn and ticked, not
+  pressed. Pressing it, and what then goes from a sponsor's page, the Calls page and the charity
+  menu, is the owner's look, on an address on a mail domain, after the first real look.
+- **The thread that built 13 and 16 stopped clean on 2026-12-12 at 00:35 UTC.** Nothing of its
+  work is unmerged but this note, nothing is owed on the live system, and it left no test row,
+  no switch turned and no setting changed there: it made no write on the live site at all.
 
 - **Live:** the function `sponsor-mail` (version 8 on 2026-12-11), the tables `sponsor_mail_threads`,
   `sponsor_mail_messages`, `sponsor_mail_domains`, the set-aside table of pull request 261 and the
