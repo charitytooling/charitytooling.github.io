@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { callFacts, clock, type Call } from '@/lib/phone';
 import { useCallNoticeOff, useCallTranscript, useRecordingUrl } from '@/state/phone';
+import { useKeptLiveWords } from '@/state/liveWords';
+import { liveTurns } from '@/lib/liveWords';
+import { LiveTurns } from '@/components/LiveWords';
 
 // What a call note in History carries when the call went through the app
 // (card #7): how long it was and how it ended, and two folds, the transcript
 // and the recording. Each fold reads its part only when it is opened.
+//
+// A call that was answered and has no transcript may still have its live
+// words (the phone_live_words migration keeps them where no transcript was
+// filed). Then a third fold shows those, marked as what they are.
 export function CallDetails({
   call,
   repLabel,
@@ -18,17 +25,23 @@ export function CallDetails({
   // False where the line above already says how the call ended.
   showFacts?: boolean;
 }) {
-  const [open, setOpen] = useState<'transcript' | 'recording' | null>(null);
+  const [open, setOpen] = useState<'transcript' | 'recording' | 'live' | null>(null);
   const facts = showFacts ? callFacts(call) : '';
   const hasTranscript = call.transcript_status === 'ready';
   const hasAudio = call.recording_status === 'stored' && !!call.recording_path;
+  // Asked only for a call somebody answered that ended with no transcript.
+  const mayHaveLive =
+    !!call.answered_at && !!call.ended_at && (call.transcript_status === 'failed' || call.transcript_status === 'none');
+  const kept = useKeptLiveWords(call.id, mayHaveLive);
+  const liveRows = mayHaveLive ? (kept.data ?? []) : [];
+  const hasLive = liveRows.length > 0;
 
   return (
     <div className="mt-1 space-y-1.5">
       {facts && <p className="text-xs text-ink-500 dark:text-ink-400">{facts}</p>}
       {call.summary && <p className="text-sm whitespace-pre-wrap">{call.summary}</p>}
 
-      {(hasTranscript || hasAudio || call.transcript_status === 'pending' || call.recording_status === 'pending') && (
+      {(hasTranscript || hasAudio || hasLive || call.transcript_status === 'pending' || call.recording_status === 'pending') && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           {hasTranscript ? (
             <button
@@ -41,6 +54,15 @@ export function CallDetails({
             </button>
           ) : call.transcript_status === 'pending' ? (
             <span className="text-ink-500 dark:text-ink-400">The transcript is being written.</span>
+          ) : hasLive ? (
+            <button
+              type="button"
+              className="text-accent hover:underline"
+              aria-expanded={open === 'live'}
+              onClick={() => setOpen(open === 'live' ? null : 'live')}
+            >
+              {open === 'live' ? 'Hide the live words' : 'Read the live words'}
+            </button>
           ) : null}
           {hasAudio ? (
             <button
@@ -64,6 +86,15 @@ export function CallDetails({
       )}
 
       {open === 'transcript' && <Transcript call={call} repLabel={repLabel} otherLabel={otherLabel} />}
+      {open === 'live' && hasLive && (
+        <div className="rounded-lg border border-ink-100 dark:border-ink-800 p-3 space-y-3">
+          <p className="text-xs text-ink-600 dark:text-ink-300">
+            <span className="font-medium">Live words, not a transcript.</span> These are the words as they were heard
+            during the call. They carry no times, and some will be wrong or out of turn.
+          </p>
+          <LiveTurns turns={liveTurns(liveRows)} repLabel={repLabel} otherLabel={otherLabel} />
+        </div>
+      )}
       {open === 'recording' && hasAudio && <Recording path={call.recording_path!} />}
     </div>
   );

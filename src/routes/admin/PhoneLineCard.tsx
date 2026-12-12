@@ -4,6 +4,8 @@ import { prettyNumber } from '@/lib/phone';
 import { useLineTalkSwitch, usePhoneLine, usePhoneTables } from '@/state/phone';
 import { useAllLines } from '@/state/phoneLines';
 import { useLineTextsBrand, useLineTextsSwitch, useSetLineTexts, useSetLineTextsBrand } from '@/state/texts';
+import { useLineLiveSwitch, useSetLineLive } from '@/state/liveWords';
+import { liveSwitchQuestion } from '@/lib/liveWords';
 import { More } from './More';
 import { AddLineForm, EarlierLines, LineRecord, LineSwitchButton, MoveOrRetire } from './PhoneLineAdmin';
 
@@ -50,6 +52,7 @@ export function PhoneLineCard({
   const line = usePhoneLine(charityId, hasPhone);
   const talk = useLineTalkSwitch(line.data?.id);
   const texts = useLineTextsSwitch(line.data?.id);
+  const liveWords = useLineLiveSwitch(line.data?.id);
   const all = useAllLines(hasPhone);
   const lines = all.data ?? null;
 
@@ -97,6 +100,7 @@ export function PhoneLineCard({
         )}
         {texts.known && <TextsSwitch lineId={line.data.id} on={texts.on} />}
         {texts.known && <TextPages lineId={line.data.id} />}
+        {liveWords.known && lines && <LiveWordsSwitch lineId={line.data.id} on={liveWords.on} />}
         {!isSandbox && (
           <More label="Getting carriers to trust the number">
             <p>
@@ -286,6 +290,72 @@ function TextsSwitch({ lineId, on }: { lineId: string; on: boolean }) {
         </p>
       )}
     </div>
+  );
+}
+
+// Live words (the phone_live_words migration): what is said on a call going
+// out, shown on the call screen as it is said. Off to start on every line,
+// and a super admin's to turn. Shown only where the switch can be read.
+function LiveWordsSwitch({ lineId, on }: { lineId: string; on: boolean }) {
+  const set = useSetLineLive();
+  const [error, setError] = useState<string | null>(null);
+
+  async function turn(next: boolean) {
+    setError(null);
+    const sure = await askConfirm(liveSwitchQuestion(next), {
+      confirmLabel: next ? 'Turn live words on' : 'Turn live words off',
+    });
+    if (!sure) return;
+    try {
+      await set.mutateAsync({ lineId, on: next });
+    } catch {
+      setError('The switch did not change. Only a super admin can turn it.');
+    }
+  }
+
+  return (
+    <div className="space-y-2 border-t border-ink-100 pt-2 dark:border-ink-800">
+      <p className="text-sm">
+        {on
+          ? 'Live words are on for this line: on a call going out, the rep sees what each side says on the call screen, a moment after it is said.'
+          : 'Live words are off for this line, so a call shows no words while it goes on. The transcript still comes to History afterwards.'}
+      </p>
+      <More label={on ? 'What it costs and keeps' : 'What they need first'}>
+        <LiveWordsSteps />
+      </More>
+      <button type="button" className="btn-ghost min-h-[44px] w-full sm:w-auto" onClick={() => turn(!on)} disabled={set.isPending}>
+        {set.isPending ? 'Saving...' : on ? 'Turn live words off' : 'Turn live words on'}
+      </button>
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function LiveWordsSteps() {
+  return (
+    <ul className="list-disc space-y-1 pl-5">
+      <li>
+        Twilio’s AI/ML addendum has to be accepted in this line’s own Twilio account, the same one transcripts need.
+        Turning this on is using the feature, which is agreeing to it.
+      </li>
+      <li>
+        Twilio charges for it by the minute, from the moment the sponsor’s phone starts to ring, on top of what the
+        transcript costs.
+      </li>
+      <li>
+        It listens on calls going out, with Call and with Call here. Calls coming in and messages left on the line
+        are not listened to.
+      </li>
+      <li>
+        The words are kept only until the call’s transcript is filed in History, and then deleted. Where no
+        transcript comes, they stay and History shows them in its place.
+      </li>
+      <li>The recording notice says the call is recorded. Leave this off until the owner has said that covers it.</li>
+    </ul>
   );
 }
 

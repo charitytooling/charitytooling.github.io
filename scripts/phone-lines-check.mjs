@@ -98,7 +98,7 @@ same(pl.endWords({ moved_to_charity_name: null, retired_at: null, retired_by_nam
 // --- The screens, drawn to text ----------------------------------------------------
 
 // What the screens ask the database, answered from here.
-const world = { hasPhone: true, lineOf: {}, lines: null, talk: {}, texts: {}, charities: [], isSuper: true };
+const world = { hasPhone: true, lineOf: {}, lines: null, talk: {}, texts: {}, live: {}, charities: [], isSuper: true };
 globalThis.__lineCheck = world;
 const pending = { isPending: false, mutateAsync: async () => {} };
 const stubs = {
@@ -114,6 +114,11 @@ const stubs = {
     // The line's name for texts (the text_terms migration): not known here, so that part draws nothing.
     export const useLineTextsBrand = () => ({ known: false, name: null });
     export const useSetLineTextsBrand = () => (${JSON.stringify(pending)});`,
+  '@/state/liveWords': `
+    const w = globalThis.__lineCheck;
+    // Live words (the phone_live_words migration): known only where the line's row has the switch.
+    export const useLineLiveSwitch = (id) => ({ known: id in w.live, on: w.live[id] === true });
+    export const useSetLineLive = () => (${JSON.stringify(pending)});`,
   '@/state/phoneLines': `
     const w = globalThis.__lineCheck;
     const m = () => ({ isPending: false, mutateAsync: async () => {} });
@@ -193,6 +198,7 @@ world.talk = { 'line-1': false };
 let t = cardOf(SANDBOX);
 ok(t.includes('Calls from the app go out from (555) 201-0100'), 'before the migration: a line still shows its number');
 ok(!/Move this line|Retire this line|Turn Call here|Turn calls coming in/.test(t), 'before the migration: no button that would be refused');
+ok(!/[Ll]ive words/.test(t), 'before the live-words migration: the card says nothing about live words');
 same(cardOf(BARE).includes('Add this charity'), false, 'before the migration: no Add on a charity with no line');
 ok(/Have the number added here as the charity’s line\./.test(cardOf(BARE)), 'before the migration: the step says someone must add it');
 world.lineOf = {};
@@ -229,6 +235,17 @@ ok(/phone-webhook\?step=incoming/.test(t) && /phone-webhook\?step=in-status/.tes
 ok(t.includes('Move this line to another charity') && t.includes('Retire this line'), 'a line can be moved or retired');
 ok(t.includes('Choose a charity') && t.includes('Charity B') && t.includes('Charity C'), 'the picker names the charities with no line');
 ok(!/<option[^>]*>Sandbox A/.test(screens.card({ charityId: SANDBOX, charityName: 'Sandbox A', isSandbox: true })), 'and not the charity the line is on');
+ok(!/[Ll]ive words/.test(t), 'a line whose live-words switch cannot be read: nothing about live words, and no button');
+world.live = { 'line-2': false };
+t = cardOf(SANDBOX);
+ok(t.includes('Live words are off for this line') && t.includes('Turn live words on'), 'live words off: the card says so, with a button to turn them on');
+ok(/AI\/ML addendum/.test(t) && /by the minute/.test(t) && /Calls coming in and messages left on the line are not listened to/.test(t), 'and what turning it on needs, costs and covers');
+ok(/kept only until the call’s transcript is filed/.test(t), 'and how long the words are kept');
+world.live = { 'line-2': true };
+t = cardOf(SANDBOX);
+ok(t.includes('Live words are on for this line') && t.includes('Turn live words off') && !t.includes('Turn live words on'), 'live words on: the card says so, with a button to turn them off');
+ok(t.includes('Turn Call here off') && t.includes('Turn calls coming in on') && t.includes('Turn texts on'), 'the other switches are as they were');
+world.live = {};
 t = cardOf(REAL);
 ok(t.includes('Phone line: not set up') && t.includes('Earlier lines'), 'the charity it left has no line, and its earlier one on record');
 ok(/\(555\) 201-0100: moved to Sandbox A on .*2026.* by Super Two/.test(t), 'the earlier line says where it went');

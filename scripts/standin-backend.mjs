@@ -23,6 +23,7 @@
 //   /standin?hold=1      in Safari the page stays put, to be added to the Home Screen; opened from there it signs the installed app in, which keeps its own storage
 //   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it)
 //   /standin?calls=1     the made-up charity has a made-up phone line and the rep a proved phone, so Call on a sponsor's page opens the call screen; nothing is dialed, the call's row says "ringing" until "My phone is not ringing" ends it (calls=0 takes the line away)
+//   /standin?calls=1&live=1   as calls=1, and the line has live words switched on: Call on a sponsor's page rings for three seconds, dials for three, is answered, and then made-up words arrive on the call screen, one phrase every two and a half seconds, both sides; a little after the last one the call ends with no transcript, so the sponsor's History offers "Read the live words". Nothing is dialed and nothing is heard. (live=0, or calls=1 alone, takes the switch's column away, as before the migration)
 //   /standin?role=admin&logo=1&to=/admin/charities/00000000-0000-4000-8000-0000000000c1   the made-up charity's row has the column for a receipt logo, so Settings on its admin page shows the logo's box; files go to a bucket held in memory that follows the real one's rules (an admin, the charity's own folder, a JPEG of at most 512 KB), and /standin/storage lists what it holds (logo=0 takes the column away, as before the migration)
 //   /standin/stress      a page with none of the app's code: thirty seconds of busy plain JavaScript (?m=dom for rows)
 //   /standin/stats       counts: calls to search_bmf, rows added to the ledger, heartbeats, finished robot passes
@@ -220,18 +221,20 @@ for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
 }
 tables.customers.sort((a, b) => a.display_name.localeCompare(b.display_name));
 
-// A small part of PostgREST's filters: eq, in, is, not.is. The rest are let
-// through, which is enough for the pages a stand-in is opened for.
+// A small part of PostgREST's filters: eq, in, is, not.is, and gt on a
+// number. The rest are let through, which is enough for the pages a stand-in
+// is opened for.
 function applyFilters(rows, params) {
   let out = rows;
   for (const [col, raw] of params) {
     if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(col)) continue;
-    const m = /^(not\.)?(eq|in|is)\.(.*)$/s.exec(raw);
+    const m = /^(not\.)?(eq|in|is|gt)\.(.*)$/s.exec(raw);
     if (!m) continue;
     const [, not, op, val] = m;
     const test = (r) => {
       const v = r[col];
       if (op === 'eq') return String(v) === val;
+      if (op === 'gt') return Number(v) > Number(val);
       if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/^"|"$/g, '')).includes(String(v));
       return val === 'null' ? v === null || v === undefined : String(v) === val;
     };
@@ -264,9 +267,47 @@ setFaq(Number(process.env.FAQ ?? 14));
 // is one the line would dial. Call on a sponsor's page then goes through the
 // app and the call screen comes up. Nothing is dialed: "phone-call" below
 // writes a row that says the rep's phone is ringing and leaves it there.
+//
+// With &live=1 as well, the line has live words switched on (the
+// phone_live_words migration), and a call plays itself through: it rings,
+// dials, is answered, and made-up phrases arrive for the call screen to read,
+// as the phone-webhook function would keep them. A little after the last
+// phrase the call ends, with no recording and no transcript, so the phrases
+// stay and History offers them. Without live=1 the line has no such column,
+// as on a database where the migration has not run.
 const LINE_ID = '00000000-0000-4000-8000-0000000000d1';
-function setCalls(on) {
-  tables.phone_lines = on ? [{ id: LINE_ID, charity_id: CHARITY_ID, phone_number: '+12025550100', recording_notice: 'This call is recorded.', active: true, talk_enabled: false, notice_enabled: true }] : [];
+let liveCalls = false;
+// When each made-up live call was started, by its id.
+const liveStarted = new Map();
+let nextWordId = 1;
+const LIVE_RING_MS = 3000;
+const LIVE_DIAL_MS = 3000;
+const LIVE_PHRASE_MS = 2500;
+const LIVE_AFTER_MS = 6000;
+// Every word here is made up. Two phrases in a row from one side, a long
+// one, and one with no spaces to break on, so the panel's turns, wrapping and
+// scrolling have something to show.
+const LIVE_SCRIPT = [
+  ['rep', 'Good morning, this is the stand-in rep calling from Stand-in Charity.'],
+  ['other', 'Good morning.'],
+  ['rep', 'Thank you for taking the call.'],
+  ['rep', 'Is this a good moment to talk for two minutes?'],
+  ['other', 'It is. Go ahead.'],
+  ['rep', 'We are putting together this spring’s sponsor list, and your foundation supported a programme much like ours last year, so I wanted to ask whether a short written summary would be useful to your committee before it meets.'],
+  ['other', 'It would. When does the round open?'],
+  ['rep', 'On the first of March.'],
+  ['other', 'Send it to grants at made-up-foundation dot example, and put the reference in the subject line: STANDIN-REFERENCE-0000-0000-0000-0000-MADEUP.'],
+  ['rep', 'I will do that today.'],
+  ['other', 'Thank you.'],
+  ['other', 'Is there anything else you need from us?'],
+  ['rep', 'No, that is everything. Thank you for your time.'],
+  ['other', 'Goodbye.'],
+];
+function setCalls(on, live = false) {
+  liveCalls = on && live;
+  liveStarted.clear();
+  tables.call_live_words = [];
+  tables.phone_lines = on ? [{ id: LINE_ID, charity_id: CHARITY_ID, phone_number: '+12025550100', recording_notice: 'This call is recorded.', active: true, talk_enabled: false, notice_enabled: true, ...(live ? { live_enabled: true } : {}) }] : [];
   tables.rep_phones = on ? [{ user_id: USER_ID, phone_number: '+12025550101', verified_at: '2026-01-01T00:00:00Z' }] : [];
   tables.calls = [];
   for (const c of tables.customers) for (const person of c.customer_contacts) person.phone = on ? `(202) 555-01${person.phone.slice(-2)}` : `555-01${person.phone.slice(-2)}`;
@@ -276,6 +317,7 @@ function phoneCall(body) {
     const person = tables.customers.find((c) => c.id === body.customer_id)?.customer_contacts.find((x) => x.id === body.contact_id);
     const call = { id: newId(), charity_id: CHARITY_ID, line_id: LINE_ID, customer_id: body.customer_id ?? null, contact_id: body.contact_id ?? null, rep_id: USER_ID, direction: 'outbound', status: 'ringing_rep', other_number: person ? `+1${person.phone.replace(/\D/g, '')}` : null, started_at: now(), answered_at: null, ended_at: null, duration_seconds: null, notice_played_at: null, notice_off: false, recording_status: null, recording_path: null, recording_seconds: null, transcript_status: null, transcript: null, summary: null, note_id: null, created_at: now() };
     (tables.calls ??= []).push(call);
+    if (liveCalls) liveStarted.set(call.id, Date.now());
     return { ok: true, call_id: call.id };
   }
   if (body?.action === 'not-ringing') {
@@ -284,6 +326,33 @@ function phoneCall(body) {
     return { ok: true, stopped: !!call };
   }
   return {};
+}
+
+// Moves every made-up live call on to where the clock says it is. Called
+// before the calls or their phrases are read, so the page sees the call ring,
+// dial, be answered, gather its words and end, with nothing running between
+// reads.
+function playLiveCalls() {
+  for (const [id, started] of liveStarted) {
+    const call = (tables.calls ?? []).find((c) => c.id === id);
+    if (!call || call.ended_at) { liveStarted.delete(id); continue; }
+    const t = Date.now() - started;
+    if (t < LIVE_RING_MS) continue;
+    if (t < LIVE_RING_MS + LIVE_DIAL_MS) { call.status = 'dialing'; continue; }
+    const answered = started + LIVE_RING_MS + LIVE_DIAL_MS;
+    if (!call.answered_at) Object.assign(call, { status: 'answered', answered_at: new Date(answered).toISOString(), notice_played_at: new Date(answered).toISOString() });
+    const said = Math.min(LIVE_SCRIPT.length, Math.floor((Date.now() - answered) / LIVE_PHRASE_MS));
+    const have = tables.call_live_words.filter((w) => w.call_id === id).length;
+    for (let i = have; i < said; i++) {
+      const [side, words] = LIVE_SCRIPT[i];
+      tables.call_live_words.push({ id: nextWordId++, call_id: id, charity_id: CHARITY_ID, seq: i + 1, side, words, said_at: new Date(answered + (i + 1) * LIVE_PHRASE_MS).toISOString() });
+    }
+    const over = answered + LIVE_SCRIPT.length * LIVE_PHRASE_MS + LIVE_AFTER_MS;
+    if (Date.now() >= over) {
+      Object.assign(call, { status: 'completed', ended_at: new Date(over).toISOString(), duration_seconds: Math.round((over - answered) / 1000), recording_status: 'none', transcript_status: 'failed' });
+      liveStarted.delete(id);
+    }
+  }
 }
 
 // With /standin?probe=1 the page says what each touch did: where the finger
@@ -510,7 +579,7 @@ const server = http.createServer(async (req, res) => {
     const role = url.searchParams.get('role');
     if (role === 'admin' || role === 'rep') tables.charity_members[0].role = role;
     const calls = url.searchParams.get('calls');
-    if (calls === '1' || calls === '0') setCalls(calls === '1');
+    if (calls === '1' || calls === '0') setCalls(calls === '1', url.searchParams.get('live') === '1');
     const logo = url.searchParams.get('logo');
     if (logo === '1' && !('receipt_logo_path' in tables.charities[0])) tables.charities[0].receipt_logo_path = null;
     if (logo === '0') delete tables.charities[0].receipt_logo_path;
@@ -568,6 +637,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fn ? fn(body ?? {}) : null);
     }
     const name = p.slice('/rest/v1/'.length);
+    if (name === 'calls' || name === 'call_live_words') playLiveCalls();
     const rows = (tables[name] ??= []);
     const matched = applyFilters(rows, url.searchParams);
     if (req.method === 'GET' || req.method === 'HEAD') return answer(matched);
