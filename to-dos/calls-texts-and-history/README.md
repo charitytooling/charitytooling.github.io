@@ -25,15 +25,24 @@ The mock-up is `mock-up.html` beside this card. Every name and number in it is m
 
 Live transcription is being built in two pull requests, to twelve picks the owner answered "Picks are fine" on 2026-12-12 (relayed by the run's main session). The picks are in the table below. Read each pull request's state on GitHub, and whether the migration has run, before believing any of this is live.
 
-**Where it stands, 2026-12-12 at 03:57 UTC**
+**Where it stands, 2026-12-12 at 18:02 UTC**
 
 | Part | State |
 |---|---|
 | Pull request 344, the server | Merged at 03:55 UTC, on the owner's word in the build thread ("Merge, hold migration"). |
 | `phone-webhook` | Deployed at 03:56 UTC, alone, from `main` as fetched at that merge, unpacked into an empty folder, with `--use-api`. `supabase functions list` read 13 before and **14** after; `phone-call` was not touched and reads 7. Asked once each with made-up values, before and after: an unsigned `live` message for a call that does not exist answered 404 before (no such step) and **403 after**; the older answers are as they were (unsigned `talk` 403, unsigned transcript 403, a call that does not exist 404, GET 405). No call was placed and nothing at Twilio was touched. |
-| The migration `20261212030000_phone_live_words.sql` | **Not run, and held on purpose**, on the owner's word, until `bash scripts/phone-live-words-check.sh` has passed somewhere a Postgres starts. Until it runs the function reads every line's switch as off, and a call is word for word what it was. |
-| Pull request 345, the page | Open, on `main` since 344 merged. Owes nothing. Not seen in a browser. |
-| Any line's switch | Off, and it cannot exist before the migration. Turning one on is the owner's own act. |
+| The migration `20261212030000_phone_live_words.sql` | **Run on 2026-12-12 at 18:01 UTC**, once, in the SQL editor of the project named shared-tooling (the name in the dashboard's project list, in the page's heading and in the tab's title), on the owner's words in the build thread ("Run the migration", then "you paste it"). The editor answered "Success. No rows returned". **The read-back in the file's header gave 1, 8, 1, 1, 0, 0**, as expected: the switch's column is there, the table has its eight columns and one policy, the function is closed to anon, no line is switched on, and no phrase is kept. How the text got in: a paste does not reach the browser pane, and the editor changes typed text, so the build thread set the editor's text through the page's own editor object by script, and before pressing Run checked that the editor's text had the same SHA-256 as the file on `main` (133 lines, 6,496 bytes). The editor then showed its standing warning that the query "includes destructive operations" (the file drops one policy by name on the table it makes, and takes default rights off the new table and function); it was confirmed. Still true: `bash scripts/phone-live-words-check.sh` has never run on a Postgres, so who may read and write the phrases is proved only by the read-back's counts and by reading the SQL; the owner ran it knowing that. |
+| Pull request 345, the page | Merged at 17:13 UTC as `90e7f15`, on the owner's word in the build thread ("merge 345"). The Pages deploy finished green and the live script, `assets/index-BiR6nYJO.js` on two reads, holds "Live words", "Turn live words on" and "Read the live words". It owes nothing. Seen on the stand-in by the browser walker before its last mend (the notes below); **the mend, and anything on the live site, is not seen.** |
+| Any line's switch | Off on every line: the read-back counted none switched on. Turning one on is the owner's own act. |
+
+**For a walker on the live site, with every switch off.** Press nothing that turns a switch. The migration has run, so the last column is what should show now; it has not been looked at.
+
+| Where | Before the migration runs | After it runs |
+|---|---|---|
+| The Phone line card, in Admin, of a sandbox charity that has a line (the card is a super admin's) | Nothing about live words. | Under texts, a new part that begins "Live words are off for this line", says what turning it on needs and costs, and has a button, "Turn live words on". Read it and do not press it. A charity with no line shows nothing new. |
+| A call screen (only if a call is the owner's to place) | Two parts, Call script and FAQ, as before; no third tab. | The same: the third part shows only for a line whose switch is on. |
+| History on a sponsor with calls | As before. | As before: "Read the live words" shows only on an answered call that has no transcript and has words kept, and none can be kept while every switch is off. |
+| The console | A History page with an answered call that has no transcript may show one refused request for `call_live_words` in a session. | That request answers with an empty list. |
 
 **The first pull request: the server.** Nothing a rep can see.
 
