@@ -2,7 +2,7 @@
 name: "The sponsor's timeline: the looks nobody has made yet, and what is left to build"
 number: 22
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the "By" picker and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, not mended · wound down 2026-12-12 with nothing owed
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the "By" picker and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, mended the same day in pull request 347 and not yet seen on the live site · wound down 2026-12-12 with nothing owed
 summary: >
   A sponsor's History is one list of every call, email, note, meeting and follow-up, with texts
   and saved Google Mail joining it; an Activity page shows the same across the charity; the
@@ -12,7 +12,7 @@ summary: >
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
   not built: one is built, one waits by the owner's choice, and a sponsor's email replies go by
   route A, chosen by the owner, and wait on card #21's first real look.
-next: A small mend, if wanted: the Activity page still offers "Write again" for an archived sponsor (look 5). The walker's look at the "By" picker, once a second person has a line on a sandbox sponsor; the rest of looks 3 to 9, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
+next: The walker's look at pull request 347's mend: on the Activity page an archived sponsor is offered no next move (look 5, which says how). The walker's look at the "By" picker, once a second person has a line on a sandbox sponsor; the rest of looks 3 to 9, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
 size: S for the looks · a sponsor's email replies are an L by either route
 blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
@@ -148,6 +148,20 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   nowhere, where this look says it offers none. The sponsor was restored and the archive
   note deleted. Still not seen: "Call again" under an unanswered newest app call, which needs
   a real call that nobody answers, on the owner's own line.
+  **The fault is mended, 2026-12-12, pull request 347, and not yet seen in a browser.** The
+  Activity page never read the archived mark, and the rule lived only in the sponsor's own
+  page. Now `followOns` in `src/lib/timeline.ts` holds it for both: each page says which
+  sponsors are archived, and those are offered no call, email or text move. It was true of
+  "Open to call again", "Open to call back" and "Open to reply" too, not only "Write again".
+  The Activity page's reads ask for `archived_at` beside the sponsor's name; archiving or
+  restoring refreshes them, so the page need not be reloaded. Client only: no migration, no
+  function. `timeline-check` tries the archived case on the rule and on the drawn Activity
+  page. **The look:** as the owner, first sandbox charity, 1050 wide, light, on the build
+  after `index-DJJKlmli.js`. Archive the test sponsor with three receipt emails, with a note,
+  and open `#/activity?days=30` by the app's own links. A pass: none of its lines carries
+  "Write again" or "Open to ...", none has an empty row, each is still listed and links to
+  the sponsor, other sponsors keep their moves, and its own page still offers none. Restored,
+  "Write again" is back on Activity and opens the sponsor's page with the email window.
 - [ ] **6. The Activity page.** From My activity, "The charity's activity" opens `#/activity`.
   7, 30 and 90 days; Everyone and Me for a rep, plus each teammate for an admin; the outcome
   picker; day headings; each line links to its sponsor. On a computer the range chips and both
