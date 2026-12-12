@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on") · the browser walker's look at it on the live site found the details panel behind the top bar at a computer's width, mended and seen mended the same day (pull request 337) · the thread stopped 2026-12-12 with nothing open · the browser walker saw the tighter lines of pull request 323, a saved note with "More", and an archived sponsor on the live site on 2026-12-12
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on") · the browser walker's look at it on the live site found the details panel behind the top bar at a computer's width, mended and seen mended the same day (pull request 337) · the thread stopped 2026-12-12 with nothing open · the browser walker saw the tighter lines of pull request 323, a saved note with "More", and an archived sponsor on the live site on 2026-12-12 · the phone walker looked at carriage 5 on the live site on an iOS 26.4 simulator the same day, in Safari and in the installed app, the note box with the keyboard up included: it holds
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. Still to try, on a real iPhone: the note box and the text box with the keyboard up, which the simulator would not show; if it misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Two small things the browser walker measured are left as they are, each wanting a look in a browser if mended: at rest the composer sits about 30 points above the tab bar, and on a phone Details and then Conversation leaves the page at its top. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
+next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. One small thing that look found: after "Save note" on a phone the new line is under the open composer. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Two small things the browser walker measured are left as they are, each wanting a look in a browser if mended: at rest the composer sits about 30 points above the tab bar, and on a phone Details and then Conversation leaves the page at its top. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -43,8 +43,12 @@ and tick each here with its number.
      the page opens at (`data-part="foot"`, `scroll-mb-20`) stops 80 points above the foot of
      the screen and the tab bar is 64 to 69 tall; a smaller margin there closes the band.
      Wants an iPhone's look, since the newest line must stay clear of the composer.
-  3. The note box and the text box with an iPhone's keyboard up: never seen, on the simulator
-     or the live site. A real iPhone is the only way.
+  3. The note box with an iPhone's keyboard up was seen on 2026-12-12, on the simulator and
+     the live site at once, and holds (the phone walker's look, below). The text box is still
+     never seen: it waits for a text line. What that look found, small: after "Save note" the
+     page stays put and the composer stays open, so on a phone the new line is under the
+     composer until it is folded. Sending the page to its foot after a save, or folding the
+     composer, would show it. Wants a look on a phone.
   4. Carriage 7, the inbox, once texts are live or route A is built.
   To see any of it without the live site: `scripts/standin-backend.mjs` (its head says how to
   build for it and start it; `LEDGER=40` gives the made-up charity sponsors to open), and
@@ -59,7 +63,8 @@ and tick each here with its number.
   and History newest first, for every sponsor; `?foot=1` puts the device back with everyone.
   To put everyone back, make `kept()` in `src/lib/footFirst.ts` answer true only where the
   device kept `'1'`, as it did before, and swap the two addresses in the check's `page()`.
-  Not yet seen anywhere: the note box and the text box with an iPhone's keyboard up.
+  The note box with an iPhone's keyboard up was seen on 2026-12-12 (the phone walker's look,
+  below). Not yet seen anywhere: the text box.
 - **The owner's first look, 2026-12-11, in their words:** "I like the idea of what you've
   built, but I think we have a lot of poor use of space. I think the amount of signal is low
   and the amount of noise is high. If we can tighten up how cards look and what's in email and
@@ -170,6 +175,43 @@ and tick each here with its number.
   - **Still not seen:** a sponsor's own line on the left; the "By" picker; a text or a saved
     Google Mail conversation on Activity; "Show earlier". **Still not pressed:** "Play the
     recording" and the two Call buttons.
+  **The live site on an iPhone simulator, 2026-12-12, 04:09 to 04:26 UTC,** by the phone
+  walker: iPhone 17 Pro, iOS 26.4, light, on the build `index-DJJKlmli.js`, in the first
+  sandbox charity, Safari signed in as the first test account and the installed app as the
+  second, both reps. The three iPhone looks before this were on the stand-in. One note was
+  saved, on the owner's typed yes in the walker's thread; nothing else was written.
+  - **Where the page rests: holds.** In Safari with its bars large and with them small, and in
+    the installed app, by a tap from the Ledger and by a name on Activity, on the test sponsor
+    with 18 calls and the one with emails and notes: the page is at its foot within a second,
+    the newest line whole with its Edit and Delete where it has them, the composer on the tab
+    bar, the app's top bar drawn. In the installed app the newest line stood about 37 points
+    clear of the composer. A scroll by hand five seconds after arriving went to the top and
+    was not pulled back in eight seconds.
+  - **Back and Forward: hold.** Back shows the Ledger at its kept place in the first frame;
+    Forward rests at the sponsor's foot again.
+  - **The way back:** `?foot=0` on a sponsor's address gave the page as it was, at its top
+    with the composer above History; `?foot=1` put the device back. Left on the default.
+  - **The note box with the keyboard up, Safari: holds.** The keyboard did show on this
+    simulator. The box and "Save note" are whole above the keyboard and typed words show. The
+    five kinds sit on one row. The app's tab bar rides up above the keyboard, partly under
+    Safari's small address pill.
+  - **Save, and one small thing.** A note of kind Other, "phone walker note, for By", was
+    saved by the first test account on "Test sponsor, card 17": the chips went to "All 5" and
+    "Notes 2". After Save the page stays where it was and the composer stays open, so the new
+    line is under the composer; it took folding the composer and a scroll to see it. The
+    second test account, in the installed app, sees the note as "by" the first, with no Edit
+    or Delete. The note is kept for the browser walker's look at the "By" picker and is the
+    phone walker's to delete after it.
+  - **The band under the composer:** at the foot with the composer open, about 29 points
+    between it and the tab bar; folded, about 3. The same looseness as written under the
+    third iPhone look.
+  - **Seen again, known:** Details and then Conversation leaves the page at its top. And
+    "+ Follow-up", pressed from the Conversation composer, switches the page to Details, and
+    Cancel leaves it on Details.
+  - **Seen, not judged, installed app:** scrolled lines show faintly, blurred, in the
+    status-bar zone above the top bar.
+  - **Not seen:** a call going; "Show earlier"; the text box; dark theme. History's tighter
+    lines (pull request 323) were seen in passing and not measured.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
   whole page as HTML. With the site's stylesheet beside them
   (`npx tailwindcss -i src/index.css -o <folder>/site.css`) they can be looked at in a browser at
