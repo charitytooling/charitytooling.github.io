@@ -41,3 +41,32 @@ the mend takes the gap away for the dialog by not focusing a box as it opens.
 
 **Not made:** the installed-app way (`&hold=1`): it adds a second stand-in icon to the simulator's
 Home Screen, which would then have to come off. Dark theme. Save.
+## On the live site after the merge: 2026-12-12, 18:24 to 18:29 UTC: the mend on the live site, and the held test gift (live-write slot held, handed back)
+
+Build `index-5huNYszU.js` (PR 351 merged as 6a55c69; PR 349 is notes only and the script name did
+not change). Safari, as the first test account, first sandbox charity, light.
+
+- **Safari kept the old build through one reload.** After the first reload its cache held
+  `index-5huNYszU.js`, yet "+ Add" (18:24:44) still drew late with the cursor in "Display name" and
+  the keyboard, and closing it left the page scrolled: the old fault, from the old build. A second
+  reload (18:25:22) brought the new build. A rep may need two reloads, or "Check for updates &
+  reload" in the installed app.
+- **Case at the top of the Ledger, large bars: PASS.** One tap (about 18:25:23): the dialog is up
+  within 1.3 s, no keyboard, the Ledger in place. A drag on the dim area moved nothing; Cancel
+  (18:25:33) left the Ledger at its top.
+- **Case scrolled part way: PASS.** One tap (18:25:48): up within about 1 s, no keyboard, the list
+  where it was. A tap in "Display name" brought the keyboard; the tick (18:26:06) put it down, the
+  dialog stayed up and the list was back in place; "×" (18:26:14) left the list exactly as it was
+  before "+ Add".
+- **The installed app: NOT MADE** (context window; it would first need "Check for updates & reload").
+- **The gift form draws late in the same way: SEEN.** "+ Record a donation" draws at once (its first
+  step is a method choice, no box). After "Check" (18:27:15) the next step, which puts the cursor in
+  "Amount (USD)", was not drawn at 1.5 s and was drawn, with the keypad, by 10 s.
+- **Card 22 look 3, the test gift and receipt send: STOPPED, nothing saved, nothing sent.** On "Test
+  sponsor, card 17, no email" (three gifts, $36.00 before), Check chosen; then typed text did not land
+  where the screen said (a "2" meant for Amount showed in Notes) and the screen ran many seconds behind
+  the page, so I could not read the fields before saving, as the rules ask. Cancel, then "×": the form
+  closed with nothing saved; still three gifts, $36.00. "Review receipt" and Save were never pressed.
+  Address for the send, from card 17 on main: `delivered@resend.dev`, typed under "Send to".
+
+Left on the live site by this sitting: nothing. The live-write slot is handed back.
