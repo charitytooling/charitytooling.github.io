@@ -24,7 +24,7 @@ blocker: Step 4 of "Before anything is built": a copy of the database. The way i
 
 ## Pick up here
 
-Saved at 00:40 UTC on 2026-12-12, when the card's third session stopped. Its work is on `main` in docs pull requests 327 and 329, after 171, 195, 197 and 201, and this section's last edit is in one more. It wrote nothing on the live site. The live database was read once, by another session on the owner's yes: the catalogue of tables and columns, and no row ("The live result, set against the draft"). A session on another computer needs only this repo and the owner.
+Saved at 00:33 UTC on 2026-12-12, when the card's third session stopped. Its work is on `main` in docs pull requests 327 and 329, after 171, 195, 197 and 201, and this section's last edit is in one more. It wrote nothing on the live site. The live database was read once, by another session on the owner's yes: the catalogue of tables and columns, and no row ("The live result, set against the draft"). A session on another computer needs only this repo and the owner.
 
 **Where it stands.**
 
