@@ -2,7 +2,7 @@
 name: "The sponsor's timeline: the looks nobody has made yet, and what is left to build"
 number: 22
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · none of that day's work has been looked at on the live site · wound down 2026-12-12 with nothing owed
 summary: >
   A sponsor's History is one list of every call, email, note, meeting and follow-up, with texts
   and saved Google Mail joining it; an Activity page shows the same across the charity; the
@@ -10,10 +10,11 @@ summary: >
   All of it is live and none of it was built against real activity: the checks use made-up rows.
   This card is the looks still to make, the one real send that proves delivery status, the twelve
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
-  not built: one is built, one waits by the owner's choice, one is costed and waits on a route.
-next: The walkers' looks (items 1 to 6, and the mends of 2026-12-11). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
+  not built: one is built, one waits by the owner's choice, and a sponsor's email replies go by
+  route A, chosen by the owner, and wait on card #21's first real look.
+next: The walker's looks at the mends of 2026-12-11, the "By" picker and a member's Activity link, then looks 3 to 9. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
 size: S for the looks · a sponsor's email replies are an L by either route
-blocker: Item 1 is a real email to a real address, so it waits on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
+blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
 
 # The sponsor's timeline: the punchlist (#22)
@@ -56,6 +57,14 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
 - Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
   a second person has a line on a sandbox sponsor; and route A for email replies, after card
   #21's look 1.
+- Wound down 2026-12-12 at 00:35 UTC. Nothing of this card is open, unmerged, unrun or
+  undeployed: no branch with work on it, no migration, and `activity-digest` is live at version
+  12, the same as `main` at 6c2edf6. The thread wrote nothing on the live site: no test row, no
+  switch, no setting.
+- For a session on another computer: `npm ci`, then `npm run lint`, `npm run build` (put the two
+  `tsconfig.*.tsbuildinfo` files back afterwards), `node scripts/timeline-check.mjs` (378
+  checks) and `node scripts/verification-digest-replay.mjs` (10 checks). In a worktree made
+  before a dependency was added, lint fails on a missing module until `npm ci` is run.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
