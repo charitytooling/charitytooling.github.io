@@ -84,6 +84,14 @@ Live transcription is being built in two pull requests, to twelve picks the owne
 - **Small, the call screen's own and not new:** the tabs are 38 px tall. "Read the live words" is a 16 px tall link, as "Read the transcript" is.
 - **Not seen:** a finger's drag (the pane scrolls by wheel), an iPhone, Call here, a width between 768 and 1,023 (where live on keeps the tabs and live off has two columns), and anything on the live site.
 
+**On the live site after the merge, before the migration, 2026-12-12, 17:18 to 17:20 UTC,** by the browser walker, looks only, as the owner in the first sandbox charity, at 375 by 812 dark and 1280 by 800 light. Pull request 345 merged as `90e7f15`; the live script is `index-BiR6nYJO.js` (loaded twice); the migration `20261212030000_phone_live_words.sql` is not run.
+
+- **Admin, the sandbox charity's Phone line card: passes.** It reads as before, Call here, calls coming in and texts, with nothing about live words at either width and nothing running off at 375.
+- **History on the test sponsor with 18 calls: passes.** All 18 calls, the same buttons as before ("Play the recording", "Read the transcript", Delete), and no "Read the live words".
+- **The console there: passes.** One refused request for `call_live_words` (a 404) on each load, and none other from the database.
+- **The call screen: skipped.** It is drawn only once a call is starting or live, so it cannot be reached without starting one.
+- **Next, once the migration is run:** the Phone line card should gain a part beginning "Live words are off for this line" with a button "Turn live words on", to be read and not pressed until the owner says.
+
 ### Texts: start here, 2026-12-11
 
 Step 5 is built, merged, deployed and switched off. What is left is at Twilio and with the owner. The thread's fuller note is `handoff-notes/texts-build.md`, outside the repo.
