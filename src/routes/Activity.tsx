@@ -31,7 +31,7 @@ import type { NoteRow } from '@/state/notes';
 import { useActiveCall, usePhoneTables } from '@/state/phone';
 import { useIsCharityAdmin, useMyMemberships, useProfile } from '@/state/profile';
 import { useTeammates } from '@/state/relationships';
-import { ACTIVITY_LIMIT, useCharityActivity, useSponsorNames } from '@/state/timeline';
+import { ACTIVITY_LIMIT, useCharityActivity, useSponsorsById } from '@/state/timeline';
 import { MORE_SOURCES } from './contact/timeline/sources';
 
 const PAGE = 100;
@@ -178,10 +178,6 @@ export function ActivityList({ charityId }: { charityId: string }) {
     [activity.data, ...moreItems],
   );
 
-  // Each sponsor's next move, worked out over everyone's lines: a teammate's
-  // later call quiets "call again" on mine.
-  const next = useMemo(() => followOns(all), [all]);
-
   // A text or a saved mail names its sponsor by id alone. Where no note, email
   // or call of the range named that sponsor, its name is asked for.
   const named = activity.data?.sponsors;
@@ -189,7 +185,26 @@ export function ActivityList({ charityId }: { charityId: string }) {
     () => [...new Set(all.map((i) => i.customerId).filter((id): id is string => !!id && !named?.has(id)))],
     [all, named],
   );
-  const moreNames = useSponsorNames(unnamed);
+  const moreSponsors = useSponsorsById(unnamed);
+  const moreNames = moreSponsors.data?.names;
+
+  // Each sponsor's next move, worked out over everyone's lines: a teammate's
+  // later call quiets "call again" on mine. An archived sponsor is offered
+  // none, as on its own page: followOns is told which sponsors are archived.
+  // A sponsor whose record is not in hand (still being read, or not this
+  // reader's to read) is offered none either, so a move never shows and then
+  // goes once the page learns the sponsor is archived.
+  const archivedHere = activity.data?.archived;
+  const archivedMore = moreSponsors.data?.archived;
+  const next = useMemo(
+    () =>
+      followOns(all, (id) => {
+        if (named?.has(id)) return !!archivedHere?.has(id);
+        if (moreNames?.has(id)) return !!archivedMore?.has(id);
+        return true;
+      }),
+    [all, named, archivedHere, moreNames, archivedMore],
+  );
 
   const team = teammates.data ?? [];
   // A teammate picked before the list of them changed falls back to everyone.
@@ -338,7 +353,7 @@ export function ActivityList({ charityId }: { charityId: string }) {
                   {group.items.map((item) => {
                     const who = whoOf(item);
                     const sponsor = item.customerId
-                      ? named?.get(item.customerId) ?? moreNames.data?.get(item.customerId) ?? 'A sponsor'
+                      ? named?.get(item.customerId) ?? moreNames?.get(item.customerId) ?? 'A sponsor'
                       : null;
                     const move = item.customerId ? next.get(item.key) ?? null : null;
                     return (

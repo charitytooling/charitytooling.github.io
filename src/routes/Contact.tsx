@@ -330,8 +330,9 @@ export function ContactPage() {
   // A line's next move in History (Call again, Call back, Write again,
   // Reply), drawn with the same call button and the same two windows as the
   // buttons at the top of the page, for the person the line was with.
+  // An archived sponsor is offered none: History is told so below, and
+  // followOns then asks for no move to be drawn.
   const renderFollowOn = (next: FollowOn): ReactNode => {
-    if (isArchived) return null;
     const LINK = 'text-accent hover:underline disabled:opacity-50';
     const reach = reachFor(next.contactId);
     if (!reach) return null;
@@ -662,6 +663,7 @@ export function ContactPage() {
           people={allContacts}
           teammates={team}
           renderFollowOn={renderFollowOn}
+          archived={isArchived}
           // The details panel says when the sponsor was last tried.
           facts={false}
           newestLast={footFirst}

@@ -89,6 +89,11 @@ function invalidateAfterCustomerWrite(qc: ReturnType<typeof useQueryClient>, cus
   qc.invalidateQueries({ queryKey: ['next-incomplete'] });
   qc.invalidateQueries({ queryKey: ['customer_ids_with_open_followups'] });
   qc.invalidateQueries({ queryKey: ['follow_ups_due_by_customer'] });
+  // The Activity page keeps each sponsor's name and archived mark with its
+  // lines. Without these it would go on offering an archived sponsor a next
+  // move, or none to a restored one, until its own read went stale.
+  qc.invalidateQueries({ queryKey: ['charity_activity'] });
+  qc.invalidateQueries({ queryKey: ['sponsor_names'] });
 }
 
 export function useArchiveCustomer(customerId: string) {

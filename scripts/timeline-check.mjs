@@ -374,6 +374,15 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
 
   same(moves([line({ key: 'c1' }), mailLine({ key: 'e1' }), line({ key: 'c2' }), mailLine({ key: 'e2' })]), ['c1:Call again', 'e1:Write again'], 'one of each kind at most');
   same(moves([line({ key: 'x1' }), line({ key: 'y1', customerId: 'other' }), line({ key: 'x2' })]), ['x1:Call again', 'y1:Call again'], 'each sponsor has its own, as the Activity page needs');
+  // An archived sponsor is offered nothing. The page says which sponsors are
+  // archived: a sponsor's page its own one, the Activity page each it lists.
+  {
+    const mixed = [line({ key: 'x1' }), mailLine({ key: 'x2' }), textLine({ key: 'x3' }), line({ key: 'y1', customerId: 'other' }), mailLine({ key: 'y2', customerId: 'other' })];
+    same([...tl.followOns(mixed).keys()], ['x1', 'x2', 'x3', 'y1', 'y2'], 'two sponsors, neither archived: each is offered its moves');
+    same([...tl.followOns(mixed, (id) => id === SPONSOR).keys()], ['y1', 'y2'], 'an archived sponsor is offered no call, email or text, and the sponsor beside it keeps its own');
+    same([...tl.followOns(mixed, () => true).keys()], [], 'a sponsor’s own page, archived: no line offers a move');
+    same([...tl.followOns(mixed, () => false).keys()], [...tl.followOns(mixed).keys()], 'and where none is archived the moves are as they were');
+  }
   same(moves([line({ key: 'n1', source: 'notes', channel: 'note', outcome: null, tone: 'plain', attempt: null, detail: {} })]), [], 'a note offers nothing');
   same(moves([]), [], 'and no lines, no moves');
 
@@ -753,6 +762,7 @@ same(
     emails: emails.map((e) => ({ ...e, sent_at: recent(e.sent_at), ...named })),
     calls: calls.map((c) => ({ ...c, started_at: recent(c.started_at) })),
     sponsors: new Map([[SPONSOR, 'Harlow Example Foundation']]),
+    archived: new Set(),
     cut: false,
   };
   const sinceFor = (days) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1)); return d.toISOString(); };
@@ -784,6 +794,20 @@ same(
     ok(writes.every((w) => w.includes(`/contact/${SPONSOR}?compose=`)), '"Write again" opens the sponsor’s page with the email window asked for');
     ok(!/<button[^>]*>(Call again|Call back|Reply|Write again)</.test(asRep), 'nothing is called or sent from the list itself: the moves are links to the sponsor');
     ok(!/<\/a><a [^>]*>(Write again|Open to )/.test(asRep) && /<div class="mt-1"><a [^>]*>(Write again|Open to )/.test(asRep), 'each move is on a row of its own, not run on from the sponsor’s name');
+  }
+  // The next moves the page offers one sponsor, as drawn: the words of each link.
+  const movesFor = (html, id) => [...html.matchAll(new RegExp(`<div class="mt-1"><a [^>]*href="/contact/${id}[^"]*"[^>]*>([^<]*)<`, 'g'))].map((m) => m[1]);
+  const linesOf = (html) => (html.match(/<li class="py-2\.5">/g) ?? []).length;
+  // Card #22, look 5: an archived sponsor is offered no next move, here as on
+  // its own page. Seen on the live site on 2026-12-12: "Write again" was still
+  // offered, and led to a page with no email window.
+  {
+    ok(movesFor(asRep, SPONSOR).length >= 1, 'the sponsor, not archived, is offered a next move');
+    const shut = drawActivity('ch', [[['charity_activity', 'ch', since, false], { ...data, archived: new Set([SPONSOR]) }], [['teammates', 'ch'], team]]);
+    same(movesFor(shut, SPONSOR), [], 'archived, it is offered none on the Activity page');
+    ok(!/>(Write again|Open to [^<]*)</.test(shut) && !shut.includes('?compose='), 'no "Write again", no "Open to ...", and no link that asks for the email window');
+    ok(!shut.includes('<div class="mt-1"></div>'), 'and no line is left with an empty row');
+    same(linesOf(shut), linesOf(asRep), 'its lines are all still listed, each with its link to the sponsor');
   }
   ok(!asRep.includes(`value="${OTHER_REP}"`), 'a rep who is no admin cannot pick out a teammate');
   ok(!/Follow-up/.test(page), 'follow-ups are the Calendar’s, not this page’s');
@@ -818,10 +842,22 @@ same(
       [['teammates', 'ch'], team],
       [['texts', 'charity', 'ch', since], texts],
       [['sponsor_mail_saved', 'charity', 'ch', since], mail],
-      [['sponsor_names', OTHER_SPONSOR], new Map([[OTHER_SPONSOR, 'Brightside Example Fund']])],
+      [['sponsor_names', OTHER_SPONSOR], { names: new Map([[OTHER_SPONSOR, 'Brightside Example Fund']]), archived: new Set() }],
       ...extra,
     ];
     const drawn = drawActivity('ch', every());
+    // A sponsor only a text names is read on its own, and its archived mark
+    // with it: archived, it is offered nothing, and the others keep theirs.
+    {
+      same(movesFor(drawn, OTHER_SPONSOR), ['Open to reply'], 'a sponsor only a text names is offered its reply');
+      const otherShut = drawActivity('ch', every().map(([k, v]) => (k[0] === 'sponsor_names' ? [k, { ...v, archived: new Set([OTHER_SPONSOR]) }] : [k, v])));
+      same(movesFor(otherShut, OTHER_SPONSOR), [], 'archived, that sponsor is offered none');
+      same(movesFor(otherShut, SPONSOR), movesFor(drawn, SPONSOR), 'and the sponsor beside it is offered what it was');
+      ok(text(otherShut).includes('Brightside Example Fund') && text(otherShut).includes('Please call our office.'), 'its line is still listed, by name');
+      const unread = drawActivity('ch', every().filter(([k]) => k[0] !== 'sponsor_names'));
+      same(movesFor(unread, OTHER_SPONSOR), [], 'while a sponsor’s record is still being read it is offered none, so no move shows and then goes');
+      same(movesFor(unread, SPONSOR), movesFor(drawn, SPONSOR), 'and the others are offered theirs meanwhile');
+    }
     const words = text(drawn);
     const chipOf = (html, name) => drawnChips(html)[name] ?? 0;
     same(chipOf(drawn, 'Texts'), 3, 'Activity has a Texts chip that counts the range’s texts');
