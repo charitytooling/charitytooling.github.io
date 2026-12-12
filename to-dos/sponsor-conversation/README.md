@@ -172,7 +172,12 @@ and tick each here with its number.
   - **Not a fault, to know:** with the composer open at 1050 it stands 364 px tall at the foot
     of the screen, and a line scrolled to mid-screen sits under it. At the page's foot, or
     with the composer folded, every line's buttons are clear.
-  - **Still not seen:** a sponsor's own line on the left; the "By" picker; a text or a saved
+  - **The "By" picker, seen 2026-12-12, 04:45 to 04:46 UTC,** on the live build
+    `index-DTY3sFLH.js`, once a test account had a note on a test sponsor: a "By" box beside
+    the chips at 1050 wide and on a row of its own at 375, narrowing History to one person's
+    lines with the chips counting what is listed. Card #22 has the whole look, at the end
+    of "The walker's faults".
+  - **Still not seen:** a sponsor's own line on the left; a text or a saved
     Google Mail conversation on Activity; "Show earlier". **Still not pressed:** "Play the
     recording" and the two Call buttons.
   **The live site on an iPhone simulator, 2026-12-12, 04:09 to 04:26 UTC,** by the phone

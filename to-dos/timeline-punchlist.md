@@ -2,7 +2,7 @@
 name: "The sponsor's timeline: the looks nobody has made yet, and what is left to build"
 number: 22
 group: gated
-status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the "By" picker and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, mended the same day in pull request 347 and not yet seen on the live site · wound down 2026-12-12 with nothing owed · look 9 passed the same day on an iOS 26.4 simulator, in Safari and in the installed app, and a second person's note now stands on a sandbox sponsor for the "By" picker's look
+status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, mended the same day in pull request 347 and seen mended on the live site at 04:43 UTC · the "By" picker was seen the same hour · wound down 2026-12-12 with nothing owed · look 9 passed the same day on an iOS 26.4 simulator, in Safari and in the installed app
 summary: >
   A sponsor's History is one list of every call, email, note, meeting and follow-up, with texts
   and saved Google Mail joining it; an Activity page shows the same across the charity; the
@@ -12,7 +12,7 @@ summary: >
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
   not built: one is built, one waits by the owner's choice, and a sponsor's email replies go by
   route A, chosen by the owner, and wait on card #21's first real look.
-next: The walker's look at pull request 347's mend: on the Activity page an archived sponsor is offered no next move (look 5, which says how). The walker's look at the "By" picker: a second person has a line on a sandbox sponsor since 2026-12-12 (a test account's note on "Test sponsor, card 17", kept for that look and then deleted by the phone walker). Look 9 passed on an iPhone simulator on 2026-12-12. The rest of looks 3 to 8, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
+next: Look 9 passed on an iPhone simulator on 2026-12-12. The rest of looks 3 to 8, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
 size: S for the looks · a sponsor's email replies are an L by either route
 blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
@@ -54,9 +54,8 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   one charity, one link per charity where it covers several. It is built and merged, and
   `activity-digest` was deployed from `main` on the owner's yes the same day. No digest has
   been sent since, so look 10 is still to make. See tie-in 3.
-- Next for whoever picks this up: the walker's looks at the mends and at the "By" picker once
-  a second person has a line on a sandbox sponsor; and route A for email replies, after card
-  #21's look 1.
+- Next for whoever picks this up: route A for email replies, after card #21's look 1. The
+  walker's looks at the mends and at the "By" picker were made on 2026-12-12 and pass.
 - Wound down 2026-12-12 at 00:35 UTC. Nothing of this card is open, unmerged, unrun or
   undeployed: no branch with work on it, no migration, and `activity-digest` is live at version
   12, the same as `main` at 6c2edf6. The thread wrote nothing on the live site: no test row, no
@@ -148,7 +147,7 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   nowhere, where this look says it offers none. The sponsor was restored and the archive
   note deleted. Still not seen: "Call again" under an unanswered newest app call, which needs
   a real call that nobody answers, on the owner's own line.
-  **The fault is mended, 2026-12-12, pull request 347, and not yet seen in a browser.** The
+  **The fault is mended, 2026-12-12, pull request 347, and was seen mended on the live site the same day** (the paragraph that ends this look). The
   Activity page never read the archived mark, and the rule lived only in the sponsor's own
   page. Now `followOns` in `src/lib/timeline.ts` holds it for both: each page says which
   sponsors are archived, and those are offered no call, email or text move. It was true of
@@ -162,6 +161,18 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   "Write again" or "Open to ...", none has an empty row, each is still listed and links to
   the sponsor, other sponsors keep their moves, and its own page still offers none. Restored,
   "Write again" is back on Activity and opens the sponsor's page with the email window.
+  **Seen mended 2026-12-12, 04:42 to 04:45 UTC,** by the browser walker, as the owner, first
+  sandbox charity, 1050 wide, light, on the build `index-DTY3sFLH.js` (the deploy of `dde3726`
+  had ended; loaded twice). The test sponsor with three receipt emails was archived with a
+  note, and the Activity page opened by the top bar's link and "30 days", with no reload. All
+  six of that sponsor's lines are listed, each links to the sponsor, none carries "Write
+  again" or an "Open to …", and none has an empty row (each is 81 to 85 px tall, as its
+  neighbours are). The other test sponsor keeps its "Write again". Opened from its own line,
+  the archived sponsor's page shows History with six lines, no "Write again" and no composer.
+  Restored there, then back on Activity by the same links with no reload: "Write again" is
+  back on its newest email, and it opens the sponsor's page with the email window, To filled
+  and Send off. Cancel; nothing was sent. The archive note was deleted and the sponsor is as
+  it was, with the phone walker's note left in place.
 - [ ] **6. The Activity page.** From My activity, "The charity's activity" opens `#/activity`.
   7, 30 and 90 days; Everyone and Me for a rep, plus each teammate for an admin; the outcome
   picker; day headings; each line links to its sponsor. On a computer the range chips and both
@@ -428,8 +439,17 @@ Seen by the browser walker on the live site as the owner, at 1050 and 375 wide, 
   pull request 300: the link is 44 by 32 with a 44 by 44 press area, and a press 42 px below
   its top still lands on it.
 
-Not yet seen by anyone: the "By" picker of pull request 294, because no sandbox sponsor has a
-line by a second person. A walker looks once a test account has logged a note.
+**The "By" picker of pull request 294 was seen 2026-12-12, 04:45 to 04:46 UTC,** by the browser walker, as the owner, first sandbox charity, on the build `index-DTY3sFLH.js`, on the test sponsor where a test account had logged one note.
+It passes. On History it is a "By" label and a box of three, "Everyone", "Me" and the test
+account's name, shown only now that a second person has a line. At 1050 wide, light, it sits
+on the chips' row, to their left, 136 by 33. At 375 wide, dark, it has a row of its own above
+the chips, 287 by 47, and nothing runs off. "Me" lists the owner's four lines and the chips
+count them ("All 4"); the test account lists its one note ("All 1 … Notes 1"); with a chip on
+top that has none, "Nothing under this yet."; "Everyone" brings back all five. The address
+does not change. On the Activity page the same pick is "Whose activity", with both test
+accounts in it: the first lists its one note of 27 and puts `rep=` and its id in the address,
+the second says "Nothing matches these filters.", "Me" lists 26, and "Everyone" takes `rep`
+out again. The picker was left on "Everyone" in both places.
 
 ### A sponsor's email replies: the two routes, costed
 
