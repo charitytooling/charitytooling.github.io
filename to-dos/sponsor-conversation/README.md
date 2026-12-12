@@ -2,7 +2,7 @@
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
 group: gated
-status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on") · the browser walker's look at it on the live site found the details panel behind the top bar at a computer's width, mended and seen mended the same day (pull request 337) · the thread stopped 2026-12-12 with nothing open
+status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on") · the browser walker's look at it on the live site found the details panel behind the top bar at a computer's width, mended and seen mended the same day (pull request 337) · the thread stopped 2026-12-12 with nothing open · the browser walker saw the tighter lines of pull request 323, a saved note with "More", and an archived sponsor on the live site on 2026-12-12
 summary: >
   Every call, email, text, saved Google Mail and note with a sponsor is already kept and already
   merged into one list, History, on the sponsor's page. The owner does not see it as a central
@@ -138,6 +138,38 @@ and tick each here with its number.
     back, and the device keeps nothing. Left on the default.
   - **Not seen:** "Show earlier" (no test sponsor has more than a hundred lines); a finger's
     drag (the pane scrolls by wheel); a width over 1024.
+  **The tighter lines (pull request 323), Save, "More" and an archived sponsor had one on
+  2026-12-12, 03:30 to 03:48 UTC,** by the browser walker, as the owner, in the first sandbox
+  charity, on the build `index-DJJKlmli.js`. The writes were on the owner's typed yes, in the
+  walker's thread, for test rows in a sandbox charity.
+  - **The lines:** at 1050 wide light and 375 wide dark, on the test sponsor with 18 calls and
+    the one with three emails and a note. Each line's first row says what it is, with whom,
+    how it ended and when. A line is 55 to 77 px tall at 1050. At 375 an email's head takes
+    three rows and nothing runs off; on a fresh load the composer is folded and the newest
+    line is whole above the tab bar.
+  - **Save and "More":** a test note of 329 letters, kind Other (the "With" row goes away for
+    Other), saved from the composer at 1050. The box emptied; a "Today" heading and the note
+    came at History's foot; the chips went from "All 18" to "All 19" with "Notes 1". The note
+    was cut to three lines, with Edit, Delete and "More". "More" showed it to its last word
+    and became "Less". Delete asked "Delete this note? This cannot be undone."; Delete left
+    History at 18 lines again.
+  - **An archived sponsor:** "Archive & leave note" opens a form with the five kinds and a
+    note box, its button off until a note is typed. Archiving sent the page on to the next
+    sponsor in the queue. Opened again, the archived sponsor's page shows "Archived" beside
+    the name, "Archived on (the day). Restore to edit." with Restore and "Delete permanently"
+    (not pressed), no composer, and History with the archive note as its newest line and no
+    "Write again" under the newest email. Notes still carry Edit and Delete, and gifts PDF,
+    Edit and Delete. Nothing runs off. Restore brought the composer and "Write again" back,
+    and no window opened unasked. The archive note was then deleted: four lines, as before.
+  - **On Activity, while it was archived:** the sponsor's lines were still listed, and its
+    newest email still offered "Write again". That is the one fault of this look, small, and
+    card #22's (its look 5 has it).
+  - **Not a fault, to know:** with the composer open at 1050 it stands 364 px tall at the foot
+    of the screen, and a line scrolled to mid-screen sits under it. At the page's foot, or
+    with the composer folded, every line's buttons are clear.
+  - **Still not seen:** a sponsor's own line on the left; the "By" picker; a text or a saved
+    Google Mail conversation on Activity; "Show earlier". **Still not pressed:** "Play the
+    recording" and the two Call buttons.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
   whole page as HTML. With the site's stylesheet beside them
   (`npx tailwindcss -i src/index.css -o <folder>/site.css`) they can be looked at in a browser at
