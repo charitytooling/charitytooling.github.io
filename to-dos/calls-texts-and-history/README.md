@@ -90,6 +90,12 @@ Live transcription is being built in two pull requests, to twelve picks the owne
 - **History on the test sponsor with 18 calls: passes.** All 18 calls, the same buttons as before ("Play the recording", "Read the transcript", Delete), and no "Read the live words".
 - **The console there: passes.** One refused request for `call_live_words` (a 404) on each load, and none other from the database.
 - **The call screen: skipped.** It is drawn only once a call is starting or live, so it cannot be reached without starting one.
+
+**On an iPhone, after the merge, before the migration, 2026-12-12, 17:18 to 17:27 UTC,** by the phone walker, looks only, on an iPhone 17 Pro simulator, iOS 26.4, as a Rep test account in the first sandbox charity, light, and in the installed app also with its own Appearance set to Dark. Safari already ran `index-BiR6nYJO.js`; the installed app held only `index-DJJKlmli.js` until Settings, "Check for updates & reload", after which it ran `index-BiR6nYJO.js` and stayed signed in.
+
+- **History on the test sponsor with 18 calls: passes, in Safari and in the app.** Answered calls read "Play the recording" and "No transcript could be written for this call."; the one with a transcript reads "Read the transcript" and "Play the recording"; calls nobody took read "The rep did not pick up, so nobody was called". No "Read the live words" anywhere, still none after a wait of several seconds, in light and in the app's Dark.
+- **Every other page a Rep can open: passes.** The Activity page and "Calls and texts that came in" (`#/calls`) say nothing about live words. A Rep is not shown Admin.
+- **The call screen: skipped.** It opens only once a call is started, which is not a walker's to start.
 - **Next, once the migration is run:** the Phone line card should gain a part beginning "Live words are off for this line" with a button "Turn live words on", to be read and not pressed until the owner says.
 
 ### Texts: start here, 2026-12-11

@@ -135,6 +135,12 @@ Each is built and live and has never been seen working with real mail.
   or off." under it. The words and the box are one label, 68 px tall on a computer and 100 at
   375; nothing runs off. Not pressed: it changes the owner's own account in every charity. The
   rest of this look stays the owner's.
+  Seen drawn on an iPhone 2026-12-12 17:24 UTC by the phone walker, in the installed app on an
+  iPhone 17 Pro simulator, iOS 26.4, light, as a Rep test account in the first sandbox charity:
+  the card shows to a Rep too, with the box ticked, the same words, "No Google mailbox is
+  connected to your account.", the charity's mail domains and "Connect a Google mailbox";
+  nothing runs off. Not pressed: the switch is the account's own in every charity, not a row in
+  a sandbox charity.
 - [ ] **13a. The mail domain box on New charity** (pull request 289). As the owner, Admin, New
   charity shows "Mail domain (optional)" under the receipt disclaimer. Typing something that is
   not a domain stops the form with the reason and makes nothing. Making a charity is a live

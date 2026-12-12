@@ -183,6 +183,16 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   "Open to call again", which no row in a sandbox charity shows (the newest calls are answered).
   At 375 the chips and pickers stack and nothing runs off. Four faults came of it: see "Found by
   the browser walker" below.
+  Seen as a Rep 2026-12-12, 17:22 to 17:27 UTC, by the phone walker in the installed app on an
+  iPhone 17 Pro simulator, on `index-BiR6nYJO.js`, first sandbox charity, light and the app's own
+  Dark: the "Whose activity" picker offers Everyone and Me only; Me reads All 0 and "Nothing
+  matches these filters."; 7 and 90 days each list the same 26 (all of them this week); "Calls
+  not answered" leaves the six calls nobody took, each in red, and the chips count them (All 6,
+  Calls 6); each line's name opens its sponsor. "Write again" on the test sponsor with no email
+  lands on its page with "There is no email address on file for (the sponsor) …" at its head
+  and no window, as found item 1's mend says. Small, not a fault this look names: at phone
+  width a long red outcome pushes the line's time onto a line of its own under it, where a
+  short one keeps it on the right. Still not seen: "Open to call again", for want of a row.
 - [ ] **7. A call back and a reply go to the number that rang.** With a voicemail or a text in
   from a number that is on file for that person, "Call back" or "Reply" shows. Change the
   person's number on file to another one: it is no longer offered.
@@ -197,6 +207,11 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   Notes 5), nothing runs off, and scrolled to its end its last line is whole above the bottom
   bar. A sponsor's History ends with its newest line whole above the composer and the bottom
   bar. A name on Activity opens that sponsor's page at its foot. Not seen: dark theme.
+  Dark seen 2026-12-12, 17:26 to 17:27 UTC, by the phone walker in the installed app only, on
+  `index-BiR6nYJO.js`, with the app's own Appearance set to Dark (the simulator would not go
+  dark: Safari's own bar stayed light, so a phone in dark mode is still not seen). History, the
+  Activity page and the no-email message read, and nothing runs off. One small fault came of
+  it: see "Found by the phone walker" below. The app was put back to "System".
 - [ ] **10. The digest email's links.** On Admin, Activity digests, "Send test" on a
   recipient's row sends that recipient their digest at once. It is a send to a real inbox, so
   it is the owner's word at the time. Over one charity, each name under "People contacted" opens Activity for
@@ -236,6 +251,18 @@ Faults 2 and 3 were still there on the build of 18:09 UTC.
 
 Seen and not counted as faults: "My email with this sponsor" shows on a sponsor with no email
 address; History's chips are 26 px tall at phone width.
+
+## Found by the phone walker, 2026-12-12
+
+1. **With the app's own Appearance on "Dark" and the phone in light, WebKit draws the page's
+   native controls for light.** `src/index.css` sets `color-scheme: light dark` on `:root`,
+   which follows the phone, and nothing sets `color-scheme: dark` when the app adds its `dark`
+   class. Seen in the installed app on an iPhone simulator: the arrows of the top bar's charity
+   picker (`src/components/CharitySwitcher.tsx`, a bare `select`) and of Activity's "Everyone"
+   and "Any outcome" pickers are near-black on the dark bar and all but vanish, and Settings'
+   unticked "New donation by teammate" box is drawn white. The app-wide fix is likely one rule
+   tying `color-scheme` to the chosen theme. Not mended. The reverse case (the phone dark, the
+   app on "Light") is not seen: the simulator would not go dark.
 
 ## The twelve picks, kept by the owner
 
