@@ -681,12 +681,18 @@ function cameFrom(item: TimelineItem): string | null {
 //   - the newest text, when it came from the sponsor and did not ask to stop.
 // A rep's own typed call or email note counts as the newest of its kind: they
 // have tried since, and the app cannot know how it went.
-export function followOns(items: TimelineItem[]): Map<string, FollowOn> {
+//
+// An archived sponsor is offered nothing, on any line. `quiet` says which
+// sponsors those are, by id: a sponsor's page answers for its one sponsor, the
+// Activity page for each sponsor it lists. The rule is here and nowhere else,
+// so the two pages cannot come to differ.
+export function followOns(items: TimelineItem[], quiet?: (sponsorId: string) => boolean): Map<string, FollowOn> {
   const out = new Map<string, FollowOn>();
   const seen = new Set<string>();
   const reached = new Set<string>();
   for (const item of items) {
     const sponsor = item.customerId ?? '';
+    if (quiet?.(sponsor)) continue;
     const first = (kind: FollowOnKind) => {
       const k = `${sponsor}:${kind}`;
       if (seen.has(k)) return false;

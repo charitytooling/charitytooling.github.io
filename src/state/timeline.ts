@@ -52,7 +52,7 @@ export function useEmailBody(emailId: string, enabled: boolean) {
 // is cut short, and the page says so.
 export const ACTIVITY_LIMIT = 1000;
 
-type Named = { customer: { id: string; display_name: string | null } | null };
+type Named = { customer: { id: string; display_name: string | null; archived_at: string | null } | null };
 export type ActivityNote = NoteRow & Named;
 export type ActivityEmail = TimelineEmail & Named;
 
@@ -62,6 +62,8 @@ export type CharityActivity = {
   calls: Call[];
   // The name of every sponsor a row belongs to.
   sponsors: Map<string, string>;
+  // Which of them are archived: those are offered no next move.
+  archived: Set<string>;
   // True when a table had more rows in the range than were read.
   cut: boolean;
 };
@@ -78,14 +80,14 @@ export function useCharityActivity(charityId: string | null | undefined, since: 
     queryFn: async (): Promise<CharityActivity> => {
       const notesQ = supabase
         .from('notes')
-        .select('*, author:profiles!notes_created_by_profile_fkey(id, email), customer:customers(id, display_name)')
+        .select('*, author:profiles!notes_created_by_profile_fkey(id, email), customer:customers(id, display_name, archived_at)')
         .eq('charity_id', charityId!)
         .gte('created_at', since)
         .order('created_at', { ascending: false })
         .limit(ACTIVITY_LIMIT);
       const emailsQ = supabase
         .from('email_log')
-        .select('id, customer_id, subject, to_email, status, sent_by, sent_at, customer:customers(id, display_name)')
+        .select('id, customer_id, subject, to_email, status, sent_by, sent_at, customer:customers(id, display_name, archived_at)')
         .eq('charity_id', charityId!)
         .gte('sent_at', since)
         .order('sent_at', { ascending: false })
@@ -108,42 +110,54 @@ export function useCharityActivity(charityId: string | null | undefined, since: 
       const calls = (callsR && !callsR.error ? callsR.data ?? [] : []) as unknown as Call[];
 
       const sponsors = new Map<string, string>();
+      const archived = new Set<string>();
+      const read = (c: { id: string; display_name: string | null; archived_at: string | null }) => {
+        sponsors.set(c.id, c.display_name ?? 'Unnamed sponsor');
+        if (c.archived_at != null) archived.add(c.id);
+      };
       for (const row of [...notes, ...emails]) {
-        if (row.customer) sponsors.set(row.customer.id, row.customer.display_name ?? 'Unnamed sponsor');
+        if (row.customer) read(row.customer);
       }
       // A call's row names its sponsor by id alone.
       const missing = [...new Set(calls.map((c) => c.customer_id).filter((id): id is string => !!id && !sponsors.has(id)))];
       for (let i = 0; i < missing.length; i += 200) {
-        const { data } = await supabase.from('customers').select('id, display_name').in('id', missing.slice(i, i + 200));
-        for (const c of data ?? []) sponsors.set(c.id, c.display_name ?? 'Unnamed sponsor');
+        const { data } = await supabase.from('customers').select('id, display_name, archived_at').in('id', missing.slice(i, i + 200));
+        for (const c of data ?? []) read(c);
       }
       return {
         notes,
         emails,
         calls,
         sponsors,
+        archived,
         cut: notes.length >= ACTIVITY_LIMIT || emails.length >= ACTIVITY_LIMIT || calls.length >= ACTIVITY_LIMIT,
       };
     },
   });
 }
 
-// The names of sponsors by id, for a line whose own read does not carry its
-// sponsor's name (a text, a saved mail). Asked only for the ids given.
-export function useSponsorNames(ids: string[]) {
+// Sponsors by id, for a line whose own read does not carry its sponsor (a
+// text, a saved mail): each one's name, and which are archived. Asked only
+// for the ids given.
+export type SponsorsById = { names: Map<string, string>; archived: Set<string> };
+export function useSponsorsById(ids: string[]) {
   const key = [...ids].sort().join(',');
   return useQuery({
     queryKey: ['sponsor_names', key],
     enabled: ids.length > 0,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<Map<string, string>> => {
+    queryFn: async (): Promise<SponsorsById> => {
       const names = new Map<string, string>();
+      const archived = new Set<string>();
       const all = key.split(',');
       for (let i = 0; i < all.length; i += 200) {
-        const { data } = await supabase.from('customers').select('id, display_name').in('id', all.slice(i, i + 200));
-        for (const c of data ?? []) names.set(c.id, c.display_name ?? 'Unnamed sponsor');
+        const { data } = await supabase.from('customers').select('id, display_name, archived_at').in('id', all.slice(i, i + 200));
+        for (const c of data ?? []) {
+          names.set(c.id, c.display_name ?? 'Unnamed sponsor');
+          if (c.archived_at != null) archived.add(c.id);
+        }
       }
-      return names;
+      return { names, archived };
     },
   });
 }

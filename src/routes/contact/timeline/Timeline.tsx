@@ -111,6 +111,7 @@ export function SponsorTimeline({
   people,
   teammates,
   renderFollowOn,
+  archived = false,
   startBy = 'all',
   facts = true,
   newestLast = false,
@@ -130,6 +131,8 @@ export function SponsorTimeline({
   // where the page cannot offer it. The page owns the call button and the
   // composers, so it draws them; which lines offer one is followOns' say.
   renderFollowOn?: (next: FollowOn) => ReactNode;
+  // Whether the sponsor is archived: followOns then offers no line a move.
+  archived?: boolean;
   // Whose lines the list starts on: 'all', 'me', or a teammate's id.
   startBy?: string;
   // Whether "Last tried" and "Last answered" are drawn over the list. A
@@ -156,7 +159,7 @@ export function SponsorTimeline({
 
   const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps });
 
-  const next = useMemo(() => followOns(items), [items]);
+  const next = useMemo(() => followOns(items, archived ? () => true : undefined), [items, archived]);
 
   const ctx: TimelineCtx = { userId, isAdmin, charityId, people, teammates };
 
