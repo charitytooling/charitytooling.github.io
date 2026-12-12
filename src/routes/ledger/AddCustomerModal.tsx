@@ -70,11 +70,14 @@ export function AddCustomerModal({ charityId, onClose }: { charityId: string; on
 
   // The first box takes the focus on a computer only, as the FAQ's search box
   // does (FaqModal.tsx). On a phone or a tablet the focus brings the keyboard
-  // up as the dialog opens, and iOS then moves its own view to show the box.
-  // Seen with the focus in the box, on an iPhone on 2026-12-12: the Ledger
-  // behind was 81 to 167 points further down its list after each open
-  // (freezePage.ts now puts it back), and in Safari there was no dialog a
-  // second after the tap, two times in three. There the box is one tap away.
+  // up as the dialog opens, and on an iPhone that went wrong three ways
+  // (iPhone 17 Pro simulator, iOS 26.4, Safari, 2026-12-12). The dialog was
+  // there at once but not drawn until the keyboard arrived, which took seven
+  // seconds on the simulator: the screen showed the Ledger and nothing else.
+  // iOS moved its own view 121px to show the box, so a second tap meant for
+  // "+ Add" fell inside the dialog nobody could see, on its "×", and closed
+  // it. And the Ledger stayed those 121px further down after every open
+  // (freezePage.ts now puts it back). There the box is one tap away.
   const typeFirst = thisDevice() === 'computer';
 
   return (
