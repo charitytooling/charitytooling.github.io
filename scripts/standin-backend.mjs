@@ -21,7 +21,7 @@
 //   /standin?to=/me&faq=14   the made-up charity has that many FAQ questions (14 unless told; 0 to 20), for the FAQ dialog on My activity or on a sponsor's page
 //   /standin?role=admin  the made-up rep is an admin of the charity (the FAQ then offers Reorder, Edit and Delete); role=rep puts it back
 //   /standin?hold=1      in Safari the page stays put, to be added to the Home Screen; opened from there it signs the installed app in, which keeps its own storage
-//   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it)
+//   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it); also where a press fell against an open dialog, a key that is not a letter, and a dialog coming and going
 //   /standin?calls=1     the made-up charity has a made-up phone line and the rep a proved phone, so Call on a sponsor's page opens the call screen; nothing is dialed, the call's row says "ringing" until "My phone is not ringing" ends it (calls=0 takes the line away)
 //   /standin?calls=1&live=1   as calls=1, and the line has live words switched on: Call on a sponsor's page rings for three seconds, dials for three, is answered, and then made-up words arrive on the call screen, one phrase every two and a half seconds, both sides; a little after the last one the call ends with no transcript, so the sponsor's History offers "Read the live words". Nothing is dialed and nothing is heard. (live=0, or calls=1 alone, takes the switch's column away, as before the migration)
 //   /standin?role=admin&logo=1&to=/admin/charities/00000000-0000-4000-8000-0000000000c1   the made-up charity's row has the column for a receipt logo, so Settings on its admin page shows the logo's box; files go to a bucket held in memory that follows the real one's rules (an admin, the charity's own folder, a JPEG of at most 512 KB), and /standin/storage lists what it holds (logo=0 takes the column away, as before the migration)
@@ -390,6 +390,22 @@ const PROBE = `<script>(() => {
   }, true);
   addEventListener('focusin', (e) => say('focusin ' + name(e.target) + ' | ' + state()), true);
   addEventListener('focusout', (e) => say('focusout ' + name(e.target) + ' | ' + state()), true);
+  // What a tap is made of, and what else can close a dialog: where a press
+  // fell against an open dialog (its dim layer, inside it, or behind it),
+  // what the pointer is counted as being over (an iPhone leaves it on the
+  // last thing tapped), a key that is not a letter, the window changing
+  // size, the page starting again, and a dialog coming and going.
+  const where = (el) => !dialog() ? '' : el === dialog().parentElement ? ' DIM' : dialog().contains(el) ? ' in-dialog' : ' behind';
+  addEventListener('pointerdown', (e) => say('pointerdown ' + e.pointerType + ' y=' + r(e.clientY) + ' on=' + name(e.target) + where(e.target)), true);
+  addEventListener('mousedown', (e) => say('mousedown y=' + r(e.clientY) + ' on=' + name(e.target) + where(e.target)), true);
+  addEventListener('click', (e) => { if (where(e.target)) say('click fell' + where(e.target)); }, true);
+  let over = '';
+  addEventListener('mouseover', (e) => { const n = name(e.target) + where(e.target); if (n !== over) { over = n; say('mouseover ' + n); } }, true);
+  addEventListener('keydown', (e) => { if (e.key.length > 1) say('keydown ' + e.key); }, true);
+  addEventListener('resize', () => say('window resized | ' + state()));
+  addEventListener('pageshow', (e) => say('pageshow persisted=' + e.persisted));
+  let up = false;
+  new MutationObserver(() => { const now = !!dialog(); if (now !== up) { up = now; say((now ? 'DIALOG UP' : 'DIALOG GONE') + ' | ' + state()); } }).observe(document.documentElement, { childList: true, subtree: true });
   let last = '';
   let due = false;
   const moved = (why) => () => {
