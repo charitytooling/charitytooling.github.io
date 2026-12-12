@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Modal } from '@/components/Modal';
 import { useCreateCustomer } from '@/state/customers';
 import { useCreateContact } from '@/state/contacts';
+import { thisDevice } from '@/lib/phone';
 
 const schema = z.object({
   display_name: z.string().optional(),
@@ -67,11 +68,20 @@ export function AddCustomerModal({ charityId, onClose }: { charityId: string; on
     navigate(`/contact/${created.id}`);
   }
 
+  // The first box takes the focus on a computer only, as the FAQ's search box
+  // does (FaqModal.tsx). On a phone or a tablet the focus brings the keyboard
+  // up as the dialog opens, and iOS then moves its own view to show the box.
+  // Seen with the focus in the box, on an iPhone on 2026-12-12: the Ledger
+  // behind was 81 to 167 points further down its list after each open
+  // (freezePage.ts now puts it back), and in Safari there was no dialog a
+  // second after the tap, two times in three. There the box is one tap away.
+  const typeFirst = thisDevice() === 'computer';
+
   return (
     <Modal title="Add sponsor" onClose={onClose}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
         <Field label="Display name">
-          <input className="field" autoFocus {...register('display_name')} />
+          <input className="field" autoFocus={typeFirst} {...register('display_name')} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="First">
