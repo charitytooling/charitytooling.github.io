@@ -21,6 +21,39 @@ The mock-up is `mock-up.html` beside this card. Every name and number in it is m
 
 ## Pick up here
 
+### Live words: start here, 2026-12-12
+
+Live transcription is being built in two pull requests, to twelve picks the owner answered "Picks are fine" on 2026-12-12 (relayed by the run's main session). The picks are in the table below. Read each pull request's state on GitHub, and whether the migration has run, before believing any of this is live.
+
+**The first pull request: the server.** Nothing a rep can see.
+
+- **The migration `supabase/migrations/20261212030000_phone_live_words.sql`**: a switch on each line, `phone_lines.live_enabled`, off to start; a table, `call_live_words` (the call, Twilio's number for the phrase, the side, the words, when); and `set_line_live()`, for a super admin alone. Its read-back is in its header and should answer 1, 8, 1, 1, 0, 0. It drops one policy by name to make it again, and is safe to run twice. A line that is added or moved starts with the switch off, because neither copies it.
+- **`phone-webhook`**: where the line's switch is on, the instructions that dial the sponsor (Call and Call here alike) first ask Twilio to listen to both sides, `<Start><Transcription>`, and to send each finished phrase to a new step, `live`. That step keeps a phrase when Twilio signed the message, the call is that account's, the message is about the call's own connection, and the sponsor has answered; a phrase that lands up to ten seconds after the call ends is kept too. When the batch transcript is filed, the call's phrases are deleted. Where it fails, they stay. The switch is read on its own, and a switch that cannot be read is off, so the function is safe to deploy before the migration.
+- **Owed after the merge, in either order:** the migration in the SQL editor, and a deploy of `phone-webhook` alone. Nothing under `_shared/` changed, and `phone-call` is not touched. The live app works the same before and after each: every line's switch is off, and with it off the dial instructions are word for word what they were.
+- **Checks**: `node scripts/phone-replay.mjs`, now **33 checks**, three of them new: the dial instructions with the switch off, on and unreadable; what the `live` step keeps, drops and refuses; and the phrases going when the transcript is filed and staying when it fails. `bash scripts/phone-live-words-check.sh` tries the migration on a throwaway Postgres (who may turn the switch, who reads and writes the words, a moved line starting off). **It is written and was not run:** on 2026-12-12 no Postgres would start on the session's Mac, whose shared memory was used up (`scripts/phone-line-admin-check.sh` failed the same way that hour). Run it where a Postgres starts before the migration is trusted.
+- **Nothing here turns a switch on.** That is the owner's own act, for a line whose Twilio account has accepted the AI/ML addendum (the first charity's alone, as far as this card knows), once they have the lawyer's answer on the recording notice.
+
+**The second pull request: the page.** The switch on the Phone line card in Admin; "Live words" on the call screen, read once a second while the call is answered; the stand-in's `&calls=1&live=1`, which answers its made-up call and feeds it made-up words; and History showing the live words, marked as such, where no transcript came. Hidden until the column exists. Not started when this was written.
+
+**The picks, as the owner took them**
+
+| # | The call | The pick |
+|---|---|---|
+| 1 | The switch | On each phone line, off to start and off again on a new or moved line. On the charity's Phone line card in Admin. A super admin alone turns it. |
+| 2 | Which calls | Calls going out, Call and Call here. Not calls coming in, not voicemail. |
+| 3 | What the rep sees | "Live words" on the call screen once the sponsor answers: a third tab beside Call script and FAQ at phone width, a third column on a computer. Each line under "You" or the sponsor's name, newest at the foot. Whole phrases only. Only the rep on the call sees it. |
+| 4 | When listening starts | In the instructions that dial the sponsor. Words that arrive before the sponsor answers are dropped and never stored. Up to 25 seconds of ringing is billed. |
+| 5 | What is stored, how long | Words only. Deleted the moment the batch transcript is filed. Kept only where it fails, and then shown in History marked as the live words. |
+| 6 | Who may read the rows | Members of the call's charity, the rule `calls` has. Written by the function alone. |
+| 7 | How the page gets the words | It asks once a second while the call is answered and open. No Supabase Realtime. |
+| 8 | Cost a minute | $0.027 live on top of $0.024 batch: $0.051. If Twilio charges each side, $0.078 in all. The first invoice will say. |
+| 9 | The recording notice | No tie in code between the notice switch and this one. |
+| 10 | Anything at Twilio | Nothing to change in the console. Using it is agreeing to the AI/ML addendum, so the switch goes on only for a line whose account has accepted it. |
+| 11 | A message that is not Twilio's | Refused, 403, before anything is read. Both ways Twilio signs are taken. |
+| 12 | Proof without a real call | The replay, the database check, and the stand-in's `&live=1` for a walker's look. |
+
+**What only a real call can say**, on the owner's own word at the time, with the switch on for the line in the sandbox charity: whether the messages are signed and how they are written (if the `live` step refuses them all, no words show and the call goes on); how many come in a minute and how late; that listening goes on once the sponsor is joined; that Twilio's "inbound" is the rep and "outbound" the sponsor, which `LIVE_SIDES` in `phone-webhook` assumes; one charge or two; and that a call still connects with the switch on where the account has not accepted the addendum.
+
 ### Texts: start here, 2026-12-11
 
 Step 5 is built, merged, deployed and switched off. What is left is at Twilio and with the owner. The thread's fuller note is `handoff-notes/texts-build.md`, outside the repo.
@@ -80,7 +113,7 @@ Written by the session that took this card from the evening of 2026-12-10 into t
 3. **Try Call here on a phone**, with the slider, and press "My phone is not ringing" once while the phone rings.
 4. **Move the line to the first charity**, on the owner's yes. Since 2026-12-11 this is a button on the sandbox charity's admin page and not a statement: see "A line is kept from Admin", above. The line no longer takes its switches with it: Call here, calls coming in and texts come back off on the first charity, and the recording notice on. An admin of the first charity should look at "Recording notice" in Settings before its first real call. Then the owner proves a phone there and makes one call.
 5. **Step 2, calls coming in, is built and hidden** (pull request 213, 2026-12-11): "Step 2 as built". What is left, in order: its migration in the SQL editor; then, each on the owner's yes, the two addresses on the number at Twilio, the line's switch, and one real call in from a second phone.
-6. **Live transcription: the owner said "Yes, build it" on 2026-12-11.** It is to be designed and built behind a switch on each phone line that stays off until the owner has the lawyer's answer on the recording notice. Not started: a build thread starts when one is free. "To research next: live transcription" ends in "The way recommended", with its cost and what is still unknown.
+6. **Live transcription: the owner said "Yes, build it" on 2026-12-11.** It is to be designed and built behind a switch on each phone line that stays off until the owner has the lawyer's answer on the recording notice. ~~Not started: a build thread starts when one is free.~~ Started 2026-12-12: "Live words: start here", at the top of "Pick up here". "To research next: live transcription" ends in "The way recommended", with its cost and what is still unknown.
 7. **Step 5, texts, is built and hidden** (pull requests 229, 235 and 236, 2026-12-11): "Step 5, texts, as built". Sending still waits on the texting registration at Twilio, which only the owner can make. All three are merged and the two functions are deployed. What is left, in order: the migration in the SQL editor; then, each the owner's, the registration, the number's address for incoming texts, the line's switch, and one real text.
 8. **Steps 3 and 4**: one real use and one test email each, on the owner's yes. "What closes this card" has them.
 
@@ -404,7 +437,7 @@ Items 1 to 5 are done, as of 2026-12-10. What comes next is the list under "Star
 
 The owner asked on 2026-12-10 whether a call could be transcribed live, so the words show in the app while the call is going on, and said not to build it yet: research it first, here. The six points below are what a session knew going in. What was then read is under them: "Read on Twilio's pages, 2026-12-10", "Read on 2026-12-11", and "The way recommended". Nothing has been tried or built.
 
-**The owner decided on 2026-12-11: "Yes, build it".** Designed and built behind a switch on each phone line, which stays off until the owner has the lawyer's answer on the recording notice. That answer, and the lawyer's, are on the Owner's list, card #24 (`to-dos/owners-list.md`). Nothing is built yet.
+**The owner decided on 2026-12-11: "Yes, build it".** Designed and built behind a switch on each phone line, which stays off until the owner has the lawyer's answer on the recording notice. That answer, and the lawyer's, are on the Owner's list, card #24 (`to-dos/owners-list.md`). The build began on 2026-12-12: "Live words: start here", at the top of "Pick up here".
 
 **What to find out, in order**
 

@@ -32,6 +32,17 @@
 //
 // From there `whisper`, `after`, `recording` and `transcript` are the same.
 //
+// Live words (the phone_live_words migration). Where the line's switch is on,
+// the instructions that dial the sponsor first ask Twilio to listen to both
+// sides and send each finished phrase, as the call goes on, to
+// `?call=<id>&step=`:
+//
+//   live       a phrase was said. Keep it for the call screen, once the
+//              sponsor has answered. The transcript stays the record: when
+//              it is filed, the call's phrases are deleted.
+//
+// With the switch off, or where it cannot be read, a call is as it was.
+//
 // A call coming in (step 2) starts at Twilio, which asks the address set on
 // the charity's number, with no call id in it:
 //
@@ -153,6 +164,10 @@ Deno.serve(async (req) => {
       return await onTranscript(svc, main, raw, signedUrl, here.searchParams.get('bodySHA256'), signature);
     }
 
+    if (step === 'live') {
+      return await onLive(svc, main, callId, raw, signedUrl, here.searchParams.get('bodySHA256'), signature);
+    }
+
     const fields = [...new URLSearchParams(raw).entries()];
     const f = (name: string) => fields.find(([k]) => k === name)?.[1] ?? '';
 
@@ -267,7 +282,10 @@ async function onGo(svc: Service, call: CallRow, digits: string): Promise<Respon
   if (digits !== '1') return hangUp('Goodbye.');
   if (!call.other_number || !call.line_id) return hangUp('Sorry, the call could not be connected.');
 
-  const { data: line } = await svc.from('phone_lines').select('phone_number').eq('id', call.line_id).maybeSingle();
+  const [{ data: line }, live] = await Promise.all([
+    svc.from('phone_lines').select('phone_number').eq('id', call.line_id).maybeSingle(),
+    lineIsLive(svc, call.line_id),
+  ]);
   if (!line?.phone_number) return hangUp('Sorry, the call could not be connected.');
 
   await svc
@@ -276,7 +294,20 @@ async function onGo(svc: Service, call: CallRow, digits: string): Promise<Respon
     .eq('id', call.id)
     .in('status', ['starting', 'ringing_rep', 'rep_answered']);
 
-  return dialSponsor(call.id, line.phone_number, call.other_number);
+  return dialSponsor(call.id, line.phone_number, call.other_number, live);
+}
+
+// Whether the line's live-words switch is on. Read on its own: where it
+// cannot be read, for any reason (the migration not run, the database slow),
+// it is off, and the call goes on as it always has.
+async function lineIsLive(svc: Service, lineId: string): Promise<boolean> {
+  try {
+    const { data, error } = await svc.from('phone_lines').select('live_enabled').eq('id', lineId).maybeSingle();
+    if (error) return false;
+    return (data as { live_enabled?: boolean | null } | null)?.live_enabled === true;
+  } catch {
+    return false;
+  }
 }
 
 // Dials the sponsor from the charity's number and joins them to whoever is
@@ -284,8 +315,18 @@ async function onGo(svc: Service, call: CallRow, digits: string): Promise<Respon
 // here). The joined call is recorded from the moment the sponsor's side
 // answers. Dual: the rep is the first channel and the sponsor the second,
 // which is how the transcript tells the speakers apart.
-function dialSponsor(callId: string, lineNumber: string, otherNumber: string): Response {
+//
+// `live`: Twilio is first asked to listen to both sides of the call and send
+// each finished phrase to the `live` step. It listens from this moment, while
+// the sponsor's phone is still ringing; what it sends before the sponsor
+// answers is not kept. Finished phrases only, never half-said ones, and
+// Twilio's own choice of engine and language.
+function dialSponsor(callId: string, lineNumber: string, otherNumber: string, live = false): Response {
+  const listen = live
+    ? `<Start><Transcription statusCallbackUrl="${xml(webhookUrl('live', callId))}" track="both_tracks"/></Start>`
+    : '';
   return twiml(
+    listen +
     `<Dial callerId="${xml(lineNumber)}" timeout="${DIAL_SECONDS}" timeLimit="${CALL_LIMIT_SECONDS}"` +
       ` action="${xml(webhookUrl('after', callId))}" method="POST"` +
       ` record="record-from-answer-dual"` +
@@ -333,11 +374,10 @@ async function onTalk(
   const again = call.status === 'dialing' && !!msg.callSid && call.twilio_call_sid === msg.callSid;
   if (call.status !== 'starting' && !again) return sorry();
 
-  const { data: line } = await svc
-    .from('phone_lines')
-    .select('phone_number, twilio_app_sid')
-    .eq('id', call.line_id)
-    .maybeSingle();
+  const [{ data: line }, live] = await Promise.all([
+    svc.from('phone_lines').select('phone_number, twilio_app_sid').eq('id', call.line_id).maybeSingle(),
+    lineIsLive(svc, call.line_id),
+  ]);
   if (!line?.phone_number) return sorry();
   if (line.twilio_app_sid && msg.appSid && msg.appSid !== line.twilio_app_sid) return sorry();
 
@@ -352,7 +392,7 @@ async function onTalk(
       .select('id');
     if (!claimed || claimed.length === 0) return sorry();
   }
-  return dialSponsor(call.id, line.phone_number, call.other_number);
+  return dialSponsor(call.id, line.phone_number, call.other_number, live);
 }
 
 // The browser's side has ended. The call is found by the id Twilio gave the
@@ -365,6 +405,144 @@ async function onTalkStatus(svc: Service, accountSid: string, callSid: string, c
   if (!call) return ok();
   if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
   return await onStatus(svc, call, callStatus, true);
+}
+
+// --- Live words -----------------------------------------------------------------
+//
+// Twilio's Real-Time Transcription, asked for in `dialSponsor`. It sends one
+// message for each finished phrase, and one when it starts, stops or fails.
+// Twilio keeps no copy: what is written here is the only one, and it is for
+// the call screen. A phrase is kept when
+//   - Twilio signed the message (checked first, before anything is read),
+//   - the call is this account's and the message is about its own connection,
+//   - the sponsor has answered and the call is not over, and
+//   - it is a finished phrase with words in it, not seen before.
+// Everything else is answered and dropped. Nothing here can end or change a
+// call: if every message were refused, the call would go on without words.
+//
+// Twilio's pages do not say how these messages are written or signed (read
+// 2026-12-11 and 12-12), so both of its ways are taken: a form, signed over
+// its fields, and a JSON body, signed over the address, which then carries
+// the body's hash.
+
+// How long after a call ends its last phrase may still land.
+const LIVE_GRACE_MS = 10_000;
+const LIVE_WORDS_MAX = 2000;
+
+// Whose words. The listening is on the rep's side of the call (their phone,
+// or their browser), where "inbound" is what Twilio hears from the rep and
+// "outbound" is what it plays to them: the sponsor.
+const LIVE_SIDES: Record<string, 'rep' | 'other'> = { inbound_track: 'rep', outbound_track: 'other' };
+
+async function onLive(
+  svc: Service,
+  main: TwilioAccount,
+  callId: string | null,
+  raw: string,
+  signedUrl: string,
+  bodyHash: string | null,
+  signature: string | null,
+): Promise<Response> {
+  if (!callId || !/^[0-9a-f-]{36}$/i.test(callId)) return refuse(400, 'no-call');
+  if (!signature) return refuse(403, 'forbidden');
+
+  const asJson = raw.trimStart().startsWith('{');
+  let fields: Array<[string, string]>;
+  if (asJson) {
+    let body: unknown = null;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return refuse(400, 'not-json');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return refuse(400, 'not-json');
+    fields = Object.entries(body as Record<string, unknown>).map(([k, v]) => [
+      k,
+      typeof v === 'string' ? v : v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v),
+    ]);
+  } else {
+    fields = [...new URLSearchParams(raw).entries()];
+  }
+  const f = (name: string) => fields.find(([k]) => k === name)?.[1] ?? '';
+
+  const accountSid = f('AccountSid');
+  if (!/^AC[0-9a-fA-F]{32}$/.test(accountSid)) return refuse(403, 'forbidden');
+  if (asJson) {
+    if (!bodyHash || (await sha256Hex(raw)) !== bodyHash.toLowerCase()) return refuse(403, 'forbidden');
+    if (!(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields: null }))) return refuse(403, 'forbidden');
+  } else if (!(await signedByTwilio({ main, accountSid, signature, url: signedUrl, fields }))) {
+    return refuse(403, 'forbidden');
+  }
+
+  const event = f('TranscriptionEvent');
+  if (event === 'transcription-error') {
+    // The code and Twilio's short reason, never any words.
+    console.log(`live words: Twilio reported ${f('TranscriptionErrorCode') || 'an error'} ${f('TranscriptionError').slice(0, 80)}`);
+    return ok();
+  }
+  if (event !== 'transcription-content') return ok();
+  if (f('Final').toLowerCase() !== 'true') return ok();
+  const side = LIVE_SIDES[f('Track')];
+  const seq = Number.parseInt(f('SequenceId'), 10);
+  if (!side || !Number.isInteger(seq) || seq < 0 || seq > 2_000_000_000) return ok();
+
+  let words = '';
+  try {
+    const data = JSON.parse(f('TranscriptionData') || 'null');
+    if (typeof data?.transcript === 'string') words = data.transcript.trim();
+  } catch {
+    words = '';
+  }
+  if (!words) return ok();
+
+  const { data: found } = await svc
+    .from('calls')
+    .select('id, charity_id, status, answered_at, ended_at, twilio_account_sid, twilio_call_sid')
+    .eq('id', callId)
+    .maybeSingle();
+  const call = found as {
+    id: string;
+    charity_id: string;
+    status: string;
+    answered_at: string | null;
+    ended_at: string | null;
+    twilio_account_sid: string | null;
+    twilio_call_sid: string | null;
+  } | null;
+  // Signed, and not a call of ours: nothing to do.
+  if (!call) return ok();
+  if (call.twilio_account_sid !== accountSid) return refuse(403, 'forbidden');
+  // About another connection than this call's own: not this call's words.
+  if (call.twilio_call_sid && f('CallSid') !== call.twilio_call_sid) return ok();
+  // Before the sponsor answered, or well after the call was over.
+  if (!call.answered_at) return ok();
+  if (call.ended_at && Date.now() - new Date(call.ended_at).getTime() > LIVE_GRACE_MS) return ok();
+
+  const stamp = Date.parse(f('Timestamp'));
+  const { error } = await svc.from('call_live_words').upsert(
+    {
+      call_id: call.id,
+      charity_id: call.charity_id,
+      seq,
+      side,
+      words: words.slice(0, LIVE_WORDS_MAX),
+      said_at: Number.isFinite(stamp) ? new Date(stamp).toISOString() : new Date().toISOString(),
+    },
+    { onConflict: 'call_id,side,seq', ignoreDuplicates: true },
+  );
+  // Never the words: only that one was lost, and why.
+  if (error) console.log(`live words: a phrase was not kept: ${String(error.message ?? 'unknown').slice(0, 120)}`);
+  return ok();
+}
+
+// The transcript is filed: the phrases kept for the call screen are no longer
+// needed. Never throws: a transcript is filed whether or not this works.
+async function dropLiveWords(svc: Service, callId: string): Promise<void> {
+  try {
+    await svc.from('call_live_words').delete().eq('call_id', callId);
+  } catch (err) {
+    console.error('live words: not deleted', err);
+  }
 }
 
 // --- The sponsor's side -------------------------------------------------------
@@ -1237,6 +1415,9 @@ async function onTranscript(
       .from('calls')
       .update({ transcript: turnsOf(sentences, call.direction === 'inbound'), transcript_status: 'ready', last_error: null })
       .eq('id', call.id);
+    // The record is filed, so the phrases kept for the call screen go. Where
+    // there are none, or no table yet, this does nothing.
+    await dropLiveWords(svc, call.id);
   } else {
     const code = body?.error?.code ? ` ${body.error.code}` : '';
     // Finished, and the words are not where they were looked for: keep the

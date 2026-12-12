@@ -176,7 +176,7 @@ This table was card #5's until that card was retired on 2026-12-07. Each open ca
 
 | Card | Left for a session |
 |---|---|
-| #7 calls and texts | Build live transcription behind a switch on each line: the owner said "Yes, build it" on 2026-12-11, and no thread has started. Then, each after the owner's step: the looks once the line is moved, step 2 switched on and one call in, and steps 3 and 4 walked once the owner names a link, a file and an address. |
+| #7 calls and texts | Live transcription behind a switch on each line is being built since 2026-12-12, to twelve picks the owner took: the server first (a migration and `phone-webhook`), then the page. The card's "Live words: start here" says where each stands and what it owes. Then, each after the owner's step: the looks once the line is moved, step 2 switched on and one call in, and steps 3 and 4 walked once the owner names a link, a file and an address. |
 | #15 MCP agents and verbs | Call the five reading verbs, the three writing verbs and `add_member` in a sandbox charity, after the owner's `/mcp` sign-in. No verb of this card has met real data. |
 | #17 first donation and receipt | The logo on the receipt, built and merged on 2026-12-11 on the owner's "Build the logo" (pull requests 330, 332 and 333), with its two functions deployed and its migration run and read back the same day: the nine looks in the card's step 11, in a sandbox charity. And a look at the mends of pull request 217 on the live site and an iPhone. |
 | #19 join two accounts | Build the copy of the database from the owner's dump and check it with the card's query. Design starts only after that. |
