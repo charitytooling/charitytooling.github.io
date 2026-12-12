@@ -57,8 +57,9 @@ class Query {
     this.max = null;
     this.sort = null;
   }
-  select() {
+  select(columns) {
     if (this.op !== 'select') this.returning = true;
+    else this.columns = columns ?? '';
     return this;
   }
   insert(rows) {
@@ -70,6 +71,7 @@ class Query {
     this.op = 'upsert';
     this.rows = [row];
     this.conflict = opts?.onConflict ?? 'id';
+    this.keepFirst = opts?.ignoreDuplicates === true;
     return this;
   }
   update(patch) {
@@ -119,9 +121,13 @@ class Query {
       }
     } else if (this.op === 'upsert') {
       const r = this.rows[0];
-      const had = rows.find((x) => x[this.conflict] === r[this.conflict]);
-      if (had) Object.assign(had, r);
-      else rows.push({ ...r });
+      // One column, or several with commas between: a row is the same row
+      // when it matches on all of them.
+      const keys = this.conflict.split(',').map((k) => k.trim());
+      const had = rows.find((x) => keys.every((k) => x[k] === r[k]));
+      // "ignoreDuplicates": the row already there is left as it is.
+      if (had && !this.keepFirst) Object.assign(had, r);
+      else if (!had) rows.push({ ...r });
       out = [had ?? r];
     } else if (this.op === 'update') {
       out = rows.filter(match);
@@ -130,6 +136,10 @@ class Query {
       out = rows.filter(match);
       db.tables[this.name] = rows.filter((r) => !match(r));
     } else {
+      // A database where the live-words migration has not run.
+      if (db.noLiveColumn && /\blive_enabled\b/.test(this.columns ?? '')) {
+        return { data: null, error: { message: 'column phone_lines.live_enabled does not exist' } };
+      }
       out = rows.filter(match);
       if (this.sort) {
         const [c, asc] = this.sort;
@@ -350,6 +360,47 @@ async function transcriptHook(payload, { token = SUB.token, tamper = false, sign
   return res.status;
 }
 
+// A message from Twilio's live transcription about a call. `json`: written
+// as a JSON body, which Twilio signs over the address and the body's hash;
+// otherwise as a form, signed over its fields. `signature`: left out, signed
+// as Twilio signs it; null, no signature at all; anything else, sent as it is.
+async function liveHook(callId, fields, { token = SUB.token, account = SUB.sid, signature, json = false, tamper = false } = {}) {
+  const all = { AccountSid: account, ...fields };
+  let query = `?call=${callId}&step=live`;
+  let body;
+  let signed;
+  if (json) {
+    const raw = JSON.stringify(all);
+    query += `&bodySHA256=${createHash('sha256').update(raw).digest('hex')}`;
+    signed = signature === undefined ? sign(token, HOOK + query, null) : signature;
+    body = tamper ? raw.replace('morning', 'evening') : raw;
+  } else {
+    signed = signature === undefined ? sign(token, HOOK + query, all) : signature;
+    body = new URLSearchParams(tamper ? { ...all, TranscriptionData: '{"transcript":"Something else."}' } : all).toString();
+  }
+  const res = await handlers['phone-webhook'](new Request(`http://inside.local/phone-webhook${query}`, {
+    method: 'POST',
+    headers: { 'content-type': json ? 'application/json' : 'application/x-www-form-urlencoded', ...(signed == null ? {} : { 'x-twilio-signature': signed }) },
+    body,
+  }));
+  return res.status;
+}
+
+// One finished phrase, as Twilio's page shows a content message.
+const phrase = (callSid, seq, track, words, more = {}) => ({
+  CallSid: callSid,
+  TranscriptionSid: 'GT' + 'a'.repeat(32),
+  TranscriptionEvent: 'transcription-content',
+  SequenceId: String(seq),
+  Track: track,
+  Final: 'true',
+  LanguageCode: 'en-US',
+  Timestamp: '2026-12-12T15:04:05.123Z',
+  TranscriptionData: JSON.stringify({ transcript: words, confidence: 0.98 }),
+  ...more,
+});
+const liveWords = (id) => table('call_live_words').filter((w) => w.call_id === id);
+
 async function fn(body, { user = REP, bearer } = {}) {
   const res = await handlers['phone-call'](new Request('http://inside.local/phone-call', {
     method: 'POST',
@@ -367,13 +418,14 @@ const theCall = (id) => table('calls').find((c) => c.id === id);
 const notesFor = () => table('notes').filter((n) => n.customer_id === CUSTOMER);
 const requestsTo = (part) => twilio.requests.filter((r) => r.url.includes(part));
 
-function reset({ lineAccount = SUB.sid, talk = false, inbound = false } = {}) {
+function reset({ lineAccount = SUB.sid, talk = false, inbound = false, live = false } = {}) {
   pushes.length = 0;
   db.tables = {};
   db.files = new Map();
   db.signals = [];
   db.asked = [];
   db.refuseNotes = false;
+  db.noLiveColumn = false;
   twilio.requests = [];
   twilio.failCalls = false;
   twilio.failApps = false;
@@ -385,7 +437,7 @@ function reset({ lineAccount = SUB.sid, talk = false, inbound = false } = {}) {
   table('customers').push({ id: CUSTOMER, charity_id: CHARITY, display_name: 'Harlow Community Foundation', ein: '12-3456789', archived_at: null, website_phone: null, filing_phone: null });
   // The database fills a person's charity in from their sponsor.
   table('customer_contacts').push({ id: CONTACT, customer_id: CUSTOMER, charity_id: CHARITY, phone: '(555) 301-0177', is_primary: true });
-  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null, talk_enabled: talk, twilio_app_sid: null, inbound_enabled: inbound, notice_enabled: true });
+  table('phone_lines').push({ id: LINE, charity_id: CHARITY, phone_number: LINE_NUMBER, twilio_account_sid: lineAccount, active: true, recording_notice: null, talk_enabled: talk, twilio_app_sid: null, inbound_enabled: inbound, notice_enabled: true, live_enabled: live });
   table('rep_phones').push({ user_id: REP, phone_number: REP_NUMBER, verified_at: new Date().toISOString() });
 }
 
@@ -1363,6 +1415,181 @@ await check('after the line is moved to another charity, calls follow the number
   const late = await hook('go', before, { Digits: '1' });
   assert.equal(late.status, 200);
   assert.ok(late.text.includes(`callerId="${LINE_NUMBER}"`), 'the call that was going on is still joined from the number');
+});
+
+// --- Live words --------------------------------------------------------------------
+
+const START = (id) => `<Start><Transcription statusCallbackUrl="${HOOK}?call=${id}&amp;step=live" track="both_tracks"/></Start>`;
+
+await check('live words off, or a database without the switch: the dial instructions are word for word what they were', async () => {
+  // Call, with the switch off.
+  reset();
+  let id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  const off = (await hook('go', id, { Digits: '1' })).text;
+  assert.ok(off.startsWith('<?xml version="1.0" encoding="UTF-8"?><Response><Dial '), 'the dial comes first, with nothing before it');
+  assert.ok(!off.includes('Transcription') && !off.includes('<Start'), 'Twilio is not asked to listen');
+
+  // The switch on.
+  reset({ live: true });
+  id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  const on = (await hook('go', id, { Digits: '1' })).text;
+  assert.ok(on.includes(START(id)), 'Twilio is asked to listen to both sides and to send what it hears to the live step');
+  assert.ok(on.indexOf('<Start>') < on.indexOf('<Dial '), 'before the sponsor is dialled');
+  assert.ok(!on.includes('partialResults'), 'finished phrases only');
+  const anyCall = (text) => text.replaceAll(/call=[0-9a-f-]{36}/g, 'call=CALL');
+  assert.equal(anyCall(on.replace(START(id), '')), anyCall(off), 'and nothing else differs');
+
+  // The row says on, and the column cannot be read: off.
+  reset({ live: true });
+  db.noLiveColumn = true;
+  id = await startCall();
+  await hook('answer', id, { CallSid: 'CAx' });
+  const unread = (await hook('go', id, { Digits: '1' })).text;
+  assert.ok(unread.startsWith('<?xml version="1.0" encoding="UTF-8"?><Response><Dial '));
+  assert.ok(!unread.includes('Transcription'), 'a switch that cannot be read is off');
+  assert.equal(theCall(id).status, 'dialing', 'and the call goes on');
+
+  // Call here, off and on.
+  reset({ talk: true });
+  db.tables.rep_phones = [];
+  id = (await startTalk()).call_id;
+  let r = await talkHook('talk', { call: id, From: browserOf(REP), CallSid: CA('1'), ApplicationSid: APP });
+  assert.ok(r.text.includes('<Dial ') && !r.text.includes('Transcription'));
+  reset({ talk: true, live: true });
+  db.tables.rep_phones = [];
+  id = (await startTalk()).call_id;
+  r = await talkHook('talk', { call: id, From: browserOf(REP), CallSid: CA('1'), ApplicationSid: APP });
+  assert.ok(r.text.includes(START(id)) && r.text.indexOf('<Start>') < r.text.indexOf('<Dial '));
+});
+
+await check('live words: a finished phrase Twilio signed is kept once the sponsor has answered, under the right side, and once', async () => {
+  reset({ live: true });
+  const id = await startCall();
+  const sid = theCall(id).twilio_call_sid;
+  assert.ok(sid, "the call's own connection is on its row");
+  await hook('answer', id, { CallSid: sid });
+  await hook('go', id, { Digits: '1' });
+
+  // The sponsor's phone is still ringing: Twilio is listening, and nothing is kept.
+  assert.equal(await liveHook(id, { CallSid: sid, TranscriptionEvent: 'transcription-started', SequenceId: '0', Track: 'both_tracks' }), 204);
+  assert.equal(await liveHook(id, phrase(sid, 1, 'inbound_track', 'Come on, pick up.')), 204);
+  assert.equal(liveWords(id).length, 0, 'words said before the sponsor answers are never stored');
+
+  await hook('whisper', id, { CallSid: 'CAchild' });
+  assert.equal(theCall(id).status, 'answered');
+
+  assert.equal(await liveHook(id, phrase(sid, 2, 'inbound_track', '  Good morning, this is Dana from Brightside Fund.  ')), 204);
+  assert.equal(await liveHook(id, phrase(sid, 3, 'outbound_track', 'Good morning.')), 204);
+  let rows = liveWords(id);
+  assert.deepEqual(rows.map((w) => [w.seq, w.side, w.words]), [
+    [2, 'rep', 'Good morning, this is Dana from Brightside Fund.'],
+    [3, 'other', 'Good morning.'],
+  ]);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['call_id', 'charity_id', 'said_at', 'seq', 'side', 'words'], 'the words and nothing else: no confidence, no id of Twilio');
+  assert.equal(rows[0].charity_id, CHARITY);
+  assert.equal(rows[0].said_at, '2026-12-12T15:04:05.123Z', "Twilio's own time for the phrase");
+
+  // The same phrase again, and the same number on the other side.
+  assert.equal(await liveHook(id, phrase(sid, 2, 'inbound_track', 'Something else entirely.')), 204);
+  assert.equal(liveWords(id).length, 2, 'a repeat is kept once, as it first came');
+  assert.equal(liveWords(id)[0].words, 'Good morning, this is Dana from Brightside Fund.');
+  assert.equal(await liveHook(id, phrase(sid, 2, 'outbound_track', 'Who is calling?')), 204);
+  assert.equal(liveWords(id).length, 3, "each side's phrases are numbered apart");
+
+  // A JSON body, signed the way Twilio signs those.
+  assert.equal(await liveHook(id, phrase(sid, 4, 'inbound_track', 'Is this a good morning to talk?'), { json: true }), 204);
+  assert.equal(liveWords(id).at(-1).words, 'Is this a good morning to talk?');
+  // Written as a real boolean and a real object, as a JSON sender might.
+  assert.equal(await liveHook(id, phrase(sid, 5, 'outbound_track', '', { Final: true, TranscriptionData: { transcript: 'It is.', confidence: 0.9 }, SequenceId: 5 }), { json: true }), 204);
+  assert.deepEqual([liveWords(id).at(-1).side, liveWords(id).at(-1).words], ['other', 'It is.']);
+  assert.equal(liveWords(id).length, 5);
+
+  // What is answered and not kept.
+  const before = JSON.stringify(theCall(id));
+  assert.equal(await liveHook(id, phrase(sid, 6, 'inbound_track', 'Half a', { Final: 'false', Stability: '0.8' })), 204);
+  assert.equal(await liveHook(id, phrase(sid, 7, 'inbound_track', '   ')), 204);
+  assert.equal(await liveHook(id, phrase(sid, 8, 'both_tracks', 'Whose words?')), 204);
+  assert.equal(await liveHook(id, phrase(sid, 'nine', 'inbound_track', 'No number.')), 204);
+  assert.equal(await liveHook(id, phrase(sid, 10, 'inbound_track', 'x', { TranscriptionData: 'not json' })), 204);
+  assert.equal(await liveHook(id, phrase(CA('9'), 11, 'inbound_track', "Another connection's words.")), 204);
+  assert.equal(await liveHook(id, { CallSid: sid, TranscriptionEvent: 'transcription-error', TranscriptionErrorCode: '32655', TranscriptionError: 'Provider Unavailable' }), 204);
+  assert.equal(await liveHook(id, { CallSid: sid, TranscriptionEvent: 'transcription-stopped', SequenceId: '12' }), 204);
+  assert.equal(await liveHook(randomUUID(), phrase(sid, 13, 'inbound_track', 'A call that is not ours.')), 204);
+  assert.equal(liveWords(id).length, 5);
+  assert.equal(table('call_live_words').length, 5);
+
+  // What is refused: before anything is looked up.
+  db.asked = [];
+  assert.equal(await liveHook(id, phrase(sid, 20, 'inbound_track', 'Unsigned.'), { signature: null }), 403);
+  assert.equal(await liveHook(id, phrase(sid, 21, 'inbound_track', 'Nonsense.'), { signature: 'nonsense' }), 403);
+  assert.equal(await liveHook(id, phrase(sid, 22, 'inbound_track', 'Wrong token.'), { token: 'someone-else' }), 403);
+  assert.equal(await liveHook(id, phrase(sid, 23, 'inbound_track', 'Changed on the way.'), { tamper: true }), 403);
+  assert.equal(await liveHook(id, phrase(sid, 24, 'inbound_track', 'Good morning, changed.'), { json: true, tamper: true }), 403);
+  assert.equal(await liveHook(id, phrase(sid, 25, 'inbound_track', 'Unsigned JSON.'), { json: true, signature: null }), 403);
+  assert.equal(await liveHook(id, phrase(sid, 26, 'inbound_track', 'No account.', { AccountSid: '' })), 403);
+  assert.deepEqual(db.asked.filter((q) => q.includes('calls') || q.includes('call_live_words')), [], 'no call is read and nothing is written for a message Twilio did not sign');
+  // Signed, by the main account, for a call that is a sub-account's.
+  assert.equal(await liveHook(id, phrase(sid, 27, 'inbound_track', 'Another account.'), { account: MAIN.sid, token: MAIN.token }), 403);
+  assert.equal(liveWords(id).length, 5);
+  assert.equal(JSON.stringify(theCall(id)), before, 'and no message here changes the call');
+  assert.equal((await hook('live', 'not-a-call', {})).status, 400);
+
+  // The call ends. Its last phrase may land a moment late; one much later is dropped.
+  await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '61', DialCallSid: 'CAchild' });
+  assert.equal(theCall(id).status, 'completed');
+  assert.equal(await liveHook(id, phrase(sid, 30, 'outbound_track', 'Goodbye.')), 204);
+  assert.equal(liveWords(id).length, 6);
+  theCall(id).ended_at = new Date(Date.now() - 60_000).toISOString();
+  assert.equal(await liveHook(id, phrase(sid, 31, 'inbound_track', 'Long after.')), 204);
+  assert.equal(liveWords(id).length, 6);
+});
+
+await check('live words go when the transcript is filed, and stay when it fails', async () => {
+  const play = async (RE) => {
+    reset({ live: true });
+    const id = await startCall();
+    const sid = theCall(id).twilio_call_sid;
+    await hook('answer', id, { CallSid: sid });
+    await hook('go', id, { Digits: '1' });
+    await hook('whisper', id, { CallSid: 'CAchild' });
+    await liveHook(id, phrase(sid, 1, 'inbound_track', 'Hi, thank you for taking the call.'));
+    await liveHook(id, phrase(sid, 2, 'outbound_track', 'Of course.'));
+    await hook('after', id, { DialCallStatus: 'completed', DialCallDuration: '30', DialCallSid: 'CAchild' });
+    assert.equal((await hook('recording', id, { RecordingStatus: 'completed', RecordingSid: RE, RecordingDuration: '29', CallSid: sid })).status, 204);
+    await settle();
+    assert.equal(theCall(id).transcript_status, 'pending');
+    assert.equal(liveWords(id).length, 2, 'kept while the transcript is on its way');
+    return id;
+  };
+  const sentences = [
+    { audioChannelIndex: 1, startTimeSeconds: 2.1, text: 'Hi, thank you for taking the call.' },
+    { audioChannelIndex: 2, startTimeSeconds: 9.2, text: 'Of course.' },
+  ];
+
+  // Filed: the record is in History, and the phrases go. Another call's stay.
+  let RE = 'RE' + '1'.repeat(32);
+  let id = await play(RE);
+  const other = randomUUID();
+  table('call_live_words').push({ call_id: other, charity_id: CHARITY, seq: 1, side: 'rep', words: "Another call's words." });
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, sentences }), 204);
+  assert.equal(theCall(id).transcript_status, 'ready');
+  assert.equal(liveWords(id).length, 0);
+  assert.equal(liveWords(other).length, 1);
+
+  // Failed: the phrases are all there is, and they stay.
+  RE = 'RE' + '2'.repeat(32);
+  id = await play(RE);
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'FAILED', sourceId: RE }), 204);
+  assert.equal(theCall(id).transcript_status, 'failed');
+  assert.equal(liveWords(id).length, 2);
+
+  // An unsigned transcript message deletes nothing.
+  RE = 'RE' + '3'.repeat(32);
+  id = await play(RE);
+  assert.equal(await transcriptHook({ id: 'voice_transcription_madeup', accountId: SUB.sid, status: 'COMPLETED', sourceId: RE, sentences }, { signature: null }), 403);
+  assert.equal(liveWords(id).length, 2);
 });
 
 console.log(`\n${passed} checks passed.`);
