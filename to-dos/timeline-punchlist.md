@@ -61,9 +61,25 @@ piece under "Not built" is built or dropped. The picks are settled: the owner ke
   12, the same as `main` at 6c2edf6. The thread wrote nothing on the live site: no test row, no
   switch, no setting.
 - For a session on another computer: `npm ci`, then `npm run lint`, `npm run build` (put the two
-  `tsconfig.*.tsbuildinfo` files back afterwards), `node scripts/timeline-check.mjs` (378
-  checks) and `node scripts/verification-digest-replay.mjs` (10 checks). In a worktree made
-  before a dependency was added, lint fails on a missing module until `npm ci` is run.
+  `tsconfig.*.tsbuildinfo` files back afterwards), `node scripts/timeline-check.mjs` (503
+  checks on `main` at f4b13b9) and `node scripts/verification-digest-replay.mjs` (10 checks).
+  In a worktree made before a dependency was added, lint fails on a missing module until
+  `npm ci` is run.
+- 2026-12-12, a mend thread for this card: the one fault of look 5 (the Activity page offered
+  an archived sponsor "Write again") is mended, merged and live (pull request 347), and the
+  browser walker saw it mended the same day. It owed no migration and no deploy. What a new
+  session should know of it:
+  - the rule "an archived sponsor is offered no next move" is in one place, `followOns` in
+    `src/lib/timeline.ts`. A page tells it which sponsors are archived (its second argument).
+    A sponsor's page does so through History's `archived`; the Activity page from the
+    `archived_at` its reads now bring with each sponsor's name. A new page that offers next
+    moves passes the mark the same way and adds no check of its own;
+  - on the Activity page a sponsor whose record is not in hand (still being read, or not the
+    reader's to read) is offered nothing either;
+  - archiving or restoring a sponsor refreshes the Activity page's reads
+    (`invalidateAfterCustomerWrite` in `src/state/customers.ts`), so no reload is needed;
+  - the thread wrote nothing on the live site and left no branch, server or simulator. The
+    card's next step is unchanged: see `next` at the top.
 
 **The ask, in the owner's words.** "a more proper CRM ... where we can see every attempted call,
 email sent, and text message", and on 2026-12-11: "can we add to google email tools ... so we can
@@ -82,7 +98,7 @@ build the basis of a timeline in the app for all communication?"
   - A line's **next move**: Call again, Call back, Write again, Reply (253).
 - **Other threads' work that shows on the timeline:** texts (card #7; hidden until a line's text
   switch is on) and saved Google Mail (card #21).
-- **Checked:** `node scripts/timeline-check.mjs` (378 checks, made-up rows; History, the Activity
+- **Checked:** `node scripts/timeline-check.mjs` (503 checks, made-up rows; History, the Activity
   page and the whole sponsor's page are drawn to text),
   `node scripts/email-webhook-replay.mjs` (19 checks, made-up signed messages),
   `node scripts/receipt-replay.mjs`, `npx tsc -b --noEmit`, `npm run build`.
