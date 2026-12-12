@@ -80,6 +80,15 @@ export function liveTurns(rows: LiveWord[]): LiveTurn[] {
   return turns;
 }
 
+// Whether a scrolling part is at its foot, give or take a line or two: the
+// reader is following the newest words, so the part should keep to its foot
+// when words arrive or its own height changes. Scrolled further up than
+// that, the reader is reading back, and the part is left where it is.
+export const FOOT_SLACK_PX = 48;
+export function nearFoot(scrollHeight: number, scrollTop: number, clientHeight: number): boolean {
+  return scrollHeight - scrollTop - clientHeight < FOOT_SLACK_PX;
+}
+
 // The question the Phone line card asks before the switch is turned.
 export function liveSwitchQuestion(next: boolean): string {
   return next

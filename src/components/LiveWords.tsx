@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { liveTurns, type LiveWord } from '@/lib/liveWords';
+import { liveTurns, nearFoot, type LiveWord } from '@/lib/liveWords';
 
 // Live words on the call screen (card #7): what each side says, a moment
 // after it is said, newest at the foot. The panel keeps to the foot as words
 // arrive, unless the rep has scrolled up to read something; scrolling back
-// down picks the foot up again.
+// down picks the foot up again. It keeps to the foot when its own height
+// changes too: when the call ends the bar under it grows taller, and the
+// newest words would otherwise slip under it.
 //
 // It is the scrolling part itself, so the call screen gives it the place and
 // says whether it is the part in view (`shown`: on a phone only one of the
@@ -45,6 +47,19 @@ export function LiveWordsPanel({
     if (el && atFoot.current) el.scrollTop = el.scrollHeight;
   }, [size, shown]);
 
+  // The part's own height changing (the bar under it growing or shrinking,
+  // the window, a phone turned on its side) moves nothing by itself, and
+  // fires no scroll, so `atFoot` still says where the reader was before it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => {
+      if (atFoot.current) el.scrollTop = el.scrollHeight;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   return (
     <section
       id={id}
@@ -53,7 +68,7 @@ export function LiveWordsPanel({
       className={className}
       onScroll={(e) => {
         const el = e.currentTarget;
-        atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        atFoot.current = nearFoot(el.scrollHeight, el.scrollTop, el.clientHeight);
       }}
     >
       <h3 className={headingClassName}>Live words</h3>

@@ -98,6 +98,21 @@ const before = [word(1, 'rep', 'Hello.', 1), word(2, 'rep', 'Again.', 2)];
 lw.liveTurns(before);
 same(before.map((w) => w.words), ['Hello.', 'Again.'], 'the rows it was handed are not changed');
 
+// Keeping to the foot: only a reader who was already there is brought back.
+ok(lw.nearFoot(900, 500, 400), 'at the very foot');
+ok(lw.nearFoot(900, 470, 400), 'a line or two short of it still counts as following');
+ok(!lw.nearFoot(900, 452, 400), 'scrolled up to read back: left where it is');
+ok(!lw.nearFoot(900, 0, 400), 'at the top');
+ok(lw.nearFoot(300, 0, 400), 'everything fits: nothing to scroll, so it is at its foot');
+// The fault a walker found on 2026-12-12: the call ends, the bar under the
+// part grows by 32, and the part, 32 shorter, has moved nowhere, so its last
+// 32 are out of view. A reader who was at the foot is brought back to it;
+// one who had scrolled up to read is not. (The part doing so when its height
+// changes is a browser's to show: there is no screen here.)
+ok(lw.nearFoot(900, 500, 400 - 32), 'at the foot when the part lost 32 of its height: still following');
+ok(!lw.nearFoot(900, 420, 400 - 32), 'reading back when it did: still left alone');
+ok(lw.nearFoot(0, 0, 0), 'a part that is not in view counts as at its foot, so it shows the newest when it comes back');
+
 const on = lw.liveSwitchQuestion(true);
 ok(/Turn live words on for this line\?/.test(on) && /every call going out/.test(on), 'the question to turn it on says what will happen');
 ok(/charges for it by the minute/.test(on) && /AI\/ML addendum/.test(on), 'and that it costs, and is agreeing to the addendum');
