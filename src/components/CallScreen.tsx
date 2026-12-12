@@ -16,9 +16,11 @@ import {
   type Talk,
   type TalkStarting,
 } from '@/state/talk';
+import { useLineLive, useLiveWords } from '@/state/liveWords';
 import { CallScript } from '@/routes/contact/CallScriptModal';
 import { Faq } from '@/routes/contact/FaqModal';
 import { NotRingingHelp } from './CallNotRinging';
+import { LiveWordsPanel } from './LiveWords';
 
 // How long the line rings the rep's own phone before it gives up. The
 // phone-call function sets the same number (RING_SECONDS there).
@@ -36,6 +38,11 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
 // the same screen carries what the rep reads from while they talk: the call
 // script and the FAQ. A call talked on through the page also has its Mute,
 // keypad and Hang up here, since there is no phone to press them on.
+//
+// Where the line has live words switched on (the phone_live_words
+// migration), a third part shows what each side says, a moment after it is
+// said. It is read once a second while the call is answered. With the switch
+// off, or not readable, the screen is exactly as it was.
 //
 // While the rep's own phone is being rung there is a way to say it is not
 // ringing. That stops the call, and the screen then says what to try
@@ -93,7 +100,19 @@ export function CallScreen({
   const device = thisDevice();
   const them = who || 'the sponsor';
 
-  const [tab, setTab] = useState<'script' | 'faq'>('script');
+  const [picked, setTab] = useState<'script' | 'faq' | 'live'>('script');
+  // Live words: only where the line's switch is on, and only once the
+  // sponsor has answered.
+  const liveOn = useLineLive(call?.line_id);
+  const words = useLiveWords(call?.id, liveOn && connected, talking);
+  // With a third part there is room for all three side by side only on a
+  // wide screen, so the tabs stay up to there.
+  const wide = liveOn ? 'lg' : 'md';
+  // A switch turned off while its part was in view: back to the script.
+  const tab = picked === 'live' && !liveOn ? 'script' : picked;
+  const part = (mine: boolean) =>
+    (mine ? 'block' : 'hidden') + ' h-full overflow-y-auto overscroll-contain px-4 py-3 ' + (wide === 'lg' ? 'lg:block' : 'md:block');
+  const partHeading = 'mb-2 hidden text-sm font-semibold ' + (wide === 'lg' ? 'lg:block' : 'md:block');
   const [keypad, setKeypad] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
@@ -147,7 +166,10 @@ export function CallScreen({
       <div
         ref={boxRef}
         tabIndex={-1}
-        className="flex h-full w-full flex-col bg-white dark:bg-ink-900 outline-none sm:h-[min(86vh,780px)] sm:max-w-3xl sm:rounded-2xl sm:shadow-2xl sm:overflow-hidden"
+        className={
+          'flex h-full w-full flex-col bg-white dark:bg-ink-900 outline-none sm:h-[min(86vh,780px)] sm:rounded-2xl sm:shadow-2xl sm:overflow-hidden ' +
+          (liveOn ? 'sm:max-w-5xl' : 'sm:max-w-3xl')
+        }
         role="dialog"
         aria-modal="true"
         aria-labelledby="call-screen-headline"
@@ -192,31 +214,53 @@ export function CallScreen({
             {connected && customerId && charityId ? (
               <>
                 {/* One at a time on a phone; side by side where there is room. */}
-                <div className="flex shrink-0 gap-1 border-b border-ink-100 px-3 pt-2 dark:border-ink-800 md:hidden" role="tablist">
+                <div
+                  className={
+                    'flex shrink-0 gap-1 border-b border-ink-100 px-3 pt-2 dark:border-ink-800 ' +
+                    (wide === 'lg' ? 'lg:hidden' : 'md:hidden')
+                  }
+                  role="tablist"
+                >
                   <TabButton on={tab === 'script'} onClick={() => setTab('script')} controls="call-screen-script">
                     Call script
                   </TabButton>
                   <TabButton on={tab === 'faq'} onClick={() => setTab('faq')} controls="call-screen-faq">
                     FAQ
                   </TabButton>
+                  {liveOn && (
+                    <TabButton on={tab === 'live'} onClick={() => setTab('live')} controls="call-screen-live">
+                      Live words
+                    </TabButton>
+                  )}
                 </div>
-                <div className="min-h-0 flex-1 md:grid md:grid-cols-2 md:divide-x md:divide-ink-100 dark:md:divide-ink-800">
-                  <section
-                    id="call-screen-script"
-                    aria-label="Call script"
-                    className={(tab === 'script' ? 'block' : 'hidden') + ' h-full overflow-y-auto overscroll-contain px-4 py-3 md:block'}
-                  >
-                    <h3 className="mb-2 hidden text-sm font-semibold md:block">Call script</h3>
+                <div
+                  className={
+                    'min-h-0 flex-1 ' +
+                    (wide === 'lg'
+                      ? 'lg:grid lg:grid-cols-3 lg:divide-x lg:divide-ink-100 dark:lg:divide-ink-800'
+                      : 'md:grid md:grid-cols-2 md:divide-x md:divide-ink-100 dark:md:divide-ink-800')
+                  }
+                >
+                  <section id="call-screen-script" aria-label="Call script" className={part(tab === 'script')}>
+                    <h3 className={partHeading}>Call script</h3>
                     <CallScript customerId={customerId} charityId={charityId} />
                   </section>
-                  <section
-                    id="call-screen-faq"
-                    aria-label="FAQ"
-                    className={(tab === 'faq' ? 'block' : 'hidden') + ' h-full overflow-y-auto overscroll-contain px-4 py-3 md:block'}
-                  >
-                    <h3 className="mb-2 hidden text-sm font-semibold md:block">FAQ</h3>
+                  <section id="call-screen-faq" aria-label="FAQ" className={part(tab === 'faq')}>
+                    <h3 className={partHeading}>FAQ</h3>
                     <Faq charityId={charityId} />
                   </section>
+                  {liveOn && (
+                    <LiveWordsPanel
+                      id="call-screen-live"
+                      className={part(tab === 'live')}
+                      headingClassName={partHeading}
+                      rows={words.data ?? []}
+                      otherLabel={who || 'The sponsor'}
+                      talking={talking}
+                      failed={!!words.error}
+                      shown={tab === 'live'}
+                    />
+                  )}
                 </div>
               </>
             ) : (

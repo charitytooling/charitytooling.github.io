@@ -623,6 +623,24 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      // The phrases of a call as Twilio heard them during it (card #7, live
+      // words). Added by 20261212030000_phone_live_words.sql; until that
+      // migration is applied the table does not exist. A member of the call's
+      // charity reads them; only the phone-webhook function writes or deletes.
+      call_live_words: {
+        Row: {
+          id: number;
+          call_id: string;
+          charity_id: string;
+          seq: number;
+          side: string;
+          words: string;
+          said_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       // A rep's own video call link (card #7, step 4). Added by
       // 20261207180000_meeting_links.sql; until that migration is applied the
       // table does not exist. A person reads and writes their own row only.
@@ -1149,6 +1167,12 @@ export interface Database {
         Returns: boolean;
       };
       set_line_inbound: {
+        Args: { p_line_id: string; p_on: boolean };
+        Returns: boolean;
+      };
+      // phone_live_words migration (card #7). A super admin turns live words
+      // on or off for a line.
+      set_line_live: {
         Args: { p_line_id: string; p_on: boolean };
         Returns: boolean;
       };
