@@ -330,6 +330,15 @@ main[data-shell='main']:has([data-sticky-header]) {
 @media (prefers-reduced-motion: reduce) {
   .install-prompt { animation: none; }
 }
+/* On a phone a sponsor's page keeps its composer at the foot, over the tab
+   bar (Contact.tsx, data-part="foot-composer"), just where the card floats:
+   the card covered Note, Email, Call and "Save note". So on such a page, at
+   a phone's width, the card is not drawn. That is not a "Not now": the card
+   is back on the next page. From sm up the card is in the page's flow, under
+   the top bar, and is drawn as before. */
+@media (max-width: 639.98px) {
+  body:has([data-part='foot-composer']) .install-prompt { display: none; }
+}
 
 /* ---- A slider with two handles (src/routes/ledger/RevenueRange.tsx) ---------
    Two of the browser's own sliders share one track. The sliders themselves
