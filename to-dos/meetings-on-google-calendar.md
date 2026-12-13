@@ -30,6 +30,16 @@ blocker: The new calls A to E, for pull request 3 onwards. The Calendar permissi
   next. Pull request 3 onwards waits on the new calls.
 - **The owner's Google step** (the Calendar events scope added to the delegation entry) falls due
   once pull request 2 is merged. It is the owner's own, and no session does it.
+- **Pull request 1, built (2026-12-13):** the function `google-meeting`, with `status` alone, and
+  `scripts/google-meeting-replay.mjs` (24 checks against made-up Google answers, run with
+  `node scripts/google-meeting-replay.mjs`). The rules for whose account it acts as are in
+  `supabase/functions/_shared/google_account.ts`, a copy of `sponsor-mail`'s, and the scope and
+  Calendar calls in `_shared/google_calendar.ts`. It reads the same two secrets as
+  `sponsor-mail`. `sponsor-mail` is not changed: moving it onto the shared file is a later pull
+  request of its own, which owes that function a deploy. **Owes: a first deploy of
+  `google-meeting`, from `main`, asked of the main session first.** Before the owner's Google
+  step it answers `{ available: false, not_granted: true }` for a rep who could otherwise make
+  meetings; nothing on a page calls it yet, so the live app is the same before and after.
 
 ## The owner's answer (2026-12-13)
 

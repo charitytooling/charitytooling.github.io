@@ -138,3 +138,9 @@ verify_jwt = false
 # A rep's own Google Mail with a sponsor. A signed-in member only; the mailbox read is always the
 # caller's own sign-in address, and the function refuses any request that names another.
 verify_jwt = true
+
+[functions.google-meeting]
+# A new Google Meet for each meeting, on the rep's own Google Calendar (card #25). A signed-in
+# person only; the calendar is always the caller's own proved address, and the function refuses
+# any request that names another.
+verify_jwt = true
