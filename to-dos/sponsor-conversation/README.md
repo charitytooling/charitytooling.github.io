@@ -174,10 +174,9 @@ and tick each here with its number.
     left with the press of "Save note".
   - *Still there, seen and left:* in the installed app with the keyboard up the composer's
     top row runs under the status bar's clock.
-  - No press needed two taps. The walker's five test notes ("pw m3 o", "pw m3 c",
-    "pw m3 o2", "pw app o", "pw app c") are still on that sponsor at 02:08 UTC, kept for the
-    browser walker's look at "By" under two test accounts, and are the phone walker's to
-    delete after it.
+  - No press needed two taps. The walker's five test notes were deleted at 02:11 to 02:12
+    UTC, on the owner's word, each by the account that wrote it; the conversation ends again
+    at the 7:16 PM call, with nothing under "Today".
   **The looks owed, once it is live,** each on a test sponsor with a dozen lines or more:
   - Mend 1, at 375 as a touch device, and on an iPhone in Safari and the installed app:
     scroll to the top, Details, then Conversation. The newest line is whole above the
