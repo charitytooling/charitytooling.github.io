@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { BoldHint, FilledText, GapNote, NeedsFactTag, hasGaps } from '@/components/FilledText';
 import { InsertFact } from '@/components/InsertFact';
@@ -376,6 +376,8 @@ function AddForm({
   const [question, setQuestion] = useState(initialQuestion);
   const [answer, setAnswer] = useState('');
   const answerRef = useRef<HTMLTextAreaElement>(null);
+  const questionId = useId();
+  const answerId = useId();
 
   async function submit() {
     const q = question.trim();
@@ -388,8 +390,9 @@ function AddForm({
   return (
     <div className="rounded-xl border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 p-3 space-y-2">
       <div>
-        <label className="label">Question</label>
+        <label className="label" htmlFor={questionId}>Question</label>
         <input
+          id={questionId}
           className="field"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -397,8 +400,9 @@ function AddForm({
         />
       </div>
       <div>
-        <label className="label">Answer</label>
+        <label className="label" htmlFor={answerId}>Answer</label>
         <textarea
+          id={answerId}
           ref={answerRef}
           className="field"
           rows={4}
@@ -446,6 +450,8 @@ function EditForm({
   const [question, setQuestion] = useState(entry.question);
   const [answer, setAnswer] = useState(entry.answer);
   const answerRef = useRef<HTMLTextAreaElement>(null);
+  const questionId = useId();
+  const answerId = useId();
 
   async function submit() {
     const q = question.trim();
@@ -462,16 +468,18 @@ function EditForm({
   return (
     <div className="space-y-2">
       <div>
-        <label className="label">Question</label>
+        <label className="label" htmlFor={questionId}>Question</label>
         <input
+          id={questionId}
           className="field"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
       </div>
       <div>
-        <label className="label">Answer</label>
+        <label className="label" htmlFor={answerId}>Answer</label>
         <textarea
+          id={answerId}
           ref={answerRef}
           className="field"
           rows={4}
