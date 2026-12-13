@@ -93,9 +93,19 @@ Asked one at a time by the session managing that day's run, each with a pick mar
   Twilio and for the line's switch, then one real call in from a second phone.
 - [ ] **Twilio (outside):** its answer on the ticket about the main profile's classing. The
   other two charities get no profile, addendum or texting before it.
-- [ ] **Google (outside):** its review of the app, which picking a file from Drive and a
-  calendar invite for each meeting wait on. It takes weeks and needs a privacy page. Both sit
-  outside the card's five steps.
+- [ ] **Google (outside):** its review of the app, which picking a file from Drive waits on.
+  It takes weeks and needs a privacy page. It sits outside the card's five steps. A new meeting
+  link for each meeting does not wait on it: card #25, below.
+
+### Card #25, a new Google Meet for each meeting
+
+- [ ] **Answer the card's sheet of ten calls**, each with a pick marked ("Picks are fine" takes
+  them all).
+- [ ] **In Google's admin console, add the Calendar events scope** to the app's existing
+  delegation entry, beside the Gmail one, once the card's second pull request is merged.
+- [ ] **The first real try**, after the third pull request: one meeting made on a sandbox
+  charity's test sponsor whose person's address is the owner's own, on a line the owner types
+  in the thread that makes it.
 
 ### Card #11, users and their charities (retired 2026-12-11)
 
