@@ -2,41 +2,68 @@
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
 group: gated
-status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13
+status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13 · on 2026-12-13 an agent signed in as a test Rep and then as the owner, and every verb of the card but `add_user` was called in a sandbox charity: all answered rightly but for two faults in the reading verbs, mended in pull request PRNUM as version 0.4.1, which owes a Worker deploy
 summary: >
   The MCP server at mcp.charitytooling.com started with 18 verbs, all about charities and
   accounts. This card added what was left out: a screen where a person sees and takes back
   the agents they approved, and verbs for a rep's daily work (sponsors, notes, follow-ups,
   donations) and for card #11's ways of adding a person. All of it is built, merged and
-  deployed. None of it has been used on real data yet.
-next: Card #13's live check passed on 2026-12-11 and that card is retired, so the wait is over. The owner signs an agent in again with `/mcp`. Then, in a sandbox charity only, the reading verbs, the three writing verbs and `add_member`; `add_user` with an address the owner gives. "Pick up from here" has the order, whose sign-in each step needs, and what another computer needs.
+  deployed. All of it but `add_user` was tried on the live site on 2026-12-13, in a sandbox
+  charity; two faults in the reading verbs are mended in version 0.4.1, which owes a deploy.
+next: The Worker's deploy of 0.4.1, after pull request PRNUM is merged. Then a session with a signed-in agent reads the two mends on the live site, and tries a call note and the refusal of a teammate's follow-up. `add_user` waits for an address from the owner (card #24). "Pick up from here" has what passed on 2026-12-13 and what is left.
 size: L as a train of four (M · M · M · S); all four are merged
-blocker: The owner's sign-in with `/mcp`, as the owner and then as a test account. Card #13's live check, which this card waited on, passed on 2026-12-11.
+blocker: The Worker's deploy of 0.4.1, then one more `/mcp` sign-in by the owner for the second look.
 ---
 
 # MCP server: agents and verbs (#15)
 
 ## Pick up from here
 
-Written 2026-12-10, for whoever picks this card up next, on any computer. Everything is in the repo: nothing about this card lives only on the computer it was built on.
+Written 2026-12-10 and brought up to date on 2026-12-13, after the live check, for whoever picks this card up next, on any computer. Everything is in the repo: nothing about this card lives only on the computer it was built on.
 
-**Where it is.** All four steps are built, merged to `main` and live. The site has Settings, Agents. The Worker at mcp.charitytooling.com runs version 0.4.0 with 28 verbs, deployed from `main` at `1a3374c`, with notes and follow-ups switched on. Nothing is waiting to be merged or deployed: the one later commit under `mcp/` on `main` changes `mcp/README.md` only. **No agent has signed in yet, so not one verb has been called on real data.** Checked again at the end of 2026-12-10: the check below said 0.4.0, `npm test` in `mcp/` passed 19 of 19, and card #13's check had not been done.
+**Where it is.** All four steps are built, merged and live. On 2026-12-13 every verb of this card but `add_user` was called on the live site, in a sandbox charity, by an agent in Claude Code. All answered rightly but for two faults in the reading verbs. Both are mended in pull request PRNUM, as version 0.4.1, with a case each in `mcp/test/`. **That version owes a Worker deploy:** the Worker runs 0.4.0, with both faults, until it is done.
 
-**Check it in one line:** `curl https://mcp.charitytooling.com/` should answer "version 0.4.0. Notes and follow-ups: read and write." If the version is older, `main` has something not yet deployed. A change of code that kept the version shows here: `git log --oneline 1a3374c..origin/main -- mcp/src mcp/wrangler.jsonc mcp/package.json` should list nothing.
+**Check it in one line:** `curl https://mcp.charitytooling.com/` answers "version 0.4.0. Notes and follow-ups: read and write." before that deploy and "version 0.4.1." after it.
 
-**What comes next, in order.** Each is the owner's to do or to ask for. "How to verify" below has the steps for each.
+**The live check of 2026-12-13,** 02:17 to 02:33 UTC, from Claude Code on the owner's Mac, on version 0.4.0. Calls went one at a time: four sent at once dropped the connection, and the note sent in that batch had to be read back to learn it had not been written.
 
-1. **Card #13's live check: passed on 2026-12-11, and the card is retired.** An agent in Claude Code signed in as the owner and called `whoami`, six reading verbs and two settings verbs in a sandbox charity; the owner took it back in Settings, Agents and its next call was refused. `mcp/README.md`, "Proven on the live site", has what passed. Not written down that day: what the Agents row and the approval screen showed. Not tried: anything as a rep, and none of this card's own verbs. The server is still in Claude Code's config on the owner's Mac, so the next sign-in is `/mcp` in a new session.
-2. **The reading verbs on real data,** as a rep in a sandbox charity. "Test accounts" in `to-dos/README.md` has the two sandbox charities and the two test accounts, each a Rep in both.
-3. **The three writing verbs,** in a sandbox charity only. They are live now, offered to every approved agent.
-4. **`add_member`,** with a test account in a sandbox charity. Several cards use the test accounts: ask the owner before touching one, and leave it as it was found.
-5. **`add_user`.** With a new address it sends a real invitation email, so it waits for an address the owner gives in chat.
+As a test account that is a Rep, in the first sandbox charity, on "Test sponsor, card 17":
 
-**Whose sign-in, for which step.** A verb runs as whoever approved the agent that calls it, and the agent is the one in the session doing the check. That session needs the server added (`claude mcp add --transport http charitytooling https://mcp.charitytooling.com/mcp`, then a new session) and signed in through `/mcp`. A session never signs in or approves an agent itself.
+- **`whoami`** named the test account and its two charities, a rep in both.
+- **`list_sponsors` with a state, `list_notes`, `list_follow_ups` and `list_donations`: right.** `list_donations` showed the check number a rep typed, and its total matched the two gifts. No gift paid by card was there, so the emptied reference was not seen.
+- **`get_sponsor`: right in shape, with one fault.** Address, the people, fit, open follow-ups and nobody locked in were all there. **It gave a giving total of 0 for a sponsor whose gifts came to $37.00.** It passed on `customers.giving_total_cents`, a column nothing fills; the sponsor's page adds up the gifts. Mended: the verb adds them up too.
+- **`find_sponsors` and `list_sponsors` by part of the name: right, with one fault.** "Test sponsor" found three sponsors. **"Test sponsor, card 17", typed whole, found none,** because the verbs turned the comma into a space. Mended: a comma, a parenthesis, `%`, `_` and `*` each match any one character.
+- **`add_note`, kind research:** written, its first line "Written by an agent." Afterwards the sponsor was not marked contacted and nobody was locked in on it.
+- **`add_follow_up`:** written, belonging to the test account, and `list_follow_ups` showed it.
+- **`complete_follow_up`** on it: open to done, and gone from the sponsor's open follow-ups.
+- **What a rep's agent is refused:** `list_members` came back empty; `update_charity_settings` answered "Nothing was changed."; `invite_user`, to an address at example.com, answered that the account is not allowed, and nothing was sent.
+- **A note's author can come back with no name.** A note written by a super admin who is not a member of the charity had no name and no email under `written_by`: a Rep cannot read that account. The database's rule, not a fault of the verb.
 
-- **Step 1:** done on 2026-12-11 with the owner's own agent. It ended with Take back; the owner has approved an agent as themselves again since.
-- **Steps 2 and 3:** `/mcp` again, approved as a test account, so the agent is held to what a rep is held to. An owner's agent sees more and proves less. `mcp/README.md`, under "Not yet proven", says how an agent is approved as a test account. Not tried: the Test device page sends a visitor who is already signed in to the Ledger, so sign the test account in first in a browser window nobody is signed in to, such as a private window, and open the agent's sign-in there.
-- **Steps 4 and 5:** `/mcp` again, as the owner.
+As the owner, a super admin, with a sandbox charity's id on every call:
+
+- **`list_members`** on both sandbox charities: both test accounts an active Rep in both.
+- **`add_member`, three answers that change nothing.** For an account already in: "Already a member as rep. Nothing was changed." For a membership that is turned off: "Already a member as rep, and turned off. set_member_active lets them back in. Nothing was changed." For the owner's own account: "That is your own account. Change your own access in the app, not through an agent."
+- **`add_member`'s insert, and `remove_member`,** on the owner's yes in chat. `remove_member` took the second test account out of the second sandbox charity, `add_member` put it back as a rep, with nobody emailed, and `list_members` showed it active. Its joined date in that charity is now 2026-12-13; nothing else changed.
+- **An owner's agent cannot tell a sandbox charity from a real one.** `list_charities` lists every charity and carries no sandbox mark, and no note or card holds a charity's id. The two ids came from the test Rep's `whoami`. So a check as the owner starts as a test account, or with an id the owner gives.
+
+**Left on the live site,** in the first sandbox charity, on "Test sponsor, card 17", for a walker to delete in the app, since no verb deletes either: one research note that begins "Written by an agent." and "TEST note from card 15's live check", written by the test account the agent ran as; and one follow-up, done, "TEST follow-up from card 15's live check".
+
+**What is left, in order.**
+
+1. **The Worker's deploy of 0.4.1,** after pull request PRNUM is merged: `mcp/README.md`, "Deploying a change". Then `curl` reads 0.4.1.
+2. **A second look at the two mends on the live site,** by a session with a signed-in agent: `find_sponsors` with "Test sponsor, card 17", comma and all, finds it, and `get_sponsor` on it gives a giving total of 3700. It needs one more `/mcp` sign-in from the owner; as a test account is enough.
+3. **Two things not tried, a session's to try in the same sitting.** A call, email or meeting note, which marks the sponsor contacted and can lock the person in: left alone on 2026-12-13 because walkers were using the test sponsors. And `complete_follow_up` on a teammate's follow-up, which should be refused: no such follow-up existed.
+4. **`add_user`** waits for an address the owner types in chat, because it sends a real invitation. Also not written down: what the approval screen and the row in Settings, Agents showed. Both are on the Owner's list, card #24.
+
+The card stays open until 1, 2 and 3 are done. Then it can be retired under "When a card counts as shipped" in `to-dos/README.md`; 4 is already the owner's.
+
+**Whose sign-in, for which step.** A verb runs as whoever approved the agent that calls it, and the agent is the one in the session doing the check. That session needs the server in Claude Code's config and a sign-in through `/mcp`. A session never signs in or approves an agent itself. What 2026-12-13 taught:
+
+- **The server is in the owner's user config on the owner's Mac** (`claude mcp add --transport http -s user charitytooling https://mcp.charitytooling.com/mcp`), so every new session there lists it. `claude mcp remove charitytooling -s user` takes it out. The agent approved last, as the owner, stays approved until the owner presses Take back in Settings, Agents.
+- **To approve as a test account,** sign the test account in first in a private browser window (`#/test-sign-in`, "Ask to sign in", and the label approved on Admin, Test sign-ins), then open the address `/mcp` gives in that window. `/mcp` also opens that address in the usual browser by itself, and Approve pressed there approves as the owner: that happened on the first try, and `whoami` showed it.
+- **To change who the agent is,** clear the server's authentication in `/mcp` and sign in again.
+- **The sign-in was lost once** between two steps a few minutes apart; `/mcp` and a new sign-in brought it back.
+- **Steps as the owner come after the steps as a test account,** for the charity ids: see above.
 
 If a verb fails on real data, the cause is most likely a column name the stand-in has and the database does not, or a database rule the stand-in plays differently. The fix goes under `mcp/`, with a case in `mcp/test/`, then a deploy.
 
@@ -65,6 +92,8 @@ Kept so the reasons are not worked out again. Each point is now out of date; "Wh
 - **Card #13 was the live check** of what was built before this card. It passed on 2026-12-11, signed in as the owner, and is retired.
 
 ## What waits on the owner
+
+Out of date since 2026-12-13: the first tries below were made that day, all but `add_user`. "Pick up from here" has what passed and what is left. Kept for the reasons.
 
 1. **Card #13's live check:** done on 2026-12-11. An agent signed in as the owner and called `whoami`; Take back was pressed in Settings, Agents and bit on the next call. This card's five reading verbs were not among the verbs called, so their first call on the real database is still to come.
 2. **The first try of the three writing verbs,** after that check, as a rep in a sandbox charity only: "How to verify" has the recipe. They are offered to every approved agent from the deploy on, so until this is done they are live and unproven.

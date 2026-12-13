@@ -2,7 +2,7 @@
 name: "Owner's list: every step only the owner or an outside party can take"
 number: 24
 group: gated
-status: asked 2026-12-11 by the owner, with the rule that closes a card · written the same day from the open cards · nothing on it is done
+status: asked 2026-12-11 by the owner, with the rule that closes a card · written the same day from the open cards · one line done, on 2026-12-13: card #15's sign-ins
 summary: >
   One list of what waits on the owner or on somebody outside (Twilio, Google, a lawyer),
   grouped by card, each a line the owner can act on. Since 2026-12-11 a card closes once
@@ -114,10 +114,19 @@ membership is left there from that add; it is test data.
 
 ### Card #15, the MCP server's verbs
 
-- [ ] **Sign an agent in with `/mcp`**, in a new Claude Code session on the Mac that has the
+- [x] **Sign an agent in with `/mcp`**, in a new Claude Code session on the Mac that has the
   server in its config: once approved as a test account, for the reading and the writing verbs,
-  and once as the owner, for `add_member`. A session then calls the verbs in a sandbox charity.
+  and once as the owner, for `add_member`. Done 2026-12-13: a session called the verbs in a
+  sandbox charity, and the card has what passed.
+- [ ] **Sign an agent in with `/mcp` once more, after the Worker's deploy of version 0.4.1.** As a
+  test account is enough. A session then reads the two mends on the live site and tries the two
+  things left untried: the card's "What is left", 2 and 3.
 - [ ] **Give an address in chat for `add_user`.** It sends a real invitation email.
+- [ ] **Say what the approval screen shows** beside "Agent" and beside "Returns to", and what the
+  row under Settings, Agents shows. Never written down, on 2026-12-11 or on 2026-12-13.
+- [ ] **Take the agent back in Settings, Agents** when no session needs it: the one approved as
+  the owner on 2026-12-13 stays approved until then. `claude mcp remove charitytooling -s user`
+  takes the server out of Claude Code's config on that Mac.
 
 ### Card #16, the verification record (retired 2026-12-11)
 
