@@ -266,7 +266,12 @@ export function SignIn() {
         {/* For test accounts (to-do card #12). The app on the Home Screen has
             no address bar, so the way in has to be on this page. */}
         <p className={`${sent ? 'mt-6' : 'mt-4'} text-center text-xs`}>
-          <Link to="/test-sign-in" className={`text-ink-400 dark:text-ink-500 hover:underline ${PRESS_LOWER}`}>Test device</Link>
+          <Link
+            to={params.get('redirect') ? `/test-sign-in?redirect=${encodeURIComponent(params.get('redirect')!)}` : '/test-sign-in'}
+            className={`text-ink-400 dark:text-ink-500 hover:underline ${PRESS_LOWER}`}
+          >
+            Test device
+          </Link>
         </p>
       </div>
     </div>

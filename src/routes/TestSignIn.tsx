@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { BrandMark } from '@/components/BrandMark';
 import { edgeFunctions } from '@/lib/edgeFunctions';
@@ -39,8 +39,23 @@ async function sha256Hex(s: string): Promise<string> {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Where to go once signed in: the page that sent the device to sign in (an
+// agent's approval, say), as the sign-in page does, or the Ledger.
+function backTo(raw: string | null): string {
+  if (!raw) return '/ledger';
+  let path = raw;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    /* keep it as it came */
+  }
+  return path.startsWith('/') ? path : '/ledger';
+}
+
 export function TestSignInPage() {
   const { session, loading } = useAuth();
+  const [params] = useSearchParams();
+  const redirect = params.get('redirect');
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
   const [secondsLeft, setSecondsLeft] = useState(0);
   const secret = useRef<string | null>(null);
@@ -92,7 +107,7 @@ export function TestSignInPage() {
   }, [waitingId, expiresAt]);
 
   if (loading) return null;
-  if (session) return <Navigate to="/ledger" replace />;
+  if (session) return <Navigate to={backTo(redirect)} replace />;
 
   async function ask() {
     setStage({ kind: 'asking' });
@@ -161,7 +176,10 @@ export function TestSignInPage() {
             </>
           )}
           <p className="text-center text-sm">
-            <Link to="/sign-in" className="text-ink-500 dark:text-ink-400 hover:underline">
+            <Link
+              to={redirect ? `/sign-in?redirect=${encodeURIComponent(redirect)}` : '/sign-in'}
+              className="text-ink-500 dark:text-ink-400 hover:underline"
+            >
               Back to sign in
             </Link>
           </p>
