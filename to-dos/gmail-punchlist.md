@@ -118,6 +118,15 @@ Each is built and live and has never been seen working with real mail.
   no sponsor can be filed under one or set aside.
 - [ ] **11. A rep who is not on a mail domain** sees no fold, no Settings section and no menu
   line.
+  **Cannot be made with the test accounts, seen 2026-12-13 02:25 to 02:27 UTC** by the Chrome walker (the person's own Chrome on a Mac, signed in as the second test account, a Rep, through Test device; live build `index-BygadvjO.js` until 02:28 UTC, then `index-D_6BnAXk.js`; first sandbox charity; the window would not go narrower than 1512, so every look is at 1512 wide, not 1280 or 1050), dark. Both sandbox
+  charities have mail domains of their own, so the app offers every member who has no mailbox
+  there a connect (the 'connect' state in `src/state/sponsorMail.ts`), as built. As a Rep with no
+  mailbox: Settings shows Google mailboxes with the switch ticked, "No Google mailbox is
+  connected to your account.", the charity's domains and "Connect a Google mailbox"; the charity
+  menu has "Connect a mailbox on (domain)" under each sandbox charity; a sponsor's page has "My
+  email with this sponsor" saying to connect a mailbox on the charity's domains in Settings. The
+  look wants a charity with no mail domain, or a sandbox charity's domains taken off by an admin
+  and put back after.
 - [ ] **11a. One wording for the link that signs a person in.** Found 2026-12-11 by a walker, as
   the owner on the live site: Settings' Password card said "magic-link email" where the sign-in
   page says "sign-in link". Mended the same day: Settings and the "set a

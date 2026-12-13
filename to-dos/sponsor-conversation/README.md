@@ -23,6 +23,42 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
+- **Seen as a Rep at a computer's width, in Chrome, 2026-12-13, 02:27 to 02:34 UTC,** by the
+  Chrome walker: the owner's Chrome on a Mac, signed in as the second test account (a Rep), first
+  sandbox charity, 1512 wide (the window would not go to 1280 or 1050). Numbers are from pull
+  request 361's console line: `gap` is composer to tab bar, `clear` the newest line's foot to
+  the composer's top.
+  - *Before pull request 361 (build `index-BygadvjO.js`), "Test sponsor, card 17", dark and
+    light: passes.* The conversation and the details sit side by side (details from 949 across);
+    the composer's four tabs read Note, Email, Text (greyed: "Texts start when the phone company
+    approves the charity's number.") and Call; History's lines sit under "Thu, Dec 10" and
+    "Today". In light the folded composer is stuck on the tab bar (736 to 838, the tab bar at
+    838) with the newest line 37 above it. The composer opened on the tab last used on the
+    device (Call) on a fresh page.
+  - *Pull request 361 (build `index-D_6BnAXk.js`), "Test sponsor, card 7", light, its six looks
+    for a browser: all pass.* (1) Fresh open folded: gap 1, clear 33; the fold button open, shut,
+    then the Note, Email and Note tabs: gap 1, clear 33 after each. (2) At the foot, kind Other,
+    "Save note": folded within two seconds, gap 1, clear 33, the same five seconds on. (3) Scrolled
+    up 800 by the mouse wheel, save Other: `scrollY` 516 at every tenth of a second through the
+    save, folded; scrolled down by hand, the new note is the last line. (4) Scrolled up, the fold
+    button open and shut: `scrollY` 516 throughout. (5) At the foot, kind Call, save: "Saved. When
+    do you speak to Test next?" with the new line 33 clear, gap 1; "No follow-up needed": folded,
+    gap 1, clear 33. (6) Reload after the walker's last fold-button press was "open": the
+    composer starts open, gap 1, clear 33. Dark, once: opened and folded at the foot, gap 1 and
+    clear 33 each time.
+  - *Fault, small, for a mender: picking the kind Call in an open note at the foot covers the
+    newest line.* The "With" row and the account-man line come in and the composer grows from 364
+    to 449; the page does not move, so `clear` goes from 33 to -51 (the newest note's words under
+    the composer, only its heading showing) and stays so 4.5 s on. Picking Other again gives 33.
+    Pull request 361 sends the page to its foot when the composer opens, folds, changes tab or
+    saves; a change of kind is not among them. Made with presses at a place on the screen. (A
+    press by element reference first gave a gap of 176: the tool scrolls the button into view,
+    so that number is the tool's, not the page's.)
+  - *Seen, not judged:* deleting the newest note at the foot leaves the composer a little off
+    the tab bar with the edge of the Next bar showing, until the page is scrolled.
+  - Three test notes were saved and deleted ("cw o1", "cw o2", "cw c1"); none is left, read back
+    after a reload. The other walkers' notes on the same sponsor ("bw 361 …", "pw 361 …") were
+    left alone.
 - **Seen on an iPhone on the live site, 2026-12-13, 01:46 to 01:51 UTC, before pull request 355
   is merged,** by the phone walker: iPhone 17 Pro simulator, iOS 26.4, dark, build
   `index-5huNYszU.js`, first sandbox charity, on the test sponsor for card 17, Safari as the
