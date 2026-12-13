@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { dbError, fail, ok, type Caller } from '../context';
+import { namePattern } from './sponsors';
 
 // What get_charity and the charity verbs show of a charity. Bank details, the
 // Stripe account and the donation email templates are left out on purpose:
@@ -274,14 +275,11 @@ export function registerFindVerbs(server: McpServer, caller: Caller): void {
       annotations: READ,
     },
     async ({ charity_id, query, include_archived, limit }) => {
-      // % and _ are wildcards to ILIKE, and a comma or parenthesis would end
-      // the filter early. A name search needs none of them.
-      const safe = query.trim().replace(/[%_,()\\]/g, ' ');
       let q = caller.db
         .from('customers')
         .select('id, display_name, city, state, website, tags, fit, last_contacted_at, archived_at')
         .eq('charity_id', charity_id)
-        .ilike('display_name', `%${safe}%`)
+        .ilike('display_name', namePattern(query))
         .order('display_name')
         .limit(limit ?? 20);
       if (!include_archived) q = q.is('archived_at', null);

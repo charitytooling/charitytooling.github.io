@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 failed in Safari with kind Other (the page at its very end, the new line under the top bar); pull request 359 mends that, and on 2026-12-13 at 02:19 UTC it passed 3 of 3 on the iPhone simulator, with Call, the installed app, mends 1 and 2 and Safari's bars changing size all passing too ("Pick up here" has the numbers). Pull request 361 (the composer folds after a save; the foot mend) was seen on the iPhone simulator on 2026-12-13 at 02:30 to 02:37 UTC: opening and folding, Other at the foot (3 of 3) and Call pass in Safari and the installed app, but a page dragged up before the box is pressed does not stay put after the save: it lands past its foot, up to its very end (a fault for a mender, numbers under "Pick up here"), and a change of kind does not keep the foot, on the phone as in Chrome. The owner's to overrule: after a save the page jumps to its foot, which loses the place of a rep reading an older line. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
+next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 failed in Safari with kind Other (the page at its very end, the new line under the top bar); pull request 359 mends that, and on 2026-12-13 at 02:19 UTC it passed 3 of 3 on the iPhone simulator, with Call, the installed app, mends 1 and 2 and Safari's bars changing size all passing too ("Pick up here" has the numbers). Pull request 361 (2026-12-13) folds the composer after a save instead of jumping: in a browser at 375 and 1050 a rep scrolled up to an older line keeps their place, and at the foot the newest line stays 33 clear ("Pick up here" has the numbers); the one fault left is picking kind Call at the foot, seen by the Chrome walker. On an iPhone simulator on 2026-12-13, 02:30 to 02:37 UTC, opening and folding, Other at the foot with the keyboard up (3 of 3) and Call pass in Safari and the installed app; a page dragged up before the box is pressed does not keep its place after the save but lands past its foot, up to its very end (a fault for a mender, numbers under "Pick up here"), and the kind-change gap shows on the phone too. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -59,6 +59,44 @@ cannot show from what it keeps today. Every name, address, number and word in it
   - Three test notes were saved and deleted ("cw o1", "cw o2", "cw c1"); none is left, read back
     after a reload. The other walkers' notes on the same sponsor ("bw 361 …", "pw 361 …") were
     left alone.
+- **Pull request 361 seen in a browser, 2026-12-13, 02:30 to 02:36 UTC,** by the browser walker:
+  the pane, as the owner, first sandbox charity, build `index-D_6BnAXk.js`, "Test sponsor, card
+  7", at 375 by 812 as a touch device light and dark, and at 1050 by 800 light and dark. The same
+  console line (`gap`, `clear`). All pass; the two findings it was built for are gone.
+  - *375 light.* Fresh open folded: gap 1, clear 33. Opened by its button at the foot: gap 1,
+    clear 33 (it was the newest line 129 under the composer). Folded again: gap 1, clear 33 (it
+    was the composer 176 over the tab bar). Note, Email, Note tabs: gap 1, clear 33 each, no
+    dialog. Kind Other saved at the foot: folded within 0.2 s, gap 1, clear 33.
+  - *375 dark.* Opened at the foot: gap 1, clear 33. Kind Call saved at the foot: "Saved. When do
+    you speak to … next?" with the new line 33 clear and gap 1; "No follow-up needed" (writes
+    nothing): folded, gap 1, clear 33.
+  - *1050 light.* After a reload the composer started open, as the walker's last fold-button
+    press had left it: gap 1, clear 33. Folded and opened at the foot: gap 1, clear 33 each time.
+  - *1050 dark.* Kind Other and then kind Call saved at the foot: gap 1, clear 33 after each, the
+    same five seconds on; the Call question shows, and "No follow-up needed" folds it, gap 1,
+    clear 33.
+  - *The place of a rep reading an older line, when they save: it is kept.* At 1050 dark, the
+    page scrolled up to 900 with a line read 230 from the top, the composer open with a note in
+    it: "Save note" folded the composer and `scrollY` stayed 900 and the line stayed at 230 at
+    every tenth of a second for four seconds; the new note is the last line, below, for the rep
+    to scroll to. The fold button opened and shut twice there, and at 375 light four times
+    scrolled up to 1000: `scrollY` and the read line did not move. These presses were made by
+    script (`click()` on the button). Presses by element reference in the pane moved the page
+    (for example at 375 light, scrolled up to 1235, opening moved it to 1531 and the read line
+    from 156 to -140): the press tool scrolls the button into view first, as the Chrome walker
+    also found, so those numbers are the tool's. A finger tap on an iPhone would settle it.
+  - *Kind Call in an open composer at the foot* (the Chrome walker's fault above), read again at
+    02:39 to 02:40 UTC, light, every press by script: *it does not show at 375 or 1050.* At 375
+    picking Call grows the composer from 384 to 485 and the page follows it (`scrollY` 2037 to
+    2137): gap 1, clear 33 at 0.4 s and at 4.5 s. At 1050 it grows from 364 to 449 and the page
+    follows (1491 to 1575): gap 1, clear 33 at 0.4 s and 4.5 s. *The reverse is small and new:*
+    picking Other again shrinks the composer and the page stays where it is, so the composer
+    rests 101 above the tab bar at 375 and 85 at 1050 (the Next bar shows under it), the same
+    five seconds on, until the page is scrolled; `clear` stays 33. Why the Chrome walker saw
+    -51 at 1512 and not this is not known: they pressed at a place on the screen, in Chrome.
+  - Seven test notes ("bw 361 a" to "bw 361 g") were saved and deleted, each from its own Delete
+    and the app's "Delete this note?" dialog; none is left, read back after a reload. The other
+    walkers' notes were left alone.
 - **Seen on an iPhone on the live site, 2026-12-13, 01:46 to 01:51 UTC, before pull request 355
   is merged,** by the phone walker: iPhone 17 Pro simulator, iOS 26.4, dark, build
   `index-5huNYszU.js`, first sandbox charity, on the test sponsor for card 17, Safari as the
