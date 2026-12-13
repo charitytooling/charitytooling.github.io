@@ -135,6 +135,9 @@ Each is built and live and has never been seen working with real mail.
   or off." under it. The words and the box are one label, 68 px tall on a computer and 100 at
   375; nothing runs off. Not pressed: it changes the owner's own account in every charity. The
   rest of this look stays the owner's.
+  Seen drawn again 2026-12-13 at 01:45 UTC by the browser walker, as the owner, first sandbox
+  charity, 1280 by 800, dark, on the build `index-5huNYszU.js`: the same box, ticked, the same words,
+  the label 68 px tall, nothing running off. Not pressed, and the rest is still the owner's.
 - [ ] **13a. The mail domain box on New charity** (pull request 289). As the owner, Admin, New
   charity shows "Mail domain (optional)" under the receipt disclaimer. Typing something that is
   not a domain stops the form with the reason and makes nothing. Making a charity is a live
@@ -158,6 +161,12 @@ Each is built and live and has never been seen working with real mail.
   box was emptied and "Create charity" was not pressed: the owner's answer on 2026-12-11 is
   that the walker makes no charity for this look, so the last half waits on the owner's next
   real charity.
+  Seen again 2026-12-13 at 01:45 UTC by the browser walker, as the owner, 1280 by 800, dark,
+  on the build `index-5huNYszU.js`: a click on the label puts the cursor in the box; "not a domain"
+  typed and the box left: "That is not a domain. Type what comes after the @ in an address,
+  like example.org." in red under it; nothing runs off. "Create charity" was not pressed, the
+  form was left by the app's own address, and Admin still lists three charities. The last
+  half cannot be made by a walker: it stays with the owner's next real charity.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in

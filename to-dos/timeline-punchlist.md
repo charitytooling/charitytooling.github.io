@@ -189,6 +189,17 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   back on its newest email, and it opens the sponsor's page with the email window, To filled
   and Send off. Cancel; nothing was sent. The archive note was deleted and the sponsor is as
   it was, with the phone walker's note left in place.
+  **Seen again at phone width and dark, 2026-12-13, 01:43 to 01:45 UTC,** by the browser
+  walker, as the owner, first sandbox charity, 375 by 812 as a touch device, dark, on the
+  build `index-5huNYszU.js`, on the owner's typed line for test rows: it passes. The test sponsor with
+  three receipt emails (it has four lines now: the test account's note is gone) was archived
+  with a note. On Activity, opened by the top bar's link and "30 days" with no reload, its
+  five lines are listed, each links to it, none carries "Write again" or an "Open to …", and
+  each is 84 or 101 px tall with no empty row; the other test sponsor keeps its "Write
+  again" (its line is 129 px tall). Nothing runs off sideways. Its own page shows "Archived
+  on …. Restore to edit.", Restore and "Delete permanently", and no "Write again". Restored,
+  "Write again" is back on its page and, with no reload, on Activity. The archive note was
+  deleted, and after a reload the sponsor reads as found: All 4, Emails 3, Notes 1.
 - [ ] **6. The Activity page.** From My activity, "The charity's activity" opens `#/activity`.
   7, 30 and 90 days; Everyone and Me for a rep, plus each teammate for an admin; the outcome
   picker; day headings; each line links to its sponsor. On a computer the range chips and both
@@ -199,6 +210,12 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   "Open to call again", which no row in a sandbox charity shows (the newest calls are answered).
   At 375 the chips and pickers stack and nothing runs off. Four faults came of it: see "Found by
   the browser walker" below.
+  Seen again 2026-12-13 at 01:45 UTC by the browser walker, as the owner, first sandbox
+  charity, 1280 by 800, dark, on the build `index-5huNYszU.js`: the three range chips (26 px tall),
+  "Everyone" (136 by 33, four choices) and "Any outcome" (266 by 33) share one row; the
+  chips read All 26, Calls 18, Emails 4, Notes 4 over seven days; the day headings and each
+  line's link to its sponsor are there; dark draws; nothing runs off. "Open to call again" is
+  still not seen: no row shows it, and it needs a real call that nobody answers.
 - [ ] **7. A call back and a reply go to the number that rang.** With a voicemail or a text in
   from a number that is on file for that person, "Call back" or "Reply" shows. Change the
   person's number on file to another one: it is no longer offered.
@@ -466,6 +483,11 @@ does not change. On the Activity page the same pick is "Whose activity", with bo
 accounts in it: the first lists its one note of 27 and puts `rep=` and its id in the address,
 the second says "Nothing matches these filters.", "Me" lists 26, and "Everyone" takes `rep`
 out again. The picker was left on "Everyone" in both places.
+On 2026-12-13 at 01:44 UTC the picker has no row left to be seen on: the test account's note
+is no longer on that sponsor, every line on the first sandbox charity's three test sponsors
+is the owner's, and History shows no "By" box there, which is the rule (it shows only when a
+second person has a line). The look at 375 wide, dark, was made on 2026-12-12, above. A new
+row needs a test account signed in on the simulator to write one note.
 
 ### A sponsor's email replies: the two routes, costed
 
