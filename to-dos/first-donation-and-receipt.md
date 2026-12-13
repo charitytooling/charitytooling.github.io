@@ -33,6 +33,12 @@ blocker: the owner's new typed yes for the one send. The mend is merged and depl
 
 ## Pick up here
 
+**2026-12-13, 17:34 to 17:52 UTC: the phone walker, signed in as test accounts. The first press that failed is not brought up again.** On an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, the run's own macOS account). Both test accounts were signed in through Admin, Test sign-ins, on labels the simulator showed: Safari as the first test account at 17:34 UTC, the installed app as the second at 17:36 UTC.
+
+- **"Review receipt" at its first press: two times of two it drew the receipt.** In the installed app as the second test account, first sandbox charity, dark, on the build the app loaded at about 17:36 UTC (pull request 377's or 379's; neither touches the gift form). On "Test sponsor, card 17", Record a donation, Check, $3, today's date: the first press at 17:40:20 UTC (the Mac's load 10.9) drew "Review the receipt" with the PDF and the email it goes with; Back, and the second press at 17:41:07 UTC (load 14.5) drew it again. None answered in red. Nothing was saved and nothing sent: × closed the form, and the sponsor still has its two gifts ($37 in all). The failure of 2026-12-12 at 04:07 UTC ("Seen on an iPhone simulator", below) was in Safari as the first test account, on a Mac then "heavily loaded"; this try was in the installed app as the other test account, so the two differ in more than the time. It stays unexplained.
+- **The install card: drawn in Safari once signed in, as built.** On the Ledger and on the Calls page, light and dark, with "Not now" (not pressed). The installed app draws none.
+- **Not seen:** the two boxes of "When is the video call?" (they wait on the send below); a press in Safari, where the first test account's own pages were read but no gift form was opened.
+
 **2026-12-13, 17:13 to 17:23 UTC: the composer's new words seen on a refused test send; the one real send still waits on the owner.**
 
 - **Pull request 373's composer half: seen, and it passes.** By the browser walker, as the owner, first sandbox charity, on the build `index-D2GXRJjv.js`, on the owner's line for test rows and test sends to an example.com address. A test sponsor, "TEST bw 1213 send", was made with one person at `walker-1213@example.com`. Email, the To read that address, a TEST subject and line, no meeting link. **Send pressed once at 17:21 UTC.** The mail service refused it (one 502 in the console), and under "Meeting link" the composer wrote, in red: "This email was not sent: the mail service refused it, and said: “Invalid `to` field. Please use our testing email address instead of domains like `example.com`. See our documentation for more information.”" The line is 416 by 80 at 1280 by 800, dark, and 319 by 100 at 375 by 812, light, inside the window, with nothing running off. The window stays open with Cancel and Send, and what was typed is kept. Cancel; after a reload the sponsor's History reads "No notes yet." and "Last tried: never": nothing went and no line was written. The test sponsor was then archived and deleted for good; the Ledger reads 16 of 16 with none archived.
@@ -40,6 +46,13 @@ blocker: the owner's new typed yes for the one send. The mend is merged and depl
 - **A card's "test send to example.com" can never go.** The mail service refuses the domain outright. A send that has to arrive needs an address that takes mail, on the owner's own typed line.
 - **Read at 17:13 UTC, nothing pressed:** Settings, Meeting link is empty. "Test sponsor, card 17" has All 4, Emails 3, Notes 1, and reads the same after card #22's look 5 archived and restored it at 17:14 to 17:16 UTC.
 - **Still to make, unchanged:** the one send for "When is the video call?", as the block below says, on the owner's typed yes in the thread that makes it.
+
+**2026-12-13, 17:06 to 17:25 UTC: the phone walker's turn. One look made, the rest waiting on a test sign-in.** On an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, Safari, the run's own macOS account, a simulator no walker had used before).
+
+- **The install card in Safari, signed out: not drawn, as built.** 17:08 to 17:09 UTC, the live site on `index-D2GXRJjv.js`, light, a Safari that had never opened the site (so no dismissed key): `#/ledger` goes to the sign-in page, with its "Test device" link, and neither it nor the public page draws the card. The card is drawn only by the signed-in shell (`src/components/Layout.tsx`). This was the one look left under "The install card" below.
+- **The first press that failed twice ("Seen on an iPhone simulator", below): not tried again.** It needs a test account signed in on the live site. No test account is signed in on that simulator (the earlier walkers' simulators belong to another macOS account), so every look on the live site waits on the owner's typed block in the walker's thread and one approval in Admin, Test sign-ins. When it is tried: write the time, the Mac's load from `uptime`, the build, and how many first presses of "Review receipt" out of how many answered in red.
+- **The two boxes of "When is the video call?" on an iPhone: not made.** They wait on the send below going, which is the card's thread's on the owner's typed yes.
+- **The receipt logo's looks (step 11): nothing left for a phone.** Looks 4, 7 and 9 passed on an iPhone on 2026-12-12.
 
 **2026-12-13, 05:30 to 05:45 UTC: the tenth fault mended and deployed; the send again not made.**
 
@@ -165,7 +178,7 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **The mis-tap the builder warned of is real.** A tap on "for", the right end of the first line of words (652, 1174 px: about 21 points under the middle of the title's row), dismissed the card. A tap about 17 points left of "Not now" on the title's row (545, 1209) did nothing. "Not now" itself dismissed it (02:39:25, dark, bars small).
 - **After a dismiss and a reload it stays away** (light, 02:38).
 - **The installed app shows no card** (on the Ledger and on a sponsor's page, 02:34 to 02:36).
-- **Not looked at: Safari signed out.** Signing the simulator out would mean another test sign-in to come back, so it was left.
+- **Safari signed out: no card, seen 2026-12-13 at 17:08 UTC** on a simulator that had never been signed in ("Pick up here", the phone walker's turn). On 2026-12-13 at 02:38 it was not looked at: signing that simulator out would have meant another test sign-in to come back.
 - The key is left set, as it is after a dismiss; the phone was put back to light.
 
 **Pull request 367 on an iPhone, 2026-12-13 03:06 to 03:07 UTC,** by the phone walker, build `index-D_Zkoyeo.js`, the same simulator, Safari as the first test account, first sandbox charity, a sponsor's page, bars large; the key cleared the same way.
