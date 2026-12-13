@@ -122,6 +122,26 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **Dark and light: passes.** A row in the page's own flow, 736 by 70 at 388 across and 69 down, under the top bar (which ends at 57) and above the search box (163): the icon, "Install CharityTooling", "Faster launch and offline access.", "Not now" (79 by 36) and a blue "Install" (91 by 36). It covers nothing. "Install" was not pressed.
 - **"Not now", pressed once (light):** the card went at once and the search box moved up to 81. After a reload and a second made-up event it stayed hidden: the app keeps `ct.installPromptDismissedAt` in the browser's storage for seven days. **To show it again** that key was removed and the page reloaded; the next event drew it. The key is left removed, as it was found.
 
+**The install card on an iPhone, 2026-12-13 02:38 to 02:39 UTC,** by the phone walker, build `index-D_6BnAXk.js` (pull request 360 live): iPhone 17 Pro simulator (402 points wide, 721 px), iOS 26.4, Safari signed in as the first test account, first sandbox charity, on a sponsor's page with the composer open at the foot.
+
+- **To show it again** the key `ct.installPromptDismissedAt` was found already set, from an earlier look. With Safari closed it was deleted from the simulator's own storage for the site (Safari's `localstorage.sqlite3` in the simulator's data folder, with `sqlite3`), and Safari opened again; the card showed at once. Done twice, once for light and once for dark. No Web Inspector was needed.
+- **Light and dark, bars large and small: passes.** The card floats above the tab bar: the icon, "Install CharityTooling" and "Not now" on one row, then two lines, "Tap [share] in Safari, then **Add to Home Screen** for / offline use and alerts." (at this width "for" ends the first line). No empty band. 152 px tall, about 85 points; its foot 23 px, about 13 points, above the tab bar, the same with Safari's bars large (tab bar at 1269 px) and small (1341). Clear of the home indicator and the address bar.
+- **It covers the open composer's "Save note"** at the foot (the button's band is under the card) until the card is dismissed. Not judged; worth the owner's eye.
+- **The mis-tap the builder warned of is real.** A tap on "for", the right end of the first line of words (652, 1174 px: about 21 points under the middle of the title's row), dismissed the card. A tap about 17 points left of "Not now" on the title's row (545, 1209) did nothing. "Not now" itself dismissed it (02:39:25, dark, bars small).
+- **After a dismiss and a reload it stays away** (light, 02:38).
+- **The installed app shows no card** (on the Ledger and on a sponsor's page, 02:34 to 02:36).
+- **Not looked at: Safari signed out.** Signing the simulator out would mean another test sign-in to come back, so it was left.
+- The key is left set, as it is after a dismiss; the phone was put back to light.
+
+**Pull request 367 on an iPhone, 2026-12-13 03:06 to 03:07 UTC,** by the phone walker, build `index-D_Zkoyeo.js`, the same simulator, Safari as the first test account, first sandbox charity, a sponsor's page, bars large; the key cleared the same way.
+
+- **The first line now wraps short of "Not now": passes, light and dark.** The words read "Tap [share] in Safari, then **Add to Home** / **Screen** for offline use and alerts." (at this width the first line ends at "Home", one word later than the builder thought, not at "Add to"). Its right end is at about 538 px (300 points), "Not now" starts at about 575 px (321 points): the float's 4.5 rem keeps the line about 21 points short of it.
+- **Taps on both ends of both lines leave the card up,** light and dark: "Tap" (150, 1172 px), "Home" (522, 1172), "Screen" (160, 1206), "alerts." (490, 1206). The tap on "Home" is where the tap on "for" dismissed it before.
+- **Height unchanged:** 152 px, about 85 points, foot about 13 points over the tab bar.
+- **"Not now" dismissed it** (03:07:34, dark), and after a reload it stays away.
+- **The installed app shows no card** (Ledger and a sponsor's page, 03:04 to 03:05).
+- The key is left set; the phone was put back to light.
+
 **Also looked at on 2026-12-11, for pull request 177: the install card.**
 
 This look, at 06:13 UTC, was of the build before a change merged at 06:28 UTC the same day ("Phone fixes: … and the install card"). That change makes the card on a computer a row under the top bar, in the page's own flow, for the very overlap found below. The new build was looked at on 2026-12-12: the next paragraph.
