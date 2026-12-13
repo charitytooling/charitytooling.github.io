@@ -23,6 +23,38 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
+- **Pull request 368 seen in a browser, 2026-12-13, 03:01 to 03:05 UTC,** by the browser walker:
+  the pane, as the owner, first sandbox charity, build `index-D_Zkoyeo.js`, "Test sponsor, card 7",
+  light, at 375 by 812 as a touch device, 1050 by 800 and 1512 by 860. The console line of its
+  body (`gap`, `clear`). *All pass.* **How the presses were made:** by the pane's press tool, by
+  element reference, never by script; a log of `scroll` and `pointerdown` events in the page tells
+  the tool's scroll (the press lands with `scrollY` already changed) from the page's (after the
+  press). At 375 the tool moved nothing before most presses; at 1050 and 1512 it scrolled 25 to
+  140 down before many of them, and the numbers say which.
+  - *Look 1, Other at the foot.* 375: Other from Call, the composer 485 to 384 and the page
+    after it (2136 to 2037): gap 1, clear 33, and the same 5 s on; the Next bar is under the tab
+    bar, not seen. 1050: gap 1, clear 33, 5 s on. 1512: Other pressed when it was already the
+    kind (no change of height) left the tool's own 140; Call to Research (the same height as
+    Other) gave gap 1, clear 33.
+  - *Look 2, Call, then Meeting, Research, Email, Call.* After every change of height (to Call
+    or Email 485/449, to Research or Other 384/364) gap 1 and clear 33 at all three widths.
+    Where the height did not change (Call to Meeting, Email to Call) the page did not move after
+    the press: gap 0 or 1 at 375; at 1050 and 1512 it kept the tool's 25 or 55 (gap 26, 56),
+    with clear 33.
+  - *Look 3, scrolled up 800 by the wheel.* 375: Other `scrollY` 1336 before and after; Call:
+    the tool scrolled to 1436 before the press, and 1436 after; Other 1435 and 1435. 1050:
+    Other 1260 and 1260, Call 1370 and 1370 (both after the tool's own scroll). The fold button
+    scrolled up: 1453 and 1453.
+  - *Look 4, saves at the foot.* 375: Other saved: folded, 1 above the tab bar, clear 33, 5 s
+    on. Call saved: the question with the new line 33 clear, gap 1; "No follow-up needed": folded,
+    gap 1, clear 33, 5 s on. 1050: Other saved: the same. 1512: Call saved and the question passed
+    over: the same.
+  - *Look 5, Details then Conversation* (375): at the foot, gap 1, clear 33, 5 s on.
+  - *Seen once, not again:* at 1050, right after the pane was resized from 375 and the tool had
+    scrolled to the very end, the fold button opened the composer and the page stayed: clear
+    -137. Done again with the wheel to the very end, the open went to the foot, gap 1, clear 33.
+  - Four test notes ("bw 368 a" to "d") were saved and deleted; none is left after a reload. The
+    phone walker's "pw 368 …" notes were left alone.
 - **Seen as a Rep at a computer's width, in Chrome, 2026-12-13, 02:27 to 02:34 UTC,** by the
   Chrome walker: the owner's Chrome on a Mac, signed in as the second test account (a Rep), first
   sandbox charity, 1512 wide (the window would not go to 1280 or 1050). Numbers are from pull
