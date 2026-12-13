@@ -160,6 +160,15 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **The installed app shows no card** (Ledger and a sponsor's page, 03:04 to 03:05).
 - The key is left set; the phone was put back to light.
 
+**The card over "Save note", 2026-12-13 03:10 to 03:12 UTC,** the same build and phone, with the composer open at a sponsor's foot: the card (610 to 694 points down) covered the folded composer's Note, Email, Call and open arrow, and 37 of the 48 points of "Save note" with the composer open; with the keyboard up the card rode up with it and still covered about 38 of the 48. The owner's word: hide it. Pull request 372 does.
+
+**Pull request 372 on an iPhone, 2026-12-13 05:43 to 05:45 UTC,** by the phone walker, build `index-D2GXRJjv.js` (seen in Safari's cache and its service worker), the same simulator, Safari as the first test account, first sandbox charity, bars large; the key cleared the same way first.
+
+- **On the Ledger the card shows** (05:43), as before.
+- **On a sponsor's page it is not drawn: passes,** composer open (05:43:52), folded at the foot (05:43:59) and open with the keyboard up and "abc" typed (05:44:14), light, and open in dark (05:44:30). Note, Email, Call, the open arrow and "Save note" are all in the clear; with the keyboard up the blue "Save note" sits whole above the keyboard's bar.
+- **Back on the Ledger in the same tab the card is back** (05:44), and **"Not now" still dismisses it**; after a reload it stays away, and the key is set.
+- Nothing was saved ("abc" was deleted before the keyboard went). The key is left set; the phone was put back to light.
+
 **Also looked at on 2026-12-11, for pull request 177: the install card.**
 
 This look, at 06:13 UTC, was of the build before a change merged at 06:28 UTC the same day ("Phone fixes: … and the install card"). That change makes the card on a computer a row under the top bar, in the page's own flow, for the very overlap found below. The new build was looked at on 2026-12-12: the next paragraph.
