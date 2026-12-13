@@ -211,4 +211,5 @@ followed them were made on 2026-12-12: the card's "Pick up here", under "Next, i
 
 - [ ] **On a real iPhone:** the note box and the text box with the keyboard up, which the
   simulator would not show. `?foot=0` on a sponsor's address puts one device back if it
-  misbehaves.
+  misbehaves. It is kept on that device for every sponsor's page until an address with
+  `?foot=1` is opened there.
