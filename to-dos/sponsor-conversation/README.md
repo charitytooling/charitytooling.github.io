@@ -23,6 +23,38 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
+- **Seen on an iPhone on the live site, 2026-12-13, 01:46 to 01:51 UTC, before pull request 355
+  is merged,** by the phone walker: iPhone 17 Pro simulator, iOS 26.4, dark, build
+  `index-5huNYszU.js`, first sandbox charity, on the test sponsor for card 17, Safari as the
+  first test account and the installed app as the second. Positions are read off screenshots
+  (721 px for 402 points). These are the numbers pull request 355's three mends start from;
+  the same looks are owed again once it is live.
+  - *Carriage 5 holds in dark.* Opened from a Ledger row or from the Contact tab the page
+    rests at its foot within a second, the newest line whole above the folded composer.
+  - *Details and then Conversation leaves the page at its top* (Safari): the header and
+    "History" at the top, the folded composer stuck on the tab bar. As the card says.
+  - *The composer's band.* With the page at its foot the folded composer's edge is 50 px
+    (28 points) above the tab bar in Safari with its bars large; in the installed app about 3
+    points. With the page higher up it sticks on the tab bar, 2 px off.
+  - *Opening the composer covers the newest lines.* Note or Email pressed with the page at
+    its foot: the page stays put and the composer grows upward over the last lines. Open it
+    is about 381 points tall with the kind "Other" and 441 with "Call" (the "With" row).
+  - *After "Save note" the new line is under the open composer: seen once in five saves.*
+    Safari, the keyboard up, Save pressed above it: the keyboard goes, the page is at its
+    foot with the composer stuck on the tab bar, and the new line arrives under it: its top
+    at 519 px, the composer's top at 580, so its heading shows and its words do not. A
+    200-point drag shows it. The other four ended with the new line whole above the
+    composer: the installed app with the keyboard up (the page ends at its foot, composer
+    below the line), the installed app twice with the keyboard down, and Safari with the
+    keyboard down (the page was not at its foot, so the line pushed the composer down 138 px).
+  - *Seen and left, the installed app with the keyboard up:* the composer's top row runs
+    under the status bar's clock, and the page's "Next" button and "Order" line show in a
+    strip between the app's tab bar and the keyboard. After a save the note box's faint
+    "What happened?" is drawn cut to about the width of the text just cleared ("What ha")
+    until the box is next pressed or the page drawn again; in Safari too.
+  - Not seen: light theme this time, a text, a call, "Show earlier", `?foot=0`. Every note
+    the walker saved is deleted, and the earlier walker's note on this sponsor is gone too.
+
 Written 2026-12-11 by the thread for card #23. **The owner answered the same day: "Yes, marked
 picks".** That was typed in this card's own thread. The main session then put the eight calls to
 the owner one by one, each with its pick, and the answer, also on 2026-12-11, was **"all eight
