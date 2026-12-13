@@ -111,6 +111,10 @@ export function VisitTimerProvider({
           duration_seconds: total,
         })
         .then(({ error }) => {
+          // 23503: the sponsor was deleted for good while its page was open
+          // (Delete permanently leaves the page, which ends the visit). The
+          // visit has no sponsor left to belong to, so there is nothing to keep.
+          if (error?.code === '23503') return;
           if (error) {
             console.error('[visit] persist failed', error);
             return;
