@@ -70,12 +70,15 @@ function freshState() {
       {
         id: SPONSOR, charity_id: CHARITY, display_name: 'Lone Star Giving Fund', website: 'https://lonestar.example.test', address_line1: '1 Main St', address_line2: null,
         city: 'Dallas', state: 'TX', postal_code: '75001', country: 'US', preferred_contact_method: 'phone', last_contacted_at: '2026-12-01T15:00:00Z',
-        giving_total_cents: 150000, tags: ['National', 'Faith, family'], notes_summary: null, ein: '00-0000001', filing_revenue: 1000000, filing_income: 900000,
+        // Nothing fills giving_total_cents on the live database: it reads 0
+        // for a sponsor with gifts, so it reads 0 here. gift-1 and gift-2
+        // below are this sponsor's.
+        giving_total_cents: 0, tags: ['National', 'Faith, family'], notes_summary: null, ein: '00-0000001', filing_revenue: 1000000, filing_income: 900000,
         filing_assets: 5000000, filing_tax_period: '2025-12', filing_phone: '555-0100', website_phone: null, fit: 'fit', fit_scope: 'national', fit_note: 'Funds food banks.',
         fit_set_at: '2026-12-01T00:00:00Z', archived_at: null, created_at: '2026-06-01T00:00:00Z', updated_at: '2026-12-01T15:00:00Z',
       },
       {
-        id: SPONSOR_WEST, charity_id: CHARITY, display_name: 'Pacific Donor Trust', website: null, address_line1: null, address_line2: null, city: 'Oakland', state: 'CA',
+        id: SPONSOR_WEST, charity_id: CHARITY, display_name: 'Pacific Donor Trust, Inc. (West)', website: null, address_line1: null, address_line2: null, city: 'Oakland', state: 'CA',
         postal_code: null, country: 'US', preferred_contact_method: null, last_contacted_at: null, giving_total_cents: 0, tags: [], notes_summary: null, ein: null,
         filing_revenue: null, filing_income: null, filing_assets: null, filing_tax_period: null, filing_phone: null, website_phone: null, fit: null, fit_scope: null,
         fit_note: null, fit_set_at: null, archived_at: null, created_at: '2026-06-02T00:00:00Z', updated_at: '2026-06-02T00:00:00Z',
@@ -170,7 +173,12 @@ export function startMock(port) {
   const matches = (value, op) => {
     if (op.startsWith('eq.')) return String(value) === op.slice(3);
     if (op === 'is.null') return value === null || value === undefined;
-    if (op.startsWith('ilike.')) return new RegExp('^' + op.slice(6).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i').test(String(value ?? ''));
+    // As Postgres and the API play it: % and the API's * match any run of
+    // characters, _ matches any one, and everything else is itself.
+    if (op.startsWith('ilike.')) {
+      const pattern = [...op.slice(6)].map((c) => (c === '%' || c === '*' ? '.*' : c === '_' ? '.' : c.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))).join('');
+      return new RegExp('^' + pattern + '$', 'is').test(String(value ?? ''));
+    }
     if (op.startsWith('in.(') && op.endsWith(')')) return listOf(op.slice(4, -1)).includes(String(value));
     if (op.startsWith('cs.{') && op.endsWith('}')) return listOf(op.slice(4, -1)).every((v) => (value ?? []).includes(v));
     throw new Error(`mock has no filter ${op}`);

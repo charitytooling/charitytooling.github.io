@@ -129,7 +129,7 @@ test('the Worker, end to end', async (t) => {
     assert.deepEqual(meta.authorization_servers, [`${mock.base}/auth/v1`]);
 
     // The root address names the version, so a deploy can be told from outside.
-    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.4\.0\. Notes and follow-ups: read and write\./);
+    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.4\.1\. Notes and follow-ups: read and write\./);
   });
 
   await t.test('a token that names nobody is refused', async () => {
@@ -421,7 +421,7 @@ test('the Worker, end to end', async (t) => {
 
     const all = await call(client, 'list_sponsors', { charity_id: CHARITY });
     assert.equal(all.data.total, 2);
-    assert.deepEqual(all.data.sponsors.map((s) => s.display_name), ['Lone Star Giving Fund', 'Pacific Donor Trust']);
+    assert.deepEqual(all.data.sponsors.map((s) => s.display_name), ['Lone Star Giving Fund', 'Pacific Donor Trust, Inc. (West)']);
     assert.deepEqual(Object.keys(all.data.sponsors[0]), ['id', 'display_name', 'city', 'state', 'website', 'tags', 'fit', 'last_contacted_at', 'archived_at']);
 
     const texas = await call(client, 'list_sponsors', { charity_id: CHARITY, state: 'tx' });
@@ -439,6 +439,20 @@ test('the Worker, end to end', async (t) => {
     const withArchived = await call(client, 'list_sponsors', { charity_id: CHARITY, include_archived: true });
     assert.equal(withArchived.data.total, 3);
 
+    // A name typed whole, comma and parentheses included, finds its sponsor.
+    // On the live site on 2026-12-13 such a search found nothing.
+    for (const verb of ['list_sponsors', 'find_sponsors']) {
+      const whole = await call(client, verb, { charity_id: CHARITY, query: 'Pacific Donor Trust, Inc. (West)' });
+      assert.deepEqual(whole.data.sponsors.map((s) => s.id), [SPONSOR_WEST], `${verb} with a comma`);
+      const part = await call(client, verb, { charity_id: CHARITY, query: 'Trust, Inc' });
+      assert.deepEqual(part.data.sponsors.map((s) => s.id), [SPONSOR_WEST], `${verb} with part of the name`);
+      // What a person types is never a wildcard for a run of characters.
+      for (const query of ['Pac%West', 'Pac*West', 'Pacific__Trust']) {
+        const none = await call(client, verb, { charity_id: CHARITY, query });
+        assert.deepEqual(none.data.sponsors, [], `${verb} with ${query}`);
+      }
+    }
+
     const page = await call(client, 'list_sponsors', { charity_id: CHARITY, limit: 1 });
     assert.equal(page.data.total, 2);
     assert.equal(page.data.sponsors.length, 1);
@@ -452,6 +466,8 @@ test('the Worker, end to end', async (t) => {
     assert.equal(one.data.display_name, 'Lone Star Giving Fund');
     assert.equal(one.data.charity_name, 'Example Food Bank');
     assert.equal(one.data.fit, 'fit');
+    // Added up from the gifts, as the sponsor's page does: the column of that
+    // name holds 0 in the stand-in, as it does on the live database.
     assert.equal(one.data.giving_total_cents, 150000);
     assert.deepEqual(one.data.people, [
       { id: PERSON, name: 'Grace Grant', title: 'Program officer', email: 'grace@lonestar.example.test', phone: '555-0101', note: null, is_primary: true },
@@ -465,6 +481,7 @@ test('the Worker, end to end', async (t) => {
     assert.deepEqual(one.data.locked_in, { rep: { user_id: REP, full_name: 'Rex Rep', email: 'rep@example.test' }, since: '2026-12-01T15:00:00Z' });
 
     const quiet = await call(client, 'get_sponsor', { sponsor_id: SPONSOR_WEST });
+    assert.equal(quiet.data.giving_total_cents, 0);
     assert.deepEqual(quiet.data.people, []);
     assert.equal(quiet.data.locked_in, null);
     await client.close();
@@ -619,7 +636,7 @@ test('the Worker, end to end', async (t) => {
     assert.equal(research.data.added.body, 'Written by an agent.\nTheir site lists a spring grant cycle.');
     assert.equal(research.data.added.kind, 'research');
     assert.deepEqual(research.data.changed, {});
-    assert.deepEqual(research.data.sponsor, { id: SPONSOR_WEST, display_name: 'Pacific Donor Trust' });
+    assert.deepEqual(research.data.sponsor, { id: SPONSOR_WEST, display_name: 'Pacific Donor Trust, Inc. (West)' });
     assert.doesNotMatch(research.data.note, /locked in/);
 
     let state = await (await fetch(`${mock.base}/__state`)).json();

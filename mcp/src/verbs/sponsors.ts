@@ -29,7 +29,6 @@ const SPONSOR_COLUMNS = [
   'country',
   'preferred_contact_method',
   'last_contacted_at',
-  'giving_total_cents',
   'tags',
   'notes_summary',
   'ein',
@@ -147,6 +146,22 @@ export function withoutStripe(reference: unknown): string | null {
 
 export const NO_SPONSOR = 'No such sponsor, or your account cannot see it.';
 
+/**
+ * Part of a sponsor's name as an ILIKE pattern. % and _ are ILIKE's own
+ * wildcards, * is the API's spelling of %, and a comma or a parenthesis can
+ * end a filter early. Each becomes _, which matches any one character, so a
+ * name that holds one ("Example Fund, Inc.") is still found when it is typed
+ * whole. Before 0.4.1 each became a space, and such a name was never found.
+ */
+export function namePattern(query: string): string {
+  return `%${query.trim().replace(/[%_*,()\\]/g, '_')}%`;
+}
+
+/** Gifts added up as the sponsor's page adds them: every gift, in cents. */
+export function givingTotal(gifts: Row[]): number {
+  return gifts.reduce((sum, g) => sum + Number(g.amount_cents ?? 0), 0);
+}
+
 /** The sponsor's id, name and charity, or null when the caller cannot see it. */
 export async function sponsorHead(caller: Caller, sponsorId: string): Promise<{ row: Row | null; error: PgError | null }> {
   const { data, error } = await caller.db.from('customers').select('id, display_name, charity_id, archived_at').eq('id', sponsorId).maybeSingle();
@@ -215,9 +230,7 @@ export function registerSponsorVerbs(server: McpServer, caller: Caller): void {
       if (tag) q = q.contains('tags', `{"${tag.replace(/(["\\])/g, '\\$1')}"}`);
       if (fit === 'not_judged') q = q.is('fit', null);
       else if (fit) q = q.eq('fit', fit);
-      // % and _ are wildcards to ILIKE, and a comma or parenthesis would end
-      // the filter early. A name search needs none of them.
-      if (query) q = q.ilike('display_name', `%${query.replace(/[%_,()\\]/g, ' ')}%`);
+      if (query) q = q.ilike('display_name', namePattern(query));
       if (!include_archived) q = q.is('archived_at', null);
       const { data, error, count } = await q.order('display_name').range(from, from + size - 1);
       if (error) return dbError(error);
@@ -239,7 +252,7 @@ export function registerSponsorVerbs(server: McpServer, caller: Caller): void {
     {
       title: 'Read one sponsor\'s record',
       description:
-        'One sponsor as its page in the app shows it: name, address, website, phones, EIN and filing figures, tags, fit, giving total, when it was last contacted, the people there, the charity\'s own extra fields, the follow-ups still open, and which rep is locked in on it, if any. Notes and donations have their own verbs: list_notes and list_donations.',
+        'One sponsor as its page in the app shows it: name, address, website, phones, EIN and filing figures, tags, fit, the giving total (every gift added up, in cents), when it was last contacted, the people there, the charity\'s own extra fields, the follow-ups still open, and which rep is locked in on it, if any. Notes and donations have their own verbs: list_notes and list_donations.',
       inputSchema: z.object({ sponsor_id: z.string().uuid().describe('The sponsor\'s id, from find_sponsors or list_sponsors.') }),
       annotations: READ,
     },
@@ -253,7 +266,7 @@ export function registerSponsorVerbs(server: McpServer, caller: Caller): void {
       const sponsor = found.data as Row | null;
       if (!sponsor) return fail(NO_SPONSOR);
 
-      const [people, defs, values, followUps, approach, charity] = await Promise.all([
+      const [people, defs, values, followUps, approach, charity, gifts] = await Promise.all([
         sponsorPeople(caller, 'customer_id', [sponsor_id]),
         caller.db.from('customer_field_defs').select('id, label, kind, sort_order').eq('charity_id', String(sponsor.charity_id)).is('archived_at', null).order('sort_order'),
         caller.db.from('customer_field_values').select('field_def_id, value').eq('customer_id', sponsor_id),
@@ -265,6 +278,10 @@ export function registerSponsorVerbs(server: McpServer, caller: Caller): void {
         // The table arrives with a later migration. Without it nobody is locked in.
         caller.db.from('approaches').select('id, rep_id, opened_at').eq('customer_id', sponsor_id).is('closed_at', null).limit(1),
         caller.db.from('charities').select('id, name, default_tz').eq('id', String(sponsor.charity_id)).maybeSingle(),
+        // The giving total is added up from the gifts, as the sponsor's page
+        // does. customers.giving_total_cents is a column nothing fills: on the
+        // live database it read 0 for a sponsor with gifts.
+        caller.db.from('donations').select('amount_cents').eq('customer_id', sponsor_id).limit(1000),
       ]);
 
       const open = rows(followUps.data);
@@ -277,6 +294,8 @@ export function registerSponsorVerbs(server: McpServer, caller: Caller): void {
 
       return ok({
         ...sponsor,
+        // null, not 0, when the gifts could not be read.
+        giving_total_cents: gifts.error ? null : givingTotal(rows(gifts.data)),
         charity_name: home?.name ?? null,
         people: people.map((p) => ({
           id: p.id,

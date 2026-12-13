@@ -20,7 +20,7 @@ import { registerUserVerbs } from './verbs/users';
 import { registerWorkVerbs } from './verbs/work';
 
 const ROUTE = '/mcp';
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 const instructions = (writes: boolean) => [
   'CharityTooling keeps each charity\'s list of sponsors and the people who work them.',
