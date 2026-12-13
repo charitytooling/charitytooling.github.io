@@ -41,6 +41,7 @@ export function NoteForm({
   ownsFollowUps,
   lockedFor = null,
   heldBy = null,
+  onSaved,
 }: {
   customerId: string;
   charityId: string;
@@ -60,6 +61,8 @@ export function NoteForm({
   lockedFor?: string | null;
   // The teammate whose approach this is, when it is not the rep's own.
   heldBy?: string | null;
+  // Told once a note is saved, before its line has arrived in History.
+  onSaved?: () => void;
 }) {
   const [kind, setKind] = useState<Kind>('call');
   const [body, setBody] = useState('');
@@ -88,6 +91,7 @@ export function NoteForm({
     });
     setBody('');
     if (spoken) setAsked({ contactId });
+    onSaved?.();
   }
 
   if (asked) {
