@@ -252,6 +252,20 @@ const FOOT_AFTER_RESIZE_MS = 350;
 // However the page was reached, Back and a typed address included: a browser
 // cannot put a page back where it was while its lines are still arriving, and
 // a conversation left half way up is better met at its newest line.
+// Send the page to `mark`, the foot of a conversation, as useStartAtFoot
+// does: the mark's own scroll margin keeps it clear of the tab bar, and if
+// what sticks just above it has come to rest over the line above that, the
+// page goes down by as much as it covers.
+function goToFoot(mark: HTMLElement): void {
+  releaseTopHold();
+  mark.scrollIntoView({ block: 'end' });
+  const stuck = mark.previousElementSibling;
+  const above = stuck?.previousElementSibling;
+  if (!stuck || !above || getComputedStyle(stuck).position !== 'sticky') return;
+  const covered = above.getBoundingClientRect().bottom + FOOT_CLEAR_PX - stuck.getBoundingClientRect().top;
+  if (covered > 0) window.scrollBy({ top: covered, left: 0 });
+}
+
 export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     if (!key) return;
@@ -262,15 +276,7 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
       // A browser that will not be told: it is left to put the page back.
     }
     const go = () => {
-      const mark = foot.current;
-      if (!mark) return;
-      releaseTopHold();
-      mark.scrollIntoView({ block: 'end' });
-      const stuck = mark.previousElementSibling;
-      const above = stuck?.previousElementSibling;
-      if (!stuck || !above || getComputedStyle(stuck).position !== 'sticky') return;
-      const covered = above.getBoundingClientRect().bottom + FOOT_CLEAR_PX - stuck.getBoundingClientRect().top;
-      if (covered > 0) window.scrollBy({ top: covered, left: 0 });
+      if (foot.current) goToFoot(foot.current);
     };
     go();
     let over = false;
@@ -337,54 +343,160 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
 const FOOT_NEAR_PX = 120;
 // How long after a box has lost the focus the keyboard may still be going.
 const KEYBOARD_GOING_MS = 1000;
+// When, after a composer box has lost the focus on iOS, the page is put back.
+const PUT_BACK_AT_MS = [350, 700, 1200];
 
-// Whether a conversation that opens at its foot is there now (card #23).
-// For what changes the composer's height (it opens, it folds, a note is
-// saved): at its foot the page is sent there again (the caller changes
-// useStartAtFoot's key), and anywhere else the rep's place is kept, because
-// they went up to read something.
+// A conversation that opens at its foot, kept there when the composer
+// changes height or an iPhone's keyboard goes (card #23). `foot` is the mark
+// useStartAtFoot goes to; `key` is the sponsor loaded, so the watching
+// starts once the mark is drawn. Returns whether the page was at its foot
+// as the rep last left it, for a caller that is about to change the page
+// (a note saved: its line arrives at the foot).
 //
-// `foot` is the mark useStartAtFoot goes to. It is measured against where
-// the composer sticks, or the foot of the screen where nothing does.
+// "At its foot" is the end of the lines no more than FOOT_NEAR_PX under
+// where the composer sticks (or the foot of the screen, where nothing
+// sticks): the newest line still partly on the screen. A page past its foot,
+// at its very end with the composer floating over the queue's Next bar,
+// counts too. It is read each time the page scrolls, so that what follows
+// sees where the page was before it changed.
 //
-// Not while an iPhone's keyboard is up or going: Safari then draws what
-// sticks to the foot of the screen above the keyboard, and a page at its
-// foot would measure as a keyboard's height short of it. So the answer is
-// noted as a box takes the focus, before the keyboard comes, and that
-// answer stands until the keyboard has gone.
-export function useAtFoot(foot: RefObject<HTMLElement | null>): () => boolean {
+// - The composer's height is watched: it opens, folds, shows another tab,
+//   another kind of note (Call has a "With" row), or turns into "When next?"
+//   and back. If the page was at its foot, it is sent there again, so a
+//   composer that grew does not cover the newest line and one that shrank
+//   does not float over the Next bar. Anywhere higher the page is left be:
+//   the rep went up to read, and the composer grows or shrinks at the foot of
+//   the screen, under what they read.
+//
+// - On iOS, a box in the composer bringing the keyboard up. iOS moves the
+//   page to show the box above the keyboard, and Safari draws what sticks
+//   above the keyboard too, so nothing is measured while the keyboard is up
+//   or going. The page's place is noted as the box takes the focus, before
+//   any of that, and once the keyboard has gone (the box lost the focus, by a
+//   save or otherwise) the page is put back: at its foot if it was there, and
+//   else where the rep had it, the line they were reading where it was. Seen
+//   on 2026-12-13 in Safari and the installed app: a note saved after a drag
+//   up a screen left the page past its foot, the folded composer 42 to 177
+//   points over the tab bar, with the Next bar in view. What a press of
+//   their own does after the keyboard has gone ends the putting back.
+export function useAtFoot(foot: RefObject<HTMLElement | null>, key: string | null): () => boolean {
   const last = useRef(false);
-  const keyboardAt = useRef(0);
-  const measure = useCallback(() => {
-    const mark = foot.current;
-    // Not drawn (the Details side is showing on a phone): as last seen.
-    if (!mark || mark.getClientRects().length === 0) return last.current;
-    const stuck = mark.previousElementSibling;
-    const line =
-      stuck && getComputedStyle(stuck).position === 'sticky' ? stuck.getBoundingClientRect().bottom : window.innerHeight;
-    last.current = mark.getBoundingClientRect().top - line <= FOOT_NEAR_PX;
-    return last.current;
-  }, [foot]);
-  // On iOS alone: anywhere else a box with the focus changes nothing, and
-  // an old answer would be wrong for a rep who has scrolled since.
-  const keyboardAbout = () =>
-    IOS && (takesKeyboard(document.activeElement) || Date.now() - keyboardAt.current < KEYBOARD_GOING_MS);
   useEffect(() => {
+    const mark = foot.current;
+    const region = mark?.parentElement;
+    if (!key || !mark || !region) return;
+    const composer = () => {
+      const el = mark.previousElementSibling;
+      return el instanceof HTMLElement && getComputedStyle(el).position === 'sticky' ? el : null;
+    };
+    const measure = () => {
+      // Not drawn (the Details side is showing on a phone): as last seen.
+      if (mark.getClientRects().length === 0) return;
+      const line = composer()?.getBoundingClientRect().bottom ?? window.innerHeight;
+      last.current = mark.getBoundingClientRect().top - line <= FOOT_NEAR_PX;
+    };
+    // Whether the page has come to rest past its foot: the composer above the
+    // place it sticks to.
+    const pastFoot = () => {
+      const el = composer();
+      if (!el) return false;
+      const sticksAt = window.innerHeight - (parseFloat(getComputedStyle(el).bottom) || 0);
+      return el.getBoundingClientRect().bottom < sticksAt - 2;
+    };
+    let keyboardAt = 0;
+    const keyboardAbout = () =>
+      IOS && (takesKeyboard(document.activeElement) || Date.now() - keyboardAt < KEYBOARD_GOING_MS);
+    measure();
+
+    const scrolled = () => {
+      if (!keyboardAbout()) measure();
+    };
+
+    // The composer's height, as last seen drawn.
+    const heightOf = () => Math.round(composer()?.getBoundingClientRect().height ?? 0);
+    let height = heightOf();
+    const resized = () => {
+      const now = heightOf();
+      // Hidden (Details), or only the lines changed.
+      if (now === 0 || now === height) return;
+      height = now;
+      if (keyboardAbout() || !last.current) return;
+      goToFoot(mark);
+      measure();
+    };
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resized);
+    watch?.observe(region);
+
+    // iOS: the place noted as a composer box takes the keyboard.
+    let place: { y: number; foot: boolean } | null = null;
+    let putBacks: number[] = [];
+    const stopPutBacks = () => {
+      for (const t of putBacks) window.clearTimeout(t);
+      putBacks = [];
+      window.removeEventListener('touchstart', forget, true);
+    };
+    const forget = () => {
+      stopPutBacks();
+      place = null;
+    };
+    const inComposer = (t: EventTarget | null) => t instanceof Node && !!composer()?.contains(t);
     const took = (e: FocusEvent) => {
-      if (!takesKeyboard(e.target)) return;
-      // From one box to the next the keyboard stays up, and the note stands.
-      if (!takesKeyboard(e.relatedTarget) && Date.now() - keyboardAt.current >= KEYBOARD_GOING_MS) measure();
-      keyboardAt.current = Date.now();
+      if (!takesKeyboard(e.target) || !inComposer(e.target)) return;
+      // From one box to the next, or back before the keyboard has gone: the
+      // keyboard stays up and the place noted first still stands.
+      stopPutBacks();
+      if (place === null) {
+        if (Date.now() - keyboardAt >= KEYBOARD_GOING_MS) measure();
+        place = { y: window.scrollY, foot: last.current };
+      }
+      keyboardAt = Date.now();
+    };
+    const putBack = (lastTry: boolean) => {
+      if (!place) return;
+      // A box has the focus again: the keyboard is up, or coming back.
+      if (takesKeyboard(document.activeElement)) {
+        if (lastTry) forget();
+        return;
+      }
+      if (place.foot) {
+        goToFoot(mark);
+      } else {
+        if (Math.abs(window.scrollY - place.y) > 1) window.scrollTo({ top: place.y, left: window.scrollX });
+        // The page is shorter than it was (the composer folded) and the
+        // place is past its new end: at its foot, not over the Next bar.
+        if (pastFoot()) goToFoot(mark);
+      }
+      if (lastTry) {
+        forget();
+        measure();
+        height = heightOf();
+      }
     };
     const lost = (e: FocusEvent) => {
-      if (takesKeyboard(e.target)) keyboardAt.current = Date.now();
+      if (!takesKeyboard(e.target) || !inComposer(e.target)) return;
+      keyboardAt = Date.now();
+      if (!place) return;
+      stopPutBacks();
+      // The keyboard takes about a third of a second to go, and iOS moves its
+      // view as it goes, so the page is looked at again after the first time.
+      putBacks = PUT_BACK_AT_MS.map((ms, i) => window.setTimeout(() => putBack(i === PUT_BACK_AT_MS.length - 1), ms));
+      // The press that took the focus away (Save) came before this; a touch
+      // after it is the rep's own, and the page is theirs.
+      window.addEventListener('touchstart', forget, { capture: true, passive: true });
     };
-    document.addEventListener('focusin', took, true);
-    document.addEventListener('focusout', lost, true);
+
+    window.addEventListener('scroll', scrolled, { passive: true });
+    if (IOS) {
+      document.addEventListener('focusin', took, true);
+      document.addEventListener('focusout', lost, true);
+    }
     return () => {
+      forget();
+      watch?.disconnect();
+      window.removeEventListener('scroll', scrolled);
       document.removeEventListener('focusin', took, true);
       document.removeEventListener('focusout', lost, true);
     };
-  }, [measure]);
-  return useCallback(() => (keyboardAbout() ? last.current : measure()), [measure]);
+  }, [foot, key]);
+  return useCallback(() => last.current, []);
 }
