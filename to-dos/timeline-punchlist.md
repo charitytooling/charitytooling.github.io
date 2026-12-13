@@ -12,7 +12,7 @@ summary: >
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
   not built: one is built, one waits by the owner's choice, and a sponsor's email replies go by
   route A, chosen by the owner, and wait on card #21's first real look.
-next: Look 9 passed on an iPhone simulator on 2026-12-12. The rest of looks 3 to 8, each waiting on a row named under it. Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
+next: Look 9 passed on an iPhone simulator on 2026-12-12. The rest of looks 3 to 8, each waiting on a row named under it; read again on 2026-12-13, no test row can stand in for any of them (a new receipt to an address that takes mail, a real call nobody answers, a voicemail or text from a number on file, a line's texts switch). Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
 size: S for the looks · a sponsor's email replies are an L by either route
 blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
@@ -133,6 +133,14 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   opens to "The app kept no copy of this email's words, only that it was sent." So "offer
   nothing" above is not what the page does: the page or this line wants changing. The new
   receipt itself is not made: it is a row and a send, and waits on the owner's typed word.
+  Read again 2026-12-13 at 17:13 UTC by the browser walker, as the owner, first sandbox
+  charity, 1280 by 800, dark, on the build `index-D2GXRJjv.js`: "Test sponsor, card 17" holds
+  three receipt emails, the newest sent on 2026-12-11 at 01:57 UTC, and its "View the email"
+  still opens to "The app kept no copy of this email’s words, only that it was sent." No
+  receipt in a sandbox charity was sent after the words began to be kept, so the look still
+  needs one new receipt. That is a send to an address that takes mail (the mail service
+  refuses example.com outright: card #17, 2026-12-13), so it waits on the owner's own typed
+  line, which was not given this run.
 - [x] **4. History reads right.** On a sponsor with calls, an email and notes: one list, newest
   first; an app call's own note is not a second line; the chips add up to All and each one
   filters; "Last tried" and "Last answered" name the right lines; times are to the minute; a
@@ -200,6 +208,21 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   on …. Restore to edit.", Restore and "Delete permanently", and no "Write again". Restored,
   "Write again" is back on its page and, with no reload, on Activity. The archive note was
   deleted, and after a reload the sponsor reads as found: All 4, Emails 3, Notes 1.
+  **Seen a third time, at a computer's width and dark, 2026-12-13, 17:14 to 17:16 UTC,** by
+  the browser walker, as the owner, first sandbox charity, 1280 by 800, dark, on the build
+  `index-D2GXRJjv.js`, on the owner's line for test rows: it passes. Before: Activity over 30
+  days reads All 27, with "Write again" on that sponsor's newest email (its line 109 tall)
+  and on the other test sponsor's. Archived with a TEST note (kind Other), and Activity
+  opened by the top bar's link and "30 days" with no reload: All 28; the sponsor's five lines
+  are listed, each links to it, none carries a move, and each is 81 or 84 tall (the line that
+  had "Write again" went from 109 to 84, so no empty row); the other test sponsor keeps its
+  "Write again". Its own page reads "Archived on 12/13/2026. Restore to edit.", with Restore
+  and "Delete permanently", no "Write again" and no composer. Restored, "Write again" is back
+  on its page and, with no reload, on Activity, where it opens the sponsor's page with the
+  email window, To filled and Send off. Cancel; nothing was sent. The TEST note was deleted,
+  and after a reload the sponsor reads as found: All 4, Emails 3, Notes 1, "Last tried: 3
+  days ago (email, sent)". Still not seen: "Call again" under an unanswered newest app call,
+  which needs a real call that nobody answers.
 - [ ] **6. The Activity page.** From My activity, "The charity's activity" opens `#/activity`.
   7, 30 and 90 days; Everyone and Me for a rep, plus each teammate for an admin; the outcome
   picker; day headings; each line links to its sponsor. On a computer the range chips and both
@@ -216,6 +239,14 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   chips read All 26, Calls 18, Emails 4, Notes 4 over seven days; the day headings and each
   line's link to its sponsor are there; dark draws; nothing runs off. "Open to call again" is
   still not seen: no row shows it, and it needs a real call that nobody answers.
+  Seen again 2026-12-13 at 17:14 UTC by the browser walker, the same charity, width and
+  theme, on the build `index-D2GXRJjv.js`, over 30 days: the three range chips (26 tall),
+  "Everyone" (136 by 33, four choices) and "Any outcome" (266 by 33, four choices) share one
+  row; All 27, Calls 18, Emails 4, Notes 5; the day headings read "Yesterday", "Fri, Dec 11"
+  and "Thu, Dec 10"; nothing runs off. No line anywhere carries an "Open to …": every newest
+  call in the charity was answered. Looks 7 and 8 were not made either: 7 needs a voicemail
+  or a text from a number on file (the only text is the one real text, unfiled), and 8 needs
+  a line's texts switch on.
 - [ ] **7. A call back and a reply go to the number that rang.** With a voicemail or a text in
   from a number that is on file for that person, "Call back" or "Reply" shows. Change the
   person's number on file to another one: it is no longer offered.
@@ -384,6 +415,15 @@ A tab in the bottom bar was not asked for and is not to be built (pick 8 stands)
   own. Not seen: the picker itself, where it sits beside the chips at either width, and the
   chips adding up for someone picked. No sponsor in a sandbox charity has a line by anybody
   else; one note on a test sponsor from a test account would show it, and that is a write.
+  Seen again 2026-12-13 at 17:19 UTC by the browser walker, as the owner, first sandbox
+  charity, 1280 by 800, dark, on the build `index-D2GXRJjv.js`, on the phone walker's
+  archived test sponsor "Zz walk" (one Research note by the first test account): it passes.
+  "By" is a picker, 136 by 33, on the chips' row (its top at 346, the chips' at 349), with
+  Everyone, Me and the test account. Me: "Nothing here is by you yet.", the picker stays and
+  no chips are drawn. The test account: All 1, Calls 0, Emails 0, Notes 1, and its one line.
+  "Last tried: never" whoever is picked. Set back to Everyone. The sponsor was then deleted
+  for good ("Easy to lose" in `to-dos/README.md`), so no sandbox sponsor has a line by
+  anybody else now, and the three test sponsors show no picker.
 - **3. Links into Activity from where people are named (S).** In two halves:
   - [x] **Each member's row on the charity's admin page.** Built 2026-12-11 (pull request 295)
     by the thread for card #22. For an admin of the charity, each member's row in Members has an "Activity" link
