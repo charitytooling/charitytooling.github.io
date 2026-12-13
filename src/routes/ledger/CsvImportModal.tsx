@@ -212,7 +212,7 @@ export function CsvImportModal({ charityId, onClose }: { charityId: string; onCl
             />
             <div className="text-xs text-ink-500 dark:text-ink-400">Or paste CSV text:</div>
             <textarea
-              className="field h-32 font-mono text-xs"
+              className="field h-32 font-mono text-base sm:text-xs"
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               onBlur={() => rawText && parseText(rawText)}

@@ -160,7 +160,7 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
                     // an unseen press area 44px tall.
                     <div className="flex items-center gap-3 shrink-0">
                       <select
-                        className="select-own bg-ink-100 dark:bg-ink-800 text-sm rounded-lg pl-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        className="select-own bg-ink-100 dark:bg-ink-800 text-base sm:text-sm rounded-lg pl-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                         aria-label={`Role of ${m.full_name ?? m.email ?? 'this member'}`}
                         value={m.role}
                         disabled={inactive}

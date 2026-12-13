@@ -353,7 +353,7 @@ export function EmailComposer({
         <div>
           <label className="label">Body (markdown)</label>
           <textarea
-            className="field font-mono text-sm"
+            className="field font-mono text-base sm:text-sm"
             rows={8}
             value={body}
             onChange={(e) => setBody(e.target.value)}
