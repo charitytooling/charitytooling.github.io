@@ -2,7 +2,7 @@
 name: "Owner's list: every step only the owner or an outside party can take"
 number: 24
 group: gated
-status: asked 2026-12-11 by the owner, with the rule that closes a card · written the same day from the open cards · one line done, on 2026-12-13: card #15's sign-ins
+status: asked 2026-12-11 by the owner, with the rule that closes a card · written the same day from the open cards · one line done, on 2026-12-13: card #15's sign-ins · on 2026-12-13 also: card #7's line moved to the first charity and the recording notice's answer (off), and card #20's move
 summary: >
   One list of what waits on the owner or on somebody outside (Twilio, Google, a lawyer),
   grouped by card, each a line the owner can act on. Since 2026-12-11 a card closes once
@@ -63,21 +63,28 @@ Asked one at a time by the session managing that day's run, each with a pick mar
 
 ### Card #7, calls, texts and meetings
 
-- [ ] **Move the line to the first charity.** On the admin page of the sandbox charity that
-  holds it, the Phone line card, "Move this line to another charity". The moved line is a new
-  line with every switch off and the recording notice on. A session then looks at the new
-  charity's card and at one call going out.
-- [ ] **Say whether the recording notice stays off**, and read the notice's wording to a lawyer.
-  Ask the same lawyer whether the notice should say more when the words of a call show on a
+- [x] **Move the line to the first charity.** Done 2026-12-13 at 18:43 UTC, on the owner's
+  typed line, by a session pressing the Move button on the sandbox charity's Phone line card.
+  Both cards were read back. The moved line has Call here, calls coming in, texts and live
+  words off. Still open: one call going out from the first charity.
+- [x] **Say whether the recording notice stays off.** The owner said on 2026-12-13 that it stays
+  off, and it was turned off on the first charity's line at 18:44 UTC on the owner's typed line.
+- [ ] **Read the notice's wording to a lawyer**, and whether calls may be made with it off.
+  Twilio's AI/ML addendum asks for the callers' informed consent to transcription where the
+  law requires it (its section 6). Ask the same lawyer whether the notice should say more when the words of a call show on a
   screen as they are said. The live-transcription switch stays off on every line until that
   answer.
-- [ ] **Live words, three steps in order,** once the lawyer has answered: accept Twilio's
-  AI/ML addendum on the account of the line to be switched on; on that charity's admin page,
+- [ ] **Live words, three steps in order,** once the lawyer has answered: ~~accept Twilio's
+  AI/ML addendum on the account of the line to be switched on~~ (done for the first charity's
+  line: read ticked in its sub-account on 2026-12-13; the main account is not ticked, and
+  ticking it would cover every sub-account); on that charity's admin page,
   the Phone line card, press "Turn live words on" (a super admin's press, and it asks first);
   then one real call from that line, both sides talking. The call answers what the card lists
   under "What only a real call can say", one charge or two among them.
+- [ ] **Call here for the first charity's line**, if wanted: the Phone line card, "Turn Call
+  here on". Nothing at Twilio changes.
 - [ ] **One short call with the notice off**, between two phones the owner holds, both sides
-  talking. No call has been made with it off.
+  talking, now from the first charity. No call has been made with it off.
 - [ ] **Step 3, materials:** name the first real link and the first real file for the first
   charity's library, and an address the owner reads for one test email with both.
 - [ ] **Step 4, a meeting link:** save a link in Settings, under Meeting link, then say yes to
@@ -175,7 +182,7 @@ followed them were made on 2026-12-12: the card's "Pick up here", under "Next, i
   description carries its leading "The".
 - [ ] **Twilio (outside):** its review of the campaign, days to weeks after it is submitted.
   Until then every text from the number is refused.
-- [ ] **Move the line to the first charity:** the same press as under card #7.
+- [x] **Move the line to the first charity:** done 2026-12-13, as under card #7. The texts switch is off on the moved line.
 - [ ] **Read the wording of the terms and privacy pages** on the three websites. It is a draft
   and no lawyer has read it.
 - [ ] **A second text from the owner's phone to the line**, to show texts still arrive now that
