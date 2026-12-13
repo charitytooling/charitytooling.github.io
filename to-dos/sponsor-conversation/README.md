@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. Each wants a walker's look once the pull request is live; the looks are written in it and under "Pick up here". If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
+next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); the iPhone looks are the phone walker's. The owner's to overrule: after a save the page jumps to its foot, which loses the place of a rep reading an older line. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -56,6 +56,44 @@ and tick each here with its number.
   2.5 and 7 seconds on (on `main`, 432 to 767 below the composer's top, the page not moved).
   Details and then Conversation from the page's top: at the foot within a second and 5
   seconds on (on `main`, `scrollY` 0); a scroll to the top by hand afterwards stays.
+  **Seen on the live site in a browser, 2026-12-13, 01:57 to 02:01 UTC,** by the browser
+  walker, as the owner, first sandbox charity, on the build `index-ihhv2qI6.js` (pull request
+  355 merged as `0daa823`, loaded twice), on the test sponsor with 18 calls, on the owner's
+  typed line for test rows. **All three mends pass.** The live tab bar is 69 tall here, so
+  stuck is 0. The iPhone looks are the phone walker's and are not these.
+  - **Mend 1, 375 by 812 as a touch device, light: passes.** Wheeled to the top (`scrollY`
+    0), Details, then Conversation: one second on and five seconds on the page is at 1547 of
+    1722, the newest line 33 clear above the composer and the composer 1 over the tab bar.
+    Straight from the foot, the same. A wheel up afterwards went from 1547 to 1047 in one
+    step and stayed there, read every tenth of a second for 3.5 s: not pulled back.
+  - **Mend 2: passes.** Composer to tab bar at rest, and the newest line clear of the
+    composer: 375 light, by a tap from the Ledger, folded, 1 and 33; by address, folded, 1 and
+    33; stuck, 0. 1050 by 800 light, by address, composer open (it opens as it was left), 1
+    and 33; by a tap, folded, 1 and 33. Each the same three to five seconds on.
+  - **Mend 3: passes at both widths, both kinds, both themes.** Composer open, page wheeled
+    up, a note typed, "Save note". 375 light, Other: from `scrollY` 1133, the newest line 658
+    under the composer's top, to the foot (1939 of 2114) with the new line 33 clear, 0.3 s
+    after the press, and the same 7 s on. 375 dark, Call: from 810 to the foot (2150 of 2325)
+    in 0.6 s, the composer turned to "Saved. When do you speak to … next?" and the new line 33
+    clear above it. 1050 dark, Other: from 915 to 1617 of 1792 in 0.4 s. 1050 light, Call: from
+    1053 to 1756 of 1931 in 0.8 s, the same prompt, 33 clear. Nothing runs off sideways. The
+    follow-up prompt was left unanswered. The four test notes were deleted, and after a fresh
+    load none is on the page.
+  - **How going to the foot feels when the rep was reading an older line.** It is a jump, not
+    a glide: the page moves 700 to 1,300 points in under a second with nothing drawn in
+    between, and the line being read is gone. Nothing says the page moved or offers a way
+    back; the rep wheels up again to find the place. At 375 with the follow-up prompt up the
+    composer is 512 of the 812 points, so about 130 points of the conversation show: the new
+    line and the foot of the one before. What it buys is plain: the saved line is seen at
+    once, where before it was under the composer. Folding the composer instead would keep the
+    place and still hide nothing. The walker's view: right for a note written at the foot,
+    which is the usual case; abrupt for the rep who scrolled up to copy from an older line.
+  - **Seen while measuring, not these mends.** Opening the composer by its button with the
+    page at its foot leaves the newest line 129 under the composer's top at 375 (`scrollY`
+    1723 of 2061) until a scroll: the page does not follow the composer as it grows. Folding
+    an open composer at the foot leaves it 176 over the tab bar at 1050, the thing the pull
+    request names as left as it is. And while the notes were being deleted the phone walker's
+    own test notes arrived on the same sponsor; they were left alone.
   **The looks owed, once it is live,** each on a test sponsor with a dozen lines or more:
   - Mend 1, at 375 as a touch device, and on an iPhone in Safari and the installed app:
     scroll to the top, Details, then Conversation. The newest line is whole above the
