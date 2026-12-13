@@ -235,7 +235,7 @@ Easy to lose, and not on any card:
   sets the key; after a reload and a second `beforeinstallprompt` it stays gone. At 1280 by 800,
   light and dark: the one-row strip, 70 tall, under the top bar, "Not now" 79 by 36 and Install
   91 by 36 side by side; dark draws the card in the dark theme. The key was left removed.
-- **A Rep's test FAQ entry was deleted on 2026-12-13,** 02:41 UTC, by the browser walker, as the
+- **A Rep's test FAQ entry was deleted on 2026-12-13,** about 02:38 UTC, by the browser walker, as the
   owner and an admin, in the first sandbox charity: "TEST cw 0228", which the Chrome walker made
   as a Rep (a Rep cannot delete one). Deleted from its own Delete and the app's "Delete this
   FAQ?" dialog; after a reload the FAQ holds fourteen answers, as before the test, and no test

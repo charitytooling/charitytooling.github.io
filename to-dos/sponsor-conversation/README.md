@@ -86,7 +86,7 @@ cannot show from what it keeps today. Every name, address, number and word in it
     from 156 to -140): the press tool scrolls the button into view first, as the Chrome walker
     also found, so those numbers are the tool's. A finger tap on an iPhone would settle it.
   - *Kind Call in an open composer at the foot* (the Chrome walker's fault above), read again at
-    02:44 to 02:46 UTC, light, every press by script: *it does not show at 375 or 1050.* At 375
+    02:39 to 02:40 UTC, light, every press by script: *it does not show at 375 or 1050.* At 375
     picking Call grows the composer from 384 to 485 and the page follows it (`scrollY` 2037 to
     2137): gap 1, clear 33 at 0.4 s and at 4.5 s. At 1050 it grows from 364 to 449 and the page
     follows (1491 to 1575): gap 1, clear 33 at 0.4 s and 4.5 s. *The reverse is small and new:*
