@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 passes in the installed app and with kind Call in Safari but fails in Safari with kind Other: after "Save note" the page ends at its very end and the new line is under the top bar (open: the numbers are in "Pick up here"). The owner's to overrule: after a save the page jumps to its foot, which loses the place of a rep reading an older line. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
+next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 failed in Safari with kind Other (the page at its very end, the new line under the top bar); pull request 359 mends that, and on 2026-12-13 at 02:19 UTC it passed 3 of 3 on the iPhone simulator, with Call, the installed app, mends 1 and 2 and Safari's bars changing size all passing too ("Pick up here" has the numbers). The owner's to overrule: after a save the page jumps to its foot, which loses the place of a rep reading an older line. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -215,6 +215,38 @@ and tick each here with its number.
   hand after a save is not pulled back. If it still fails, the stand-in with `&probe=1`
   says whether the view's height changes after the press and whether the scroll moves after
   the last change.
+  **Seen on the live site on an iPhone, 2026-12-13, 02:16 to 02:24 UTC: pull request 359
+  passes.** iOS 26.4 simulator, light, first sandbox charity, the test sponsor for card 7;
+  Safari as the first test account, the installed app as the second. Live script
+  `index-BygadvjO.js` (three reloads in Safari; the installed app closed and opened twice).
+  Numbers are pixels on the 1568 px screenshot (about 1.79 to a point).
+  - **Safari, bars large, kind Other, keyboard up: 3 of 3 pass** (02:19:05, 02:19:25,
+    02:19:46). At 2 s and 4 s alike the new line whole at 388 to 512, the open composer's top
+    at 580 (37 points clear), its foot on the tab bar (1267 against 1269), the Next bar out of
+    view. Last time's place by hand, as the pull request asked.
+  - **Two saves before those failed to save at all** (02:17:08 and 02:17:52): "TypeError:
+    Load failed" under the box, no line written, the page not moved. Safari's words for a
+    request with no answer. The backend answered the simulator's Safari at 02:18, a save with
+    no keyboard up worked at 02:18:46, and every save after it worked. Read as a passing
+    network fault on the first saves after three reloads, not this pull request; not seen
+    again. A mender who sees it twice more should look at the first request after a reload.
+  - **Safari, kind Call: passes** (02:20:08). The prompt "When do you speak to Test next?"
+    shows; the new line's text and Edit/Delete in view, its head about 4 points under the top
+    bar. **A drag by hand 100 px down about 2.5 s after the save was not pulled back** (read at
+    5 s).
+  - **Mend 1, Safari: passes** (02:20). Details, then Conversation: at the foot by 0.7 s and
+    still at 4 s.
+  - **Mend 2, Safari: passes.** A fresh open at 02:16, folded: the composer 2 px over the tab
+    bar, the newest line about 38 points clear.
+  - **Safari's bars changing size: no pull.** After that fresh open, five seconds, then drags
+    down and up; the page followed the finger, the bars went small, nothing pulled back.
+  - **The installed app, Other and Call: pass** (02:22:31, 02:22:54). Other: the new line whole
+    about 37 points above the open composer, the composer on the tab bar. Call: the line whole
+    above the prompt. The app opened at the foot with the composer on the tab bar (mend 2).
+  - The stand-in with `&probe=1` was not needed. The seven test notes ("pw 359 o1" to "o4",
+    "pw 359 c", "pw 359 app o", "pw 359 app c") were deleted by the accounts that wrote them;
+    after a reload at 02:24:28 the conversation ends at the 7:16 PM call, nothing under
+    "Today".
   **Two things the browser walker saw, not mended, with another cause** (the composer
   changing height while the page stays put; both as before pull request 355): opening the
   composer by its button with the page at its foot leaves the newest line under it (129
