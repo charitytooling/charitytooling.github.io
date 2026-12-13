@@ -2,7 +2,7 @@
 name: "A new Google Meet for each meeting, made with a Google Calendar event from the app"
 number: 25
 group: gated
-status: asked 2026-12-13 by the owner, in the run's main session, about card #7's steps 3 and 4 · written the same day as a plan, from the code on `main` and cards #7 and #21 · the owner answered the ten calls the same day (2 and 4 to 10 as picked; 1 and 3 amended) · five new calls from the amendments are with the main session · pull requests 1 and 2 of the re-cut train are being built
+status: asked 2026-12-13 by the owner, in the run's main session, about card #7's steps 3 and 4 · written the same day as a plan · the owner answered the ten calls the same day (2 and 4 to 10 as picked; 1 and 3 amended) and the five new calls A to E the same day (all as picked) · pull request 1 of the re-cut train merged 2026-12-13 (pull request 396) and not yet deployed · pull request 2 not started
 summary: >
   Today a rep saves one video call link in Settings and adds it to an email (card #7, step 4).
   The owner said a rep usually makes a new link for every meeting, through a Google Calendar
@@ -10,36 +10,72 @@ summary: >
   makes an event on the rep's own Google Calendar with a new Google Meet link, puts the link in
   the email or the text the rep chose, and leaves a follow-up at that time. It builds on the Google connection card #21
   already uses, and needs one more Google permission, granted once by the Workspace's admin.
-next: Pull requests 1 and 2 of "The train, re-cut". The owner answers "The new calls"; then pull request 3.
+next: The first steps under "Pick up here": the narrower scope in one line, the deploy of `google-meeting`, then pull request 2.
 size: M as a train of seven (S · S · M · S · S · S · S)
-blocker: The new calls A to E, for pull request 3 onwards. The Calendar permission on the Workspace's delegation entry, which only the Workspace's admin can add. Card #21's first real look at a mailbox (the owner's) proves the Google connection this card leans on; this card can be built before it, but not tried on real mail or a real calendar before it.
+blocker: None for pull requests 2 to 4. The Calendar permission on the Workspace's delegation entry, which only the Workspace's admin can add. Card #21's first real look at a mailbox (the owner's) proves the Google connection this card leans on; this card can be built before it, but not tried on real mail or a real calendar before it.
 ---
 
 # A new Google Meet for each meeting (#25)
 
-## Pick up here (2026-12-13, 19:10 UTC)
+## Pick up here (2026-12-13, 19:40 UTC, for a session with none of the run that wrote this)
 
-- **The owner answered the sheet of ten calls on 2026-12-13**, in the run's main session. Their
-  words are under "The owner's answer", below. Calls 2 and 4 to 10 are taken as picked. Calls 1
-  and 3 are amended by those words; this card's reading of each is under "Call 1, amended" and
-  "Call 3, amended".
-- **The amendments open five new calls**, on the sheet "The new calls", each with a pick. They
-  went to the main session on 2026-12-13. Nothing they touch is built.
-- **The train is re-cut** under "The train, re-cut". Pull requests 1 and 2 (the function's
-  `status`, then `make`, `cancel` and the table) are touched by neither amendment and are built
-  next. Pull request 3 onwards waits on the new calls.
-- **The owner's Google step** (the Calendar events scope added to the delegation entry) falls due
-  once pull request 2 is merged. It is the owner's own, and no session does it.
-- **Pull request 1, built (2026-12-13):** the function `google-meeting`, with `status` alone, and
-  `scripts/google-meeting-replay.mjs` (24 checks against made-up Google answers, run with
-  `node scripts/google-meeting-replay.mjs`). The rules for whose account it acts as are in
-  `supabase/functions/_shared/google_account.ts`, a copy of `sponsor-mail`'s, and the scope and
-  Calendar calls in `_shared/google_calendar.ts`. It reads the same two secrets as
-  `sponsor-mail`. `sponsor-mail` is not changed: moving it onto the shared file is a later pull
-  request of its own, which owes that function a deploy. **Owes: a first deploy of
-  `google-meeting`, from `main`, asked of the main session first.** Before the owner's Google
-  step it answers `{ available: false, not_granted: true }` for a rep who could otherwise make
-  meetings; nothing on a page calls it yet, so the live app is the same before and after.
+Every call on this card is answered (all on 2026-12-13, in the owner's words below): the ten
+calls, with 1 and 3 amended, and the five new calls A to E, all as picked. Nothing waits on the
+owner before pull request 2. Where things stand and where to start:
+
+1. **Merged and not deployed: pull request 396**, train step 1. The new function
+   `supabase/functions/google-meeting/index.ts` with one action, `status`; the shared rules in
+   `supabase/functions/_shared/google_account.ts` (a copy of `sponsor-mail`'s, which is not
+   changed) and `_shared/google_calendar.ts` (the scope and the Calendar calls); its entry in
+   `supabase/config.toml`; and `scripts/google-meeting-replay.mjs` (24 checks, run with
+   `node scripts/google-meeting-replay.mjs`). No page calls it.
+2. **Start here: the narrower scope (call E, taken).** In `_shared/google_calendar.ts`, change
+   `CALENDAR_EVENTS` to `https://www.googleapis.com/auth/calendar.events.owned` (Google's page
+   of Calendar scopes: "events on Google calendars you own"; it allows `events.insert`, `list`,
+   `patch` and `delete`, read 2026-12-13), with the same string in the replay script and in the
+   comments that name the scope. Run the replay. One small pull request, merged when it passes.
+   Do it before the deploy and before the owner's Google step, so the scope the owner adds is
+   the one the function asks for.
+3. **Then the first deploy of `google-meeting`**, from an up-to-date `main` only
+   (`git archive origin/main` into an empty folder, then the deploy line in `to-dos/README.md`,
+   "Notes for any session"), on the owner's word or a run's standing yes for a deploy after its
+   pull request merges. Read it back: `supabase functions list` shows it, and a call with no
+   sign-in answers 401. Before the owner's Google step it answers `{ available: false,
+   not_granted: true }` for a rep who could otherwise make meetings. That is expected.
+4. **Then pull request 2** (train step 2, "The train, re-cut", below): the migration for the
+   `meetings` table, and the actions `make` and `cancel` in `google-meeting`, with replay checks
+   for each answer Google can give. Settled for it: `make` takes the day, the time, the length
+   (30 minutes unless the rep changes it) and the sponsor's person; the guest's address is an
+   optional input (the composer sends it only when the invitation goes by email, call B); the
+   event gets a new Meet link (`conferenceData.createRequest` with `hangoutsMeet` and
+   `conferenceDataVersion=1`; a new `requestId` each time); `make` writes the event, the
+   `meetings` row and the follow-up at that time together, and `cancel` deletes all three. A
+   follow-up written with the service role names its owner itself, so read how `follow_ups` is
+   written today (`src/state/notes.ts`, `useCreateFollowUp`, and the migrations that made
+   `follow_ups`) before writing it. The migration runs only in the Supabase SQL editor, with the
+   owner's OK.
+5. **The owner's Google step falls due when pull request 2 is merged:** in Google's admin
+   console, add `calendar.events.owned` to the app's existing delegation entry, beside the Gmail
+   one. It is the owner's own; no session opens that console or reads the key.
+6. **Then pull requests 3 to 7**, in the order of "The train, re-cut". Every call they touch is
+   answered.
+
+Zoom beside Google Meet is the owner's long-term direction (below). None of it is planned or
+built.
+
+## The owner's answer on the new calls (2026-12-13)
+
+In the run's main session, about 19:36 UTC, in the owner's words:
+
+> "Long term, I think we should offer Google Meet and Zoom to the user, All of your picks are
+> fine."
+
+So calls A to E are taken as picked: A, "Make a new Google Meet" in both the email window and
+the text window; B, the person is a guest only when the invitation goes by email; C, ties A and B
+now and C later on its own word; D, Twilio's campaign says the texts carry links (the owner's own
+step at Twilio, before the campaign is submitted); E, the narrower scope,
+`calendar.events.owned`. Zoom beside Google Meet is a long-term direction, written here in the
+owner's words. Nothing of it is built.
 
 ## The owner's answer (2026-12-13)
 
@@ -152,12 +188,13 @@ Google calendars you own", beside `calendar.events`, "events on all your calenda
 making, listing, changing and deleting events. The owned one leaves out a teammate's calendar
 shared with the rep, which the app never needs. Call 8 (taken) is the events scope alone; the
 owned one is narrower still, and the change is one line in the function, made before the owner's
-Google step if taken. Pull requests 1 and 2 are built on `calendar.events`, as call 8 stands.
+Google step if taken. Pull request 1 was built on `calendar.events`, as call 8 stood. **Taken
+2026-12-13**: the one-line change is "Pick up here", step 2.
 
 ## The new calls
 
-Opened by the two amendments. Sent to the main session on 2026-12-13. Each has a pick; "Picks are
-fine" takes them all.
+Opened by the two amendments. Sent to the main session on 2026-12-13. **Answered the same day: all
+as picked** ("The owner's answer on the new calls", above).
 
 | # | The call | The choices | Pick |
 |---|---|---|---|
@@ -171,23 +208,23 @@ fine" takes them all.
 
 Each is one pull request, merged on its own. What waits on a new call says which.
 
-1. **S, nothing a rep sees: `google-meeting`, with `status`.** As before. Built now.
+1. **S, nothing a rep sees: `google-meeting`, with `status`.** Merged 2026-12-13, pull request
+   396. Owes its first deploy, after the narrower scope ("Pick up here", steps 2 and 3).
 2. **S: `make`, `cancel` and the table.** As before, with two changes that keep it apart from the
    new calls: the guest's address is an input the composer may leave out (call B decides when),
    and `make` leaves the follow-up itself, so a meeting by email and one by text are made the
-   same way and `cancel` takes back all three (the event, the row, the follow-up). Built now.
+   same way and `cancel` takes back all three (the event, the row, the follow-up). Next.
    *The owner's Google step falls due when this is merged.*
 3. **M: the meeting by email.** "Make a new Google Meet" beside "Use my saved link" in the email
-   window. Waits on call A.
+   window. Its call is answered.
 4. **S: the meeting by text.** The same part in the text window, the words above filled in.
-   Built and checked on the stand-in while texts are off. Waits on calls A and B.
+   Built and checked on the stand-in while texts are off. Its calls are answered.
 5. **S: History names the meeting in the email's note.** `send-email`, as before. By text, the
    text names it. Waits on pull request 3.
 6. **S: the tie, A and B.** The Calendar row's Meet link; Settings' steps for Google Calendar;
-   `calendar-feed` leaving out a meeting's follow-up. Owes a deploy of `calendar-feed`. Waits on
-   call C.
+   `calendar-feed` leaving out a meeting's follow-up. Owes a deploy of `calendar-feed`.  Its call is answered.
 7. **S: moving and cancelling.** As before; by text, moving the time offers a text with the new
-   time, as Google's own update goes only to a guest. Waits on calls A and B.
+   time, as Google's own update goes only to a guest. Its calls are answered.
 
 Then, each on the owner's word: tie C; the follow-up row's "Make a new Google Meet"; the sponsor
 page's button.
@@ -373,9 +410,9 @@ under "The owner's answer", above): the last column says how.
 ## What only the owner can do
 
 - ~~Answer the sheet above.~~ Answered 2026-12-13.
-- Answer "The new calls", A to E, near the top.
-- Call D, if taken: on Twilio's campaign form, before it is submitted, say the texts carry links.
-- In Google's admin console, add the Calendar events scope to the app's delegation entry, after
+- ~~Answer "The new calls", A to E.~~ Answered 2026-12-13, all as picked.
+- Call D, taken: on Twilio's campaign form, before it is submitted, say the texts carry links.
+- In Google's admin console, add the Calendar scope `calendar.events.owned` (call E) to the app's delegation entry, after
   pull request 2 of the re-cut train is merged. A session never opens that console's settings or reads the key.
 - Card #21's first real look at a mailbox, which proves the connection this card reuses.
 - The first real try, on a typed line naming the address, after pull request 3.
