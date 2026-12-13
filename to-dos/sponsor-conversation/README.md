@@ -347,6 +347,29 @@ and tick each here with its number.
     composer with the new line 33 clear, 2.5 and 6.5 seconds on; saved or opened while
     scrolled up 400, `scrollY` does not change; kind Call shows the question with the new
     line clear, and passed over, folds at the foot. Never seen with an iPhone's keyboard.
+  **Three faults the walkers found in pull request 361 (live as `index-D_6BnAXk.js`) are
+  mended in pull request 368** (2026-12-13; no migration, no deploy), and want both walkers'
+  looks, written in it. (1) On an iPhone, a note saved after the page was dragged up a screen
+  left the page past its foot, the folded composer 42 to 177 points over the tab bar, the
+  Next bar in view, 3 of 3: pressing the box lets iOS move the page above the keyboard, and
+  nothing put it back. (2) Picking Call at the foot grows the composer and the newest line
+  was covered (-26 on the stand-in at 1512; half a line on the iPhone). (3) Picking Other
+  shrinks it, and the composer was left 62 to 101 over the tab bar. 361's `onBeforeResize`
+  was never called by the kind buttons.
+  - *One rule now,* `useAtFoot` in `src/lib/scrollToTop.ts`: where the page stands is read
+    each time it scrolls; the composer's own height is watched, whatever changes it, and a
+    page that was at its foot is sent there again; anywhere higher it is left alone.
+  - *On iOS* the page's place is noted as a box in the composer takes the focus, and once the
+    box has lost it the page is put back (350, 700 and 1200 ms): at its foot if it was there,
+    else where the rep had dragged it, unless that is past the shorter page's end. A touch
+    after the box lost the focus ends it.
+  - *After a save:* at the foot, the composer folds and the page stays at its foot with the
+    new line above it; dragged up, the composer folds and the page stays where the rep put it.
+  - *Measured on the stand-in with real presses* (touch at 375, mouse at 1050 and 1512),
+    361 beside 368: (3) gap 62 before, 2 after; (2) newest line -26 before, 33 clear after.
+    Fault (1) only on a second build with the iOS test forced on, the keyboard's lift played
+    by a scroll: dragged up to 793, lifted to 1213, saved, back at 793 with the composer
+    stuck; pressed at the foot and lifted past it, saved, at the foot. Never run on an iPhone.
   What else could be picked up, each at the owner's word:
   4. The text box with an iPhone's keyboard up is still never seen: it waits for a text line.
   5. Carriage 7, the inbox, once texts are live or route A is built.
