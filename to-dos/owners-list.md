@@ -99,8 +99,11 @@ Asked one at a time by the session managing that day's run, each with a pick mar
 
 ### Card #25, a new Google Meet for each meeting
 
-- [ ] **Answer the card's sheet of ten calls**, each with a pick marked ("Picks are fine" takes
-  them all).
+- [x] **Answer the card's sheet of ten calls.** Answered 2026-12-13: 2 and 4 to 10 as picked, 1
+  and 3 amended.
+- [ ] **Answer the card's five new calls, A to E**, opened by the amendments, each with a pick.
+- [ ] **Twilio's campaign says the texts carry links** (the card's call D, if taken), before the
+  campaign is submitted.
 - [ ] **In Google's admin console, add the Calendar events scope** to the app's existing
   delegation entry, beside the Gmail one, once the card's second pull request is merged.
 - [ ] **The first real try**, after the third pull request: one meeting made on a sandbox
