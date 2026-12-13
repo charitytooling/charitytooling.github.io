@@ -495,6 +495,18 @@ is the owner's, and History shows no "By" box there, which is the rule (it shows
 second person has a line). The look at 375 wide, dark, was made on 2026-12-12, above. A new
 row needs a test account signed in on the simulator to write one note.
 
+**Seen again with three people's lines, 2026-12-13, 02:09 to 02:11 UTC,** by the browser
+walker, as the owner, first sandbox charity, on the build `index-ihhv2qI6.js`, on the test
+sponsor with 18 calls, where the phone walker's two test accounts had left five test notes.
+Read only: nothing was made or deleted. **It passes at 375 by 812 as a touch device and at
+1050 by 800, light and dark.** The box holds four choices, "Everyone", "Me" and each test
+account. "Everyone" lists 23 lines (All 23, Calls 20, Notes 3); "Me" 18 (Calls 18); the first
+test account 3 (Calls 1, Notes 2); the second 2 (Calls 1, Notes 1); 18, 3 and 2 make the 23,
+and the chips count what is listed each time. Back on "Everyone" all 23 return. The address
+does not change. At 375 the box is 287 by 47 on a row of its own above the chips; at 1050 it
+is 136 by 33 on the chips' row. Nothing runs off sideways. The choices were set through the
+box's own change, by script, not by a finger or a mouse on the open list.
+
 ### A sponsor's email replies: the two routes, costed
 
 Costed 2026-12-11 by the thread for card #22, from the code on `main` and the mail service's
