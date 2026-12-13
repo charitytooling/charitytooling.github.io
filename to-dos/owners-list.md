@@ -118,9 +118,9 @@ membership is left there from that add; it is test data.
   server in its config: once approved as a test account, for the reading and the writing verbs,
   and once as the owner, for `add_member`. Done 2026-12-13: a session called the verbs in a
   sandbox charity, and the card has what passed.
-- [ ] **Sign an agent in with `/mcp` once more, after the Worker's deploy of version 0.4.1.** As a
-  test account is enough. A session then reads the two mends on the live site and tries the two
-  things left untried: the card's "What is left", 2 and 3.
+- [ ] **Sign an agent in with `/mcp` once more, as a test account.** Version 0.4.1 was deployed
+  and its two mends read back on 2026-12-13, through the owner's sign-in that was still good. A
+  session then tries the two things left untried: the card's "What is left", 3.
 - [ ] **Give an address in chat for `add_user`.** It sends a real invitation email.
 - [ ] **Say what the approval screen shows** beside "Agent" and beside "Returns to", and what the
   row under Settings, Agents shows. Never written down, on 2026-12-11 or on 2026-12-13.

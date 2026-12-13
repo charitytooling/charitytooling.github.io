@@ -2,17 +2,17 @@
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
 group: gated
-status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13 · on 2026-12-13 an agent signed in as a test Rep and then as the owner, and every verb of the card but `add_user` was called in a sandbox charity: all answered rightly but for two faults in the reading verbs, mended in pull request 364 as version 0.4.1, which owes a Worker deploy
+status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13 · on 2026-12-13 an agent signed in as a test Rep and then as the owner, and every verb of the card but `add_user` was called in a sandbox charity: all answered rightly but for two faults in the reading verbs, mended in pull request 364 as version 0.4.1 · a session deployed it from `main` at about 04:24 UTC on 2026-12-13, and both mends were read back on the live site · left: a call note and the refusal of a teammate's follow-up, untried
 summary: >
   The MCP server at mcp.charitytooling.com started with 18 verbs, all about charities and
   accounts. This card added what was left out: a screen where a person sees and takes back
   the agents they approved, and verbs for a rep's daily work (sponsors, notes, follow-ups,
   donations) and for card #11's ways of adding a person. All of it is built, merged and
   deployed. All of it but `add_user` was tried on the live site on 2026-12-13, in a sandbox
-  charity; two faults in the reading verbs are mended in version 0.4.1, which owes a deploy.
-next: The Worker's deploy of 0.4.1, after pull request 364 is merged. Then a session with a signed-in agent reads the two mends on the live site, and tries a call note and the refusal of a teammate's follow-up. `add_user` waits for an address from the owner (card #24). "Pick up from here" has what passed on 2026-12-13 and what is left.
+  charity; two faults in the reading verbs were mended in version 0.4.1, deployed and read back the same day.
+next: A session with an agent signed in as a test account tries the two things left untried: a call note, and the refusal of a teammate's follow-up. Then the card can be retired. `add_user` waits for an address from the owner (card #24). "Pick up from here" has what passed on 2026-12-13 and what is left.
 size: L as a train of four (M · M · M · S); all four are merged
-blocker: The Worker's deploy of 0.4.1, then one more `/mcp` sign-in by the owner for the second look.
+blocker: One more `/mcp` sign-in, as a test account, for the two things left untried.
 ---
 
 # MCP server: agents and verbs (#15)
@@ -21,9 +21,9 @@ blocker: The Worker's deploy of 0.4.1, then one more `/mcp` sign-in by the owner
 
 Written 2026-12-10 and brought up to date on 2026-12-13, after the live check, for whoever picks this card up next, on any computer. Everything is in the repo: nothing about this card lives only on the computer it was built on.
 
-**Where it is.** All four steps are built, merged and live. On 2026-12-13 every verb of this card but `add_user` was called on the live site, in a sandbox charity, by an agent in Claude Code. All answered rightly but for two faults in the reading verbs. Both are mended in pull request 364, as version 0.4.1, with a case each in `mcp/test/`. **That version owes a Worker deploy:** the Worker runs 0.4.0, with both faults, until it is done.
+**Where it is.** All four steps are built, merged and live. On 2026-12-13 every verb of this card but `add_user` was called on the live site, in a sandbox charity, by an agent in Claude Code. All answered rightly but for two faults in the reading verbs. Both are mended in pull request 364, as version 0.4.1, with a case each in `mcp/test/`. **Version 0.4.1 is deployed,** at about 04:24 UTC on 2026-12-13, and both mends were read on the live site.
 
-**Check it in one line:** `curl https://mcp.charitytooling.com/` answers "version 0.4.0. Notes and follow-ups: read and write." before that deploy and "version 0.4.1." after it.
+**Check it in one line:** `curl https://mcp.charitytooling.com/` answers "version 0.4.1. Notes and follow-ups: read and write." since the deploy of 2026-12-13.
 
 **The live check of 2026-12-13,** 02:17 to 02:33 UTC, from Claude Code on the owner's Mac, on version 0.4.0. Calls went one at a time: four sent at once dropped the connection, and the note sent in that batch had to be read back to learn it had not been written.
 
@@ -46,16 +46,18 @@ As the owner, a super admin, with a sandbox charity's id on every call:
 - **`add_member`'s insert, and `remove_member`,** on the owner's yes in chat. `remove_member` took the second test account out of the second sandbox charity, `add_member` put it back as a rep, with nobody emailed, and `list_members` showed it active. Its joined date in that charity is now 2026-12-13; nothing else changed.
 - **An owner's agent cannot tell a sandbox charity from a real one.** `list_charities` lists every charity and carries no sandbox mark, and no note or card holds a charity's id. The two ids came from the test Rep's `whoami`. So a check as the owner starts as a test account, or with an id the owner gives.
 
-**Left on the live site,** in the first sandbox charity, on "Test sponsor, card 17", for a walker to delete in the app, since no verb deletes either: one research note that begins "Written by an agent." and "TEST note from card 15's live check", written by the test account the agent ran as; and one follow-up, done, "TEST follow-up from card 15's live check".
+**The deploy and read-back of 2026-12-13,** about 04:24 UTC, on the run's standing yes to a Worker deploy from `main` after its pull request merged. The owner signed Wrangler in on the Mac; the session never did. Wrangler 4.171.1 on Node 23.7 deployed a copy of `main`'s `mcp/`, checked identical to the merged 0.4.1, to the custom domain. Then the three checks passed: `curl` names version 0.4.1, a `POST` to `/mcp` with no sign-in gets `401` with `WWW-Authenticate` pointing at the metadata, and the metadata names the project's Supabase Auth. Through the agent still signed in as the owner, in the first sandbox charity: `find_sponsors` with "Test sponsor, card 17", comma and all, found it and "Test sponsor, card 17, no email"; `get_sponsor` on it gave a giving total of 3700, the two check gifts' sum.
+
+**Left on the live site,** in the first sandbox charity, on "Test sponsor, card 17": one follow-up, done, "TEST follow-up from card 15's live check". It stays: nothing in the app deletes a follow-up, and no verb does. Marked done, it counts nowhere, and shows only on that sponsor's timeline as "Done". The test note was deleted in the app by a walker at about 02:42 UTC on 2026-12-13.
 
 **What is left, in order.**
 
-1. **The Worker's deploy of 0.4.1,** after pull request 364 is merged: `mcp/README.md`, "Deploying a change". Then `curl` reads 0.4.1.
-2. **A second look at the two mends on the live site,** by a session with a signed-in agent: `find_sponsors` with "Test sponsor, card 17", comma and all, finds it, and `get_sponsor` on it gives a giving total of 3700. It needs one more `/mcp` sign-in from the owner; as a test account is enough.
-3. **Two things not tried, a session's to try in the same sitting.** A call, email or meeting note, which marks the sponsor contacted and can lock the person in: left alone on 2026-12-13 because walkers were using the test sponsors. And `complete_follow_up` on a teammate's follow-up, which should be refused: no such follow-up existed.
+1. **The Worker's deploy of 0.4.1.** Done 2026-12-13: `curl` reads 0.4.1.
+2. **A second look at the two mends on the live site.** Done 2026-12-13: the comma name is found, and the giving total is 3700.
+3. **Two things not tried.** They need one more `/mcp` sign-in as a test account: as the owner, a super admin, the refusal cannot be seen. A call, email or meeting note, which marks the sponsor contacted and can lock the person in: left alone on 2026-12-13 because walkers were using the test sponsors. And `complete_follow_up` on a teammate's follow-up, which should be refused: no such follow-up existed.
 4. **`add_user`** waits for an address the owner types in chat, because it sends a real invitation. Also not written down: what the approval screen and the row in Settings, Agents showed. Both are on the Owner's list, card #24.
 
-The card stays open until 1, 2 and 3 are done. Then it can be retired under "When a card counts as shipped" in `to-dos/README.md`; 4 is already the owner's.
+The card stays open until 3 is done. Then it can be retired under "When a card counts as shipped" in `to-dos/README.md`; 4 is already the owner's.
 
 **Whose sign-in, for which step.** A verb runs as whoever approved the agent that calls it, and the agent is the one in the session doing the check. That session needs the server in Claude Code's config and a sign-in through `/mcp`. A session never signs in or approves an agent itself. What 2026-12-13 taught:
 
@@ -74,7 +76,7 @@ If a verb fails on real data, the cause is most likely a column name the stand-i
 - A deploy needs a Cloudflare sign-in that can reach the account the Worker is in: `npx wrangler login`, then `npx wrangler whoami`. The two secrets, `SUPABASE_URL` and `SUPABASE_ANON_KEY`, are already set on the Worker and stay set; check with `npx wrangler secret list`. `mcp/README.md`, "Deploying a change", has the rest.
 - A merge to `main` deploys the site, never the Worker. The owner's standing go-ahead to commit, push and merge does not cover the Worker's deploy: ask for each one.
 
-**Every pull request of this card,** all merged: 122 (reading verbs), 127 (Settings, Agents), 130 (writing verbs, built switched off), 141 (first deploy recorded), 144 (switch on), 152 (`add_member` and `add_user`), 155 (0.4.0 deploy recorded). Their branches, all named `card-15-…`, are left on GitHub and can be deleted.
+**Every pull request of this card,** all merged: 122 (reading verbs), 127 (Settings, Agents), 130 (writing verbs, built switched off), 141 (first deploy recorded), 144 (switch on), 152 (`add_member` and `add_user`), 155 (0.4.0 deploy recorded), 364 (the two mends, version 0.4.1). Their branches, all named `card-15-…`, are left on GitHub and can be deleted.
 
 ## The ask
 
