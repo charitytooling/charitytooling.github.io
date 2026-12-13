@@ -492,6 +492,11 @@ and tick each here with its number.
   switch it was built behind is kept as the way back. `?foot=0` on the end of a sponsor's
   address (`…/#/contact/<id>?foot=0`) gives that device the page as it was, the composer first
   and History newest first, for every sponsor; `?foot=1` puts the device back with everyone.
+  **For a walker: `?foot=0` is kept on the device** (`ct.conversation.foot` in its storage),
+  so every sponsor's page there stays composer-first, with nothing asked, until an address
+  with `?foot=1` is opened. After any look at `?foot=0`, open one sponsor's page with
+  `?foot=1` before leaving, and check `ct.conversation.foot` is gone. In the browser pane
+  this is every session's, since all panes are one browser.
   To put everyone back, make `kept()` in `src/lib/footFirst.ts` answer true only where the
   device kept `'1'`, as it did before, and swap the two addresses in the check's `page()`.
   The note box with an iPhone's keyboard up was seen on 2026-12-12 (the phone walker's look,
