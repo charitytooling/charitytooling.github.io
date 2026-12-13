@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough · Charity Tooling</title>
+<link rel="icon" href="/icon.svg">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f1f5f9;color:#0f172a;font:16px/1.55 system-ui,sans-serif}
+  main{max-width:900px;margin:auto;padding:clamp(16px,4vw,40px) 20px}
+  header,section a,.primary{display:flex;align-items:center;gap:14px}
+  header{font-weight:700;letter-spacing:-.03em;margin-bottom:28px}
+  header span{margin-left:auto;border-radius:16px;padding:4px 11px;color:#155e51;background:#ccfbf1;font-size:13px;letter-spacing:0}
+  article{padding:clamp(22px,5vw,42px);border-radius:22px;background:#0f172a;color:white}
+  article p{max-width:565px;color:#cbd5e1;margin:12px 0 24px}
+  h1,h2{letter-spacing:-.035em;line-height:1.16}
+  h1{font-size:clamp(28px,5vw,40px);margin:0}
+  h2{font-size:20px;margin:30px 0 14px}
+  a{text-decoration:none;color:inherit}
+  .primary{display:inline-flex;background:#2563eb;color:white;padding:12px 18px;border-radius:12px;font-weight:650}
+  .primary:hover{background:#1d4ed8}
+  section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+  section a{padding:18px 20px;border:1px solid #e2e8f0;border-radius:16px;background:white;justify-content:space-between}
+  section a:hover{border-color:#2563eb}
+  section a:after{content:'→';color:#2563eb;font-size:20px}
+  a:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+  small,footer{display:block;color:#475569;font-size:14px}
+  footer{margin:20px 3px}
+  @media(prefers-color-scheme:dark){
+    body{background:#020617;color:white}section a{background:#0f172a;border-color:#334155}
+    small,footer{color:#cbd5e1}section a:after{color:#93c5fd}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/icon.svg" width="38" height="38" alt="">Charity Tooling<span>Local preview</span></header>
+  <article>
+    <h1>Set up a call with Alex</h1>
+    <p>Alex Rivera wants to talk about the spring fundraiser. Choose “Schedule a Google Meet” in the email draft, then send the sample message. Look for the call in History and on the calendar.</p>
+    <a class="primary" href="/preview">Open email draft <span aria-hidden="true">→</span></a>
+  </article>
+  <h2>Meetings, messages and gifts</h2>
+  <section>
+    <a href="/preview?sponsor=1"><div><strong>Share a meeting by text</strong><small>Choose Text, then Text from our number. Review the link and confirm permission.</small></div></a>
+    <a href="/standin?to=/calendar"><div><strong>Change a scheduled call</strong><small>After scheduling, open Manage meeting. Change the duration or cancel the call.</small></div></a>
+    <a href="/preview?sponsor=1"><div><strong>Record a gift</strong><small>Open Details and choose Record a donation. Try a $50 check and review the receipt.</small></div></a>
+    <a href="/preview?stop=1"><div><strong>Respect an opt-out</strong><small>Sam replied STOP. Open Text and see which options remain available.</small></div></a>
+  </section>
+  <h2>Try an interruption</h2>
+  <section>
+    <a href="/preview?retry=1"><div><strong>Retry a failed email</strong><small>Schedule a call, then send twice. The first send fails. Check for just one new follow-up.</small></div></a>
+    <a href="/preview?interrupt=1"><div><strong>Recover a lost confirmation</strong><small>Schedule a call. The calendar response gets lost. Choose Retry this meeting to recover the link.</small></div></a>
+  </section>
+  <footer>Fictional records only. No messages, invitations or payments leave this preview. Use your browser’s Back button to return here. Restarting the preview clears the sample activity.</footer>
+</main>
+</body>
+</html>

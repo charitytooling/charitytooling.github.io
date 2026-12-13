@@ -6,6 +6,7 @@
   "description": "Phone-first PWA for charity reps to research, contact, and follow up with donors.",
   "scripts": {
     "dev": "vite",
+    "preview:meetings": "node scripts/preview-meetings.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "lint": "tsc -b --noEmit",
