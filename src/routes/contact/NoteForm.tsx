@@ -42,6 +42,7 @@ export function NoteForm({
   lockedFor = null,
   heldBy = null,
   onSaved,
+  onDone,
 }: {
   customerId: string;
   charityId: string;
@@ -63,6 +64,9 @@ export function NoteForm({
   heldBy?: string | null;
   // Told once a note is saved, before its line has arrived in History.
   onSaved?: () => void;
+  // Told when the form has nothing more to ask: at once after a note that
+  // asks for no next date, and when "When next?" is answered or passed over.
+  onDone?: () => void;
 }) {
   const [kind, setKind] = useState<Kind>('call');
   const [body, setBody] = useState('');
@@ -92,6 +96,7 @@ export function NoteForm({
     setBody('');
     if (spoken) setAsked({ contactId });
     onSaved?.();
+    if (!spoken) onDone?.();
   }
 
   if (asked) {
@@ -105,7 +110,10 @@ export function NoteForm({
         followUps={followUps}
         withPeople={withPeople}
         ownsFollowUps={ownsFollowUps}
-        onClose={() => setAsked(null)}
+        onClose={() => {
+          setAsked(null);
+          onDone?.();
+        }}
       />
     );
   }

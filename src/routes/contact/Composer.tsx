@@ -48,6 +48,8 @@ export function Composer({
   tabs,
   title,
   foldable = false,
+  foldCount = 0,
+  onBeforeResize,
 }: {
   tabs: ComposerTab[];
   // Who it writes to and calls, said over the tabs. For a composer that rests
@@ -55,11 +57,25 @@ export function Composer({
   title?: string;
   // Whether it can fold down to its row of tabs (card #23, carriage 5).
   foldable?: boolean;
+  // Each time this counts, a composer that can fold folds: a note has been
+  // saved and there is nothing more to ask. Not kept on the device, which
+  // remembers only what the rep's own press left.
+  foldCount?: number;
+  // Told just before it opens, folds or shows another tab, which changes how
+  // tall it is: the page then says where it should stand (Contact.tsx).
+  onBeforeResize?: () => void;
 }) {
   const [picked, setPicked] = useState<string>(lastTab);
   const [open, setOpen] = useState<boolean>(() => !foldable || startsOpen());
+  const [folds, setFolds] = useState(foldCount);
+  if (folds !== foldCount) {
+    // During the draw, so the page that counted sees it folded in that draw.
+    setFolds(foldCount);
+    if (foldable) setOpen(false);
+  }
   const showing = !foldable || open;
   const fold = (next: boolean) => {
+    onBeforeResize?.();
     setOpen(next);
     try {
       localStorage.setItem(OPEN_KEY, next ? '1' : '0');
@@ -77,6 +93,8 @@ export function Composer({
     if (foldable) {
       if (open && id === active) return fold(false);
       fold(true);
+    } else if (id !== active) {
+      onBeforeResize?.();
     }
     setPicked(id);
     try {
