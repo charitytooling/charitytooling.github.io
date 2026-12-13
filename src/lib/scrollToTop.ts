@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { takesKeyboard } from './freezePage';
 
 // Scroll the app back to the top.
 //
@@ -210,7 +211,8 @@ const FOOT_AFTER_RESIZE_MS = 350;
 // For a page that opens at its foot: a sponsor's conversation with its newest
 // line last (card #23, carriage 5). Each time `key` changes to something (the
 // sponsor loaded; and, for the same sponsor, the switch coming back to
-// Conversation or a note saved) the page goes to `foot`, an element that
+// Conversation, or the composer changing height with the page at its foot:
+// see useAtFoot) the page goes to `foot`, an element that
 // marks where the conversation ends; its own `scroll-margin-bottom` keeps it
 // clear of the tab bar.
 //
@@ -327,4 +329,62 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
       }
     };
   }, [key, foot]);
+}
+
+// How near its foot a conversation counts as being there: the end of its
+// lines no more than this far under where the composer sticks, which is the
+// newest line still partly on the screen.
+const FOOT_NEAR_PX = 120;
+// How long after a box has lost the focus the keyboard may still be going.
+const KEYBOARD_GOING_MS = 1000;
+
+// Whether a conversation that opens at its foot is there now (card #23).
+// For what changes the composer's height (it opens, it folds, a note is
+// saved): at its foot the page is sent there again (the caller changes
+// useStartAtFoot's key), and anywhere else the rep's place is kept, because
+// they went up to read something.
+//
+// `foot` is the mark useStartAtFoot goes to. It is measured against where
+// the composer sticks, or the foot of the screen where nothing does.
+//
+// Not while an iPhone's keyboard is up or going: Safari then draws what
+// sticks to the foot of the screen above the keyboard, and a page at its
+// foot would measure as a keyboard's height short of it. So the answer is
+// noted as a box takes the focus, before the keyboard comes, and that
+// answer stands until the keyboard has gone.
+export function useAtFoot(foot: RefObject<HTMLElement | null>): () => boolean {
+  const last = useRef(false);
+  const keyboardAt = useRef(0);
+  const measure = useCallback(() => {
+    const mark = foot.current;
+    // Not drawn (the Details side is showing on a phone): as last seen.
+    if (!mark || mark.getClientRects().length === 0) return last.current;
+    const stuck = mark.previousElementSibling;
+    const line =
+      stuck && getComputedStyle(stuck).position === 'sticky' ? stuck.getBoundingClientRect().bottom : window.innerHeight;
+    last.current = mark.getBoundingClientRect().top - line <= FOOT_NEAR_PX;
+    return last.current;
+  }, [foot]);
+  // On iOS alone: anywhere else a box with the focus changes nothing, and
+  // an old answer would be wrong for a rep who has scrolled since.
+  const keyboardAbout = () =>
+    IOS && (takesKeyboard(document.activeElement) || Date.now() - keyboardAt.current < KEYBOARD_GOING_MS);
+  useEffect(() => {
+    const took = (e: FocusEvent) => {
+      if (!takesKeyboard(e.target)) return;
+      // From one box to the next the keyboard stays up, and the note stands.
+      if (!takesKeyboard(e.relatedTarget) && Date.now() - keyboardAt.current >= KEYBOARD_GOING_MS) measure();
+      keyboardAt.current = Date.now();
+    };
+    const lost = (e: FocusEvent) => {
+      if (takesKeyboard(e.target)) keyboardAt.current = Date.now();
+    };
+    document.addEventListener('focusin', took, true);
+    document.addEventListener('focusout', lost, true);
+    return () => {
+      document.removeEventListener('focusin', took, true);
+      document.removeEventListener('focusout', lost, true);
+    };
+  }, [measure]);
+  return useCallback(() => (keyboardAbout() ? last.current : measure()), [measure]);
 }

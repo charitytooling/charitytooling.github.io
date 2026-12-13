@@ -212,15 +212,32 @@ and tick each here with its number.
   hand after a save is not pulled back. If it still fails, the stand-in with `&probe=1`
   says whether the view's height changes after the press and whether the scroll moves after
   the last change.
-  **Two things the browser walker saw, not mended, with another cause** (the composer
-  changing height while the page stays put; both as before pull request 355): opening the
-  composer by its button with the page at its foot leaves the newest line under it (129
-  points under its top at 375) until a scroll; and folding an open composer at the foot
-  leaves it about 176 over the tab bar, as written above. One mend would do for both: when
-  the composer opens or folds with the page at its foot, send the page to its foot again.
-  Not built: it is a new behaviour, at the owner's word. Also the owner's to choose: a save
-  sends the page to its foot from wherever the rep was reading, which the browser walker
-  found abrupt.
+  **The owner's word on the two calls left open, 2026-12-13: "Fold the composer, and build the
+  foot mend".** Built in **pull request 361** (no migration, no deploy); it wants a look from
+  both walkers once it is live, and the looks are written in it.
+  - *After "Save note" the composer folds,* in place of the page being sent to its foot with
+    the composer left open (item 3 above, as pull request 355 built it). A note that asks
+    "When next?" keeps the composer open on the question and folds when it is answered or
+    passed over. The fold is not kept on the device (`foldCount` in
+    `src/routes/contact/Composer.tsx`; `onDone` in `NoteForm.tsx`).
+  - *The foot mend:* when the composer opens, folds, shows another tab or saves a note with
+    the page at its foot, the page goes to its foot again (`keepFoot` in
+    `src/routes/Contact.tsx`). Opening no longer leaves the newest line under the composer
+    (129 points at 375) and folding no longer leaves it about 176 over the tab bar.
+  - *A rep's place:* "at its foot" is the end of History no more than 120 points under where
+    the composer sticks (`useAtFoot` in `src/lib/scrollToTop.ts`). Anywhere higher the page
+    does not move at all, on a save or on opening or folding: the rep who went up to read
+    keeps the line, and the jump the browser walker found abrupt is gone.
+  - *On an iPhone* the answer is noted as a box takes the focus and stands until a second
+    after the keyboard has gone, because with the keyboard up Safari draws the composer
+    above it. One edge left: a page dragged with the keyboard up is judged by where it was
+    when the box was pressed. Pull request 359's handling of the screen's size stays.
+  - *Measured on the stand-in,* headless Chrome, 375 by 812 as a touch device and 1050 by
+    800: opened and folded at the foot, the composer is 1 to 2 over the tab bar and the
+    newest line 33 clear each time; a note of kind Other saved at the foot folds the
+    composer with the new line 33 clear, 2.5 and 6.5 seconds on; saved or opened while
+    scrolled up 400, `scrollY` does not change; kind Call shows the question with the new
+    line clear, and passed over, folds at the foot. Never seen with an iPhone's keyboard.
   What else could be picked up, each at the owner's word:
   4. The text box with an iPhone's keyboard up is still never seen: it waits for a text line.
   5. Carriage 7, the inbox, once texts are live or route A is built.
