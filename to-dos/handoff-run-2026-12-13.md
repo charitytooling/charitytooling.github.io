@@ -13,8 +13,8 @@ instruction: check each line against GitHub and the live site before acting on i
   pacing lines), `main.md` (every answer the owner gave, in their own words, with the time),
   and one note per thread: `walker-browser.md`, `walker-phone.md`, `mender-small-faults.md`,
   `card-7-run-1213.md`, `card-25.md`, `functions-compare.md`.
-- The run's threads live in the first account's Claude app and cannot be opened from another
-  account. A new main session opens new threads and briefs them from the cards and the notes.
+- The run's threads are all stopped and archived in the first account's Claude app; another
+  account cannot open them. A new main session opens new threads and briefs them from the cards and the notes.
 - Nothing carries over between accounts: the browser pane's sign-in, Chrome's sign-ins, the
   simulator's two test sign-ins, the GitHub and Supabase CLI sign-ins and the MCP server's
   sign-in are all the first account's. The owner signs in again; a session never does.
@@ -25,18 +25,21 @@ instruction: check each line against GitHub and the live site before acting on i
 
 ## Where main stands
 
-Every pull request up to #394 is merged and none was open when this was written, apart from
-whatever card 25's thread left as a draft (see below). Merged in this run: #376 to #394.
+Every pull request up to #397 is merged and none is open. Merged in this run: #376 to #397.
+Card 25's thread stopped cleanly at 19:44 UTC with no draft and nothing unpushed.
 
 | What | PRs |
 |---|---|
 | The walkers' looks, written up | #377, #378, #385, #386, #387, #390, #393 |
 | Small faults mended (visit timer line, 44 px presses, FAQ labels, 16 px boxes and pickers on a phone, "Loading..." in the top bar, stand-in switches) | #379 to #384, #388 |
 | Card 7: the line moved, the notice off, the addendum read | #389 |
-| Card 25: the plan, then the owner's answer and the re-cut train | #391, #394 |
+| Card 25: the plan, the owner's answers and the re-cut train | #391, #394, #397 |
+| Card 25: the new function `google-meeting`, its `status` action only | #396 |
 | The agent approval names the account first, with "Not you? Use a different account" | #392 |
 
-Owed on the live system: nothing known. All 24 of this repo's functions matched `main` byte
+Owed on the live system: **`google-meeting`'s first deploy** (merged in #396, never deployed, never
+given a yes). Card 25's "Pick up here" says to change its scope to `calendar.events.owned`
+first, in a one-line PR, then deploy. Nothing else known: all 24 of this repo's other functions matched `main` byte
 for byte at 17:09 UTC; two more live functions belong to other apps, so a functions deploy
 with `--prune` would delete them: never use it. No migration was run in this run.
 
@@ -53,7 +56,7 @@ with `--prune` would delete them: never use it. No migration was run in this run
 | 22 | Looks 5 and 9 passed. | Looks 1, 2, 3 and 10 need real sends or addresses: the owner's typed lines. |
 | 23 | Passed on the phone. | The owner's own sign-in on the simulator for the admin pages. |
 | 24 | The Owner's list; items added this run for cards 7, 15 and 25. | The owner's. |
-| 25 | All ten calls and calls A to E are answered: the picks stand, the meeting is made from the one composer by email or by text, on the rep's own Google calendar, with the narrower Calendar scope. Long term the owner wants Zoom offered beside Google Meet. | The train of seven pull requests, from the card's "Pick up here". Its thread was told to stop safely: anything unfinished is a draft PR that says so. The owner's Google step falls due after the second pull request. |
+| 25 | All ten calls and calls A to E are answered: the picks stand, the meeting is made from the one composer by email or by text, on the rep's own Google calendar, with the narrower Calendar scope. Long term the owner wants Zoom offered beside Google Meet. | Pull request 1 is merged (#396), not deployed. Next, from the card's "Pick up here": the one-line scope change, then the first deploy, then pull request 2 (`make`, `cancel`, the `meetings` table). The owner's Google step falls due after pull request 2. |
 
 ## Learned in this run
 
