@@ -105,7 +105,13 @@ Each is built and live and has never been seen working with real mail.
   request 290: at 1050 wide, light, each of the three jumps lands its heading 80 px down, 23 px
   under the top bar; at 375 wide, light and dark, the jumps wrap to two rows and each lands its
   heading at 80 to 82. Every card is there for this sign-in but "Your charities" and "Calendar
-  feed", which have nothing to show it. A browser at phone width, not an iPhone. Small: the
+  feed", which have nothing to show it. A browser at phone width, not an iPhone.
+  Seen on an iPhone 2026-12-13, 01:50 to 01:51 UTC, by the phone walker (iPhone 17 Pro
+  simulator, iOS 26.4, Safari, dark, build `index-5huNYszU.js`, a rep in the first sandbox
+  charity): it holds. The three jumps wrap to two rows; each pressed from the top of the page
+  lands its heading whole, 60 px (33 points) under the top bar, with its first card under it;
+  Google mailboxes is second under Your account. No mail was read. Not seen: the installed
+  app, and light on the iPhone. Small: the
   Password card still says "magic-link email" where the sign-in page has said "sign-in link"
   since pull request 208.
 - [ ] **10. Unfiled mail** on the Calls page (pull request 261): mail from an address that is on

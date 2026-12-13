@@ -229,7 +229,13 @@ Each is built and live. Sandbox charity, phone and computer width, light and dar
   fits (the range chips, "Everyone", "Any outcome", and the chips All 27, Calls 18, Emails 4,
   Notes 5), nothing runs off, and scrolled to its end its last line is whole above the bottom
   bar. A sponsor's History ends with its newest line whole above the composer and the bottom
-  bar. A name on Activity opens that sponsor's page at its foot. Not seen: dark theme.
+  bar. A name on Activity opens that sponsor's page at its foot.
+  Dark theme seen 2026-12-13, 01:46 to 01:50 UTC, by the phone walker on the same simulator, on
+  the build `index-5huNYszU.js`, in the first sandbox charity: it holds. In Safari the Activity
+  page draws in dark with every chip and picker readable, and scrolled to its end the last line
+  is whole, the list's card ending 51 px (28 points) above the bottom bar. A sponsor's History
+  in dark, in Safari and in the installed app, ends with its newest line whole above the folded
+  composer. Not seen in dark: the Activity page in the installed app.
 - [ ] **10. The digest email's links.** On Admin, Activity digests, "Send test" on a
   recipient's row sends that recipient their digest at once. It is a send to a real inbox, so
   it is the owner's word at the time. Over one charity, each name under "People contacted" opens Activity for
