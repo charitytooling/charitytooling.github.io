@@ -91,6 +91,9 @@ export function ContactPage() {
   // Carriage 5 of card #23, for the devices that have asked for it.
   const footFirst = useFootFirst(searchParams.get('foot'));
   const footRef = useRef<HTMLDivElement>(null);
+  // Counts the times the page is sent to its foot again while the same
+  // sponsor is open: the switch coming back to Conversation, and a note saved.
+  const [footAgain, setFootAgain] = useState(0);
   const [donationOpen, setDonationOpen] = useState(false);
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
   // Which sponsor's Details side is showing on a narrow screen. Kept by id, so
@@ -147,7 +150,10 @@ export function ContactPage() {
   useStartAtTop(id ?? null);
   useStartAtTop(footFirst ? null : loadedId);
   // Or at its foot, where the conversation's newest line is.
-  useStartAtFoot(footFirst ? loadedId : null, footRef);
+  // And again each time `footAgain` counts: on a phone, Details and then
+  // Conversation left the page at its top, and a note saved with the composer
+  // open left the new line under it.
+  useStartAtFoot(footFirst && loadedId ? `${loadedId}:${footAgain}` : null, footRef);
   // The composer sticks to the foot of the screen, and `position: sticky`
   // holds to the nearest box that scrolls. The shell's <main> is written as
   // one (Layout.tsx), though it is the page that scrolls, so inside it nothing
@@ -459,6 +465,8 @@ export function ContactPage() {
                 ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
                 lockedFor={lockedFor}
                 heldBy={heldBy}
+                // The new line comes at History's foot: the page goes there.
+                onSaved={() => setFootAgain((n) => n + 1)}
               />
             </div>
           ),
@@ -787,7 +795,11 @@ export function ContactPage() {
             type="button"
             data-side-button={side}
             aria-pressed={on}
-            onClick={() => setDetailsFor(side === 'details' ? c.id : null)}
+            onClick={() => {
+              // Back from Details, the conversation is met at its newest line.
+              if (side === 'conversation' && showDetails) setFootAgain((n) => n + 1);
+              setDetailsFor(side === 'details' ? c.id : null);
+            }}
             className={`min-h-[40px] rounded-lg px-3 text-sm font-medium ${
               on ? 'bg-white text-ink-900 shadow-sm dark:bg-ink-950 dark:text-ink-50' : 'text-ink-600 dark:text-ink-300'
             }`}
@@ -823,7 +835,10 @@ export function ContactPage() {
                   {composerBlock}
                 </div>
               )}
-              <div ref={footRef} data-part="foot" aria-hidden="true" className="scroll-mb-20" />
+              {/* The mark the page opens at. It stops where the composer
+                  sticks (.above-tabs), with no gap of its own, so at rest the
+                  composer sits as close to the tab bar as when stuck. */}
+              <div ref={footRef} data-part="foot" aria-hidden="true" className="rests-above-tabs !mt-0" />
             </>
           ) : (
             <>
