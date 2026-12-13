@@ -152,8 +152,9 @@ one made-up check stays on a sandbox charity.
 ### Card #17, the first donation and receipt
 
 - [ ] **A yes for one send to an address that takes mail,** for the look at "When is the video
-  call?" (pull request 222), once the card's tenth fault is mended and `send-email` deployed.
-  The yes given on 2026-12-13 was used: that send was refused and nothing went.
+  call?" (pull request 222). The yes given on 2026-12-13 was used: that send was refused and
+  nothing went. The cause is mended and `send-email` deployed (pull request 373, 2026-12-13), so
+  this waits only on your new yes.
 - [x] **Sign in as yourself for one look:** the verification card's "Checked on" and "Next
   check due" boxes. Done 2026-12-13 on an iPhone simulator, in a private tab: both pass.
 
