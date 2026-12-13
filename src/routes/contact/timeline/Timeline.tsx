@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MeetingActions } from '@/components/MeetingActions';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
@@ -701,11 +702,14 @@ function FollowUpFacts({ item, ctx }: { item: TimelineItem<FollowUpDetail>; ctx:
   const time = timeLabel(f.due_time);
   const owner = f.assigned_to !== undefined ? ownerLabel(f.assigned_to ?? null, ctx.userId, ctx.teammates) : null;
   return (
-    <p className="text-xs text-ink-500 dark:text-ink-400">
-      Due {shortDate(f.due_date, toYmd(new Date()))}
-      {time ? `, ${time}` : ''}
-      {owner ? ` · ${owner}` : ''}
-    </p>
+    <>
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        Due {shortDate(f.due_date, toYmd(new Date()))}
+        {time ? `, ${time}` : ''}
+        {owner ? ` · ${owner}` : ''}
+      </p>
+      {f.google_meeting_id && f.status !== 'done' && <MeetingActions id={f.google_meeting_id} charity={ctx.charityId} />}
+    </>
   );
 }
 

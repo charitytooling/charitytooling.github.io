@@ -136,6 +136,8 @@ export function keywordLine(keyword: TextMessage['keyword']): string {
 // What the screen says when the phone-text function refuses a send.
 export function textRefusalWords(error: string | null | undefined, code?: number | null): string {
   switch (error) {
+    case 'meeting-changed':
+      return 'Check the meeting link, time and phone number before sending. Open the calendar to see the latest details.';
     case 'texts-off':
     case 'texts-not-ready':
     case 'phone-not-configured':

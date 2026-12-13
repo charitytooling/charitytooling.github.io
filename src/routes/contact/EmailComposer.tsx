@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { CHARITYTOOLING_FOOTER_HTML } from '../../../supabase/functions/_shared/footer';
+import type { Meeting } from '@/state/meetings';
+import { inviteLine, MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { Link } from 'react-router-dom';
@@ -29,6 +32,7 @@ import { MeetingFollowUp } from './MeetingFollowUp';
 export function EmailComposer({
   customer,
   initialContactId,
+  existingMeeting,
   lockedFor = null,
   onClose,
 }: {
@@ -37,6 +41,7 @@ export function EmailComposer({
   // than the primary person (Email on a Calendar row). Ignored when that
   // person has no email address.
   initialContactId?: string | null;
+  existingMeeting?: Meeting;
   // Card #6. The other charity this rep is locked in for at this sponsor: the
   // email still goes, under a warning. Null when they are free.
   lockedFor?: string | null;
@@ -45,8 +50,10 @@ export function EmailComposer({
   const templates = useTemplates(customer.charity_id);
   const usable = (templates.data ?? []).filter((t) => t.kind !== 'donation_receipt');
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
+  const [subject, setSubject] = useState(existingMeeting ? 'Our video call' : '');
+  const [body, setBody] = useState(() => existingMeeting ? inviteLine(existingMeeting) : '');
+  const [showPreview, setPreview] = useState(false);
+  const preview = showPreview && !!body.trim();
   const [includeDonate, setIncludeDonate] = useState(false);
   const [donateAmountUsd, setDonateAmountUsd] = useState('');
 
@@ -147,10 +154,20 @@ export function EmailComposer({
   // An email written from nothing is signed too: once the rep's signature has
   // loaded, an untouched blank message starts with it under an empty line.
   const signature = fields.values['rep.signature'] ?? '';
+  const draft = useMeetingDraft({
+    charity: customer.charity_id, sponsor: customer.id, person: chosen?.id ?? null, channel: 'email',
+    existing: existingMeeting, email: chosen?.email, body, setBody, signature, enabled: !meetingInBody && !!chosen?.email,
+    onMade: () => setSubject((s) => s.trim() ? s : 'Our video call'),
+    onCanceled: () => { setPreview(false); send.reset(); },
+  });
   const signed = useRef(false);
   useEffect(() => {
     if (signed.current || !fields.ready) return;
     signed.current = true;
+    if (existingMeeting && signature) {
+      setBody((b) => b === inviteLine(existingMeeting) ? b + '\n\n' + signature : b);
+      return;
+    }
     if (signature) setBody((b) => (b === '' ? `\n\n${signature}` : b));
   }, [fields.ready, signature]);
 
@@ -182,12 +199,13 @@ export function EmailComposer({
       const linkIds = library.filter((m) => m.kind === 'link' && bodyHasLink(body, m.url)).map((m) => m.id);
       const materialIds = [...attached.map((m) => m.id), ...linkIds];
       // Whether the meeting link is in the message as it goes.
-      const hadMeeting = bodyHasLink(body, meetingUrl);
+      const hadMeeting = !draft.meeting && bodyHasLink(body, meetingUrl);
       try {
         const res = await edgeFunctions.sendEmail({
           charity_id: customer.charity_id,
           customer_id: customer.id,
           contact_id: chosen?.id,
+          ...(draft.meeting ? meetingMessage(draft.meeting, draft.guest ?? '') : {}),
           subject,
           body_html: bodyHtml,
           template_id: templateId ?? undefined,
@@ -222,6 +240,7 @@ export function EmailComposer({
     },
   });
 
+  const closeDraft = () => { if (!send.isPending) void draft.close(onClose); };
   if (sent) {
     return (
       <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
@@ -253,7 +272,7 @@ export function EmailComposer({
   }
 
   return (
-    <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
+    <Modal title={`Email ${displayName(customer)}`} onClose={closeDraft}>
       <div className="space-y-3">
         {lockedFor && (
           <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-ink-200">
@@ -267,7 +286,7 @@ export function EmailComposer({
             <select
               className="field"
               value={templateId ?? ''}
-              disabled={!fields.ready}
+              disabled={!fields.ready || draft.locked || send.isPending}
               onChange={(e) => setTemplateId(e.target.value || null)}
             >
               <option value="">(blank)</option>
@@ -283,6 +302,7 @@ export function EmailComposer({
             <select
               className="field"
               value={contactId}
+              disabled={draft.locked || send.isPending}
               onChange={(e) => setContactId(e.target.value)}
             >
               {emailContacts.map((c) => {
@@ -300,8 +320,8 @@ export function EmailComposer({
           )}
         </div>
         <div>
-          <label className="label">Subject</label>
-          <input className="field" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <label className="label" htmlFor="outgoing-subject">Subject</label>
+          <input id="outgoing-subject" className="field" value={subject} onChange={(e) => setSubject(e.target.value)} />
         </div>
         {gaps.length > 0 && (
           <div className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
@@ -350,14 +370,24 @@ export function EmailComposer({
             </p>
           </div>
         )}
+        <MeetingDraft draft={draft} sending={send.isPending} />
         <div>
-          <label className="label">Body (markdown)</label>
-          <textarea
-            className="field font-mono text-base sm:text-sm"
-            rows={8}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
+          <div className="flex items-center justify-between gap-2">
+            {preview ? <span className="label">Email preview</span> : <label className="label" htmlFor="outgoing-body">Message</label>}
+            <button type="button" className="min-h-11 text-sm font-medium text-accent dark:text-blue-300"
+              disabled={!preview && !body.trim()} aria-expanded={preview} onClick={() => setPreview(!preview)}>
+              {preview ? 'Edit message' : 'Preview email'}
+            </button>
+          </div>
+          {preview ? (
+            <>
+              <MessagePreview body={body} donate={stripeReady && includeDonate} />
+              {stripeReady && includeDonate && <p className="text-xs">The donation link is created when you send.</p>}
+            </>
+          ) : (
+            <textarea id="outgoing-body" className="field text-base sm:text-sm" rows={7} value={body}
+              placeholder="Write a message. You can use Markdown." onChange={(e) => setBody(e.target.value)} />
+          )}
         </div>
         {attached.length > 0 && (
           <ul className="space-y-1">
@@ -440,7 +470,7 @@ export function EmailComposer({
             )}
           </div>
         )}
-        {meeting.data?.available && (
+        {meeting.data?.available && !draft.locked && !draft.open && (
           <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-2">
             <div className="label mb-0">Meeting link</div>
             {meetingUrl ? (
@@ -463,7 +493,7 @@ export function EmailComposer({
                       disabled={send.isPending}
                       onClick={() => setBody((b) => addToMessage(b, meetingMarkdown(meetingUrl), signature))}
                     >
-                      Add a meeting link
+                      {draft.status?.available ? 'Use my saved link' : 'Add a meeting link'}
                     </button>
                   )}
                 </div>
@@ -511,15 +541,16 @@ export function EmailComposer({
             )}
           </div>
         )}
-        {send.error && <p className="text-red-600 text-sm">{(send.error as Error).message}</p>}
+        {send.error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{(send.error as Error).message}
+          {draft.meeting && !draft.existing && ' This email and the calendar invitation are separate. Check your calendar before retrying or cancel the meeting above.'}</p>}
         <div className="flex gap-2 pt-2">
-          <button type="button" className="btn-ghost flex-1" onClick={onClose} disabled={send.isPending}>
-            Cancel
+          <button type="button" className="btn-ghost flex-1" onClick={closeDraft} disabled={send.isPending}>
+            {draft.locked ? 'Close draft' : 'Cancel'}
           </button>
           <button
             type="button"
             className="btn-primary flex-1"
-            disabled={!subject || !body || gaps.length > 0 || send.isPending}
+            disabled={!subject.trim() || !body.trim() || gaps.length > 0 || send.isPending || draft.blockSend}
             onClick={() => send.mutate()}
           >
             {send.isPending ? 'Sending...' : 'Send'}
@@ -530,10 +561,36 @@ export function EmailComposer({
   );
 }
 
+// Format the same body the sender uses, but draw just its text and simple
+// formatting in the panel. No live links, checkout requests or nested viewport.
+function MessagePreview({ body, donate }: { body: string; donate: boolean }) {
+  const html = simpleMarkdownToHtml(body) + (donate ? '<p><a>Donate now</a></p>' : '') + CHARITYTOOLING_FOOTER_HTML;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  function render(node: Node, i: number): ReactNode {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    const children = Array.from(node.childNodes, render);
+    switch (node.nodeName) {
+      case 'P': return <p key={i} className={(node as Element).previousElementSibling?.tagName === 'HR' ? 'text-xs text-ink-500' : ''}>{children}</p>;
+      case 'BR': return <br key={i} />;
+      case 'HR': return <hr key={i} className="border-ink-200" />;
+      case 'STRONG': return <strong key={i}>{children}</strong>;
+      case 'EM': return <em key={i}>{children}</em>;
+      case 'A': return <span key={i} className="text-accent underline">{children}</span>;
+      default: return null;
+    }
+  }
+  return (
+    <div role="region" aria-label="Email preview" className="space-y-4 rounded-lg border border-ink-200 bg-white p-3 text-base text-ink-900 [overflow-wrap:anywhere]">
+      {Array.from(doc.body.childNodes, render)}
+    </div>
+  );
+}
+
 // A refusal from the send function, in words a rep can act on. Null for one
 // this screen has no better words for.
 function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
   if (!refusal) return null;
+  if (refusal.error === 'meeting-changed') return 'The meeting or recipient changed. Check the address and reopen the meeting from your calendar.';
   if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
   if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';
   if (refusal.error === 'customer-missing-email') return 'This person has no email address.';

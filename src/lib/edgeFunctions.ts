@@ -2,6 +2,13 @@ import { supabase } from './supabase';
 import type { MailDomains, MailList, MailOpened } from './sponsorMail';
 import type { AsideList, UnfiledList } from './unfiledMail';
 
+export type MeetingMessage = {
+  meeting_id: string;
+  meeting_minutes: number;
+  meeting_start: string;
+  meeting_recipient: string;
+};
+
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>(name, { body });
   if (error) throw error;
@@ -130,7 +137,7 @@ export const edgeFunctions = {
   adminReset(args: { user_id: string; charity_id?: string; method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend' }) {
     return invoke<{ ok: true; link?: string | null; expires_minutes?: number; password?: string } | { error: string }>('admin-reset', args);
   },
-  sendEmail(args: {
+  sendEmail(args: Partial<MeetingMessage> & {
     customer_id: string;
     charity_id: string;
     subject: string;
@@ -152,7 +159,7 @@ export const edgeFunctions = {
   // A text from the charity's number to a sponsor (card #7, step 5).
   // `agreed` is the rep's tick that this person agreed to be texted, needed
   // the first time a number is texted.
-  textSend(args: { charity_id: string; customer_id: string; contact_id?: string; body: string; agreed?: boolean }) {
+  textSend(args: Partial<MeetingMessage> & { charity_id: string; customer_id: string; contact_id?: string; body: string; agreed?: boolean }) {
     return invoke<{ ok: true; text_id: string; status: string }>('phone-text', { action: 'send', ...args });
   },
   // Calls from the app (card #7). `phoneStart` rings the rep's own proved

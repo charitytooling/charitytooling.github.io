@@ -1,3 +1,4 @@
+import { MeetingActions } from '@/components/MeetingActions';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -432,6 +433,7 @@ function FollowUpRowItem({
         </div>
       </div>
 
+      {item.google_meeting_id && <MeetingActions id={item.google_meeting_id} charity={item.charity_id} done={isDone} />}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {!isDone && (
           <>
@@ -478,14 +480,14 @@ function FollowUpRowItem({
                 Email
               </span>
             )}
-            <button
+            {!item.google_meeting_id && <button
               type="button"
               className={ROW_BTN}
               aria-expanded={laterOpen}
               onClick={() => setLaterOpen((v) => !v)}
             >
               Later {laterOpen ? '▴' : '▾'}
-            </button>
+            </button>}
             <button
               type="button"
               className="ml-auto text-xs bg-accent text-white rounded-md px-3 py-1"
@@ -508,7 +510,7 @@ function FollowUpRowItem({
         )}
       </div>
 
-      {laterOpen && !isDone && (
+      {!item.google_meeting_id && laterOpen && !isDone && (
         <LaterBox
           dueDate={item.due_date}
           dueTime={item.due_time}

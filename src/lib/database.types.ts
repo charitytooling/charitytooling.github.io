@@ -350,6 +350,23 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['notes']['Row']>;
         Relationships: [];
       };
+      meetings: {
+        Row: {
+          id: string;
+          charity_id: string;
+          customer_id: string;
+          contact_id: string | null;
+          rep_id: string;
+          channel: 'email' | 'text';
+          meet_url: string;
+          starts_at: string;
+          time_zone: string;
+          minutes: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       follow_ups: {
         Row: {
           id: string;
@@ -367,6 +384,7 @@ export interface Database {
           // 20261207230000_follow_up_due_time.sql; until that migration is
           // applied a row has no such field and it must never be written.
           due_time: string | null;
+          google_meeting_id?: string | null;
           created_by: string | null;
           created_at: string;
         };

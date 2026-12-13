@@ -1,3 +1,4 @@
+import { MeetingProvider } from './MeetingActions';
 import { Outlet } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
 import { TopBar } from './TopBar';
@@ -28,7 +29,7 @@ export function Layout() {
             plain gap here and not safe-top: with both, the installed app
             showed the status bar's height twice, as a blank band. */}
         <main data-shell="main" data-walk-hold className="flex-1 overflow-y-auto pb-24 pt-2">
-          <Outlet />
+          <MeetingProvider><Outlet /></MeetingProvider>
         </main>
         <Tutorial />
         <ActiveCallBar />

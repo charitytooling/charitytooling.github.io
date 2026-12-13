@@ -94,6 +94,7 @@ export type TimelineEmail = {
 };
 
 export type TimelineFollowUp = {
+  google_meeting_id?: string | null;
   id: string;
   customer_id?: string | null;
   due_date: string;

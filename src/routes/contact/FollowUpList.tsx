@@ -1,3 +1,4 @@
+import { MeetingActions } from '@/components/MeetingActions';
 import { useEffect, useRef, useState } from 'react';
 import { FollowUpForm, LaterBox, type PersonChoice } from '@/components/FollowUpParts';
 import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
@@ -176,14 +177,14 @@ function OpenFollowUp({
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
-          <button
+          {!f.google_meeting_id && <button
             type="button"
             aria-expanded={laterOpen}
             className="text-xs bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1"
             onClick={() => setLaterOpen((v) => !v)}
           >
             Later {laterOpen ? '▴' : '▾'}
-          </button>
+          </button>}
           <button
             type="button"
             className="text-xs bg-accent text-white rounded-md px-2 py-1"
@@ -194,7 +195,8 @@ function OpenFollowUp({
           </button>
         </div>
       </div>
-      {laterOpen && (
+      {f.google_meeting_id && <MeetingActions id={f.google_meeting_id} charity={f.charity_id} />}
+      {!f.google_meeting_id && laterOpen && (
         <LaterBox
           dueDate={f.due_date}
           dueTime={f.due_time}

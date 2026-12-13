@@ -1,3 +1,5 @@
+import type { Meeting } from '@/state/meetings';
+import { MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
 import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { functionRefusal } from '@/lib/edgeFunctions';
@@ -22,6 +24,8 @@ export function TextComposer({
   lineNumber,
   lockedFor,
   hasEarlierTexts,
+  initialMessage,
+  updatedMeeting,
   onClose,
 }: {
   charityId: string;
@@ -38,11 +42,13 @@ export function TextComposer({
   // Whether this sponsor's History already holds a text that went out to
   // this number, so the first-text ending is not promised twice.
   hasEarlierTexts: boolean;
+  initialMessage?: string;
+  updatedMeeting?: Meeting;
   onClose: () => void;
 }) {
   const known = useTextNumber(charityId, number, true);
   const send = useSendText();
-  const [words, setWords] = useState('');
+  const [words, setWords] = useState(initialMessage ?? '');
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,13 +56,21 @@ export function TextComposer({
   const needsTick = !known.isLoading && !known.data?.agreed_at;
   const length = [...words.trim()].length;
   const tooLong = length > TEXT_MAX_CHARS;
-  const canSend = length > 0 && !tooLong && (!needsTick || agreed) && !send.isPending && !known.isLoading;
+  const draft = useMeetingDraft({
+    charity: charityId, sponsor: customerId, person: contactId, channel: 'text',
+    body: words, setBody: setWords, onCanceled: () => setError(null), enabled: !initialMessage && !optedOut && !known.isLoading,
+  });
+  const closeDraft = () => { if (!send.isPending) void draft.close(onClose); };
+  const missingLink = updatedMeeting && !words.includes(updatedMeeting.meet_url);
+  const canSend = !optedOut && !missingLink && !draft.blockSend && length > 0 && !tooLong && (!needsTick || agreed) && !send.isPending && !known.isLoading;
 
   async function onSend() {
     if (!canSend) return;
     setError(null);
     try {
-      await send.mutateAsync({ charityId, customerId, contactId, body: words, agreed: needsTick && agreed });
+      const meeting = draft.meeting ?? updatedMeeting;
+      await send.mutateAsync({ charityId, customerId, contactId, body: words, agreed: needsTick && agreed,
+        meeting: meeting ? meetingMessage(meeting, number) : undefined });
       onClose();
     } catch (err) {
       const refusal = await functionRefusal(err);
@@ -67,7 +81,7 @@ export function TextComposer({
   }
 
   return (
-    <Modal title={`Text ${who}`} onClose={onClose}>
+    <Modal title={`Text ${who}`} onClose={closeDraft}>
       <div className="space-y-3">
         <p className="text-sm text-ink-600 dark:text-ink-300">
           To {prettyNumber(number)}, from {charityName}&rsquo;s number, {prettyNumber(lineNumber)}. The text and
@@ -79,6 +93,7 @@ export function TextComposer({
             {lockedFor}.
           </p>
         )}
+        <MeetingDraft draft={draft} sending={send.isPending} />
         {optedOut ? (
           <>
             <p
@@ -88,7 +103,7 @@ export function TextComposer({
               This number has asked not to be texted: they replied STOP. The line cannot text it again unless they
               text START to {prettyNumber(lineNumber)}. You can still call or email.
             </p>
-            <button type="button" className="btn-ghost w-full" onClick={onClose}>
+            <button type="button" className="btn-ghost w-full" onClick={closeDraft}>
               Close
             </button>
           </>
@@ -118,6 +133,11 @@ export function TextComposer({
                 {length} of {TEXT_MAX_CHARS} characters.{tooLong ? ' That is too long for a text.' : ' No pictures or files.'}
               </p>
             </div>
+            {missingLink && (
+              <button type="button" className="btn-ghost w-full" onClick={() => setWords((s) => s.trim() + '\n' + updatedMeeting.meet_url)}>
+                Restore the meeting link
+              </button>
+            )}
             {!hasEarlierTexts && (
               <p className="text-xs text-ink-500 dark:text-ink-400">
                 The first text to a number ends with a line the app adds: &ldquo;
@@ -141,11 +161,12 @@ export function TextComposer({
             {error && (
               <p className="text-sm text-red-600 dark:text-red-400" role="alert">
                 {error}
+                {draft.meeting && ' Check the meeting above before retrying. You can also cancel it there.'}
               </p>
             )}
             <div className="flex gap-2">
-              <button type="button" className="btn-ghost flex-1" onClick={onClose}>
-                Cancel
+              <button type="button" className="btn-ghost flex-1" onClick={closeDraft}>
+                {draft.locked ? 'Close draft' : 'Cancel'}
               </button>
               <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={!canSend}>
                 {send.isPending ? 'Sending...' : 'Send text'}
