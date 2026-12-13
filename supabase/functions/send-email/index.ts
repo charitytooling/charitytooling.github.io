@@ -22,6 +22,7 @@
 import { insertEmailNote } from '../_shared/email_note.ts';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
+import { charitySender } from '../_shared/sender.ts';
 import { requireCharityMember, userClient } from '../_shared/supabase.ts';
 import { unfilledFields } from '../_shared/unfilled_fields.ts';
 
@@ -119,8 +120,8 @@ Deno.serve(async (req) => {
     }
     const toEmail = contact.email;
 
-    const fromAddr = charity.resend_from_email ?? Deno.env.get('RESEND_DEFAULT_FROM') ?? 'no-reply@charitytooling.com';
-    const fromName = charity.resend_from_name ?? charity.name;
+    // An empty sender name counts as not set (card #17's tenth fault).
+    const { from } = charitySender(charity);
 
     const resendKey = Deno.env.get('RESEND_API_KEY');
     if (!resendKey) return json({ error: 'resend-not-configured' }, { status: 500 }, origin);
@@ -172,7 +173,7 @@ Deno.serve(async (req) => {
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        from: `${fromName} <${fromAddr}>`,
+        from,
         to: toEmail,
         subject: body.subject,
         html: body.body_html + CHARITYTOOLING_FOOTER_HTML,

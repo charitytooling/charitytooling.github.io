@@ -21,6 +21,19 @@ export async function functionRefusal(err: unknown): Promise<{ error: string; [k
   }
 }
 
+// What the mail service itself said when it would not send, from a
+// function's `resend-failed` answer, whose `detail` is the mail service's own
+// answer. Null when it said nothing that can be read.
+export function mailServiceSaid(refusal: { [k: string]: unknown } | null): string | null {
+  const detail = refusal?.detail;
+  if (typeof detail === 'string') return detail.trim() || null;
+  if (detail && typeof detail === 'object') {
+    const message = (detail as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim()) return message.trim();
+  }
+  return null;
+}
+
 // What can be changed on one receipt before it goes. The function keeps them
 // on the gift; they never change the sponsor's own record.
 export type ReceiptEdits = {
