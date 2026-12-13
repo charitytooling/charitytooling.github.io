@@ -11,6 +11,12 @@ function readInitial(): string | null {
   }
 }
 
+// Whether this device remembers a charity. Without one, the charity in view
+// is not known until the list of the person's charities has come.
+export function remembersCharity(): boolean {
+  return !!readInitial();
+}
+
 // Remembers a charity without going through a screen's own copy, for a page
 // that is about to start the app again on it. Answers whether it was kept: a
 // browser that will not store anything says no, and the caller must not start
