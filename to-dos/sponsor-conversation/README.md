@@ -10,7 +10,7 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 failed in Safari with kind Other (the page at its very end, the new line under the top bar); pull request 359 mends that, and on 2026-12-13 at 02:19 UTC it passed 3 of 3 on the iPhone simulator, with Call, the installed app, mends 1 and 2 and Safari's bars changing size all passing too ("Pick up here" has the numbers). The owner's to overrule: after a save the page jumps to its foot, which loses the place of a rep reading an older line. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
+next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 failed in Safari with kind Other (the page at its very end, the new line under the top bar); pull request 359 mends that, and on 2026-12-13 at 02:19 UTC it passed 3 of 3 on the iPhone simulator, with Call, the installed app, mends 1 and 2 and Safari's bars changing size all passing too ("Pick up here" has the numbers). Pull request 361 (the composer folds after a save; the foot mend) was seen on the iPhone simulator on 2026-12-13 at 02:30 to 02:37 UTC: opening and folding, Other at the foot (3 of 3) and Call pass in Safari and the installed app, but a page dragged up before the box is pressed does not stay put after the save: it lands past its foot, up to its very end (a fault for a mender, numbers under "Pick up here"), and a change of kind does not keep the foot, on the phone as in Chrome. The owner's to overrule: after a save the page jumps to its foot, which loses the place of a rep reading an older line. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
@@ -309,6 +309,45 @@ and tick each here with its number.
     composer with the new line 33 clear, 2.5 and 6.5 seconds on; saved or opened while
     scrolled up 400, `scrollY` does not change; kind Call shows the question with the new
     line clear, and passed over, folds at the foot. Never seen with an iPhone's keyboard.
+  **Seen on the live site on an iPhone, 2026-12-13, 02:30 to 02:37 UTC: pull request 361 passes
+  three of its four phone looks; the fourth fails in Safari and the installed app.** By the
+  phone walker: iPhone 17 Pro simulator, iOS 26.4, light, build `index-D_6BnAXk.js` (Safari
+  reloaded three times; the installed app closed and opened twice), first sandbox charity,
+  "Test sponsor, card 7", Safari as the first test account with its bars large and the
+  installed app as the second. Positions are read off screenshots (721 px for 402 points);
+  in Safari the tab bar's top is at 1269 px, in the installed app about 1398.
+  - *Look 1, open and fold from a fresh open: passes* (Safari, 02:30:54). Opened by its button
+    at the foot: the composer on the tab bar, the newest line whole and about 38 points above
+    it. Folded: on the tab bar, the Next bar out of view. The installed app opened on the
+    composer left open (kind Call, the tab kept on the device), on the tab bar, the newest
+    line clear.
+  - *Look 2, kind Other saved at the foot with the keyboard up: passes 3 of 3 in Safari*
+    (02:31:29, 02:31:50, 02:32:09) *and once in the installed app* (02:34:54). Each time the
+    composer folded on the tab bar with the new line whole about 39 points above it, the
+    same at 2 and at 4 seconds.
+  - *Look 3, kind Call: passes* in Safari (02:32:33) and the installed app (02:35:47): the
+    question shows with the new line above it (its heading about 4 points under the top bar,
+    as with pull request 359); "No follow-up needed" folds the composer at the foot.
+  - *Look 4, dragged up a screen with the composer open, then the box pressed, typed and
+    Other saved: fails, 2 of 2 in Safari and 1 of 1 in the installed app.* The page does not
+    stay where it was dragged. Safari 02:33:24: the page at its very end, the folded
+    composer's foot at 952 px against the tab bar's 1269 (about 177 points short), with the
+    Next bar, the order line and "Time on card" in view. Safari 02:33:56: just past the foot,
+    the composer's foot at 1193 (about 42 points short), half the Next bar showing, steady
+    from 1 to 4 seconds. Installed app 02:35:21: the very end again, the composer's foot at
+    1128 against about 1398 (about 151 points short). The new line was whole each time. A
+    likely start for a mender, read from what was seen and not from the code: pressing the
+    box makes the phone scroll it above the keyboard, so the page is near the end when the
+    box takes the focus, and the save is judged from there ("the edge left" above); when the
+    keyboard goes the page is left past its foot and nothing brings it back. Opening the
+    composer from there does bring the page back to its foot.
+  - *The kind-change gap the Chrome walker found shows on the phone too.* Picking Call in an
+    open composer at the foot grew it over the newest line, half of whose words went under it
+    (Safari, 02:32); picking Other in the installed app shrank it and the Next bar and order
+    line came into view (02:34).
+  - Nine test notes were made ("pw 361 o1" to "o3", "c", "d", "d2" in Safari; "a1", "a4",
+    "ac" in the installed app) and deleted by the account that wrote each, 02:36 to 02:37;
+    read back after a reload at 02:37:42, the conversation ends at the 7:16 PM call.
   What else could be picked up, each at the owner's word:
   4. The text box with an iPhone's keyboard up is still never seen: it waits for a text line.
   5. Carriage 7, the inbox, once texts are live or route A is built.
