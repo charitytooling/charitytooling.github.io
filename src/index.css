@@ -316,8 +316,12 @@ main[data-shell='main']:has([data-sticky-header]) {
 }
 
 /* ---- Install prompt (src/components/InstallPrompt.tsx) ----------------------
-   It rises into place once. With motion turned off it is simply there. */
+   It rises into place once. With motion turned off it is simply there. On a
+   phone it floats 0.75rem above the tab bar, however tall the bar's padding
+   for the home indicator makes it (.above-tabs); from sm up it is in the
+   page's flow and this does nothing. */
 .install-prompt {
+  bottom: calc(3.8125rem + max(env(safe-area-inset-bottom), 0.5rem) + 0.75rem);
   animation: install-in 0.35s ease-out both;
 }
 @keyframes install-in {
