@@ -411,7 +411,7 @@ export function SearchPage() {
             />
           )}
           <select
-            className="bg-transparent text-xs text-ink-600 dark:text-ink-300"
+            className="bg-transparent text-base sm:text-xs text-ink-600 dark:text-ink-300"
             value={sortIdx}
             onChange={(e) => {
               setSortIdx(Number(e.target.value));
