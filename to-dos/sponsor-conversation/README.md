@@ -23,6 +23,7 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
+- **On the live site on an iPhone, 2026-12-13, 17:42 UTC,** by the phone walker, on an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, the run's own macOS account), in the installed app as the second test account, first sandbox charity, dark: after "Archive & leave note" on "Test sponsor, card 17" the next sponsor in the queue ("Test sponsor, card 17, no email") opened at its foot, its newest line whole above the folded composer: passes, once of once. The archived sponsor was restored at 17:43 UTC and the test note deleted.
 - **On an iPhone simulator, on the stand-in, 2026-12-13, 17:19 to 17:25 UTC,** by the phone walker:
   the stand-in on port 4341 serving a build of `fbbf81c` (`index--HdHPf20.js`), on
   an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, Safari, the run's own macOS account, a simulator no walker had used before),
