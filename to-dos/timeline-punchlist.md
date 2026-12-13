@@ -27,6 +27,8 @@ when it is done, with the date and who saw it. Retire the card when the looks ar
 piece under "Not built" is built or dropped. The picks are settled: the owner kept all twelve on
 2026-12-11.
 
+**On a phone, 2026-12-13, 17:06 to 17:25 UTC, the phone walker: no look of this card made.** On an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, Safari, the run's own macOS account, a simulator no walker had used before). No test account is signed in on that simulator (the earlier walkers' simulators belong to another macOS account), so every look on the live site waits on the owner's typed block in the walker's thread and one approval in Admin, Test sign-ins. What a phone still owes here, each needing that sign-in: the Activity page in dark in the installed app (look 9's one gap); look 5 on a phone, an archived sponsor offered no next move on the Activity page (seen at 375 in a browser); and "View the email" on the receipts already in the sandbox. What no test row can stand in for: look 3 needs one send to a real inbox, the owner's own typed line; "Call again" in looks 5 and 6 needs a real call that nobody answered; looks 7 and 8 need a real text or voicemail and the texts switch.
+
 **Where this card stands, 2026-12-11 (the thread for card #22).**
 
 - The twelve picks are kept as built. No code changed for them.

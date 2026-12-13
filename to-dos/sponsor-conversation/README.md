@@ -23,6 +23,36 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
+- **On an iPhone simulator, on the stand-in, 2026-12-13, 17:19 to 17:25 UTC,** by the phone walker:
+  the stand-in on port 4341 serving a build of `fbbf81c` (`index--HdHPf20.js`), on
+  an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, Safari, the run's own macOS account, a simulator no walker had used before),
+  dark, the stand-in's yellow probe line on. The stand-in's made-up sponsors have no History, so a
+  scratch copy of it gave each one made-up notes (`to-dos/README.md`, "Easy to lose", "For a
+  mender", the third thing).
+  - *"Show earlier": passes, seen for the first time.* A sponsor with 130 made-up lines opens at
+    its foot (the page at 13473) with the newest hundred drawn. At the top, under the chips ("All
+    130"), a link reads "Show 30 earlier". One tap (17:24:45.121 UTC): the thirty are drawn above
+    and 24 ms later the page is at 4017, so the day heading that stood under the link (863 px down
+    the screen) stands at the same place after, with the older lines above it. The link is gone.
+    Not seen: the live site (no test sponsor has more than a hundred lines), light.
+  - *After "Archive & leave note" the next sponsor opens at its foot: twice of twice.* Sponsors
+    with fourteen made-up notes. From Details with the page at 0: the note typed, the dialog's
+    button pressed; the dialog is gone 1.7 and 1.9 s later, the keyboard down about 1.3 s after
+    that, and 0.4 s on the page is at 1847 on the next sponsor in the queue, on Conversation, the
+    newest line whole above the composer and the composer resting on the tab bar. The composer is
+    open on Email because the app keeps the rep's last kind and whether it was open
+    (`ct.composer.tab`, `ct.composer.open`): the app's, by design. "The page not at its foot", seen
+    in passing on the live site earlier that day, was not brought up again, so it is not shown to
+    be the app's; the live site answers slower than the stand-in's 120 ms, and that is the one
+    difference known.
+  - *Text typed in the first second after a tap is lost: the simulator's.* Seven letters sent 1 s
+    after the tap that opened the archive dialog (its box focused at once, the keyboard up 7 s
+    later) never showed; six sent once the keyboard was up all did. A person cannot type before
+    the keyboard is on the screen.
+  - *Still waiting, and on what:* the text box with an iPhone's keyboard up waits for a text line
+    (the stand-in's composer has no Text either); carriage 7 waits for texts to be live or for
+    route A; dark on the live site, and anything else there, waits on a test sign-in:
+    no test account is signed in on that simulator (the earlier walkers' simulators belong to another macOS account), so every look on the live site waits on the owner's typed block in the walker's thread and one approval in Admin, Test sign-ins.
 - **Pull request 368 seen in a browser, 2026-12-13, 03:01 to 03:05 UTC,** by the browser walker:
   the pane, as the owner, first sandbox charity, build `index-D_Zkoyeo.js`, "Test sponsor, card 7",
   light, at 375 by 812 as a touch device, 1050 by 800 and 1512 by 860. The console line of its

@@ -41,6 +41,13 @@ blocker: the owner's new typed yes for the one send. The mend is merged and depl
 - **Read at 17:13 UTC, nothing pressed:** Settings, Meeting link is empty. "Test sponsor, card 17" has All 4, Emails 3, Notes 1, and reads the same after card #22's look 5 archived and restored it at 17:14 to 17:16 UTC.
 - **Still to make, unchanged:** the one send for "When is the video call?", as the block below says, on the owner's typed yes in the thread that makes it.
 
+**2026-12-13, 17:06 to 17:25 UTC: the phone walker's turn. One look made, the rest waiting on a test sign-in.** On an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, Safari, the run's own macOS account, a simulator no walker had used before).
+
+- **The install card in Safari, signed out: not drawn, as built.** 17:08 to 17:09 UTC, the live site on `index-D2GXRJjv.js`, light, a Safari that had never opened the site (so no dismissed key): `#/ledger` goes to the sign-in page, with its "Test device" link, and neither it nor the public page draws the card. The card is drawn only by the signed-in shell (`src/components/Layout.tsx`). This was the one look left under "The install card" below.
+- **The first press that failed twice ("Seen on an iPhone simulator", below): not tried again.** It needs a test account signed in on the live site. No test account is signed in on that simulator (the earlier walkers' simulators belong to another macOS account), so every look on the live site waits on the owner's typed block in the walker's thread and one approval in Admin, Test sign-ins. When it is tried: write the time, the Mac's load from `uptime`, the build, and how many first presses of "Review receipt" out of how many answered in red.
+- **The two boxes of "When is the video call?" on an iPhone: not made.** They wait on the send below going, which is the card's thread's on the owner's typed yes.
+- **The receipt logo's looks (step 11): nothing left for a phone.** Looks 4, 7 and 9 passed on an iPhone on 2026-12-12.
+
 **2026-12-13, 05:30 to 05:45 UTC: the tenth fault mended and deployed; the send again not made.**
 
 - **Pull request 373, merged 05:38 UTC (285988c).** `supabase/functions/_shared/sender.ts` (new): `charitySender()` treats an empty or blank sender name or address as unset and falls back to the charity's name, then `RESEND_DEFAULT_FROM`, then `no-reply@charitytooling.com`. `send-email`, `send-payment-instructions` and `send-card-instructions` use it. Admin's charity settings and new-charity forms save an emptied sender box as null. The composer, on a `resend-failed` refusal, shows "This email was not sent: the mail service refused it, and said: " and the mail service's own sentence; on `resend-not-configured`, that the mail service is not set up. No migration: the two sandbox rows that hold "" are read as unset. `send-receipt` was not touched.
@@ -165,7 +172,7 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **The mis-tap the builder warned of is real.** A tap on "for", the right end of the first line of words (652, 1174 px: about 21 points under the middle of the title's row), dismissed the card. A tap about 17 points left of "Not now" on the title's row (545, 1209) did nothing. "Not now" itself dismissed it (02:39:25, dark, bars small).
 - **After a dismiss and a reload it stays away** (light, 02:38).
 - **The installed app shows no card** (on the Ledger and on a sponsor's page, 02:34 to 02:36).
-- **Not looked at: Safari signed out.** Signing the simulator out would mean another test sign-in to come back, so it was left.
+- **Safari signed out: no card, seen 2026-12-13 at 17:08 UTC** on a simulator that had never been signed in ("Pick up here", the phone walker's turn). On 2026-12-13 at 02:38 it was not looked at: signing that simulator out would have meant another test sign-in to come back.
 - The key is left set, as it is after a dismiss; the phone was put back to light.
 
 **Pull request 367 on an iPhone, 2026-12-13 03:06 to 03:07 UTC,** by the phone walker, build `index-D_Zkoyeo.js`, the same simulator, Safari as the first test account, first sandbox charity, a sponsor's page, bars large; the key cleared the same way.
