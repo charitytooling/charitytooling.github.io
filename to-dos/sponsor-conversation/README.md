@@ -147,9 +147,7 @@ and tick each here with its number.
     opened from the Contact tab, folded, 2 px (1 point) and 70 px (39 points); open, 2 px and
     69 px. The installed app, by a tap on a Ledger row and from the Contact tab, folded, 5 px
     (3 points) and 70 px; open, 5 px. On the tab bar and not under it each time, Edit and
-    Delete in view. *Not read: Safari with its bars small and the composer stuck.* The bars
-    went small only on a drag to the page's very end, where the composer leaves the tab bar
-    to sit over the Next bar, and a drag back up made them large again.
+    Delete in view. Safari with its bars small: see the last bullet but one.
   - **Mend 3 in Safari, kind Other: fails, at 02:00 and 02:02 UTC.** Composer open (687 px,
     383 points, tall), the page dragged up a screen, the note box pressed, a few letters
     typed, "Save note" pressed above the keyboard. The keyboard goes with the press and the
@@ -174,10 +172,15 @@ and tick each here with its number.
     left with the press of "Save note".
   - *Still there, seen and left:* in the installed app with the keyboard up the composer's
     top row runs under the status bar's clock.
-  - No press needed two taps. The walker's five test notes ("pw m3 o", "pw m3 c",
-    "pw m3 o2", "pw app o", "pw app c") are still on that sponsor at 02:08 UTC, kept for the
-    browser walker's look at "By" under two test accounts, and are the phone walker's to
-    delete after it.
+  - No press needed two taps. The walker's five test notes were deleted at 02:11 to 02:12
+    UTC, after the browser walker's look at "By", each by the account that wrote it; after a
+    reload at 02:13 the conversation ends again at the 7:16 PM call, nothing under "Today".
+  - **Safari with its bars small, 02:13 UTC: the composer is on the tab bar, folded and
+    open.** A short drag down partway through the page makes the bars small (a drag down at
+    the page's very end did it earlier too). Open and stuck: its foot 3 px over the tab bar's
+    top. Folded at the conversation's end: the same, and the newest line whole, 15 px (8
+    points) clear of it, not the 33 at rest. A fresh open with the bars small could not be
+    made: going to another page brings Safari's bars back large.
   **The looks owed, once it is live,** each on a test sponsor with a dozen lines or more:
   - Mend 1, at 375 as a touch device, and on an iPhone in Safari and the installed app:
     scroll to the top, Details, then Conversation. The newest line is whole above the
