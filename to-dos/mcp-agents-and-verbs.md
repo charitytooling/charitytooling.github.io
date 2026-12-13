@@ -2,7 +2,7 @@
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
 group: gated
-status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13 · on 2026-12-13 an agent signed in as a test Rep and then as the owner, and every verb of the card but `add_user` was called in a sandbox charity: all answered rightly but for two faults in the reading verbs, mended in pull request PRNUM as version 0.4.1, which owes a Worker deploy
+status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13 · on 2026-12-13 an agent signed in as a test Rep and then as the owner, and every verb of the card but `add_user` was called in a sandbox charity: all answered rightly but for two faults in the reading verbs, mended in pull request 364 as version 0.4.1, which owes a Worker deploy
 summary: >
   The MCP server at mcp.charitytooling.com started with 18 verbs, all about charities and
   accounts. This card added what was left out: a screen where a person sees and takes back
@@ -10,7 +10,7 @@ summary: >
   donations) and for card #11's ways of adding a person. All of it is built, merged and
   deployed. All of it but `add_user` was tried on the live site on 2026-12-13, in a sandbox
   charity; two faults in the reading verbs are mended in version 0.4.1, which owes a deploy.
-next: The Worker's deploy of 0.4.1, after pull request PRNUM is merged. Then a session with a signed-in agent reads the two mends on the live site, and tries a call note and the refusal of a teammate's follow-up. `add_user` waits for an address from the owner (card #24). "Pick up from here" has what passed on 2026-12-13 and what is left.
+next: The Worker's deploy of 0.4.1, after pull request 364 is merged. Then a session with a signed-in agent reads the two mends on the live site, and tries a call note and the refusal of a teammate's follow-up. `add_user` waits for an address from the owner (card #24). "Pick up from here" has what passed on 2026-12-13 and what is left.
 size: L as a train of four (M · M · M · S); all four are merged
 blocker: The Worker's deploy of 0.4.1, then one more `/mcp` sign-in by the owner for the second look.
 ---
@@ -21,7 +21,7 @@ blocker: The Worker's deploy of 0.4.1, then one more `/mcp` sign-in by the owner
 
 Written 2026-12-10 and brought up to date on 2026-12-13, after the live check, for whoever picks this card up next, on any computer. Everything is in the repo: nothing about this card lives only on the computer it was built on.
 
-**Where it is.** All four steps are built, merged and live. On 2026-12-13 every verb of this card but `add_user` was called on the live site, in a sandbox charity, by an agent in Claude Code. All answered rightly but for two faults in the reading verbs. Both are mended in pull request PRNUM, as version 0.4.1, with a case each in `mcp/test/`. **That version owes a Worker deploy:** the Worker runs 0.4.0, with both faults, until it is done.
+**Where it is.** All four steps are built, merged and live. On 2026-12-13 every verb of this card but `add_user` was called on the live site, in a sandbox charity, by an agent in Claude Code. All answered rightly but for two faults in the reading verbs. Both are mended in pull request 364, as version 0.4.1, with a case each in `mcp/test/`. **That version owes a Worker deploy:** the Worker runs 0.4.0, with both faults, until it is done.
 
 **Check it in one line:** `curl https://mcp.charitytooling.com/` answers "version 0.4.0. Notes and follow-ups: read and write." before that deploy and "version 0.4.1." after it.
 
@@ -50,7 +50,7 @@ As the owner, a super admin, with a sandbox charity's id on every call:
 
 **What is left, in order.**
 
-1. **The Worker's deploy of 0.4.1,** after pull request PRNUM is merged: `mcp/README.md`, "Deploying a change". Then `curl` reads 0.4.1.
+1. **The Worker's deploy of 0.4.1,** after pull request 364 is merged: `mcp/README.md`, "Deploying a change". Then `curl` reads 0.4.1.
 2. **A second look at the two mends on the live site,** by a session with a signed-in agent: `find_sponsors` with "Test sponsor, card 17", comma and all, finds it, and `get_sponsor` on it gives a giving total of 3700. It needs one more `/mcp` sign-in from the owner; as a test account is enough.
 3. **Two things not tried, a session's to try in the same sitting.** A call, email or meeting note, which marks the sponsor contacted and can lock the person in: left alone on 2026-12-13 because walkers were using the test sponsors. And `complete_follow_up` on a teammate's follow-up, which should be refused: no such follow-up existed.
 4. **`add_user`** waits for an address the owner types in chat, because it sends a real invitation. Also not written down: what the approval screen and the row in Settings, Agents showed. Both are on the Owner's list, card #24.
