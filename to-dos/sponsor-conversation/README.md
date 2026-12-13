@@ -85,9 +85,15 @@ cannot show from what it keeps today. Every name, address, number and word in it
     (for example at 375 light, scrolled up to 1235, opening moved it to 1531 and the read line
     from 156 to -140): the press tool scrolls the button into view first, as the Chrome walker
     also found, so those numbers are the tool's. A finger tap on an iPhone would settle it.
-  - *Kind Call in an open composer at the foot* (the Chrome walker's fault above) was not read
-    cleanly here: at 375 dark, after picking Call by element reference, gap was 131 and clear 33,
-    which is the press tool's scroll again.
+  - *Kind Call in an open composer at the foot* (the Chrome walker's fault above), read again at
+    02:44 to 02:46 UTC, light, every press by script: *it does not show at 375 or 1050.* At 375
+    picking Call grows the composer from 384 to 485 and the page follows it (`scrollY` 2037 to
+    2137): gap 1, clear 33 at 0.4 s and at 4.5 s. At 1050 it grows from 364 to 449 and the page
+    follows (1491 to 1575): gap 1, clear 33 at 0.4 s and 4.5 s. *The reverse is small and new:*
+    picking Other again shrinks the composer and the page stays where it is, so the composer
+    rests 101 above the tab bar at 375 and 85 at 1050 (the Next bar shows under it), the same
+    five seconds on, until the page is scrolled; `clear` stays 33. Why the Chrome walker saw
+    -51 at 1512 and not this is not known: they pressed at a place on the screen, in Chrome.
   - Seven test notes ("bw 361 a" to "bw 361 g") were saved and deleted, each from its own Delete
     and the app's "Delete this note?" dialog; none is left, read back after a reload. The other
     walkers' notes were left alone.
