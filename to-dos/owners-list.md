@@ -152,9 +152,10 @@ one made-up check stays on a sandbox charity.
 ### Card #17, the first donation and receipt
 
 - [ ] **A yes for one send to an address that takes mail,** for the look at "When is the video
-  call?" (pull request 222). The mail service refuses example.com.
-- [ ] **Sign in on an iPhone as yourself for one look:** the verification card's "Checked on"
-  and "Next check due" boxes are drawn for a super admin only (pull request 222).
+  call?" (pull request 222), once the card's tenth fault is mended and `send-email` deployed.
+  The yes given on 2026-12-13 was used: that send was refused and nothing went.
+- [x] **Sign in as yourself for one look:** the verification card's "Checked on" and "Next
+  check due" boxes. Done 2026-12-13 on an iPhone simulator, in a private tab: both pass.
 
 The three questions this section once pointed to are answered (2026-12-11), and the looks that
 followed them were made on 2026-12-12: the card's "Pick up here", under "Next, in order".
