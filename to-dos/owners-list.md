@@ -47,8 +47,9 @@ Asked one at a time by the session managing that day's run, each with a pick mar
 3. **Card #16, whether a super admin's account becomes a digest recipient:** "Yes, now". No
    setting was changed for it; the line under card #16 below says how it is set.
 4. **Card #7, live transcription:** "Yes, build it", behind a switch on each phone line that
-   stays off until the owner has the lawyer's answer. Not started: a build thread starts when
-   one is free.
+   stays off until the owner has the lawyer's answer. Built since: merged as pull requests 344
+   and 345 on 2026-12-12, `phone-webhook` deployed and the migration run the same day, with
+   the switch off on every line. What is left is the owner's, under card #7 below.
 5. **Card #22, the Activity page past 1,000 rows:** stays held, as already chosen.
 
 ## The list
@@ -70,6 +71,11 @@ Asked one at a time by the session managing that day's run, each with a pick mar
   Ask the same lawyer whether the notice should say more when the words of a call show on a
   screen as they are said. The live-transcription switch stays off on every line until that
   answer.
+- [ ] **Live words, three steps in order,** once the lawyer has answered: accept Twilio's
+  AI/ML addendum on the account of the line to be switched on; on that charity's admin page,
+  the Phone line card, press "Turn live words on" (a super admin's press, and it asks first);
+  then one real call from that line, both sides talking. The call answers what the card lists
+  under "What only a real call can say", one charge or two among them.
 - [ ] **One short call with the notice off**, between two phones the owner holds, both sides
   talking. No call has been made with it off.
 - [ ] **Step 3, materials:** name the first real link and the first real file for the first
@@ -136,7 +142,13 @@ one made-up check stays on a sandbox charity.
 
 ### Card #17, the first donation and receipt
 
-- [ ] **Three questions wait on the owner:** the card's "Pick up here", under "Next, in order".
+- [ ] **A yes for one send to an address that takes mail,** for the look at "When is the video
+  call?" (pull request 222). The mail service refuses example.com.
+- [ ] **Sign in on an iPhone as yourself for one look:** the verification card's "Checked on"
+  and "Next check due" boxes are drawn for a super admin only (pull request 222).
+
+The three questions this section once pointed to are answered (2026-12-11), and the looks that
+followed them were made on 2026-12-12: the card's "Pick up here", under "Next, in order".
 
 ### Card #19, join two accounts
 
