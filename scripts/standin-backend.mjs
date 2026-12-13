@@ -16,10 +16,12 @@
 //
 // For checks:
 //   LEDGER=3000          the made-up charity starts with that many sponsors in its ledger, for the Ledger page (/standin?to=/ledger)
+//   NOTES=14             every one of those sponsors has that many made-up notes in its History (14 for a page that scrolls, 130 for "Show earlier")
 //   BEAT=1               the page calls home once a second, so a page that died shows in /standin/stats
 //   /standin?robot=1     the page then uses Search by itself (types, scrolls, swipes a row) and says how far it got
 //   /standin?to=/me&faq=14   the made-up charity has that many FAQ questions (14 unless told; 0 to 20), for the FAQ dialog on My activity or on a sponsor's page
 //   /standin?role=admin  the made-up rep is an admin of the charity (the FAQ then offers Reorder, Edit and Delete); role=rep puts it back
+//   /standin?super=1     the made-up account is a super admin, for the pages only a super admin sees (Admin's Users, a line's Phone line card); Admin, Users lists it and one made-up teammate, and Test sign-ins has no device waiting (super=0 puts it back)
 //   /standin?hold=1      in Safari the page stays put, to be added to the Home Screen; opened from there it signs the installed app in, which keeps its own storage
 //   /standin?probe=1     every touch, tap, focus and move of the screen is written to this log and kept at /standin/probe/log, and a line at the top of the page shows where the screen stands (probe=0 ends it); also where a press fell against an open dialog, a key that is not a letter, and a dialog coming and going
 //   /standin?calls=1     the made-up charity has a made-up phone line and the rep a proved phone, so Call on a sponsor's page opens the call screen; nothing is dialed, the call's row says "ringing" until "My phone is not ringing" ends it (calls=0 takes the line away)
@@ -43,6 +45,7 @@ const LATENCY_MS = Number(process.env.LATENCY_MS ?? 120);
 const DIST = path.resolve(process.env.DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 const QUIET = process.env.QUIET === '1';
 const LEDGER = Number(process.env.LEDGER ?? 0);
+const NOTES = Number(process.env.NOTES ?? 0);
 // BEAT=1 adds a once-a-second call home to the page, so a page that has died is plain to see in the log.
 const BEAT = process.env.BEAT === '1';
 let beats = 0;
@@ -220,6 +223,26 @@ for (const [i, o] of orgs.slice(0, LEDGER).entries()) {
   });
 }
 tables.customers.sort((a, b) => a.display_name.localeCompare(b.display_name));
+
+// NOTES made-up notes on every one of those sponsors. The stand-in does not
+// sort, and History asks for the newest first, so they are kept newest first.
+tables.notes = [];
+const KINDS = ['call', 'email', 'meeting', 'research', 'other'];
+for (const c of tables.customers) {
+  for (let n = NOTES; n >= 1; n--) {
+    tables.notes.push({
+      id: newId(),
+      customer_id: c.id,
+      charity_id: CHARITY_ID,
+      kind: KINDS[n % KINDS.length],
+      body: `Made-up note ${n} of ${NOTES}. Nothing here happened.`,
+      contact_id: null,
+      created_by: USER_ID,
+      created_at: new Date(Date.parse('2026-01-02T00:00:00Z') + n * 3_600_000).toISOString(),
+      author: { id: USER_ID, email: EMAIL },
+    });
+  }
+}
 
 // A small part of PostgREST's filters: eq, in, is, not.is, and gt on a
 // number. The rest are let through, which is enough for the pages a stand-in
@@ -429,6 +452,15 @@ const rpc = {
   approach_signals: () => [],
   list_charity_members: () => [],
   can_leave_charity: () => false,
+  // Admin, Users: the made-up account and one made-up teammate. The real
+  // function answers no rows to anyone but a super admin.
+  super_admin_user_overview: () =>
+    tables.profiles[0].is_super_admin
+      ? [
+          { user_id: USER_ID, email: EMAIL, full_name: 'Stand-in Rep', app_seconds: 5400, visit_seconds: 1800, active_days: 4, note_count: NOTES * LEDGER, call_count: 0 },
+          { user_id: '00000000-0000-4000-8000-0000000000a2', email: 'teammate@standin.test', full_name: 'Made-up Teammate', app_seconds: 600, visit_seconds: 120, active_days: 1, note_count: 0, call_count: 0 },
+        ]
+      : [],
 };
 
 // ---- The server -------------------------------------------------------------
@@ -594,6 +626,8 @@ const server = http.createServer(async (req, res) => {
     if (faq !== null && Number.isFinite(Number(faq))) setFaq(Number(faq));
     const role = url.searchParams.get('role');
     if (role === 'admin' || role === 'rep') tables.charity_members[0].role = role;
+    const sup = url.searchParams.get('super');
+    if (sup === '1' || sup === '0') tables.profiles[0].is_super_admin = sup === '1';
     const calls = url.searchParams.get('calls');
     if (calls === '1' || calls === '0') setCalls(calls === '1', url.searchParams.get('live') === '1');
     const logo = url.searchParams.get('logo');
@@ -635,6 +669,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (p === '/functions/v1/phone-call') return send(res, 200, phoneCall(await readBody(req)));
+  // Admin's Test sign-ins card reads the list's two arrays; an empty answer
+  // left Admin blank for a super admin. No device is ever waiting here.
+  if (p === '/functions/v1/test-sign-in') return send(res, 200, { ok: true, waiting: [], accounts: [] });
   if (p.startsWith('/functions/v1/')) return send(res, 200, {});
 
   if (p.startsWith('/rest/v1/')) {
