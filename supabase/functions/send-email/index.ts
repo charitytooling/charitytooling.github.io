@@ -19,11 +19,13 @@
 // fill-in field that was never filled (to-do card #8): `{{charity.ein}}`, or
 // the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
 
+import { meetingForMessage } from '../_shared/meeting_message.ts';
+import { meetingWhen } from '../_shared/meeting_time.ts';
 import { insertEmailNote } from '../_shared/email_note.ts';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
 import { charitySender } from '../_shared/sender.ts';
-import { requireCharityMember, userClient } from '../_shared/supabase.ts';
+import { requireCharityMember, serviceClient, userClient } from '../_shared/supabase.ts';
 import { unfilledFields } from '../_shared/unfilled_fields.ts';
 
 interface Body {
@@ -34,6 +36,10 @@ interface Body {
   template_id?: string;
   contact_id?: string;
   material_ids?: string[];
+  meeting_id?: string;
+  meeting_start?: string;
+  meeting_minutes?: number;
+  meeting_recipient?: string;
 }
 
 // One email carries at most this much in files, before encoding.
@@ -120,6 +126,20 @@ Deno.serve(async (req) => {
     }
     const toEmail = contact.email;
 
+    // A meeting belongs to this sender and guest. Name the time from the
+    // confirmed row, never from free text in the message.
+    let meetingNote = '';
+    if (body.meeting_id) {
+      const meeting = await meetingForMessage(serviceClient(), body, {
+        charity: body.charity_id, sponsor: body.customer_id, contact: contact.id,
+        rep: caller.id, channel: 'email', recipient: toEmail, message: body.body_html,
+      });
+      if (!meeting) {
+        return json({ error: 'meeting-changed' }, { status: 409 }, origin);
+      }
+      meetingNote = '\nGoogle Meet scheduled for ' + meetingWhen(meeting.starts_at, meeting.time_zone);
+    }
+
     // An empty sender name counts as not set (card #17's tenth fault).
     const { from } = charitySender(charity);
 
@@ -204,8 +224,8 @@ Deno.serve(async (req) => {
       contact_id: contact.id,
       body:
         materialNames.length > 0
-          ? `Email sent: ${body.subject}\nMaterials: ${materialNames.join(', ')}`
-          : `Email sent: ${body.subject}`,
+          ? `Email sent: ${body.subject}${meetingNote}\nMaterials: ${materialNames.join(', ')}`
+          : `Email sent: ${body.subject}${meetingNote}`,
       created_by: caller.id,
     });
 

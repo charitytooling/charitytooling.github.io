@@ -28,6 +28,7 @@
 // Until the text_messages migration has run, every send is refused with
 // `texts-not-ready` and nothing is written.
 
+import { meetingForMessage } from '../_shared/meeting_message.ts';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { isOAuthClientToken, requireCharityMember, serviceClient, userClient } from '../_shared/supabase.ts';
 import { mainAccount, twilioPost, twilioReason, usNumber } from '../_shared/twilio.ts';
@@ -91,6 +92,11 @@ Deno.serve(async (req) => {
     if (whom instanceof Response) return whom;
     const { contact, other } = whom;
     if (other === line.phone_number) return json({ error: 'same-number' }, { status: 400 }, origin);
+
+    if (body.meeting_id && !await meetingForMessage(supabase, body, {
+      charity: charityId, sponsor: customerId, contact: contactId, rep: caller.id,
+      channel: 'text', recipient: other, message: words,
+    })) return json({ error: 'meeting-changed' }, { status: 409 }, origin);
 
     const nowIso = () => new Date().toISOString();
     const row = {

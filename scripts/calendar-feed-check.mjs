@@ -94,6 +94,7 @@ class Query {
   constructor(name) { this.name = name; this.filters = []; }
   select(cols) { this.cols = cols; asked.push([this.name, cols]); return this; }
   eq(c, v) { this.filters.push((r) => r[c] != null && r[c] === v); return this; }
+  is(c, v) { this.filters.push((r) => (r[c] ?? null) === v); return this; }
   in(c, vs) { this.filters.push((r) => r[c] != null && vs.includes(r[c])); return this; }
   order(c) { this.sort = c; return this; }
   limit(n) { this.max = n; return this; }
@@ -297,6 +298,15 @@ check('the title is the person and the sponsor; the reason and a link back are i
   const link = `https://charitytooling.com/#/contact/${sponsors.harbor.id}`;
   assert.equal(e.DESCRIPTION.value, `Ask about the spring auction, and the raffle; bring the\nsponsor sheet.\n\nOpen in CharityTooling: ${link}`);
   assert.equal(e.URL.value, link);
+});
+
+check('a scheduled Meet is not duplicated in the calendar subscription', async () => {
+  F.timed.google_meeting_id = 'made-up-meeting';
+  try {
+    const { events } = readCalendar((await get(`/${TOKEN}.ics`)).body);
+    assert.equal(events.length, 4);
+    assert.ok(events.every((e) => !e.UID.value.includes(F.timed.id)));
+  } finally { delete F.timed.google_meeting_id; }
 });
 
 check('a follow-up with a time is an event at that time in the charity’s zone, winter and summer', async () => {
