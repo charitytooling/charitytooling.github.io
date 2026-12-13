@@ -21,6 +21,14 @@ The mock-up is `mock-up.html` beside this card. Every name and number in it is m
 
 ## Pick up here
 
+### Meeting links: the owner's question, 2026-12-13
+
+The owner asked: "For steps 3 and 4 and naming the first link, can I give you any Google Meets link? Usually what will have to happen is a user will have to create a new link every time for a meeting. And this would usually occur via a calendar event via Google, so we'll need to come up with a plan to build that."
+
+- **Step 4 as built is one saved link per person**, in Settings under Meeting link, which "Add a meeting link" puts into an email. So any Google Meet link the owner can open again will do for the first try. The first try, what it sends and to whom are in card #25, under "The owner's question, answered from the code". In short: one email from the charity's sending address to the one person named, with the link on its own line, then a follow-up on the owner's Calendar at the time given. A send to a real inbox takes the owner's own typed line, naming the address in the thread and not here.
+- **Step 3 is not a meeting link.** It is the charity's library of materials: its first link is a Google Doc shared so anyone with the link can view, and its first file a PDF under 10 MB. A Meet link does not belong there.
+- **A new link for each meeting, through a Google Calendar event, is planned as card #25**, with a train of five pull requests and a sheet of ten calls for the owner. Nothing of it is built.
+
 ### The line moved: start here, 2026-12-13
 
 The owner's answers of 2026-12-13, in their words, given in the run's main session at about 18:25 UTC: "For number 7, the recording notice does stay off. Yes to moving the line from the Sandbox charity to the first charity. Help me accept Twilio's addendum on a lines account". The move and the notice were then each typed by the owner in the card #7 thread: "Yes, move the phone line from the sandbox charity to the first charity now." and "Yes, turn the recording notice off on the first charity's line."
@@ -926,7 +934,7 @@ Not checked: a link saved, an email sent with one, the follow-up, and what a tea
 - **The offer does not finish an older follow-up.** The question after a note offers to mark the one it answers as done. This one does not, so a rep can end with two.
 - **The History note does not name the meeting link.** `send-email` names library materials only. Naming the link there is a change to the function and a deploy.
 - **An added link now goes above the signature**, for a library link too. Before, both landed under the rep's name once a signature was saved (card #8, step 3).
-- **Not built here, by the brief:** a fresh link for every meeting and a calendar invite. Both wait on Google's review.
+- **Not built here, by the brief:** a fresh link for every meeting and a calendar invite. ~~Both wait on Google's review.~~ Planned on 2026-12-13 as card #25, `to-dos/meetings-on-google-calendar.md`, on the owner's word that a rep usually makes a new link for every meeting through a Google Calendar event. It reuses card #21's Google connection (the Workspace's delegation), which needs no review of the app, only one more scope added by the Workspace's admin.
 
 ## The ask
 
