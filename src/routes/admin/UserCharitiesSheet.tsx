@@ -104,7 +104,7 @@ export function UserCharitiesSheet({
                       {off ? (
                         <button
                           type="button"
-                          className="text-sm font-medium text-emerald-700 dark:text-emerald-400"
+                          className="min-h-[44px] px-1 text-sm font-medium text-emerald-700 dark:text-emerald-400 sm:min-h-0 sm:px-0"
                           disabled={busy}
                           onClick={() => run(setActive.mutateAsync({ userId, charityId: m.charityId, active: true }))}
                         >
@@ -113,7 +113,7 @@ export function UserCharitiesSheet({
                       ) : (
                         <>
                           <select
-                            className="select-own bg-ink-100 dark:bg-ink-800 text-sm rounded-lg pl-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                            className="select-own min-h-[44px] bg-ink-100 dark:bg-ink-800 text-sm rounded-lg pl-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:min-h-0"
                             aria-label={`Role in ${charity}`}
                             value={m.role}
                             disabled={busy}
@@ -127,7 +127,7 @@ export function UserCharitiesSheet({
                           {!isMe && (
                             <button
                               type="button"
-                              className="text-sm font-medium text-red-600"
+                              className="min-h-[44px] px-1 text-sm font-medium text-red-600 sm:min-h-0 sm:px-0"
                               disabled={busy}
                               onClick={() => setConfirmOut(m.charityId)}
                             >
