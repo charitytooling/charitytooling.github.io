@@ -108,7 +108,7 @@ export function AddLineForm({ charityId, charityName }: { charityId: string; cha
         </label>
         <input
           id={id('account')}
-          className="field min-h-[44px] font-mono text-sm"
+          className="field min-h-[44px] font-mono text-base sm:text-sm"
           value={account}
           onChange={(e) => setAccount(e.target.value)}
           placeholder="AC and 32 more characters"
@@ -132,7 +132,7 @@ export function AddLineForm({ charityId, charityName }: { charityId: string; cha
         </label>
         <input
           id={id('number-id')}
-          className="field min-h-[44px] font-mono text-sm"
+          className="field min-h-[44px] font-mono text-base sm:text-sm"
           value={numberId}
           onChange={(e) => setNumberId(e.target.value)}
           placeholder="PN and 32 more characters"

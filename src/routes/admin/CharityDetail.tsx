@@ -311,7 +311,7 @@ function TemplateEditor({
             <label className="label">Body (Markdown)</label>
             <textarea
               ref={bodyRef}
-              className="field font-mono text-xs"
+              className="field font-mono text-base sm:text-xs"
               rows={10}
               value={t.body_md ?? ''}
               onChange={(e) => setT((p) => ({ ...p, body_md: e.target.value }))}

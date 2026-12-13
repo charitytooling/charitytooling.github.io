@@ -291,7 +291,7 @@ export function DonationInstructionsCard({ charity }: { charity: CharityRow }) {
           </div>
           <div>
             <label className="label">Intro / instructions (Markdown, optional)</label>
-            <textarea className="field font-mono text-xs" rows={4} {...register('check_instructions_md')} />
+            <textarea className="field font-mono text-base sm:text-xs" rows={4} {...register('check_instructions_md')} />
           </div>
 
           <AdvancedEmailSection
@@ -420,11 +420,11 @@ export function DonationInstructionsCard({ charity }: { charity: CharityRow }) {
           </div>
           <div>
             <label className="label">Intermediary / wire instructions (Markdown, optional)</label>
-            <textarea className="field font-mono text-xs" rows={3} {...register('wire_intermediary_md')} />
+            <textarea className="field font-mono text-base sm:text-xs" rows={3} {...register('wire_intermediary_md')} />
           </div>
           <div>
             <label className="label">Intro / instructions (Markdown, optional)</label>
-            <textarea className="field font-mono text-xs" rows={4} {...register('ach_instructions_md')} />
+            <textarea className="field font-mono text-base sm:text-xs" rows={4} {...register('ach_instructions_md')} />
           </div>
 
           <AdvancedEmailSection
@@ -649,7 +649,7 @@ function AdvancedEmailSection({
         <div>
           <label className="label">Body template (Markdown)</label>
           <textarea
-            className="field font-mono text-xs"
+            className="field font-mono text-base sm:text-xs"
             rows={6}
             placeholder={placeholderBody}
             {...register(bodyField)}
