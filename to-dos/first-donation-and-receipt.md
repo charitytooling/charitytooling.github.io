@@ -33,6 +33,14 @@ blocker: the owner's new typed yes for the one send. The mend is merged and depl
 
 ## Pick up here
 
+**2026-12-13, 17:13 to 17:23 UTC: the composer's new words seen on a refused test send; the one real send still waits on the owner.**
+
+- **Pull request 373's composer half: seen, and it passes.** By the browser walker, as the owner, first sandbox charity, on the build `index-D2GXRJjv.js`, on the owner's line for test rows and test sends to an example.com address. A test sponsor, "TEST bw 1213 send", was made with one person at `walker-1213@example.com`. Email, the To read that address, a TEST subject and line, no meeting link. **Send pressed once at 17:21 UTC.** The mail service refused it (one 502 in the console), and under "Meeting link" the composer wrote, in red: "This email was not sent: the mail service refused it, and said: “Invalid `to` field. Please use our testing email address instead of domains like `example.com`. See our documentation for more information.”" The line is 416 by 80 at 1280 by 800, dark, and 319 by 100 at 375 by 812, light, inside the window, with nothing running off. The window stays open with Cancel and Send, and what was typed is kept. Cancel; after a reload the sponsor's History reads "No notes yet." and "Last tried: never": nothing went and no line was written. The test sponsor was then archived and deleted for good; the Ledger reads 16 of 16 with none archived.
+- **What it says about the tenth fault: likely, still not proven.** The mail service now names the To address, not the From line. It may check the To first, so only the real send settles it.
+- **A card's "test send to example.com" can never go.** The mail service refuses the domain outright. A send that has to arrive needs an address that takes mail, on the owner's own typed line.
+- **Read at 17:13 UTC, nothing pressed:** Settings, Meeting link is empty. "Test sponsor, card 17" has All 4, Emails 3, Notes 1, and reads the same after card #22's look 5 archived and restored it at 17:14 to 17:16 UTC.
+- **Still to make, unchanged:** the one send for "When is the video call?", as the block below says, on the owner's typed yes in the thread that makes it.
+
 **2026-12-13, 05:30 to 05:45 UTC: the tenth fault mended and deployed; the send again not made.**
 
 - **Pull request 373, merged 05:38 UTC (285988c).** `supabase/functions/_shared/sender.ts` (new): `charitySender()` treats an empty or blank sender name or address as unset and falls back to the charity's name, then `RESEND_DEFAULT_FROM`, then `no-reply@charitytooling.com`. `send-email`, `send-payment-instructions` and `send-card-instructions` use it. Admin's charity settings and new-charity forms save an emptied sender box as null. The composer, on a `resend-failed` refusal, shows "This email was not sent: the mail service refused it, and said: " and the mail service's own sentence; on `resend-not-configured`, that the mail service is not set up. No migration: the two sandbox rows that hold "" are read as unset. `send-receipt` was not touched.
@@ -177,6 +185,14 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **On a sponsor's page it is not drawn: passes,** composer open (05:43:52), folded at the foot (05:43:59) and open with the keyboard up and "abc" typed (05:44:14), light, and open in dark (05:44:30). Note, Email, Call, the open arrow and "Save note" are all in the clear; with the keyboard up the blue "Save note" sits whole above the keyboard's bar.
 - **Back on the Ledger in the same tab the card is back** (05:44), and **"Not now" still dismisses it**; after a reload it stays away, and the key is set.
 - Nothing was saved ("abc" was deleted before the keyboard went). The key is left set; the phone was put back to light.
+
+**Pull request 372 in a browser, 2026-12-13 17:11 to 17:12 UTC,** by the browser walker: the pane, as the owner, first sandbox charity, build `index-D2GXRJjv.js`, on "Test sponsor, card 7". The pane is an Android Chrome at a phone's width, so this is the Install variant, brought up with a made-up `beforeinstallprompt`; the key `ct.installPromptDismissedAt` was not set before or after, and "Not now" was not pressed. *All pass.*
+
+- **1280 by 800, light:** on the sponsor's page the card is the row under the top bar, 70 tall, in the page's flow, "Not now" 79 by 36 and Install 91 by 36, as before.
+- **375 by 812 as a touch device, light, after a reload:** on the sponsor's page the card is in the page and not drawn (`display: none`), with the composer folded (637 to 743, on the tab bar at 743) and open (259 to 743; the point at the middle of "Save note", 594 to 642, is "Save note"). On the Ledger and on Admin, reached by the tab bar in the same tab, it is drawn, 111 tall and 12 above the tab bar. Back on the sponsor's page: not drawn. Dark, at 375: not drawn on the sponsor's page.
+- **The 640 line, dark:** at 639 wide not drawn on the sponsor's page; at 640 the row under the top bar, 70 tall.
+- **`?foot=0`:** the composer is at the top and the card is drawn, 111 tall, 12 above the tab bar. **To know: `?foot=0` is kept on the device** (`ct.conversation.foot`, `src/lib/footFirst.ts`), so every sponsor's page there stays composer-first, with the card over nothing, until an address with `?foot=1` is opened. The walker opened one, and the key is gone.
+- Nothing was stored under the install key, and nothing runs off sideways at any width.
 
 **Also looked at on 2026-12-11, for pull request 177: the install card.**
 

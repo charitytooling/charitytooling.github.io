@@ -153,6 +153,11 @@ Each is built and live and has never been seen working with real mail.
   Seen drawn again 2026-12-13 at 01:45 UTC by the browser walker, as the owner, first sandbox
   charity, 1280 by 800, dark, on the build `index-5huNYszU.js`: the same box, ticked, the same words,
   the label 68 px tall, nothing running off. Not pressed, and the rest is still the owner's.
+  Seen drawn a third time 2026-12-13 at 17:13 UTC by the browser walker, as the owner, first
+  sandbox charity, on the build `index-D2GXRJjv.js`, at 1280 by 800 dark and 375 by 812 light:
+  the same box, ticked, the same words, the label 606 by 68 and 309 by 100, nothing running
+  off. Not pressed: the owner's line for it was not given this run, so the rest stays the
+  owner's. The Calls page shows no "My mail to file", which is right with no mailbox connected.
 - [ ] **13a. The mail domain box on New charity** (pull request 289). As the owner, Admin, New
   charity shows "Mail domain (optional)" under the receipt disclaimer. Typing something that is
   not a domain stops the form with the reason and makes nothing. Making a charity is a live
@@ -182,6 +187,11 @@ Each is built and live and has never been seen working with real mail.
   like example.org." in red under it; nothing runs off. "Create charity" was not pressed, the
   form was left by the app's own address, and Admin still lists three charities. The last
   half cannot be made by a walker: it stays with the owner's next real charity.
+  Seen drawn again 2026-12-13 at 17:13 UTC by the browser walker, as the owner, 375 by 812,
+  light, on the build `index-D2GXRJjv.js`: the box is the last of twelve on the form, 309 by
+  50, with "example.org" in it; all twelve labels are tied to their boxes; nothing runs off.
+  Nothing was typed and "Create charity" was not pressed. The last half still waits on the
+  owner's next real charity.
 
 Seen drawn on 2026-12-11 by a session, as the owner on the live site, and not on this list: the
 Admin list's routing line on each charity's row (pull request 269), a charity's admin page in
