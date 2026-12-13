@@ -101,10 +101,10 @@ Asked one at a time by the session managing that day's run, each with a pick mar
 
 - [x] **Answer the card's sheet of ten calls.** Answered 2026-12-13: 2 and 4 to 10 as picked, 1
   and 3 amended.
-- [ ] **Answer the card's five new calls, A to E**, opened by the amendments, each with a pick.
-- [ ] **Twilio's campaign says the texts carry links** (the card's call D, if taken), before the
+- [x] **Answer the card's five new calls, A to E.** Answered 2026-12-13, all as picked.
+- [ ] **Twilio's campaign says the texts carry links** (the card's call D, taken), before the
   campaign is submitted.
-- [ ] **In Google's admin console, add the Calendar events scope** to the app's existing
+- [ ] **In Google's admin console, add the Calendar scope `calendar.events.owned`** to the app's existing
   delegation entry, beside the Gmail one, once the card's second pull request is merged.
 - [ ] **The first real try**, after the third pull request: one meeting made on a sandbox
   charity's test sponsor whose person's address is the owner's own, on a line the owner types
