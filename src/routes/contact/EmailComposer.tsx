@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { Link } from 'react-router-dom';
-import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
+import { edgeFunctions, functionRefusal, mailServiceSaid } from '@/lib/edgeFunctions';
 import {
   MAX_EMAIL_ATTACH_BYTES,
   addToMessage,
@@ -537,6 +537,15 @@ function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | nul
   if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
   if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';
   if (refusal.error === 'customer-missing-email') return 'This person has no email address.';
+  if (refusal.error === 'resend-not-configured') return 'This email was not sent: the mail service is not set up. Tell an admin.';
+  // The mail service turned it away. Its own words say why, so they are shown
+  // rather than guessed at (card #17's tenth fault was found with none).
+  if (refusal.error === 'resend-failed') {
+    const said = mailServiceSaid(refusal);
+    return said
+      ? `This email was not sent: the mail service refused it, and said: “${said}”`
+      : 'This email was not sent: the mail service refused it and gave no reason. Try again in a little while; if it keeps happening, tell an admin.';
+  }
   if (refusal.error === 'unfilled-field') {
     const names = Array.isArray(refusal.fields) ? refusal.fields.filter((f): f is string => typeof f === 'string') : [];
     return names.length > 0

@@ -60,7 +60,9 @@ export function CharityNew() {
       const parsed = schema.parse(values);
       const payload = {
         ...parsed,
-        resend_from_email: parsed.resend_from_email || null,
+        // An empty box is saved as nothing, not as "" (card #17's tenth fault).
+        resend_from_email: parsed.resend_from_email?.trim() || null,
+        resend_from_name: parsed.resend_from_name?.trim() || null,
       };
       const { data, error } = await supabase
         .from('charities')

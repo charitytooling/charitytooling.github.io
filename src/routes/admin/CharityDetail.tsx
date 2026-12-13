@@ -419,9 +419,15 @@ function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
           throw new Error('Reply-to for receipts is not an email address.');
         }
       }
+      // An emptied sender box is saved as nothing, not as "": an empty name
+      // was sent as the From name and refused (card #17's tenth fault).
+      const sender = {
+        resend_from_email: parsed.resend_from_email?.trim() || null,
+        resend_from_name: parsed.resend_from_name?.trim() || null,
+      };
       const { error } = await supabase
         .from('charities')
-        .update({ ...parsed, ...boxes, resend_from_email: parsed.resend_from_email || null })
+        .update({ ...parsed, ...boxes, ...sender })
         .eq('id', charity.id as string);
       if (error) throw error;
     },
