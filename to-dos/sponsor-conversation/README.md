@@ -217,6 +217,15 @@ and tick each here with its number.
     status-bar zone above the top bar.
   - **Not seen:** a call going; "Show earlier"; the text box; dark theme. History's tighter
     lines (pull request 323) were seen in passing and not measured.
+  - **Dark theme and the tighter lines, seen 2026-12-13 at 01:44 UTC** by the browser walker,
+    as the owner, first sandbox charity, on the build `index-5huNYszU.js`, on the test sponsor with 18
+    calls: both pass. At 375 by 812 as a touch device, dark: the page rests at its foot with
+    the newest call whole above the composer and the bottom bar, the ground, the words and the
+    lines' borders all draw dark, nothing runs off sideways, and a call's line is 80 to 118 px
+    tall (80 with one row under its head, 118 with three). At 1280 by 800, dark: the
+    conversation's lines are 686 wide and 47 to 85 px tall, the details panel stands beside
+    them, and nothing runs off. Still not seen: a call going, "Show earlier" (no test sponsor
+    has more than a hundred lines) and a sponsor's own line on the left.
 - `TIMELINE_DRAW_TO=<folder> node scripts/timeline-check.mjs` keeps History and a sponsor's
   whole page as HTML. With the site's stylesheet beside them
   (`npx tailwindcss -i src/index.css -o <folder>/site.css`) they can be looked at in a browser at
