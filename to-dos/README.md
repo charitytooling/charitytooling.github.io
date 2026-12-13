@@ -240,6 +240,14 @@ Easy to lose, and not on any card:
   as a Rep (a Rep cannot delete one). Deleted from its own Delete and the app's "Delete this
   FAQ?" dialog; after a reload the FAQ holds fourteen answers, as before the test, and no test
   entry.
+- **Card #15's live check left two test rows on "Test sponsor, card 17"** in the first sandbox
+  charity, made through the MCP verbs. On 2026-12-13, about 02:42 UTC, the browser walker, as the
+  owner, deleted the research note ("Written by an agent. TEST note from card 15's live check…")
+  from its own Delete and the app's "Delete this note?" dialog; after a reload it is gone and
+  History holds five lines. *The done follow-up "TEST follow-up from card 15's live check" is
+  still there:* the app has no way to delete a follow-up (no Delete on its History line or in the
+  sponsor's details, and `src/` has no delete on `follow_ups`), so it needs the SQL editor with
+  the owner's OK, or a delete in the app to be built. It is marked done, so it is due nowhere.
 - **Three looks still have no row to be made on,** as of 2026-12-12: putting back a call set aside (pull request 245), because the sandbox charity's Calls page has no unfiled call; and putting back a text set aside (250) and the filing panel's presses (260), because the only unfiled text is the one real text, which waits on the owner's own typed line. Read again 2026-12-13 at 01:45 UTC by the browser walker, first sandbox charity, 1280 wide, dark, counts only: the Calls page still has one heading, "Texts to file (from 1 number)", and no unfiled call. A page cannot make a call or a text that came in, so no test row can stand in: each of the three still needs a real phone, or the owner's line for the one real text. The second sandbox charity has no line, so its Calls page was not opened.
 
 ### Notes for any session
