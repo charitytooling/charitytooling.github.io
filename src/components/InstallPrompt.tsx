@@ -56,7 +56,7 @@ export function InstallPrompt() {
           </button>
         }
       >
-        <p className="text-sm leading-snug text-ink-600 dark:text-ink-300">Faster launch and offline access.</p>
+        <p className="text-sm leading-snug text-ink-600 dark:text-ink-300">Faster launch, works offline.</p>
       </Shell>
     );
   }
@@ -66,7 +66,8 @@ export function InstallPrompt() {
 
 // The card both prompts share: the app's own icon, the words, and the buttons.
 // On a phone it floats above the tabs, "Not now" at the right of the title's
-// row (it draws small, its press area is 44 tall) and Install, where there is
+// row (it draws small, its press area is 44 tall, and the first line of the
+// words wraps short of it) and Install, where there is
 // one, under the words: so the iPhone card is the words and nothing under
 // them. On anything wider it is one row in the page's own flow, under the top
 // bar and as wide as the page's column, both buttons at its right end: it
@@ -100,6 +101,10 @@ function Shell({
           />
           <div className="min-w-0 flex-1">
             <p className="pr-[4.5rem] font-semibold leading-snug text-ink-900 dark:text-white sm:pr-0">Install CharityTooling</p>
+            {/* On a phone "Not now"'s press area, 44 tall, reaches past the
+                title's row into the first line of the words. This keeps that
+                line's end clear of it, so a tap on a word is not a dismissal. */}
+            <span aria-hidden="true" className="float-right h-3.5 w-[4.5rem] sm:hidden" />
             {children}
           </div>
         </div>
