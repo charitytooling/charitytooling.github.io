@@ -101,7 +101,7 @@ const NUDGE_GAP_MS = 60;
 let putBacks: number[] = [];
 
 // Whether a thing with the focus brings the keyboard, or a picker, up.
-function takesKeyboard(el: EventTarget | null): boolean {
+export function takesKeyboard(el: EventTarget | null): boolean {
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
   if (el instanceof HTMLInputElement) {
     return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(el.type);

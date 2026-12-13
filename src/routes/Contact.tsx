@@ -51,7 +51,7 @@ import { CallScriptModal } from './contact/CallScriptModal';
 import { FaqModal } from './contact/FaqModal';
 import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
 import { useFootFirst } from '@/lib/footFirst';
-import { useStartAtFoot, useStartAtTop } from '@/lib/scrollToTop';
+import { useAtFoot, useStartAtFoot, useStartAtTop } from '@/lib/scrollToTop';
 import {
   canOwn,
   dueLabel,
@@ -92,8 +92,19 @@ export function ContactPage() {
   const footFirst = useFootFirst(searchParams.get('foot'));
   const footRef = useRef<HTMLDivElement>(null);
   // Counts the times the page is sent to its foot again while the same
-  // sponsor is open: the switch coming back to Conversation, and a note saved.
+  // sponsor is open: the switch coming back to Conversation, and the composer
+  // changing height (opened, folded, a note saved) with the page at its foot.
   const [footAgain, setFootAgain] = useState(0);
+  const atFoot = useAtFoot(footRef);
+  // Where the composer is about to change height: a page at its foot stays
+  // there, so the newest line is not left under a composer that grew nor the
+  // composer left high over the tab bar when it shrank. A rep who has gone up
+  // to read keeps their place.
+  const keepFoot = () => {
+    if (atFoot()) setFootAgain((n) => n + 1);
+  };
+  // Counts the notes saved with nothing more to ask: the composer then folds.
+  const [noteDone, setNoteDone] = useState(0);
   const [donationOpen, setDonationOpen] = useState(false);
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
   // Which sponsor's Details side is showing on a narrow screen. Kept by id, so
@@ -151,8 +162,8 @@ export function ContactPage() {
   useStartAtTop(footFirst ? null : loadedId);
   // Or at its foot, where the conversation's newest line is.
   // And again each time `footAgain` counts: on a phone, Details and then
-  // Conversation left the page at its top, and a note saved with the composer
-  // open left the new line under it.
+  // Conversation left the page at its top; and a composer that opens, folds
+  // or saves a note with the page at its foot would leave it off its foot.
   useStartAtFoot(footFirst && loadedId ? `${loadedId}:${footAgain}` : null, footRef);
   // The composer sticks to the foot of the screen, and `position: sticky`
   // holds to the nearest box that scrolls. The shell's <main> is written as
@@ -431,6 +442,8 @@ export function ContactPage() {
       // scrolled away, and folds down to its tabs.
       title={footFirst ? name : undefined}
       foldable={footFirst}
+      foldCount={noteDone}
+      onBeforeResize={keepFoot}
       // A different sponsor starts the note form again, on its own people.
       key={c.id}
       tabs={[
@@ -465,8 +478,15 @@ export function ContactPage() {
                 ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
                 lockedFor={lockedFor}
                 heldBy={heldBy}
-                // The new line comes at History's foot: the page goes there.
-                onSaved={() => setFootAgain((n) => n + 1)}
+                // The new line comes at History's foot, and the form may turn
+                // into "When next?": a page at its foot stays there.
+                onSaved={keepFoot}
+                // Nothing more to ask: the composer folds, out of the way of
+                // the line just saved.
+                onDone={() => {
+                  keepFoot();
+                  setNoteDone((n) => n + 1);
+                }}
               />
             </div>
           ),
