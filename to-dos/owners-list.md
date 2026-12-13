@@ -144,6 +144,13 @@ membership is left there from that add; it is test data.
 - [ ] **Give an address in chat for `add_user`.** It sends a real invitation email.
 - [ ] **Say what the approval screen shows** beside "Agent" and beside "Returns to", and what the
   row under Settings, Agents shows. Never written down, on 2026-12-11 or on 2026-12-13.
+  Started from the Claude desktop app, "Returns to" reads `claude.ai` (the owner's screenshot,
+  2026-12-13): the host of the address that agent asks to be sent back to, as the page is
+  built. Still to say: the name beside "Agent", what Claude Code's `/mcp` shows there, and
+  the row under Settings, Agents.
+- [ ] **Look at the approval screen's new first step** (pull request 392) at the next `/mcp`
+  sign-in: it names the account; "Not you? Use a different account" signs out here and comes
+  back to the same request after the new sign-in; Continue then shows the approval as before.
 - [ ] **Take the agent back in Settings, Agents** when no session needs it: the one approved as
   the owner on 2026-12-13 stays approved until then. `claude mcp remove charitytooling -s user`
   takes the server out of Claude Code's config on that Mac.

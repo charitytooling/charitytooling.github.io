@@ -13,6 +13,14 @@ import { supabase } from '@/lib/supabase';
 //
 // Supabase lands on /oauth/consent?authorization_id=...; the static page at
 // public/oauth/consent/index.html passes that on to this route.
+//
+// The page first names the account this browser is signed in as, from its own
+// sign-in, and reads the request only after Continue. Supabase ties a pending
+// request to the first account that reads it, and answers any other account
+// "authorization not found". So "Not you? Use a different account" must come
+// before the read: it signs out here only, the guard below sends the person to
+// sign in with this address as the way back, and the request, still unread,
+// is then read as the new account.
 
 interface Details {
   authorization_id: string;
@@ -31,7 +39,7 @@ function hostOf(uri: string): string | null {
 }
 
 export function OAuthConsentPage() {
-  const { session, loading } = useAuth();
+  const { session, loading, signOut } = useAuth();
   const location = useLocation();
   const [params] = useSearchParams();
   const authorizationId = params.get('authorization_id');
@@ -39,9 +47,12 @@ export function OAuthConsentPage() {
   const [details, setDetails] = useState<Details | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'approve' | 'deny' | null>(null);
+  // Continue pressed: the request may be read, and is then this account's.
+  const [goOn, setGoOn] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    if (!session || !authorizationId) return;
+    if (!session || !authorizationId || !goOn) return;
     let cancelled = false;
     (async () => {
       const { data, error: err } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
@@ -60,7 +71,14 @@ export function OAuthConsentPage() {
     return () => {
       cancelled = true;
     };
-  }, [session, authorizationId]);
+  }, [session, authorizationId, goOn]);
+
+  async function switchAccount() {
+    setLeaving(true);
+    // This browser only, as Sign out does. With no sign-in the guard below
+    // sends the person to sign in, carrying this address back.
+    await signOut();
+  }
 
   async function decide(decision: 'approve' | 'deny') {
     if (!authorizationId) return;
@@ -105,6 +123,27 @@ export function OAuthConsentPage() {
           <div className="card space-y-3">
             <p className="text-sm text-red-600">{error}</p>
             <Link to="/ledger" className="btn-ghost w-full">Back to the app</Link>
+          </div>
+        ) : !goOn ? (
+          <div className="card space-y-4">
+            <p className="text-base">
+              You are signed in as{' '}
+              <span className="font-medium break-all">{session.user.email ?? 'an account with no email'}</span>.
+            </p>
+            <p className="text-sm text-ink-600 dark:text-ink-300">
+              An agent is asking to act as you. Go on only as the account you want it to act as.
+            </p>
+            <button type="button" className="btn-primary w-full" disabled={leaving} onClick={() => setGoOn(true)}>
+              Continue
+            </button>
+            <button
+              type="button"
+              className="w-full min-h-[44px] text-sm font-medium text-accent hover:underline disabled:opacity-60"
+              disabled={leaving}
+              onClick={() => void switchAccount()}
+            >
+              {leaving ? 'Signing out...' : 'Not you? Use a different account'}
+            </button>
           </div>
         ) : !details ? (
           <div className="card">
