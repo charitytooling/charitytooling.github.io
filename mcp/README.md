@@ -4,7 +4,7 @@ CharityTooling's verbs for an agent: find things, read a rep's daily work, chang
 
 **Status: switched on on 2026-12-08, and first used on 2026-12-11.** An agent signed in as the owner that day and the live check passed (card #13, now retired), apart from what a rep's agent is refused, which the owner chose to skip. "Proven on the live site" has what passed and "Not yet proven" what is left; card #15, `to-dos/mcp-agents-and-verbs.md`, has the next steps. On 2026-12-13 card #15's own verbs were called for the first time, as a test Rep and then as the owner, in a sandbox charity: every one but `add_user`.
 
-**Version 0.4.0 is running, deployed 2026-12-10. Version 0.4.1 is in this folder and owes a deploy,** as written on 2026-12-13: it mends two faults the first live calls of the reading verbs found, a sponsor's name with a comma that was never found and a giving total that read 0. `curl`, below, says which version is running. Over 0.1.0, version 0.3.0 added five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". Version 0.4.0 added two verbs that let a person in, from card #11: `add_member`, which puts an account that exists straight into a charity, and `add_user`, which adds one person to several charities. So an agent is offered 28 verbs.
+**Version 0.4.1 is running, deployed 2026-12-13.** It mends two faults the first live calls of the reading verbs found, a sponsor's name with a comma that was never found and a giving total that read 0. `curl`, below, says which version is running. Over 0.1.0, version 0.3.0 added five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". Version 0.4.0 added two verbs that let a person in, from card #11: `add_member`, which puts an account that exists straight into a charity, and `add_user`, which adds one person to several charities. So an agent is offered 28 verbs.
 
 A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only or read and write; an answer with no version in it is 0.1.0.
 
@@ -174,9 +174,13 @@ Signed in as the owner, with a sandbox charity's id on every call:
 - **A super admin's agent cannot tell a sandbox charity from a real one.** `list_charities` lists every charity and carries no sandbox mark. The ids came from a test Rep's `whoami`, which names only sandbox charities.
 - **Calls go one at a time.** Four sent at once dropped the connection, and a write in that batch was not made.
 
+After the deploy of 0.4.1, about 04:24 UTC the same day, as the owner in the same sandbox charity:
+
+- **Both mends.** `find_sponsors` with a name typed whole with its comma found the sponsor, and `get_sponsor` gave its giving total as the sum of its gifts.
+- **The three checks** under "Switching it on", step 5, passed again.
+
 ## Not yet proven
 
-- **The two mends of version 0.4.1 have not been read on the live site.** After its deploy, as any signed-in agent in a sandbox charity: `find_sponsors` with a name typed whole with its comma finds the sponsor, and `get_sponsor` on a sponsor with gifts gives their sum.
 - **`invite_user`, `revoke_invitation`, `set_account_suspended`, `decide_access_request` and `create_charity` have not been called on live data** by an account allowed to use them. `invite_user` was refused to a rep on 2026-12-13. It sends a real email, so its first try waits for an address the owner gives.
 - **What the approval screen and the Agents list show with a real agent is still not written down,** after the sign-ins of 2026-12-11 and 2026-12-13: the name beside "Agent", the host beside "Returns to", and the row in Settings, Agents. It is on the Owner's list, card #24.
 - **`admin-reset` refusing an agent's token has not been tried on the live site.** It needs the agent's own token, which Claude Code does not show; a client that shows it (the MCP Inspector does) can try it with made-up ids and should get `403` and `not-through-an-agent`.
