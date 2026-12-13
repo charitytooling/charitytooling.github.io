@@ -2,12 +2,15 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { useProfile } from '@/state/profile';
 import { readAccessHint, useAccessState } from '@/state/accessRequests';
+import { remembersCharity } from '@/state/activeCharity';
+import { useMyCharities } from '@/state/charities';
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
   const location = useLocation();
   const { data: profile } = useProfile();
   const access = useAccessState();
+  const charities = useMyCharities();
 
   const loadingView = (
     <div className="flex h-screen items-center justify-center bg-ink-50 dark:bg-ink-950">
@@ -41,6 +44,14 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
     (access.isError || readAccessHint(session.user.id) === 'member' ? 'member' : null);
   if (state === null) return loadingView;
   if (state !== 'member') return <Navigate to="/access" replace />;
+
+  // A device that remembers no charity (a first sign-in, or one after the
+  // browser's storage was cleared) has no charity in view until the list of
+  // the person's charities comes. Every page drawn before then read "No
+  // charity selected", and the Ledger "0 of 0", for a second or two. Wait for
+  // the list instead. If it fails, or waits for a network that is not there,
+  // go on, and the pages say what they said before.
+  if (charities.data === undefined && charities.fetchStatus === 'fetching' && !remembersCharity()) return loadingView;
 
   return <>{children}</>;
 }
