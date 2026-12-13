@@ -1225,6 +1225,7 @@ same(
       same(foot.split('data-block="composer"').length - 1, 1, 'and is still drawn once');
       ok(/data-part="foot-composer" class="[^"]*sticky above-tabs/.test(foot), 'it sticks to the foot of the screen, over the tab bar');
       ok(f('data-part="foot"') > f('data-block="composer"') && f('data-part="foot"') < f('data-region="details"'), 'and the mark the page opens at is under it');
+      ok(/data-part="foot" aria-hidden="true" class="rests-above-tabs !mt-0"/.test(foot), 'the mark stops where the composer sticks, with no gap of its own: at rest the composer is as close to the tab bar as when stuck');
       ok(/data-part="title"[^>]*>Harlow Example Foundation</.test(composer(foot)), 'the composer names the sponsor, whose header has scrolled away');
       ok(/data-part="fold"[^>]*aria-expanded="true"/.test(composer(foot)) || /aria-expanded="true"[^>]*data-part="fold"/.test(composer(foot)), 'and can be folded down to its tabs');
       const times = [...history(foot).matchAll(/<time dateTime="([^"]*)"/g)].map((m) => m[1]);

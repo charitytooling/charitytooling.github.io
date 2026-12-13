@@ -206,9 +206,10 @@ const FOOT_CLEAR_PX = 8;
 
 // For a page that opens at its foot: a sponsor's conversation with its newest
 // line last (card #23, carriage 5). Each time `key` changes to something (the
-// sponsor loaded) the page goes to `foot`, an element that marks where the
-// conversation ends; its own `scroll-margin-bottom` keeps it clear of the
-// tab bar.
+// sponsor loaded; and, for the same sponsor, the switch coming back to
+// Conversation or a note saved) the page goes to `foot`, an element that
+// marks where the conversation ends; its own `scroll-margin-bottom` keeps it
+// clear of the tab bar.
 //
 // The lines of a conversation arrive in turns (the notes, then the emails,
 // then texts and saved mail), and each makes the page longer. So for a few

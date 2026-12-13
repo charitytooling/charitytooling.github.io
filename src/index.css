@@ -31,6 +31,12 @@
   .above-tabs {
     bottom: calc(3.8125rem + max(env(safe-area-inset-bottom), 0.5rem));
   }
+  /* For the mark a page scrolls to (a sponsor's conversation, Contact.tsx):
+     it comes to rest that same distance above the foot of the screen, so
+     what sits on it rests where .above-tabs would stick it. */
+  .rests-above-tabs {
+    scroll-margin-bottom: calc(3.8125rem + max(env(safe-area-inset-bottom), 0.5rem));
+  }
   .safe-top {
     padding-top: max(env(safe-area-inset-top), 0.5rem);
   }
