@@ -133,6 +133,15 @@ Where card #17 stood on 2026-12-11 at 06:50 UTC. Every step marked merged below 
 - **Not looked at: Safari signed out.** Signing the simulator out would mean another test sign-in to come back, so it was left.
 - The key is left set, as it is after a dismiss; the phone was put back to light.
 
+**Pull request 367 on an iPhone, 2026-12-13 03:06 to 03:07 UTC,** by the phone walker, build `index-D_Zkoyeo.js`, the same simulator, Safari as the first test account, first sandbox charity, a sponsor's page, bars large; the key cleared the same way.
+
+- **The first line now wraps short of "Not now": passes, light and dark.** The words read "Tap [share] in Safari, then **Add to Home** / **Screen** for offline use and alerts." (at this width the first line ends at "Home", one word later than the builder thought, not at "Add to"). Its right end is at about 538 px (300 points), "Not now" starts at about 575 px (321 points): the float's 4.5 rem keeps the line about 21 points short of it.
+- **Taps on both ends of both lines leave the card up,** light and dark: "Tap" (150, 1172 px), "Home" (522, 1172), "Screen" (160, 1206), "alerts." (490, 1206). The tap on "Home" is where the tap on "for" dismissed it before.
+- **Height unchanged:** 152 px, about 85 points, foot about 13 points over the tab bar.
+- **"Not now" dismissed it** (03:07:34, dark), and after a reload it stays away.
+- **The installed app shows no card** (Ledger and a sponsor's page, 03:04 to 03:05).
+- The key is left set; the phone was put back to light.
+
 **Also looked at on 2026-12-11, for pull request 177: the install card.**
 
 This look, at 06:13 UTC, was of the build before a change merged at 06:28 UTC the same day ("Phone fixes: … and the install card"). That change makes the card on a computer a row under the top bar, in the page's own flow, for the very overlap found below. The new build was looked at on 2026-12-12: the next paragraph.
