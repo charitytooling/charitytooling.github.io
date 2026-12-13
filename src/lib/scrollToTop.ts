@@ -203,6 +203,9 @@ const FOOT_QUIET_MS = 1500;
 const FOOT_LONGEST_MS = 12000;
 // The least room left between the newest line and a composer stuck over it.
 const FOOT_CLEAR_PX = 8;
+// How long after the screen last changed size the page is looked at once
+// more: an iPhone moves its own view as the keyboard goes.
+const FOOT_AFTER_RESIZE_MS = 350;
 
 // For a page that opens at its foot: a sponsor's conversation with its newest
 // line last (card #23, carriage 5). Each time `key` changes to something (the
@@ -228,6 +231,16 @@ const FOOT_CLEAR_PX = 8;
 // the next: on an iPhone it was seen to rest over a third of the newest
 // line. So if it has come to rest over what is above it, the page goes down
 // by as much as it covers.
+//
+// The screen changing size is watched too, for an iPhone's keyboard. In
+// Safari, "Save note" takes the keyboard away, and the page is sent to its
+// foot while it is still going: the composer is then stuck above the
+// keyboard, over the newest lines, so the page goes further down to clear
+// them, as far as its very end. With the keyboard gone the composer drops,
+// and the page was left at its end with the new line under the top bar
+// (seen 2026-12-13, iOS 26.4 simulator, Safari). So each change of the
+// screen's size sends the page to its foot again, and once more a moment
+// after the last one.
 //
 // The browser is told not to put this page back where it was on Back or
 // Forward. It would do so a moment after this had sent the page to its foot,
@@ -275,11 +288,21 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
     // told when the browser next draws, and a browser that is busy or drawing
     // little may tell it late or, as seen in a headless one, not at all.
     const arrivals = typeof MutationObserver === 'undefined' ? null : new MutationObserver(again);
+    let afterResize = 0;
+    const resized = () => {
+      if (over) return;
+      again();
+      window.clearTimeout(afterResize);
+      afterResize = window.setTimeout(again, FOOT_AFTER_RESIZE_MS);
+    };
     const end = () => {
       if (over) return;
       over = true;
       footPins -= 1;
       window.clearTimeout(timer);
+      window.clearTimeout(afterResize);
+      window.visualViewport?.removeEventListener('resize', resized);
+      window.removeEventListener('resize', resized);
       watch?.disconnect();
       arrivals?.disconnect();
       for (const move of OWN_MOVES) window.removeEventListener(move, end, true);
@@ -293,6 +316,8 @@ export function useStartAtFoot(key: string | null, foot: RefObject<HTMLElement |
     watch?.observe(page);
     arrivals?.observe(foot.current?.parentElement ?? page, { childList: true, subtree: true });
     for (const move of OWN_MOVES) window.addEventListener(move, end, { capture: true, passive: true });
+    window.visualViewport?.addEventListener('resize', resized);
+    window.addEventListener('resize', resized);
     return () => {
       end();
       try {
