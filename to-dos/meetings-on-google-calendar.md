@@ -2,20 +2,185 @@
 name: "A new Google Meet for each meeting, made with a Google Calendar event from the app"
 number: 25
 group: gated
-status: asked 2026-12-13 by the owner, in the run's main session, about card #7's steps 3 and 4 · written the same day as a plan only, from the code on `main` and cards #7 and #21 · nothing is built · the open calls below go to the owner through the run's main session
+status: asked 2026-12-13 by the owner, in the run's main session, about card #7's steps 3 and 4 · written the same day as a plan, from the code on `main` and cards #7 and #21 · the owner answered the ten calls the same day (2 and 4 to 10 as picked; 1 and 3 amended) · five new calls from the amendments are with the main session · pull requests 1 and 2 of the re-cut train are being built
 summary: >
   Today a rep saves one video call link in Settings and adds it to an email (card #7, step 4).
   The owner said a rep usually makes a new link for every meeting, through a Google Calendar
-  event. This card plans that: from the email composer, a rep picks a day and a time, the app
+  event. This card plans that: from the sponsor page's one composer, a rep picks a day and a time, the app
   makes an event on the rep's own Google Calendar with a new Google Meet link, puts the link in
-  the email, and leaves a follow-up at that time. It builds on the Google connection card #21
+  the email or the text the rep chose, and leaves a follow-up at that time. It builds on the Google connection card #21
   already uses, and needs one more Google permission, granted once by the Workspace's admin.
-next: The owner answers the sheet under "The owner's calls". Then pull request 1 of the train.
-size: M as a train of five (S · S · M · S · S)
-blocker: The owner's calls on the sheet below. The Calendar permission on the Workspace's delegation entry, which only the Workspace's admin can add. Card #21's first real look at a mailbox (the owner's) proves the Google connection this card leans on; this card can be built before it, but not tried on real mail or a real calendar before it.
+next: Pull requests 1 and 2 of "The train, re-cut". The owner answers "The new calls"; then pull request 3.
+size: M as a train of seven (S · S · M · S · S · S · S)
+blocker: The new calls A to E, for pull request 3 onwards. The Calendar permission on the Workspace's delegation entry, which only the Workspace's admin can add. Card #21's first real look at a mailbox (the owner's) proves the Google connection this card leans on; this card can be built before it, but not tried on real mail or a real calendar before it.
 ---
 
 # A new Google Meet for each meeting (#25)
+
+## Pick up here (2026-12-13, 19:10 UTC)
+
+- **The owner answered the sheet of ten calls on 2026-12-13**, in the run's main session. Their
+  words are under "The owner's answer", below. Calls 2 and 4 to 10 are taken as picked. Calls 1
+  and 3 are amended by those words; this card's reading of each is under "Call 1, amended" and
+  "Call 3, amended".
+- **The amendments open five new calls**, on the sheet "The new calls", each with a pick. They
+  went to the main session on 2026-12-13. Nothing they touch is built.
+- **The train is re-cut** under "The train, re-cut". Pull requests 1 and 2 (the function's
+  `status`, then `make`, `cancel` and the table) are touched by neither amendment and are built
+  next. Pull request 3 onwards waits on the new calls.
+- **The owner's Google step** (the Calendar events scope added to the delegation entry) falls due
+  once pull request 2 is merged. It is the owner's own, and no session does it.
+
+## The owner's answer (2026-12-13)
+
+In the run's main session, about 19:05 UTC, in the owner's words:
+
+> "Picks are fine but for number 1. A rep may sometimes text a customer. So if you mean in the
+> email composer the general response tool, then in the general response tool, we need to be
+> able to select whether we're messaging them via SMS or email. for it to be on the rep's
+> calendar, we need to link the rep's Google account calendar with the app's calendar."
+
+So:
+
+- **Taken as picked:** 2 (both: Google's invite and the app's message), 4 (30 minutes), 5 (the
+  email's note names the meeting; no "meeting" note until it is had), 6 (still makes meetings
+  with mail reading off), 7 (a new function, `google-meeting`), 8 (the same delegation entry, the
+  events scope alone), 9 (the saved link stays), 10 (this card).
+- **Amended:** 1 (where a rep makes the meeting) and 3 (whose calendar). The amendment is the
+  owner's words above. What follows is this card's reading of them, with the new calls it opens.
+
+## Call 1, amended: from the one composer, by email or by text
+
+**What the owner's "general response tool" is, in the code.** The sponsor's page has one
+composer since card #23 (`src/routes/contact/Composer.tsx`, used by `src/routes/Contact.tsx`): a
+row of tabs, Note, Email, Text and Call, one panel showing at a time. The Email tab's panel opens
+the email window (`EmailComposer.tsx`), which holds today's "Add a meeting link". The Text tab's
+panel opens the text window (`TextComposer.tsx`), which holds a message box of at most 480
+characters and nothing else. The Text tab is shown where the charity's line may text; greyed,
+with "Texts start when the phone company approves the charity's number.", where the charity has a
+line whose texts switch is off; and missing where the charity has no line.
+
+**What the amendment changes.** The meeting is made from that one composer, and the rep chooses
+whether the invitation goes by email or by text. The card's first reading (the email window
+alone) is replaced. Making the meeting itself does not change: the day, the time and the length
+(30 minutes unless changed), then `google-meeting`'s `make` puts an event with a new Meet link
+on the rep's Google calendar, writes the `meetings` row and leaves the follow-up at that time.
+What changes is where the rep asks for it, and which message carries the link. Where in the
+composer is a new call (call A on the new sheet). The pick: the same "Make a new Google Meet"
+part in the email window and in the text window, so the tab the rep is on is the choice of email
+or text.
+
+**While texts are built but switched off** (card #20 waits on Twilio's approval of the campaign,
+which the owner has not submitted when this is written): a meeting by text cannot be made,
+because the text window cannot be opened. The Text tab stays greyed with its own line, as today,
+and by email works as planned. Nothing new is switched on for meetings: a meeting by text starts
+working on the day the line's texts switch is turned on. Until then it can be built and checked
+on the stand-in only, as the text window was. One step at Twilio matters before that day:
+the campaign form asks whether the texts carry links, and a text with a link on a campaign that
+said none can be blocked by the carriers. That is the owner's own step at Twilio (call D).
+
+**What a text with a meeting link says.** The text box is filled in for the rep, who can change
+every word before Send:
+
+> Here is the link for our video call on Tue, Dec 15 at 2:00 pm: https://meet.google.com/abc-defg-hij
+
+The time is in the charity's time zone, as the follow-up's. The link is written whole, with its
+`https://`, because a phone makes a link of a whole address and not always of a bare one (the
+email writes it without, under its own label). It is about 90 characters, well inside the 480.
+The first text to a number still ends with the line `phone-text` adds ("The charity's name.
+Reply STOP to opt out."), and still needs the rep's tick that the person agreed to be texted. A
+number that said STOP is not offered the box at all, so it is offered no meeting by text either.
+
+**What History shows for each.**
+
+- *By email:* the email's own note, as for any email, naming the meeting from pull request
+  "History names the meeting" on: "with a new Google Meet for Tue Dec 15, 2:00 pm" (call 5, taken).
+  Google's own invite, from the rep's calendar, is not in History: it is Google's mail.
+- *By text:* the text itself, as any text shows in History, with its words, so the day, the time
+  and the link are there as the sponsor read them, and whether it was delivered. No change to
+  `phone-text` is needed for that.
+- *Both:* the follow-up at the meeting's time, as any follow-up shows. No "meeting" note until
+  the meeting is had (call 5, taken).
+
+**A send that fails after the meeting is made.** The link must be in the message before it goes,
+so the event is made first. If the email or the text then fails, the window says so, says the
+meeting is on the rep's calendar, keeps the link in the message for another try, and offers
+"Cancel the meeting", which deletes the event, the row and the follow-up. This replaces "Nothing
+is half-made" below for the moment after the make.
+
+**Google's invite when the meeting goes by text.** Call 2 (taken) makes the sponsor's person a
+guest, so Google emails them an invitation from the rep's calendar. By text, the rep chose a text,
+and the person may have no email on file. Whether they are still a guest is a new call (call B).
+The pick: a guest only when the invitation goes by email.
+
+## Call 3, amended: the rep's Google calendar tied to the app's Calendar
+
+**What it changes.** The meeting is made on the rep's own Google calendar, as picked. The owner's
+words add that the app's Calendar page and the rep's Google calendar are tied together. There are
+three honest readings of the tie, smallest first. What each costs at Google is read from Google's
+own pages on 2026-12-13 (the Calendar API's reference for `events.insert`, `events.list`,
+`events.patch` and `events.delete`, and its page of scopes).
+
+| | The tie | What it takes | What it costs at Google |
+|---|---|---|---|
+| A | **The app's meetings on the app's Calendar page.** Each meeting already leaves a follow-up at its time, so it is on Mine. The row would also show the Meet link, "Join", and "On your Google calendar". | A small page change once the `meetings` table exists, and one change to `calendar-feed` (below). | Nothing more: the events scope that makes the meeting. |
+| B | **The rep's follow-ups on their Google calendar.** `calendar-feed` already gives each rep a secret address that a calendar subscribes to, timed follow-ups as events at their time. Google Calendar takes it under "Other calendars", "From URL". Settings would say so, step by step. | Words in Settings, and `calendar-feed` leaving out the follow-ups that a meeting made, which are on the Google calendar already as the real event, so nothing shows twice. | Nothing at all: no permission, nothing asked of the Workspace. It is one-way, and Google reads a subscribed address on its own schedule, which can be many hours. |
+| C | **The rep's Google events in the app.** The function reads the rep's own Google calendar and the Calendar page shows their events beside the follow-ups, so a rep sees they have a dentist at 2 before setting a call then. | A new action, `list`, in `google-meeting`, a switch per rep, and the Calendar page drawing a second kind of row. | **No new permission.** Google's pages list the events scope (`calendar.events`) among those that allow `events.list`, so the scope call 8 adds already lets the app read every event on the rep's calendars. The cost is the reading itself: a rep's private appointments, titles and all, pass through the app, so it wants its own switch, off until the rep turns it on, and the app shows them to the rep alone and keeps none of them. |
+
+(The run's brief said C would need a read permission beyond the events scope. Google's page for
+`events.list` says otherwise: the events scope allows it. Calendar's read-only scopes are only
+for reading without writing.)
+
+**The pick: A and B now, C later on its own word** (call C on the new sheet). A and B are what
+"for it to be on the rep's calendar" asks: the meeting is on the rep's Google calendar (the
+event) and on the app's Calendar (the follow-up), and every other follow-up can reach the Google
+calendar too, with nothing more asked of Google. C reads a rep's whole calendar, which is a step
+of a different size for the people whose calendars they are.
+
+**A narrower scope** (call E). Google's page of scopes has `calendar.events.owned`, "events on
+Google calendars you own", beside `calendar.events`, "events on all your calendars". Both allow
+making, listing, changing and deleting events. The owned one leaves out a teammate's calendar
+shared with the rep, which the app never needs. Call 8 (taken) is the events scope alone; the
+owned one is narrower still, and the change is one line in the function, made before the owner's
+Google step if taken. Pull requests 1 and 2 are built on `calendar.events`, as call 8 stands.
+
+## The new calls
+
+Opened by the two amendments. Sent to the main session on 2026-12-13. Each has a pick; "Picks are
+fine" takes them all.
+
+| # | The call | The choices | Pick |
+|---|---|---|---|
+| A | Where in the one composer a rep makes the meeting | "Make a new Google Meet" in the email window and in the text window, the tab being the choice · a fifth tab, "Meeting", that asks the day and time and then "Send by email" or "Send by text" | **In both windows**: Email and Text are already the two tabs a rep chooses between, the phone's row holds four tabs, and the meeting is made where its words are written |
+| B | Google's invite when the meeting goes by text | The person is a guest only when it goes by email · a guest whenever an email is on file | **Only by email**: the rep chose a text, and an email nobody chose is a surprise |
+| C | How far the calendars are tied (call 3) | A and B now, C later · A, B and C now · A alone | **A and B now, C later**, on its own word |
+| D | Twilio's campaign, before it is submitted | Say the texts carry links, with a sample text with a meeting link · leave it as filled in | **Say they carry links**. The owner's own step at Twilio |
+| E | The Google scope | `calendar.events` (call 8 as taken) · `calendar.events.owned`, the rep's own calendars alone | **`calendar.events.owned`**, read again on Google's page before the owner's step |
+
+## The train, re-cut
+
+Each is one pull request, merged on its own. What waits on a new call says which.
+
+1. **S, nothing a rep sees: `google-meeting`, with `status`.** As before. Built now.
+2. **S: `make`, `cancel` and the table.** As before, with two changes that keep it apart from the
+   new calls: the guest's address is an input the composer may leave out (call B decides when),
+   and `make` leaves the follow-up itself, so a meeting by email and one by text are made the
+   same way and `cancel` takes back all three (the event, the row, the follow-up). Built now.
+   *The owner's Google step falls due when this is merged.*
+3. **M: the meeting by email.** "Make a new Google Meet" beside "Use my saved link" in the email
+   window. Waits on call A.
+4. **S: the meeting by text.** The same part in the text window, the words above filled in.
+   Built and checked on the stand-in while texts are off. Waits on calls A and B.
+5. **S: History names the meeting in the email's note.** `send-email`, as before. By text, the
+   text names it. Waits on pull request 3.
+6. **S: the tie, A and B.** The Calendar row's Meet link; Settings' steps for Google Calendar;
+   `calendar-feed` leaving out a meeting's follow-up. Owes a deploy of `calendar-feed`. Waits on
+   call C.
+7. **S: moving and cancelling.** As before; by text, moving the time offers a text with the new
+   time, as Google's own update goes only to a guest. Waits on calls A and B.
+
+Then, each on the owner's word: tie C; the follow-up row's "Make a new Google Meet"; the sponsor
+page's button.
 
 ## Why a card of its own
 
@@ -107,6 +272,8 @@ on its own line. Nothing goes to Google and nothing is put on a Google Calendar.
 
 ## Where a rep makes the meeting
 
+*As first written. Amended by the owner on 2026-12-13: see "Call 1, amended", above.*
+
 Pick: **the email composer**, because that is where the link goes today and where the sponsor's
 person and address already are. "Add a meeting link" becomes two choices where Google is set up
 for the rep: "Make a new Google Meet" and "Use my saved link". The first asks the day, the time
@@ -145,6 +312,8 @@ is half-made: no event, no row, no follow-up.
 
 ## The train, smallest first
 
+*As first written. Replaced by "The train, re-cut", above.*
+
 Each is one pull request, reviewed and merged on its own, and nothing a rep sees changes until
 the third.
 
@@ -175,25 +344,28 @@ line (a send to a real inbox, and an event on a real calendar).
 
 ## The owner's calls
 
-One sheet. Each has the session's pick marked. "Picks are fine" takes them all.
+One sheet. Each has the session's pick marked. Answered by the owner on 2026-12-13 (their words
+under "The owner's answer", above): the last column says how.
 
-| # | The call | The choices | Pick |
-|---|---|---|---|
-| 1 | Where a rep makes the meeting first | The email composer · a follow-up's row · the sponsor page | **The email composer**, the others later |
-| 2 | Who tells the sponsor | Google's own invite to the person, from the rep's calendar, as well as the app's email · the app's email alone, with the link | **Both**: the person is a guest, so the meeting is on their calendar too |
-| 3 | Whose calendar | The rep's own · one calendar for the charity | **The rep's own** |
-| 4 | How long, unless the rep changes it | 15 · 30 · 45 · 60 minutes | **30 minutes** |
-| 5 | What History says | The email's note names the meeting's day and time · a note of its own when it is set · nothing | **The email's note names it**; no "meeting" note until it is had |
-| 6 | A rep who turned mail reading off | Still makes meetings · no meetings either | **Still makes meetings**: it is a different thing |
-| 7 | One function or two | A new function, `google-meeting` · a new action in `sponsor-mail` | **A new function**, sharing the token code under `_shared/` |
-| 8 | The Google step | The Calendar events scope added to the same delegation entry · a second service account for calendars | **The same entry**, the events scope alone |
-| 9 | The saved link | Stays as the fallback and a choice · goes once meetings work | **Stays** |
-| 10 | Card or section | This card, #25 · a section in card #7 | **This card** (why: above) |
+| # | The call | The choices | Pick | Answer |
+|---|---|---|---|---|
+| 1 | Where a rep makes the meeting first | The email composer · a follow-up's row · the sponsor page | **The email composer**, the others later | **Amended**: the one composer, by email or by text |
+| 2 | Who tells the sponsor | Google's own invite to the person, from the rep's calendar, as well as the app's email · the app's email alone, with the link | **Both**: the person is a guest, so the meeting is on their calendar too | Taken |
+| 3 | Whose calendar | The rep's own · one calendar for the charity | **The rep's own** | **Amended**: the rep's Google calendar tied to the app's |
+| 4 | How long, unless the rep changes it | 15 · 30 · 45 · 60 minutes | **30 minutes** | Taken |
+| 5 | What History says | The email's note names the meeting's day and time · a note of its own when it is set · nothing | **The email's note names it**; no "meeting" note until it is had | Taken |
+| 6 | A rep who turned mail reading off | Still makes meetings · no meetings either | **Still makes meetings**: it is a different thing | Taken |
+| 7 | One function or two | A new function, `google-meeting` · a new action in `sponsor-mail` | **A new function**, sharing the token code under `_shared/` | Taken |
+| 8 | The Google step | The Calendar events scope added to the same delegation entry · a second service account for calendars | **The same entry**, the events scope alone | Taken |
+| 9 | The saved link | Stays as the fallback and a choice · goes once meetings work | **Stays** | Taken |
+| 10 | Card or section | This card, #25 · a section in card #7 | **This card** (why: above) | Taken |
 
 ## What only the owner can do
 
-- Answer the sheet above.
+- ~~Answer the sheet above.~~ Answered 2026-12-13.
+- Answer "The new calls", A to E, near the top.
+- Call D, if taken: on Twilio's campaign form, before it is submitted, say the texts carry links.
 - In Google's admin console, add the Calendar events scope to the app's delegation entry, after
-  pull request 2 is merged. A session never opens that console's settings or reads the key.
+  pull request 2 of the re-cut train is merged. A session never opens that console's settings or reads the key.
 - Card #21's first real look at a mailbox, which proves the connection this card reuses.
 - The first real try, on a typed line naming the address, after pull request 3.
