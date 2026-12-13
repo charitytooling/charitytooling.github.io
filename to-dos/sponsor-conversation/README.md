@@ -198,6 +198,32 @@ and tick each here with its number.
   is the queue's Previous / Next bar. Folding an open composer while the page is at its foot
   leaves the composer above that bar, up to about 177 points over the tab bar, until the page
   is scrolled or opened again. The same on `main`.
+  **The Safari fault of mend 3 is mended in pull request 359** (2026-12-13; no migration, no
+  deploy), and wants the phone walker's look. Read from the code and the walker's numbers,
+  not seen on a phone: the press of Save takes the keyboard away, and the page was sent to
+  its foot while the keyboard was still going. The composer is then stuck above the
+  keyboard, over the newest lines, so the hook's own rule sent the page further down to
+  clear them, as far as its end; when the keyboard had gone nothing looked again. (The
+  composer 176 points over the tab bar is where it sits at the page's very end.) Now, while
+  the page is being kept at its foot, each change of the screen's size sends it there again,
+  and once more 350 ms after the last (`resized` in `useStartAtFoot`, `src/lib/scrollToTop.ts`).
+  On the stand-in in headless Chrome the wiring holds and the three mends measure as before;
+  a headless browser has no keyboard. **The look owed:** Safari, bars large, kind Other,
+  composer open, page dragged up a screen, a note typed and saved above the keyboard, three
+  times: 2 s and 4 s on the new line is whole above the open composer and the composer is on
+  the tab bar. Then kind Call, the installed app, mends 1 and 2 once each, and a drag by
+  hand after a save is not pulled back. If it still fails, the stand-in with `&probe=1`
+  says whether the view's height changes after the press and whether the scroll moves after
+  the last change.
+  **Two things the browser walker saw, not mended, with another cause** (the composer
+  changing height while the page stays put; both as before pull request 355): opening the
+  composer by its button with the page at its foot leaves the newest line under it (129
+  points under its top at 375) until a scroll; and folding an open composer at the foot
+  leaves it about 176 over the tab bar, as written above. One mend would do for both: when
+  the composer opens or folds with the page at its foot, send the page to its foot again.
+  Not built: it is a new behaviour, at the owner's word. Also the owner's to choose: a save
+  sends the page to its foot from wherever the rep was reading, which the browser walker
+  found abrupt.
   What else could be picked up, each at the owner's word:
   4. The text box with an iPhone's keyboard up is still never seen: it waits for a text line.
   5. Carriage 7, the inbox, once texts are live or route A is built.
