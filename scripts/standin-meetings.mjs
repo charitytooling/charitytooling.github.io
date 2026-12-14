@@ -46,7 +46,8 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     charity_id: charity, customer: sample, created_by: user, author: tables.profiles[0], kind: 'call',
     body: 'Alex asked for a short video call to discuss the spring fundraiser. Send a meeting link.',
     created_at: sample.last_contacted_at });
-  const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
+  const seedDate = localParts(new Date(now()), zone).day;
+  const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: seedDate, receipt });
   cases.set('today', '/today');
   cases.set('rounds', '/today');
   cases.set('busy', '/today');
@@ -138,6 +139,13 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     recent.clear();
     practiceTasks.clear();
     const fresh = structuredClone(baseline);
+    // A long-running walkthrough can span midnight. On explicit reset only,
+    // anchor the original Today and Tomorrow tasks to the new charity day.
+    const day = localParts(new Date(now()), zone).day;
+    const shift = Date.parse(day) - Date.parse(seedDate);
+    for (const task of fresh.tables.follow_ups) {
+      task.due_date = new Date(Date.parse(task.due_date) + shift).toISOString().slice(0, 10);
+    }
     for (const key of Object.keys(tables)) delete tables[key];
     Object.assign(tables, fresh.tables);
     files.clear();

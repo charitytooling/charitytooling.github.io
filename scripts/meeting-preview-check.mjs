@@ -35,6 +35,9 @@ function check(value, expected) {
 // Exercise the walkthrough's real reset script, including browser-only drafts.
 // Starting a new scenario by itself must leave unfinished work intact.
 const walkthrough = readFileSync(new URL('./standin-walkthrough.html', import.meta.url), 'utf8');
+for (const scenario of ['busy', 'mailbox-together', 'mailbox-multiple', 'rep-setup', 'setup', 'handoff']) {
+  check(walkthrough.includes('href="/preview?case=' + scenario + '"'), true);
+}
 const resetScript = walkthrough.match(/<script>([^]*?)<\/script>/)[1];
 const storage = (keys) => {
   const store = Object.fromEntries(keys.map((key) => [key, 'sample']));
@@ -190,6 +193,21 @@ app.reset();
 check(app.members(), []);
 check(notes().map(n => n.id), originalNoteIds);
 check(history(jamie).length, 130);
+
+// Reset after midnight at the charity, including a year boundary. Resetting
+// twice must not shift a second time. Leave existing work alone until reset.
+const previousClock = clock;
+clock = '2031-01-01T05:59:59.000Z';
+app.reset();
+check(tables.follow_ups.map(t => t.due_date), ['2030-12-31', '2031-01-01']);
+clock = '2031-01-01T06:00:00.000Z';
+check(tables.follow_ups[0].due_date, '2030-12-31');
+for (let i = 0; i < 2; i++) {
+  app.reset();
+  check(tables.follow_ups.map(t => t.due_date), ['2031-01-01', '2031-01-02']);
+}
+clock = previousClock;
+app.reset();
 
 // Reset must restore connected objects, the PDF, and a clean booking path.
 tables.customers.find(c => c.id === maya.id).display_name = 'Edited';

@@ -55,3 +55,10 @@ before acceptance. No live accounts, providers or database were exercised.
 ## December 13 follow-up
 
 The busy-day example adds only practice tasks. Opening another scenario removes those sample tasks. Reset sample activity clears all practice changes. The preview suite checks repeated entry and removal and preserves existing assignments.
+
+## December 14 midnight check
+
+A preview started before midnight retained yesterday’s follow-up dates after
+reset. Reset now moves the two original sample tasks to today and tomorrow in
+the charity’s time zone. Leaving the page open never moves a task. The offline
+test checks both sides of midnight and a repeated reset across New Year.
