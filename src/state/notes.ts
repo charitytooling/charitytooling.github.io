@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
-import { isContactNote } from '@/lib/relationships';
+import { useFollowUpDay } from './followUpDay';
+import { daysBetweenYmd, isContactNote } from '@/lib/relationships';
 import type { Database } from '@/lib/database.types';
 
 // NoteRow includes the embedded author profile so History can render the
@@ -318,11 +319,11 @@ export function useOpenFollowUpsByCustomer(charityId: string | null) {
 // follow-up is everyone's to notice until someone takes it. Without it, the
 // charity's next one, as before.
 export function useNextFollowUpDays(charityId: string | null, mineFor: string | null = null) {
+  const { todayYmd } = useFollowUpDay(charityId);
   return useQuery({
     queryKey: ['next_follow_up', charityId, mineFor],
     enabled: !!charityId,
-    queryFn: async (): Promise<{ dueYmd: string; daysUntil: number } | null> => {
-      const todayYmd = toLocalYmd(new Date());
+    queryFn: async (): Promise<string | null> => {
       let q = supabase
         .from('follow_ups')
         .select('id, due_date')
@@ -334,31 +335,14 @@ export function useNextFollowUpDays(charityId: string | null, mineFor: string | 
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      if (!data) return null;
-      return {
-        dueYmd: data.due_date,
-        daysUntil: daysBetweenYmd(todayYmd, data.due_date),
-      };
+      return data?.due_date ?? null;
     },
+    // Recompute on the charity's midnight even if the cached task is unchanged.
+    select: (dueYmd) => dueYmd ? { dueYmd, daysUntil: daysBetweenYmd(todayYmd, dueYmd) } : null,
     // Keep the badge fresh when the user reopens the tab the next morning.
     refetchOnWindowFocus: true,
     staleTime: 60_000,
   });
-}
-
-function toLocalYmd(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function daysBetweenYmd(fromYmd: string, toYmd: string): number {
-  const [fy, fm, fd] = fromYmd.split('-').map(Number);
-  const [ty, tm, td] = toYmd.split('-').map(Number);
-  return Math.round(
-    (new Date(ty, tm - 1, td).getTime() - new Date(fy, fm - 1, fd).getTime()) / 86_400_000,
-  );
 }
 
 export function useCreateFollowUp() {

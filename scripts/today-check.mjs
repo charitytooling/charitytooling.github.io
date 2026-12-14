@@ -45,6 +45,7 @@ const bundle = await build({
     import { DayNav } from '@/components/DayNav';
     export { startPage, setStartToday } from '@/lib/startPage';
     export function nav(path) { return renderToStaticMarkup(<StaticRouter location={path}><DayNav /></StaticRouter>); }
+    export { workDate } from '@/state/followUpDay';
     export { loadToday } from '@/state/today';
     export { charityDay, commitmentDate } from '@/lib/today';
     export function draw() { return renderToStaticMarkup(<StaticRouter location="/today"><Today /></StaticRouter>); }
@@ -84,7 +85,11 @@ same(commitmentDate(day, new Date(+midnight + 1000), zone), '1 day late');
 same(commitmentDate(day, midnight, 'Unknown/zone'), day);
 same(commitmentDate(day, midnight), day);
 
-const { nav, startPage, setStartToday } = mod.exports;
+const { nav, startPage, setStartToday, workDate } = mod.exports;
+same(workDate(midnight, zone), '2030-12-31');
+same(workDate(midnight, 'Asia/Tokyo'), '2031-01-01');
+same(workDate(new Date(+midnight + 1000), zone), '2031-01-01');
+same(workDate(midnight, 'Unknown/zone'), workDate(midnight));
 const device = new Map();
 globalThis.localStorage = {
   getItem: (key) => device.get(key) ?? null,

@@ -67,7 +67,7 @@ A rep covering a teammate sees tasks assigned to them. A nonmember gets no list.
 
 ### Still to review
 
-Check the charity clock (Calendar currently uses the device day), 30-day window,
+Check the charity clock across Calendar and Today, 30-day window,
 shared-event matching and Fit suggestions with a rep. Try a physical phone and
 verify the query joins and access policies against an approved test environment
 before release. The walkthrough and offline checks use stand-ins. No live accounts,
@@ -81,3 +81,8 @@ below the list. The preference applies to that account across charities in this 
 Clearing the checkbox returns the default to Ledger. An explicit sponsor link takes
 priority. A browser that blocks storage reports that the preference could not be saved.
 Test both accounts on the same device and switch back before accepting this behavior.
+
+The Calendar grid, overdue list, next task badge and follow-up date pickers in
+Calendar and sponsor Details use the charity day. If its zone is missing, Calendar
+labels its device-time fallback. Today asks for a valid zone before listing work.
+Check a delegate across midnight and confirm that a month chosen by hand stays put.

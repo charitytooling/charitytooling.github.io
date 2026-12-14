@@ -6,6 +6,7 @@ import { CallButton } from '@/components/CallButton';
 import { CallsInBanner } from './Calls';
 import { TalkButton } from '@/components/TalkButton';
 import { Chip, LaterBox } from '@/components/FollowUpParts';
+import { useFollowUpDay } from '@/state/followUpDay';
 import { useActiveCharity } from '@/state/activeCharity';
 import { displayName, primaryContact } from '@/state/customers';
 import { daysLate, lateLabel, monthCells, shiftMonth, splitAgenda } from '@/lib/followUpAgenda';
@@ -75,9 +76,10 @@ export function CalendarPage() {
     }
   }
 
-  const today = useMemo(() => startOfDay(new Date()), []);
-  const todayYmd = toYmd(today);
-  const [monthCursor, setMonthCursor] = useState(todayYmd);
+  const { todayYmd, zone } = useFollowUpDay(activeCharityId);
+  const today = parseYmd(todayYmd);
+  // Follow midnight until someone browses to another month.
+  const [monthCursor, setMonthCursor] = useState<string | null>(null);
 
   const statuses: FollowUpRow['status'][] =
     filter === 'open'
@@ -129,7 +131,7 @@ export function CalendarPage() {
           <div>
             <h1 className="text-xl font-semibold">Calendar</h1>
             <p className="text-xs text-ink-500 dark:text-ink-400">
-              {rows.length} follow-up{rows.length === 1 ? '' : 's'}
+              {rows.length} follow-up{rows.length === 1 ? '' : 's'} · {zone ?? 'Device time'}
             </p>
           </div>
         </div>
@@ -160,10 +162,10 @@ export function CalendarPage() {
           </label>
         </div>
         <MonthDots
-          cursorYmd={monthCursor}
+          cursorYmd={monthCursor ?? todayYmd}
           todayYmd={todayYmd}
           rows={rows}
-          onShift={(n) => setMonthCursor((c) => shiftMonth(c, n))}
+          onShift={(n) => setMonthCursor((c) => shiftMonth(c ?? todayYmd, n))}
         />
       </header>
 
@@ -214,6 +216,7 @@ export function CalendarPage() {
                 <FollowUpRowItem
                   key={item.id}
                   item={item}
+                  todayYmd={todayYmd}
                   late={daysLate(item.due_date, todayYmd)}
                   myId={myId}
                   teammates={teammates}
@@ -243,6 +246,7 @@ export function CalendarPage() {
                 <FollowUpRowItem
                   key={item.id}
                   item={item}
+                  todayYmd={todayYmd}
                   myId={myId}
                   teammates={teammates}
                   withPeople={withPeople}
@@ -353,6 +357,7 @@ const ROW_BTN =
 
 // `late` is set for a row in the Overdue section: the days since it was due.
 function FollowUpRowItem({
+  todayYmd,
   item,
   late,
   myId,
@@ -361,6 +366,7 @@ function FollowUpRowItem({
   showOwner,
   lockedFor,
 }: {
+  todayYmd: string;
   item: CalendarFollowUp;
   late?: number;
   myId: string | null;
@@ -514,6 +520,7 @@ function FollowUpRowItem({
 
       {!item.google_meeting_id && laterOpen && !isDone && (
         <LaterBox
+          todayYmd={todayYmd}
           dueDate={item.due_date}
           dueTime={item.due_time}
           assignedTo={item.assigned_to ?? null}
@@ -530,12 +537,6 @@ function FollowUpRowItem({
       {update.error && <p className="mt-1 text-xs text-red-600">{(update.error as Error).message}</p>}
     </li>
   );
-}
-
-function startOfDay(d: Date): Date {
-  const out = new Date(d);
-  out.setHours(0, 0, 0, 0);
-  return out;
 }
 
 function addDays(d: Date, n: number): Date {
