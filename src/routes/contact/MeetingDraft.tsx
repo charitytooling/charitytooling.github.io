@@ -12,6 +12,7 @@ type Options = {
   charity: string; sponsor: string; person: string | null; channel: Meeting['channel'];
   email?: string | null; body: string; setBody: Dispatch<SetStateAction<string>>;
   existing?: Meeting;
+  draftId: string;
   signature?: string; enabled?: boolean; onMade?: () => void; onCanceled?: () => void;
 };
 
@@ -30,7 +31,7 @@ type Pending = Slot & { meeting_id: string; expires: number };
 function pendingFor(key: string): Pending | null {
   try {
     const p = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Pending | null;
-    if (!p || p.expires < Date.now() || typeof p.day !== 'string' || typeof p.time !== 'string' ||
+    if (!p || !Number.isFinite(p.expires) || p.expires <= Date.now() || typeof p.day !== 'string' || typeof p.time !== 'string' ||
         typeof p.meeting_id !== 'string' || !Number.isFinite(p.minutes)) return null;
     return p;
   } catch { return null; }
@@ -51,7 +52,11 @@ function remember(key: string, request?: Make) {
 export function useMeetingDraft(opts: Options) {
   const { charity, sponsor, person, channel, email, body, setBody, signature, enabled = true } = opts;
   const { user } = useAuth();
-  const key = ['pendingMeet', user?.id, charity, sponsor, person, channel].join('.');
+  // Includes the exact recipient and channel without storing an address.
+  const key = ['pendingMeet', user?.id, opts.draftId].join('.');
+  // Older requests had no address binding. Don't retry or cancel one
+  // for what might now be a different recipient.
+  const legacy = pendingFor(['pendingMeet', user?.id, charity, sponsor, person, channel].join('.'));
   const status = useMeetingStatus(charity, enabled && !opts.existing).data;
   const zone = useMyCharities().data?.find((c) => c.id === charity)?.default_tz;
   const [open, setOpen] = useState(false);
@@ -91,7 +96,8 @@ export function useMeetingDraft(opts: Options) {
     try {
       const made = await schedule.mutateAsync(payload);
       if (made) {
-        remember(key);
+        // Keep the request id through a reload until the rep sends or
+        // explicitly discards. Recovery can only check the original event.
         setMeeting(made);
         add(made);
         setOpen(false);
@@ -140,10 +146,17 @@ export function useMeetingDraft(opts: Options) {
       meeting ? 'Discard this message? The meeting stays on your calendar. Use Manage meeting to share the link later or cancel it.'
         : 'Google may have created the event. Reopen this draft in the same tab to check the meeting.',
       { confirmLabel: 'Close draft', cancelLabel: 'Keep editing' },
-    )) done();
+    )) {
+      if (meeting && !opts.existing) remember(key);
+      done();
+    }
   }
 
-  return { enabled, status, charity, zone, guest, existing: !!opts.existing, open, setOpen, meeting, request, make, cancel, close, add, locked, busy,
+  function sent() {
+    if (meeting && !opts.existing) remember(key);
+  }
+
+  return { legacy, sent, enabled, status, charity, zone, guest, existing: !!opts.existing, open, setOpen, meeting, request, make, cancel, close, add, locked, busy,
     error, reset: schedule.reset, channel, email, missing, changed,
     blockSend: busy || !!changed || missing || (!!request && !meeting) || open };
 }
@@ -156,6 +169,9 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
       : status?.connect ? 'Connect your Google mailbox in Settings to schedule a new Meet.'
       : status?.not_granted ? 'Your Workspace admin hasn’t enabled Google Calendar yet.' : '';
     return hint ? <p role="status" className="text-xs text-ink-600 dark:text-ink-300">{hint}</p> : null;
+  }
+  if (!d.locked && d.legacy) {
+    return <p role="status" className="text-sm">An earlier meeting may already exist. Check your calendar before scheduling again.</p>;
   }
   if (!d.open && !d.locked) {
     return (
@@ -182,6 +198,7 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
             ? 'This email shares the existing link. Google won’t send another invitation.'
             : (status?.preview ? 'Simulated invitation for ' : 'Google invited ') + d.guest + '. Review your email below before sending.'
             : 'Only your calendar has changed. Send the text below to share the link.'}</p>
+          <p className="text-xs">Meeting messages stay in this window only.</p>
           {d.missing && (
             <>
               <p className="text-amber-800 dark:text-amber-300">Restore the meeting link before sending.</p>
@@ -191,7 +208,7 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
         </div>
       ) : request ? (
         <div role="status">
-          {request.recover_only && !busy && <p>Scheduling was interrupted. Check this meeting before starting another.</p>}
+          {request.recover_only && !busy && <p>Check Calendar and History first. This meeting may already be scheduled and its message may have been sent.</p>}
           <p className="font-semibold">{request.day} · {request.time} · {request.minutes} min</p>
           {busy ? <p>Checking Google Calendar…</p> :
             <button type="button" className="btn-primary w-full mt-2" disabled={!!d.changed} onClick={() => d.make(request)}>Retry this meeting</button>}
@@ -202,6 +219,7 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
             <h3 className="font-semibold">New Google Meet</h3>
             <button type="button" aria-label="Dismiss Google Meet setup" className="text-accent dark:text-blue-300 min-h-11 px-1" onClick={() => { d.setOpen(false); d.reset(); }}>Dismiss</button>
           </div>
+          <p className="text-xs">Once scheduled, this message will only be available while this window is open.</p>
           <MeetingTime charity={d.charity} zone={zone!} disabled={sending || busy} label={isEmail ? 'Schedule and invite guest' : 'Schedule and add link'} onSubmit={d.make}>
             <div className="space-y-1 text-xs break-words">
               <p>On your calendar · {status?.address}</p>

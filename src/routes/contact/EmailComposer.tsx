@@ -25,27 +25,45 @@ import { useMaterials, useMaterialsTable } from '@/state/materials';
 import { useMeetingLink } from '@/state/meetingLink';
 import { useIsCharityAdmin } from '@/state/profile';
 import { renderTemplate, useTemplates } from '@/state/templates';
-import type { CustomerRow } from '@/state/customers';
+import { useAuth } from '@/auth/AuthProvider';
+import { DraftChoice, Recipient, Refused, useOutgoingDraft } from './DraftRecovery';
+import type { Destination } from './outgoingDraft';
+import type { CustomerRow, CustomerContactRow } from '@/state/customers';
 import { displayName, primaryContact, sortedContacts } from '@/state/customers';
 import { MeetingFollowUp } from './MeetingFollowUp';
 
-export function EmailComposer({
-  customer,
-  initialContactId,
-  existingMeeting,
-  lockedFor = null,
-  onClose,
-}: {
+type EmailProps = {
   customer: CustomerRow;
   // The person to start on, when the composer was opened for someone other
-  // than the primary person (Email on a Calendar row). Ignored when that
-  // person has no email address.
+  // than the primary person (Email on a Calendar row). Never substitute another address.
   initialContactId?: string | null;
   existingMeeting?: Meeting;
   // Card #6. The other charity this rep is locked in for at this sponsor: the
   // email still goes, under a warning. Null when they are free.
   lockedFor?: string | null;
   onClose: () => void;
+};
+
+export function EmailComposer(props: EmailProps) {
+  const { user } = useAuth();
+  const { customer, initialContactId, existingMeeting, onClose } = props;
+  const [selected, setSelected] = useState(() => initialContactId ?? primaryContact(customer)?.id);
+  const emailContacts = sortedContacts(customer).filter((c) => c.email?.trim());
+  const chosen = emailContacts.find((c) => c.id === selected);
+  if (!chosen || !user) return (
+    <Modal title="Check recipient" onClose={onClose}>This address is no longer available. Check People before writing again.</Modal>
+  );
+  const to: Destination = { user: user.id, charity: customer.charity_id, sponsor: customer.id,
+    person: chosen.id, address: chosen.email!.trim(), channel: 'email' };
+  return (
+    <Recipient key={JSON.stringify([to, existingMeeting?.id])} to={to} onClose={onClose}>
+      {(id) => <EmailEditor {...props} to={to} draftId={id} chosen={chosen} emailContacts={emailContacts} select={setSelected} />}
+    </Recipient>
+  );
+}
+
+function EmailEditor({ customer, existingMeeting, lockedFor, onClose, to, draftId, chosen, emailContacts, select }: EmailProps & {
+  to: Destination; draftId: string; chosen: CustomerContactRow; emailContacts: CustomerContactRow[]; select: (id: string) => void;
 }) {
   const templates = useTemplates(customer.charity_id);
   const usable = (templates.data ?? []).filter((t) => t.kind !== 'donation_receipt');
@@ -81,21 +99,6 @@ export function EmailComposer({
     setAttachedIds((ids) => (ids.includes(m.id) ? ids.filter((x) => x !== m.id) : [...ids, m.id]));
   }
 
-  // Build the recipient list once per customer: every contact that has an
-  // email. Default the picker to the primary so the previous behaviour
-  // (always-to-primary) is preserved.
-  const emailContacts = useMemo(
-    () => sortedContacts(customer).filter((c) => !!c.email?.trim()),
-    [customer],
-  );
-  const primary = primaryContact(customer);
-  const [contactId, setContactId] = useState<string>(() => {
-    if (initialContactId && emailContacts.some((c) => c.id === initialContactId)) return initialContactId;
-    if (primary?.email) return primary.id;
-    return emailContacts[0]?.id ?? '';
-  });
-  const chosen = emailContacts.find((c) => c.id === contactId) ?? primary ?? emailContacts[0] ?? null;
-
   const charity = useQuery({
     queryKey: ['charity-stripe', customer.charity_id],
     queryFn: async () => {
@@ -121,45 +124,43 @@ export function EmailComposer({
   const vars: Record<string, string> = useMemo(
     () => ({
       ...fields.values,
-      'customer.first_name': chosen?.first_name ?? '',
-      'customer.last_name': chosen?.last_name ?? '',
+      'customer.first_name': chosen.first_name ?? '',
+      'customer.last_name': chosen.last_name ?? '',
       'customer.display_name': displayName(customer),
-      'customer.email': chosen?.email ?? '',
-      'customer.phone': chosen?.phone ?? '',
-      'contact.first_name': chosen?.first_name ?? '',
-      'contact.last_name': chosen?.last_name ?? '',
-      'contact.email': chosen?.email ?? '',
-      'contact.phone': chosen?.phone ?? '',
-      'contact.note': chosen?.note ?? '',
+      'customer.email': chosen.email ?? '',
+      'customer.phone': chosen.phone ?? '',
+      'contact.first_name': chosen.first_name ?? '',
+      'contact.last_name': chosen.last_name ?? '',
+      'contact.email': chosen.email ?? '',
+      'contact.phone': chosen.phone ?? '',
+      'contact.note': chosen.note ?? '',
     }),
     [customer, chosen, fields.values],
   );
 
-  // Fill the subject and body from the template when the rep picks a template,
-  // and again when the rep changes the person in "To". At no other time: what
-  // the rep types, a link added below, and a reload of the templates or of the
-  // sponsor all leave the message as it stands. Changing the person fills
-  // again from the template, so what was typed for the person before is
-  // replaced. `usable` and `vars` are read as they stand on that render and
-  // are left out of the list on purpose: `usable` is a new array on every
-  // render, and with it in the list the template came back after every key.
-  useEffect(() => {
-    if (!templateId) return;
-    const t = usable.find((x) => x.id === templateId);
-    if (!t) return;
-    setSubject(renderTemplate(t.subject, vars));
-    setBody(renderTemplate(t.body_md, vars));
-  }, [templateId, contactId]);
+  function chooseTemplate(id: string) {
+    setTemplateId(id || null);
+    const t = usable.find((item) => item.id === id);
+    if (t) {
+      setSubject(renderTemplate(t.subject, vars));
+      setBody(renderTemplate(t.body_md, vars));
+    }
+  }
 
   // An email written from nothing is signed too: once the rep's signature has
   // loaded, an untouched blank message starts with it under an empty line.
   const signature = fields.values['rep.signature'] ?? '';
   const draft = useMeetingDraft({
-    charity: customer.charity_id, sponsor: customer.id, person: chosen?.id ?? null, channel: 'email',
-    existing: existingMeeting, email: chosen?.email, body, setBody, signature, enabled: !meetingInBody && !!chosen?.email,
-    onMade: () => setSubject((s) => s.trim() ? s : 'Our video call'),
+    charity: customer.charity_id, sponsor: customer.id, person: chosen.id, channel: 'email', draftId,
+    existing: existingMeeting, email: chosen.email, body, setBody, signature, enabled: !meetingInBody && !!chosen.email,
+    onMade: () => {
+      recovery.discard();
+      setSubject((s) => s.trim() ? s : 'Our video call');
+    },
     onCanceled: () => { setPreview(false); send.reset(); },
   });
+  const dirty = !!subject.trim() || (!!body.trim() && body !== '\n\n' + signature);
+  const recovery = useOutgoingDraft(draftId, to, { subject, body }, !draft.meeting, dirty);
   const signed = useRef(false);
   useEffect(() => {
     if (signed.current || !fields.ready) return;
@@ -182,6 +183,8 @@ export function EmailComposer({
 
   const qc = useQueryClient();
   const send = useMutation({
+    networkMode: 'always',
+    retry: false,
     mutationFn: async () => {
       let finalBody = body;
       if (includeDonate && stripeReady) {
@@ -193,6 +196,7 @@ export function EmailComposer({
           customer_id: customer.id,
           amount_cents: amountCents,
         });
+        if (!recovery.isCurrent()) throw new Refused('Reopen the message to check the recipient.');
         finalBody = `${body}\n\n[Donate now](${url})`;
       }
       const bodyHtml = simpleMarkdownToHtml(finalBody);
@@ -206,21 +210,23 @@ export function EmailComposer({
         const res = await edgeFunctions.sendEmail({
           charity_id: customer.charity_id,
           customer_id: customer.id,
-          contact_id: chosen?.id,
+          contact_id: chosen.id,
           ...(draft.meeting ? meetingMessage(draft.meeting, draft.guest ?? '') : {}),
           subject,
           body_html: bodyHtml,
           template_id: templateId ?? undefined,
           ...(materialIds.length > 0 ? { material_ids: materialIds } : {}),
         });
+        if (!res?.ok) throw new Error('No confirmation received.');
         return { ...res, hadMeeting };
       } catch (e) {
         const words = sendRefusalWords(await functionRefusal(e));
-        if (words) throw new Error(words);
+        if (words) throw new Refused(words);
         throw e;
       }
     },
     onSuccess: (res) => {
+      draft.sent();
       // The send-email Edge Function inserts a notes row and bumps
       // last_contacted_at server-side. Refresh those caches so the History
       // panel and Ledger reflect the change immediately.
@@ -234,6 +240,7 @@ export function EmailComposer({
       // behind. Say so instead of closing as if they went.
       const withoutFiles = attached.length > 0 && (res.attached ?? 0) < attached.length;
       // An email that carried the meeting link asks when the call is.
+      if (!recovery.isCurrent()) return;
       if (withoutFiles || res.hadMeeting) {
         setSent({ withoutFiles, askMeeting: res.hadMeeting });
         return;
@@ -242,7 +249,9 @@ export function EmailComposer({
     },
   });
 
-  const closeDraft = () => { if (!send.isPending) void draft.close(onClose); };
+  const closeDraft = () => {
+    void recovery.leave(() => void draft.close(onClose));
+  };
   if (sent) {
     return (
       <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
@@ -273,24 +282,72 @@ export function EmailComposer({
     );
   }
 
+  const recipient = (
+    <>
+      {lockedFor && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-ink-200">
+          You are locked in with this sponsor for {lockedFor}. This email still goes, and the lock stays with{' '}
+          {lockedFor}.
+        </p>
+      )}
+      <div>
+        <label className="label" htmlFor={emailContacts.length > 1 ? 'outgoing-to' : undefined}>To</label>
+        {emailContacts.length > 1 ? (
+          <select
+            id="outgoing-to"
+            className="field min-w-0 max-w-full truncate"
+            value={chosen.id}
+            disabled={draft.locked || recovery.busy}
+            onChange={(e) => {
+              const id = e.target.value;
+              void recovery.leave(() => select(id));
+            }}
+          >
+            {emailContacts.map((c) => {
+              const name = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
+              return (
+                <option key={c.id} value={c.id}>
+                  {name ? `${name} <${c.email}>` : c.email}
+                  {c.is_primary ? ' (primary)' : ''}
+                </option>
+              );
+            })}
+          </select>
+        ) : (
+          <p id="outgoing-to" className="break-all text-sm">{chosen.email}</p>
+        )}
+        {emailContacts.length > 1 && <p className="mt-1 break-all text-xs">{chosen.email}</p>}
+      </div>
+    </>
+  );
+  if (recovery.offer) {
+    return (
+      <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
+        <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+          {recipient}
+          <DraftChoice email draft={recovery} restore={(saved) => {
+            signed.current = true;
+            setSubject(saved.subject);
+            setBody(saved.body);
+          }} />
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal title={`Email ${displayName(customer)}`} onClose={closeDraft}>
-      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-        {lockedFor && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-ink-200">
-            You are locked in with this sponsor for {lockedFor}. This email still goes, and the lock stays with{' '}
-            {lockedFor}.
-          </p>
-        )}
+      <fieldset className="min-w-0 space-y-3 [overflow-wrap:anywhere]" disabled={recovery.busy}>
+        {recipient}
         {usable.length > 0 && (
           <div>
             <label className="label" htmlFor="outgoing-template">Template</label>
             <select
               id="outgoing-template"
-              className="field min-w-0 max-w-full"
+              className="field min-w-0 max-w-full truncate"
               value={templateId ?? ''}
-              disabled={!fields.ready || draft.locked || send.isPending}
-              onChange={(e) => setTemplateId(e.target.value || null)}
+              disabled={!fields.ready || draft.locked || recovery.busy}
+              onChange={(e) => chooseTemplate(e.target.value)}
             >
               <option value="">(blank)</option>
               {usable.map((t) => (
@@ -299,30 +356,6 @@ export function EmailComposer({
             </select>
           </div>
         )}
-        <div>
-          <label className="label" htmlFor="outgoing-to">To</label>
-          {emailContacts.length > 1 ? (
-            <select
-              id="outgoing-to"
-              className="field min-w-0 max-w-full"
-              value={contactId}
-              disabled={draft.locked || send.isPending}
-              onChange={(e) => setContactId(e.target.value)}
-            >
-              {emailContacts.map((c) => {
-                const name = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
-                return (
-                  <option key={c.id} value={c.id}>
-                    {name ? `${name} <${c.email}>` : c.email}
-                    {c.is_primary ? ' (primary)' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          ) : (
-            <input id="outgoing-to" className="field min-w-0" value={chosen?.email ?? ''} disabled />
-          )}
-        </div>
         <div>
           <label className="label" htmlFor="outgoing-subject">Subject</label>
           <input id="outgoing-subject" className="field" value={subject} onChange={(e) => setSubject(e.target.value)}
@@ -375,7 +408,7 @@ export function EmailComposer({
             </p>
           </div>
         )}
-        <MeetingDraft draft={draft} sending={send.isPending} />
+        <MeetingDraft draft={draft} sending={recovery.busy} />
         <div>
           <div className="flex flex-wrap items-center justify-between gap-x-2">
             {preview ? <span className="label">Email preview</span> : <label className="label" htmlFor="outgoing-body">Message</label>}
@@ -460,7 +493,7 @@ export function EmailComposer({
                           type="button"
                           aria-label={`${m.kind === 'link' ? 'Add' : 'Attach'} ${m.title}`}
                           className="min-h-11 min-w-11 shrink-0 text-sm bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
-                          disabled={tooBig || send.isPending}
+                          disabled={tooBig || recovery.busy}
                           onClick={() =>
                             m.kind === 'link'
                               ? setBody((b) => addToMessage(b, markdownLink(m.title, m.url!), signature))
@@ -497,7 +530,7 @@ export function EmailComposer({
                     <button
                       type="button"
                       className="min-h-11 shrink-0 text-sm bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
-                      disabled={send.isPending}
+                      disabled={recovery.busy}
                       onClick={() => setBody((b) => addToMessage(b, meetingMarkdown(meetingUrl), signature))}
                     >
                       {draft.status?.available ? 'Use my saved link' : 'Add a meeting link'}
@@ -552,21 +585,25 @@ export function EmailComposer({
         )}
         {send.error && <p role="alert" className="text-red-700 dark:text-red-300 text-sm">{(send.error as Error).message}
           {draft.meeting && !draft.existing && ' This email and the calendar invitation are separate. Check your calendar before retrying or cancel the meeting above.'}</p>}
-        <span role="status" className="sr-only">{send.isPending ? 'Sending email…' : ''}</span>
+        {recovery.notice}
+        <span role="status" className="sr-only">{recovery.busy ? 'Sending email…' : ''}</span>
         <div className="grid grid-cols-2 gap-2 pt-2">
-          <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft} disabled={send.isPending}>
-            {draft.locked ? 'Close draft' : 'Cancel'}
+          <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft} disabled={recovery.busy}>
+            {draft.locked ? 'Close draft' : dirty && !recovery.failed ? 'Save & close' : 'Cancel'}
           </button>
           <button
             type="button"
             className="btn-primary min-w-0 px-2"
-            disabled={!subject.trim() || !body.trim() || gaps.length > 0 || send.isPending || draft.blockSend}
-            onClick={() => send.mutate()}
+            disabled={!subject.trim() || !body.trim() || gaps.length > 0 || recovery.busy || recovery.review || draft.blockSend}
+            onClick={() => void recovery.send(async () => { await send.mutateAsync(); })}
           >
-            {send.isPending ? 'Sending...' : 'Send'}
+            {recovery.busy ? 'Sending...' : 'Send'}
           </button>
         </div>
-      </div>
+        {!draft.locked && dirty && (
+          <button type="button" className="btn-ghost w-full" onClick={() => { recovery.discard(); onClose(); }}>Discard draft</button>
+        )}
+      </fieldset>
     </Modal>
   );
 }

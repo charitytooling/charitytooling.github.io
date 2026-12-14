@@ -21,11 +21,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
 import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
-import { timeLabel } from '@/lib/followUpTime';
+import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@/state/approaches';
 import { useMyCharities } from '@/state/charities';
-import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
+import { approachView, openApproach, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
@@ -39,7 +39,9 @@ import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
 import { NoteForm } from './contact/NoteForm';
 import { LastReached, SponsorTimeline } from './contact/timeline/Timeline';
-import { composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
+import { FIT_LABEL, NOT_JUDGED_LABEL } from '@/lib/fit';
+import { formatCents, useDonations } from '@/state/donations';
+import { agoWords, inWords, composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
@@ -58,6 +60,7 @@ import {
   lastSpoke,
   nextFollowUpFor,
   ownerLabel,
+  personName,
   shortDate,
   teammateLabel,
   toYmd,
@@ -70,6 +73,7 @@ export function ContactPage() {
   const customer = useCustomer(id);
   const notes = useNotes(id);
   const followUps = useFollowUps(id);
+  const giving = useDonations(id);
   const createNote = useCreateNote();
   const isSuper = useIsSuperAdmin();
   const { user } = useAuth();
@@ -331,6 +335,9 @@ export function ContactPage() {
     view.kind === 'teammate' && !holderGone(view.approach.rep_id, team)
       ? holderLabel(view.approach.rep_id, myId, team)
       : null;
+  const approach = openApproach(approaches.data ?? []);
+  const next = followUpList.filter((f) => f.status !== 'done').sort(byDayThenTime)[0];
+  const withPerson = next?.contact_id ? allContacts.find((p) => p.id === next.contact_id) : null;
   const charityName = myCharities?.find((x) => x.id === c.charity_id)?.name ?? 'this charity';
   // Who the Call button rings: the primary person by name when the number is
   // their own, else the sponsor.
@@ -694,6 +701,29 @@ export function ContactPage() {
           people={allContacts}
           teammates={team}
           renderFollowOn={renderFollowOn}
+          renderSummary={isArchived ? undefined : (answered) => (
+            <details className="rounded-xl bg-ink-100 px-3 text-sm dark:bg-ink-800 [overflow-wrap:anywhere]">
+              <summary className="cursor-pointer py-3 font-medium">
+                {next ? (
+                  <>
+                    Next · {dueLabel(next.due_date, toYmd(new Date())).text} {timeLabel(next.due_time)}
+                    {next.contact_id && <> · {withPerson ? personName(withPerson) : 'Contact unavailable'}</>}
+                    <span className="line-clamp-2 text-xs font-normal">
+                      {ownerLabel(next.assigned_to ?? null, myId, team)} · {next.reason || 'Follow up'}
+                    </span>
+                  </>
+                ) : followUps.isError ? 'Follow-ups unavailable' : followUps.isLoading ? 'Checking follow-ups…' : 'Sponsor summary · No open follow-up'}
+              </summary>
+              <div className="space-y-1 pb-3 text-xs">
+                {primary && <p>Primary contact · {personName(primary)}</p>}
+                <p>Last response · {answered ? agoWords(answered.at) + ' (' + inWords(answered) + ')' : 'None in History'}</p>
+                {approach && <p>Approach · {holderLabel(approach.rep_id, myId, team)}</p>}
+                <p>{c.fit ? FIT_LABEL[c.fit] : 'Fit · ' + NOT_JUDGED_LABEL}
+                  {giving.data && <> · {formatCents(giving.data.reduce((total, gift) => total + gift.amount_cents, 0))} given here</>}
+                </p>
+              </div>
+            </details>
+          )}
           archived={isArchived}
           // The details panel says when the sponsor was last tried.
           facts={false}
@@ -708,7 +738,7 @@ export function ContactPage() {
       <header className="card">
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-2xl font-semibold break-words">
+            <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">
               <a
                 href={`https://www.google.com/search?q=${encodeURIComponent(name)}`}
                 target="_blank"
@@ -973,8 +1003,9 @@ export function ContactPage() {
 
       <ContactNav currentId={c.id} charityId={c.charity_id} />
 
-      {composerOpen && hasRecipient(composeTo) && (
+      {composerOpen && !elsewhere && hasRecipient(composeTo) && (
         <EmailComposer
+          key={JSON.stringify([myId, c.charity_id, c.id, composeTo])}
           customer={c}
           initialContactId={composeTo}
           lockedFor={lockedFor}
@@ -982,7 +1013,7 @@ export function ContactPage() {
         />
       )}
 
-      {textOpen && textOffered && textToNumber && calling.line && !isArchived && (
+      {textOpen && !elsewhere && textOffered && textToNumber && calling.line && !isArchived && (
         <TextComposer
           // A different person starts with an empty box.
           key={textToNumber}

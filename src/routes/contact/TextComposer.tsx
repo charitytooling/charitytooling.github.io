@@ -1,6 +1,9 @@
 import type { Meeting } from '@/state/meetings';
 import { MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
 import { useState } from 'react';
+import { useAuth } from '@/auth/AuthProvider';
+import { DraftChoice, Recipient, Refused, useOutgoingDraft } from './DraftRecovery';
+import type { Destination } from './outgoingDraft';
 import { Modal } from '@/components/Modal';
 import { functionRefusal } from '@/lib/edgeFunctions';
 import { prettyNumber } from '@/lib/phone';
@@ -14,20 +17,7 @@ import { useSendText, useTextNumber } from '@/state/texts';
 // not offered a box at all; the first text to a number needs the rep's tick
 // that the person agreed to be texted; and the first text ends with the
 // charity's name and how to stop, which the phone-text function adds.
-export function TextComposer({
-  charityId,
-  customerId,
-  contactId,
-  who,
-  number,
-  charityName,
-  lineNumber,
-  lockedFor,
-  hasEarlierTexts,
-  initialMessage,
-  updatedMeeting,
-  onClose,
-}: {
+type TextProps = {
   charityId: string;
   customerId: string;
   contactId: string | null;
@@ -45,7 +35,35 @@ export function TextComposer({
   initialMessage?: string;
   updatedMeeting?: Meeting;
   onClose: () => void;
-}) {
+};
+
+export function TextComposer(props: TextProps) {
+  const { user } = useAuth();
+  if (!user) return null;
+  const to: Destination = { user: user.id, charity: props.charityId, sponsor: props.customerId,
+    person: props.contactId, address: props.number, channel: 'text' };
+  return (
+    <Recipient key={JSON.stringify([to, props.lineNumber, props.updatedMeeting?.id])} to={to} onClose={props.onClose}>
+      {(id) => <TextEditor {...props} draftId={id} to={to} />}
+    </Recipient>
+  );
+}
+
+function TextEditor({
+  draftId, to,
+  charityId,
+  customerId,
+  contactId,
+  who,
+  number,
+  charityName,
+  lineNumber,
+  lockedFor,
+  hasEarlierTexts,
+  initialMessage,
+  updatedMeeting,
+  onClose,
+}: TextProps & { draftId: string; to: Destination }) {
   const known = useTextNumber(charityId, number, true);
   const send = useSendText();
   const [words, setWords] = useState(initialMessage ?? '');
@@ -57,26 +75,38 @@ export function TextComposer({
   const length = [...words.trim()].length;
   const tooLong = length > TEXT_MAX_CHARS;
   const draft = useMeetingDraft({
-    charity: charityId, sponsor: customerId, person: contactId, channel: 'text',
+    charity: charityId, sponsor: customerId, person: contactId, channel: 'text', draftId,
+    onMade: () => recovery.discard(),
     body: words, setBody: setWords, onCanceled: () => setError(null), enabled: !initialMessage && !optedOut && !known.isLoading,
   });
-  const closeDraft = () => { if (!send.isPending) void draft.close(onClose); };
+  const recoverable = !initialMessage && !updatedMeeting && !draft.meeting;
+  const recovery = useOutgoingDraft(draftId, to, { subject: '', body: words }, recoverable, length > 0);
+  const closeDraft = () => {
+    if (recovery.offer) onClose();
+    else void recovery.leave(() => void draft.close(onClose));
+  };
   const missingLink = updatedMeeting && !words.includes(updatedMeeting.meet_url);
-  const canSend = !optedOut && !missingLink && !draft.blockSend && length > 0 && !tooLong && (!needsTick || agreed) && !send.isPending && !known.isLoading;
+  const canSend = !optedOut && !recovery.review && !missingLink && !draft.blockSend && length > 0 && !tooLong && (!needsTick || agreed) && !recovery.busy && !known.isLoading;
 
   async function onSend() {
     if (!canSend) return;
     setError(null);
     try {
       const meeting = draft.meeting ?? updatedMeeting;
-      await send.mutateAsync({ charityId, customerId, contactId, body: words, agreed: needsTick && agreed,
+      const result = await send.mutateAsync({ charityId, customerId, contactId, body: words, agreed: needsTick && agreed,
         meeting: meeting ? meetingMessage(meeting, number) : undefined });
-      onClose();
+      if (!result?.ok) throw new Error('No confirmation received.');
+      draft.sent();
+      if (recovery.isCurrent()) onClose();
     } catch (err) {
       const refusal = await functionRefusal(err);
-      setError(textRefusalWords(refusal?.error, typeof refusal?.code === 'number' ? refusal.code : null));
+      setError(refusal ? textRefusalWords(refusal.error, typeof refusal.code === 'number' ? refusal.code : null) : null);
       // The number may have said STOP since the window opened.
       void known.refetch();
+      if (refusal && ['opted-out', 'need-agreement', 'too-long', 'meeting-changed', 'texts-off', 'no-number'].includes(refusal.error)) {
+        throw new Refused();
+      }
+      throw err;
     }
   }
 
@@ -93,7 +123,6 @@ export function TextComposer({
             {lockedFor}.
           </p>
         )}
-        <MeetingDraft draft={draft} sending={send.isPending} />
         {optedOut ? (
           <>
             <p
@@ -107,8 +136,11 @@ export function TextComposer({
               Close
             </button>
           </>
+        ) : known.isLoading ? <p role="status">Checking text permissions…</p> : recovery.offer ? (
+          <DraftChoice draft={recovery} restore={(saved) => setWords(saved.body)} />
         ) : (
-          <>
+          <fieldset className="min-w-0 space-y-3" disabled={recovery.busy}>
+            <MeetingDraft draft={draft} sending={recovery.busy} />
             <div>
               <label className="label" htmlFor="text-words">
                 Message
@@ -139,7 +171,7 @@ export function TextComposer({
               <span id="text-feedback" role="status" className="sr-only">
                 {tooLong ? `Shorten your text to ${TEXT_MAX_CHARS} characters.`
                   : missingLink || draft.missing ? 'Restore the meeting link before sending.'
-                  : send.isPending ? 'Sending text…' : ''}
+                  : recovery.busy ? 'Sending text…' : ''}
               </span>
             </div>
             {missingLink && (
@@ -174,15 +206,19 @@ export function TextComposer({
                 {draft.meeting && ' Check the meeting above before retrying. You can also cancel it there.'}
               </p>
             )}
+            {recovery.notice}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft}>
-                {draft.locked ? 'Close draft' : 'Cancel'}
+                {draft.locked ? 'Close draft' : recoverable && length > 0 && !recovery.failed ? 'Save & close' : 'Cancel'}
               </button>
-              <button type="button" className="btn-primary min-w-0 px-2" onClick={onSend} disabled={!canSend}>
-                {send.isPending ? 'Sending...' : 'Send text'}
+              <button type="button" className="btn-primary min-w-0 px-2" onClick={() => void recovery.send(onSend)} disabled={!canSend}>
+                {recovery.busy ? 'Sending...' : 'Send text'}
               </button>
             </div>
-          </>
+            {recoverable && !draft.locked && length > 0 && (
+              <button type="button" className="btn-ghost w-full" onClick={() => { recovery.discard(); onClose(); }}>Discard draft</button>
+            )}
+          </fieldset>
         )}
       </div>
     </Modal>

@@ -147,6 +147,7 @@ export function SponsorTimeline({
   people,
   teammates,
   renderFollowOn,
+  renderSummary,
   archived = false,
   startBy = 'all',
   facts = true,
@@ -167,6 +168,8 @@ export function SponsorTimeline({
   // where the page cannot offer it. The page owns the call button and the
   // composers, so it draws them; which lines offer one is followOns' say.
   renderFollowOn?: (next: FollowOn) => ReactNode;
+  // Use all shared History, independent of the channel and rep filters.
+  renderSummary?: (answered: TimelineItem | null) => ReactNode;
   // Whether the sponsor is archived: followOns then offers no line a move.
   archived?: boolean;
   // Whose lines the list starts on: 'all', 'me', or a teammate's id.
@@ -202,7 +205,8 @@ export function SponsorTimeline({
   // The emails are waited for the first time, so an email's note is not drawn
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
-  if (items.length === 0) return <p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>;
+  const summary = renderSummary?.(lastAnswered(items));
+  if (items.length === 0) return <><p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>{summary}</>;
 
   // The "By" picker: everyone's lines, the reader's own, or, for an admin,
   // one teammate's, by the Activity page's own rule (pickedRep). It is
@@ -229,6 +233,7 @@ export function SponsorTimeline({
 
   return (
     <div className="space-y-3">
+      {!newestLast && summary}
       {/* Said of the sponsor, whoever is picked. */}
       {facts && <LastFacts items={items} />}
 
@@ -328,6 +333,7 @@ export function SponsorTimeline({
           </div>
         ))
       )}
+      {newestLast && summary}
       {!newestLast && earlier > 0 && (
         <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
           Show {Math.min(PAGE, earlier)} more
