@@ -63,7 +63,7 @@ export function inventory(changes, files) {
       if (status === 'D' || (path.startsWith(prefix + '_shared/') && !dependencies.has(path))) review.add(path);
     } else if (path.startsWith('supabase/')) review.add(path);
     if (/^(src\/|public\/|index\.html$|vite\.config\.|tsconfig\.|tailwind\.|postcss\.|package(-lock)?\.json$)/.test(path)) areas.add('Web app');
-    if (/^mcp\//.test(path) && !path.endsWith('.md')) areas.add('Agent worker');
+    if (path.startsWith('mcp/') && !path.startsWith('mcp/test/') && !path.endsWith('.md')) areas.add('Agent worker');
     if (path.startsWith('.github/')) areas.add('GitHub configuration');
   }
   return { functions: [...functions].sort(), migrations: migrations.sort(), review: [...review].sort(), areas: [...areas].sort() };

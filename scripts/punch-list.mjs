@@ -64,6 +64,11 @@ export function indexed(text, cards) {
     if (numbers.has(+number)) throw new Error('Duplicate or retired number #' + number);
     numbers.add(+number);
   }
+  // A contiguous sequence alone misses a deleted card at the end of the list.
+  const previous = text.slice(text.indexOf(start), text.indexOf(end));
+  for (const [, number] of previous.matchAll(/^\| \[#(\d+) /gm)) {
+    if (!numbers.has(+number)) throw new Error('Missing card #' + number + '. Keep the number in the retirement record.');
+  }
   if (numbers.size !== Math.max(...numbers)) throw new Error('Missing card number. Keep the number in the retirement record.');
   const lines = [start, '', '## Cards', '', cards.length + ' active cards · ' +
     groups.map((g) => cards.filter((c) => c.group === g).length + ' ' + g).join(' · ')];

@@ -30,6 +30,8 @@ jobs:
         run: node scripts/release-plan.mjs "$BASE_SHA" HEAD >> "$GITHUB_STEP_SUMMARY"
       - name: Run offline checks and service replays
         run: npm test
+      - name: Rehearse offline database checks in memory
+        run: npm run test:db:memory
       - name: Type-check app and build configuration
         run: npm run lint
       - name: Build the app without live settings

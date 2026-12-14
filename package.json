@@ -11,6 +11,7 @@
     "preview": "vite preview --host",
     "lint": "tsc -p tsconfig.app.json --noEmit --composite false && tsc -p tsconfig.node.json --noEmit --composite false",
     "test": "node scripts/run-checks.mjs",
+    "test:db:memory": "node scripts/run-database-memory.mjs",
     "test:db": "bash scripts/run-database-checks.sh",
     "punch-list": "node scripts/punch-list.mjs --write",
     "release-plan": "node scripts/release-plan.mjs",
@@ -34,6 +35,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/papaparse": "^5.3.14",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.0",

@@ -24,13 +24,47 @@ No automated check here authorizes a merge, a deploy or contact with a supporter
 
 Use **Live checks** for mixed work on an older card and **Tracking** for the owner list. Record unresolved dependencies on [card 24](../to-dos/owners-list.md). Follow the existing built-and-checked retirement rule.
 
-## Release order for meetings
+## Release order for the combined branch
+
+Recheck `npm run release-plan -- origin/main HEAD` after combining fixes. Against
+`b29a6d8` this branch changes Pages and GitHub checks, adds two migrations and
+touches five functions. The two `mcp/test/` files exercise the Worker. They
+require the agent tests and no Worker deployment.
+
+Before merging, review the [draft PR checks](testing.md#first-draft-pr) and
+rehearse each feature on an approved test project. Merging to main publishes
+the website automatically. Confirm saved links and existing mail access still
+work with the old services and with cached clients. Keep mailbox activation
+separate from scheduling. If the mailbox review is pending, leave its client ID
+unset and defer that rollout.
+
+### 1. Meetings
 
 - Publishing main updates the website. The meeting control checks the table and scheduling capability first. Keep the saved-link path usable throughout.
 - After approval, apply the [meeting migration](../supabase/migrations/20261213223411_google_meetings.sql) through the SQL editor on the shared project. Verify the table, permissions, triggers and linked follow-up. Do not prune unrelated functions.
-- From approved, up-to-date main, review and deploy the consumer functions `calendar-feed`, `send-email` and `phone-text` before `google-meeting`. Verify availability without granting a new scope during a test. The owner manages Workspace delegation and any real send.
+- From approved, up-to-date main, review and deploy the consumer functions `calendar-feed`, `send-email` and `phone-text` before `google-meeting`. Check the unavailable state before delegation. The owner handles Workspace approval for `calendar.events.owned` and authorizes any real invitation or send. Live texts require an approved line and campaign for links.
 - Verify the correct Google identity and one authorized guest. Confirm one event, one follow-up and no duplicate subscription entry. Move, cancel and check the original link. Test carrier delivery separately once enabled. See [the walkthrough](meeting-preview.md).
 - If rollout stalls, keep the new scheduling entry point unavailable. Preserve existing meeting rows and the ability to manage confirmed events. Check both Google and the app before retrying an ambiguous operation. Do not drop the table to roll back the UI.
+
+### 2. Charity mailboxes
+
+1. Review [the mailbox setup](charity-mailboxes.md#deployment-review) with the
+   owner. The owner chose 90 days. Keep the address visible after expiry and stop reading.
+   Run only offline tests until the owner approves a pilot. For that pilot, use a
+   separate test origin and Google web client for the Workspace trial.
+2. With approval apply the [mailbox migration](../supabase/migrations/20261214001500_charity_mailboxes.sql).
+   Check row security, absence of direct app grants and isolation by user and
+   charity. Deploy only `sponsor-mail` for this step from approved main. Confirm
+   the matching website is published and automatic selection still works.
+3. Verify explicit charity domains and existing Gmail delegation. Only then set
+   `SPONSOR_MAIL_CLIENT_ID` for the intended origin. Test two charities sharing
+   a domain, separate accounts, switching while the chooser is open, loss of
+   membership, expiry and reset. Verify the displayed mailbox before any read.
+   Mailbox selection leaves sign-in, calendar ownership and sending unchanged.
+4. To pause, remove the client ID. Existing choices must stop reading without
+   falling back to another mailbox. Keep the table and updated function in place.
+   An older function could ignore saved choices. Record this result separately
+   from calendar verification.
 
 ## Record a result
 

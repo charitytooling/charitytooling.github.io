@@ -26,4 +26,6 @@ const changes = inventory([
 assert.deepEqual(changes.migrations, ['01.sql', '02.sql']);
 assert.deepEqual(changes.review, ['supabase/config.toml', root + 'old/index.ts', 'supabase/migrations/00.sql']);
 assert.ok(!report(plan(shared + '<b>\n.md')).includes('<b>'));
-console.log('10 checks passed.');
+assert.deepEqual(plan('mcp/test/e2e.test.mjs', 'mcp/test/mock-supabase.mjs').areas, []);
+assert.deepEqual(plan('mcp/test/e2e.test.mjs', 'mcp/wrangler.jsonc').areas, ['Agent worker']);
+console.log('12 checks passed.');

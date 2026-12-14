@@ -32,7 +32,25 @@ Rerun an individual suite with Node. To keep PDFs for visual inspection, use
 
 ## Database
 
-Run `npm run test:db` with Bash, zsh and PostgreSQL 15 or later installed.
+After the root install, run **`npm run test:db:memory`** with Node 20 and Bash.
+Use this on a Mac short of PostgreSQL shared memory. It starts no native server,
+opens no listening socket and discards all data when the process ends. No changes
+to existing databases or system settings are needed.
+
+The [in-memory runner](../scripts/run-database-memory.mjs) uses PGlite, pinned
+as a development dependency. Each Bash suite gets a fresh instance. The
+[fixture helper](../scripts/database-fixture.sh) passes the same SQL over pipes
+and keeps the same role checks and expected refusals as the native run. Source
+that helper in new Bash suites. A separate instance runs the full history and
+rollback-only SQL checks in a database named `rehearsal`. Both paths use the same
+Supabase stand-ins for services including cron and network calls.
+
+The app job runs the in-memory rehearsal. The separate database job still tests
+native PostgreSQL 16, including server startup, sockets and psql. PGlite embeds
+a different PostgreSQL version and only reproduces the text output needed by
+these checks. A passing in-memory run leaves native verification open.
+
+Run **`npm run test:db`** with Bash, zsh and PostgreSQL 15 or later installed.
 Set `PG_BIN` to the directory containing the matching `postgres`, `initdb`,
 `pg_ctl` and `psql` executables if discovery fails. CI uses PostgreSQL 16.
 
@@ -51,6 +69,18 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run typecheck
 npm test
 ```
+
+## First draft PR
+
+1. Confirm all three jobs start, resolve the checkout and Node actions, and use
+   the intended lockfiles. Check the app log for `punch-list-check.mjs` and the
+   in-memory results. Run `node scripts/check-runner-check.mjs` locally to see
+   the regression test for a thrown error and a nonzero exit.
+2. In the database log, confirm the three rule suites, all migrations and both
+   SQL fixtures pass on PostgreSQL 16. Check the agent job for the loopback tests.
+3. Compare the GitHub summary with the committed diff against the PR base.
+   Record the run URL and commit before considering any required-check settings.
+   Local YAML and shell checks cannot verify GitHub execution.
 
 ## Before release
 

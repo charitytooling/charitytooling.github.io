@@ -32,3 +32,9 @@ Run npm run release-plan against the branch and a previous change. Check that a 
 ## December 13 rehearsal
 
 The inventory suite passed 10 checks for shared imports, deletions and manual review.
+
+## December 13 local recheck on codex/ct-26-checks
+
+Against local `origin/main` at `b29a6d8`, the full branch includes Pages and checks, two new migrations and five functions. The Worker changes are tests only. The inventory now excludes `mcp/test/` from deployment scope and still flags Worker source and configuration. All 12 inventory checks passed. Comparing `7f00ec9` with its parent found both receipt callers, `send-receipt` and `stripe-webhook`. The docs-only change `3727b92` listed no functions or migrations.
+
+Review the [release order](../docs/release-review.md#release-order-for-the-combined-branch) against the eventual PR summary. Keep the meeting migration and three consumers ahead of `google-meeting`. Gate the mailbox migration, `sponsor-mail` and dedicated client ID separately. Owner decisions on delegation, test accounts, renewal and retention remain open. Nothing merged, deployed or verified live.

@@ -32,3 +32,7 @@ Run npm run punch-list twice. The second run leaves the board unchanged. Regress
 ## December 13 rehearsal
 
 The index suite passed 12 checks for stale, malformed and misnumbered cards.
+
+## December 13 local recheck on codex/ct-26-checks
+
+Two consecutive `npm run punch-list` runs indexed 24 active cards and left the tracked board unchanged. All 14 checks passed. Regenerating after removing the highest numbered card used to erase it silently. The generator now refuses an unrecorded removal and allows a recorded retirement. Both cases use in-memory copies. Confirm the drift check runs in the first draft PR's app job.
