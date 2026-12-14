@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { holdDialogFocus } from '@/lib/dialogFocus';
 import { freezePage } from '@/lib/freezePage';
 
 type Props = {
@@ -21,17 +22,22 @@ type Props = {
 };
 
 export function Modal({ title, children, onClose, wide = false, tall = false }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  // React moves focus to an autoFocus field before effects run.
+  const [opener] = useState(() =>
+    typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
+  const close = useRef(onClose);
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    close.current = onClose;
   }, [onClose]);
 
   // Freeze the page behind the modal while it is open, and keep it where it
   // was (freezePage.ts says how).
   useEffect(() => freezePage(), []);
+  useEffect(() => {
+    if (panel.current) return holdDialogFocus(panel.current, opener, () => close.current());
+  }, [opener]);
 
   // Render to document.body so the modal escapes any ancestor with
   // `transform` (which would otherwise capture `position: fixed` and shrink
@@ -54,6 +60,9 @@ export function Modal({ title, children, onClose, wide = false, tall = false }: 
       onClick={onClose}
     >
       <div
+        ref={panel}
+        data-ct-modal=""
+        tabIndex={-1}
         className={[
           'w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom',
           wide ? 'sm:max-w-2xl' : '',

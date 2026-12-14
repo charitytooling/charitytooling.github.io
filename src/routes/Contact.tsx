@@ -84,9 +84,8 @@ export function ContactPage() {
   // Who the composer starts on when it was opened from a Calendar row
   // (/contact/<id>?compose=<person id>); null means the primary person.
   const [composeTo, setComposeTo] = useState<string | null>(null);
-  // The address asked for the email window and the sponsor has no address to
-  // write to: said on the page, where the window would have been.
-  const [noAddress, setNoAddress] = useState(false);
+  // Remember which address a stale Calendar or Activity link asked for.
+  const [missingRecipient, setMissingRecipient] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   // Carriage 5 of card #23, for the devices that have asked for it.
   const footFirst = useFootFirst(searchParams.get('foot'));
@@ -197,7 +196,7 @@ export function ContactPage() {
     setComposeTo(null);
     setTextOpen(false);
     setTextTo(null);
-    setNoAddress(false);
+    setMissingRecipient(null);
   }, [id]);
   const composeParam = searchParams.get('compose');
   const loaded = customer.data ?? null;
@@ -205,13 +204,16 @@ export function ContactPage() {
     if (!loaded || loaded.id !== id || !composeParam) return;
     const asked = composeFromAddress(composeParam, {
       primaryEmail: primaryContact(loaded)?.email,
+      contacts: sortedContacts(loaded),
       archived: loaded.archived_at != null,
     });
     if (asked.open) {
+      setMissingRecipient(null);
       setComposeTo(asked.to);
       setComposerOpen(true);
     } else {
-      setNoAddress(asked.noAddress);
+      setComposerOpen(false);
+      setMissingRecipient(asked.noAddress ? composeParam : null);
     }
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
@@ -302,6 +304,8 @@ export function ContactPage() {
   // rows are untouched -- this is display-only, so primaryContact() and the
   // donation-flow contact picker still see the full set.
   const allContacts = sortedContacts(c).filter(hasAnyInfo);
+  const hasRecipient = (recipient: string | null) =>
+    composeFromAddress(recipient ?? 'primary', { primaryEmail, contacts: allContacts, archived: isArchived }).open;
   const followUpList = followUps.data ?? [];
   // Hide the Follow-ups card when there is nothing to show, unless the user
   // is actively opening a brand-new follow-up via the shortcut next to the
@@ -342,7 +346,7 @@ export function ContactPage() {
     const who = (own ? `${person?.first_name ?? ''} ${person?.last_name ?? ''}`.trim() : '') || name;
     return { person, phone, who };
   };
-  const textReach = reachFor(textTo) ?? reachFor(null);
+  const textReach = reachFor(textTo);
   const textToNumber = usNumber(textReach?.phone);
 
   // A line's next move in History (Call again, Call back, Write again,
@@ -781,10 +785,11 @@ export function ContactPage() {
           {/* Three groups (card #7): the ways to reach the sponsor, what to
               read from during a call, and what to record. A donation is not
               a way to reach anyone, so it sits apart and looks different. */}
-          {noAddress && !primaryEmail && (
+          {missingRecipient && !hasRecipient(missingRecipient) && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" role="status">
-              There is no email address on file for {name}, so there is nobody to write to. Add one under People, then
-              press Email.
+              {missingRecipient === 'primary'
+                ? 'The primary contact has no email address. Add one under People, then press Email.'
+                : 'The person in this link is missing or has no email address. Check People before starting a new email.'}
             </p>
           )}
           {elsewhere && (
@@ -885,19 +890,15 @@ export function ContactPage() {
             <LastReached
               customerId={c.id}
               charityId={c.charity_id}
+              lastContactedAt={c.last_contacted_at}
               notes={notes.data ?? []}
               loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
               calls={calls.data ?? []}
               followUps={followUps.data ?? []}
             />
             <CompanyOverview customer={c} />
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <div className="text-xs text-ink-400 dark:text-ink-500 min-w-0 truncate">
-                {c.last_contacted_at
-                  ? `Last contacted ${new Date(c.last_contacted_at).toLocaleDateString()} (${relativeDays(c.last_contacted_at)})`
-                  : 'Never contacted'}
-              </div>
-              {!isArchived && (
+            {!isArchived && (
+              <div className="mt-3 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setArchiveNoteOpen(true)}
@@ -905,8 +906,8 @@ export function ContactPage() {
                 >
                   Archive & leave note
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </section>
 
           {!isArchived && (
@@ -969,7 +970,7 @@ export function ContactPage() {
 
       <ContactNav currentId={c.id} charityId={c.charity_id} />
 
-      {composerOpen && (primaryEmail || composeTo) && !isArchived && (
+      {composerOpen && hasRecipient(composeTo) && (
         <EmailComposer
           customer={c}
           initialContactId={composeTo}
@@ -1210,8 +1211,8 @@ function PersonRow({
           <>
             <div className="text-xs text-ink-500 dark:text-ink-400 mt-1">
               {spoke
-                ? `Last spoke ${shortDate(toYmd(new Date(spoke.created_at)), todayYmd)}, ${spoke.kind}, ${authorLabel(spoke, myId, teammates)}`
-                : 'Never spoken to'}
+                ? `Last logged ${spoke.kind} · ${shortDate(toYmd(new Date(spoke.created_at)), todayYmd)} · ${authorLabel(spoke, myId, teammates)}`
+                : 'No call, email or meeting logged'}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               {next && nextDue ? (
@@ -1267,7 +1268,7 @@ function PersonRow({
   );
 }
 
-// Who wrote a note, for "Last spoke ... , Morgan": "you", a teammate's name,
+// Who logged the last call, email or meeting: "you", a teammate's name,
 // or the part of the author's email before the @.
 function authorLabel(note: NoteRow, myId: string | null, teammates: Teammate[]): string {
   if (note.created_by && note.created_by === myId) return 'you';
@@ -1275,20 +1276,4 @@ function authorLabel(note: NoteRow, myId: string | null, teammates: Teammate[]):
   if (t) return teammateLabel(t);
   if (note.author?.email) return note.author.email.split('@')[0];
   return 'a teammate';
-}
-
-function relativeDays(iso: string): string {
-  const then = new Date(iso);
-  const now = new Date();
-  // Zero out local time-of-day on both sides so "today" matches the calendar
-  // day the user sees, not a strict 24-hour ms window.
-  then.setHours(0, 0, 0, 0);
-  now.setHours(0, 0, 0, 0);
-  // Math.round (not floor) absorbs the +/- 1 hour DST jump near boundaries.
-  const diff = Math.round((now.getTime() - then.getTime()) / 86_400_000);
-  if (diff === 0) return 'today';
-  if (diff === 1) return 'yesterday';
-  if (diff > 1) return `${diff} days ago`;
-  if (diff === -1) return 'tomorrow';
-  return `in ${Math.abs(diff)} days`;
 }

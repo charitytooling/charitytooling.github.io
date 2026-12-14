@@ -450,7 +450,7 @@ const rpc = {
   search_bmf: (p) => searchBmf(p),
   charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
   approach_signals: () => [],
-  list_charity_members: () => [],
+  list_charity_members: () => preview?.members() ?? [],
   can_leave_charity: () => false,
   // Admin, Users: the made-up account and one made-up teammate. The real
   // function answers no rows to anyone but a super admin.
@@ -619,7 +619,7 @@ let preview;
 if (process.env.MEETINGS === '1') {
   setCalls(true);
   const { meetingPreview } = await import('./standin-meetings.mjs');
-  preview = meetingPreview(tables, newId, USER_ID, CHARITY_ID, EMAIL, LINE_ID, now, files);
+  preview = await meetingPreview(tables, newId, USER_ID, CHARITY_ID, EMAIL, LINE_ID, now, files);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -632,8 +632,13 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, fs.readFileSync(new URL('./standin-walkthrough.html', import.meta.url)), { 'content-type': TYPES['.html'] });
   }
   if (preview && p === '/preview') return preview.route(req, res, url, send);
+  if (preview && p === '/preview/reset' && req.method === 'POST') {
+    preview.reset();
+    liveStarted.clear();
+    return send(res, 303, '', { location: '/walkthrough?fresh=1' });
+  }
   if (preview && p.startsWith('/preview-room/')) return send(res, 200, 'Preview room. No camera, microphone or live call.', { 'content-type': 'text/plain' });
-  if (preview && ['/functions/v1/google-meeting', '/functions/v1/send-email', '/functions/v1/phone-text', '/functions/v1/send-receipt'].includes(p)) {
+  if (preview && ['/functions/v1/sponsor-mail', '/functions/v1/google-meeting', '/functions/v1/send-email', '/functions/v1/phone-text', '/functions/v1/send-receipt'].includes(p)) {
     return preview.handle(p.split('/').pop(), (await readBody(req)) ?? {}, (code, body) => send(res, code, body));
   }
   if (p === '/standin' || p === '/standin/') {
@@ -708,9 +713,10 @@ const server = http.createServer(async (req, res) => {
     if (name === 'calls' || name === 'call_live_words') playLiveCalls();
     const rows = (tables[name] ??= []);
     const matched = applyFilters(rows, url.searchParams);
-    if (req.method === 'GET' || req.method === 'HEAD') return answer(matched);
+    if (req.method === 'GET' || req.method === 'HEAD') return answer(preview ? preview.pageRows(matched, url.searchParams) : matched);
     if (req.method === 'POST') {
       const made = (Array.isArray(body) ? body : [body ?? {}]).map((r) => ({ id: newId(), created_at: now(), ...r }));
+      preview?.linkRows(name, made);
       rows.push(...made);
       return (req.headers.prefer ?? '').includes('return=representation') ? (wantsObject ? send(res, 201, made[0]) : send(res, 201, made)) : send(res, 201);
     }

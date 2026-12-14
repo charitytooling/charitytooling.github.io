@@ -25,7 +25,7 @@ export function MyMail({ charityId, customerId, userId }: { charityId: string; c
       <section className="card space-y-1">
         <h2 className="font-semibold">My email with this sponsor</h2>
         <p className="text-sm text-ink-500 dark:text-ink-400">
-          To see your own Google Mail with this sponsor here, connect your mailbox{domains.length > 0 ? ` on ${domains.join(' or ')}` : ''} in{' '}
+          To see your own Google Mail with this sponsor here, choose or verify your mailbox{domains.length > 0 ? ` on ${domains.join(' or ')}` : ''} in{' '}
           <Link to="/settings" className="text-accent hover:underline">
             Settings
           </Link>

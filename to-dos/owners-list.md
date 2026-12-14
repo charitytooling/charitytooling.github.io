@@ -1,6 +1,9 @@
 ---
 name: "Owner's list: every step only the owner or an outside party can take"
 number: 24
+phase: 2
+title: Owner actions and approvals
+stage: Tracking
 group: gated
 status: asked 2026-12-11 by the owner, with the rule that closes a card · written the same day from the open cards · one line done, on 2026-12-13: card #15's sign-ins · on 2026-12-13 also: card #7's line moved to the first charity and the recording notice's answer (off), and card #20's move
 summary: >
@@ -8,12 +11,18 @@ summary: >
   grouped by card, each a line the owner can act on. Since 2026-12-11 a card closes once
   everything a session can build and check is done, and the steps only the owner can take
   move here. Cards #11 and #16 closed that way the same day; their last steps are here.
-next: The owner takes any line; each stands alone. A session ticks a line in a pull request when the owner says it is done, with the date.
+next: Start with the mailbox check and carrier review. Track approvals separately.
 size: S
 blocker: Every line is the owner's or an outside party's. Nothing here is a session's to do alone.
 ---
 
 # Owner's list
+
+## Mailbox rollout · December 13
+
+Review [card 39](charity-mailboxes.md) with the test Workspace. Confirm whether to keep the
+provisional 30-day renewal. No membership transfer or account merge is required. A successful
+live mailbox check for [card 21](gmail-punchlist.md) is still outstanding.
 
 ## How this card works
 

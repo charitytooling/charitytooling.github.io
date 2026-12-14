@@ -1,6 +1,9 @@
 ---
 name: "A new Google Meet for each meeting, made with a Google Calendar event from the app"
 number: 25
+phase: 2
+title: Google Meet scheduling
+stage: Tested locally
 group: building
 status: Local branch codex/meetings covers steps 2 to 7 and the narrower scope as of 2026-12-13. Review pending. Only step 1 is merged. No live rollout.
 summary: >
@@ -10,7 +13,7 @@ summary: >
   makes an event on the rep's own Google Calendar with a new Google Meet link, puts the link in
   the email or the text the rep chose, and leaves a follow-up at that time. It builds on the Google connection card #21
   already uses, and needs one more Google permission, granted once by the Workspace's admin.
-next: Review the local walkthrough and branch, then agree on release and verification with the owner.
+next: Review the local walkthrough and the coordinated release plan before live verification.
 size: M as a train of seven (S · S · M · S · S · S · S)
 blocker: Owner approval for release and real tests, Workspace admin delegation and the first Google mailbox check. Live texts also need an approved line.
 ---

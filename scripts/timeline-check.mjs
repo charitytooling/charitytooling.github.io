@@ -28,7 +28,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = mkdtempSync(join(tmpdir(), 'timeline-check-'));
 const file = join(out, 'timeline.mjs');
 await build({
-  stdin: { contents: "export * from '@/lib/timeline';", resolveDir: root, loader: 'ts' },
+  stdin: {
+    contents: "export * from '@/lib/timeline'; export { isContactNote, asksWhenNext, lastSpoke } from '@/lib/relationships';",
+    resolveDir: root,
+    loader: 'ts',
+  },
   bundle: true,
   format: 'esm',
   platform: 'node',
@@ -309,11 +313,38 @@ same(tl.lastTried([]), null);
 same(tl.lastAnswered(items.filter((i) => i.channel !== 'call' && i.label !== 'Meeting')), null, 'emails sent are tries, never answers');
 same(tl.lastAnswered(items.filter((i) => i.channel !== 'call')).key, 'notes:n-meeting', 'a meeting takes two');
 
+{
+  // Isolate each source. A receipt is an attempt in History even though the
+  // separate receipt note cannot move the Ledger's contact date.
+  const facts = (rows) => {
+    const list = tl.coreTimeline({ notes: [], calls: [], emails: [], followUps: [], now: NOW, ...rows });
+    return [!!tl.lastTried(list), !!tl.lastAnswered(list)];
+  };
+  for (const [direction, status, tried, heard] of [
+    ['inbound', 'missed', false, false],
+    ['inbound', 'voicemail', false, false],
+    ['inbound', 'completed', false, true],
+    ['outbound', 'completed', true, true],
+    ['outbound', 'no_answer', true, false],
+    ['outbound', 'rep_missed', false, false],
+  ]) {
+    same(facts({ calls: [call('one', { direction, status })] }), [tried, heard], direction + ' ' + status);
+  }
+  same(facts({ emails: [email('receipt', { subject: 'Your receipt R-0012' })] }), [true, false]);
+  for (const kind of ['call', 'email', 'meeting', 'research', 'other']) {
+    const contact = ['call', 'email', 'meeting'].includes(kind);
+    const entry = note('written', { kind, body: 'Revisit the grant in May.', contact_id: PERSON });
+    same([tl.isContactNote(kind), tl.asksWhenNext(kind), tl.lastSpoke([entry], PERSON)], [contact, contact, contact ? entry : null], kind);
+    same(facts({ notes: [entry] }), [contact, kind === 'meeting'], 'History for a real ' + kind + ' note');
+  }
+}
+
 const today = new Date(NOW);
 same(tl.agoWords(at(0), today), 'today');
 same(tl.agoWords(at(1), today), 'yesterday');
 same(tl.agoWords(at(5), today), '5 days ago');
 ok(!/ago/.test(tl.agoWords(at(45), today)), 'older than a month is a date');
+ok(tl.agoWords(new Date(2025, 10, 10).toISOString(), new Date(2026, 0, 1)).includes('2025'), 'a date from last year says which year');
 same(tl.inWords(noAnswer), 'call, no answer');
 same(tl.inWords(byKey.get('notes:n-meeting')), 'meeting');
 
@@ -329,6 +360,11 @@ ok(noEmails.some((i) => i.key === 'notes:n-em-plain'), 'without the log, the ema
 // A note written two hours after a send is never taken for it.
 const late = tl.coreTimeline({ notes: [note('n-late', { kind: 'email', body: 'Email sent: Thank you for meeting', created_at: at(2, 7200) })], calls: [], emails: [email('e1')], followUps: [] });
 same(late.length, 2, 'outside the window, both stay');
+const nearReceipt = tl.matchEmailNotes(
+  [email('receipt', { subject: 'Your receipt R-0012' }), email('gala', { subject: 'Our gala', sent_at: at(2, 5) })],
+  [note('gala-note', { kind: 'email', body: 'Email sent: Our gala', contact_id: PERSON, created_at: at(2, 6) })],
+);
+same([...nearReceipt.keys()], ['gala'], 'a receipt cannot take the recipient from a nearby email with a different subject');
 ok(tl.isMachineCallNote('Called through the app. No answer.') && tl.isMachineCallNote('Took a call through the app, under a minute. Recorded.'));
 ok(!tl.isMachineCallNote('Initiated call') && !tl.isMachineCallNote('Called her back, she said yes.'));
 ok(tl.isMachineCallNote('Call through the app, 14 min. Recorded.') && tl.isMachineCallNote('Called through the app. Hung up before an answer.'));
@@ -370,6 +406,11 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   const textLine = (over) => line({ source: 'text_messages', channel: 'text', label: 'Text in', direction: 'in', outcome: null, tone: 'plain', attempt: 'answered', detail: { other_number: '+15553010188' }, ...over });
   same(tl.followOns([textLine({ key: 't1' })]).get('t1'), { kind: 'text', label: 'Reply', contactId: PERSON, number: '+15553010188' }, 'a text in offers "Reply", to the number it came from');
   same(moves([textLine({ key: 't1', outcome: 'Asked to stop', tone: 'bad' })]), [], 'a text that asked to stop offers no reply');
+  const stop = textLine({ tone: 'bad', outcome: 'Asked to stop' });
+  same([tl.hasOutcome(stop, 'answered'), tl.hasOutcome(stop, 'undelivered')], [true, false], 'STOP arrived and counts as a reply');
+  ok(tl.hasOutcome(textLine({ direction: 'out', tone: 'bad', attempt: 'tried' }), 'undelivered'), 'failed outbound delivery still appears');
+  same(moves([textLine({ detail: { other_number: '  ' } }), textLine({})]), [], 'an unknown sender cannot route to an older number');
+  same(moves([line({ direction: 'in', detail: null }), line({})]), [], 'a missed call with no return number offers no callback');
   same(moves([textLine({ key: 't1', direction: 'out', label: 'Text', attempt: 'tried', outcome: 'Delivered', tone: 'good' }), textLine({ key: 't2' })]), [], 'once the rep has texted back, the older text in offers nothing');
 
   same(moves([line({ key: 'c1' }), mailLine({ key: 'e1' }), line({ key: 'c2' }), mailLine({ key: 'e2' })]), ['c1:Call again', 'e1:Write again'], 'one of each kind at most');
@@ -404,9 +445,14 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   ok(!tl.mayFollowOn(reply, on({ phone: null })), 'and not with no number on file');
 
   // Where "Write again" on the Activity page lands: the sponsor's page, asked for the email window.
-  const lands = (param, over = {}) => tl.composeFromAddress(param, { primaryEmail: 'dana@example.com', archived: false, ...over });
+  const lands = (param, over = {}) => tl.composeFromAddress(param, {
+    primaryEmail: 'dana@example.com', contacts: [{ id: PERSON, email: 'lee@example.com' }], archived: false, ...over,
+  });
   same(lands('primary'), { open: true, to: null }, '"Write again" opens the email window on the primary person');
   same(lands(PERSON), { open: true, to: PERSON }, 'or on the person the email was to');
+  same(lands(PERSON, { contacts: [] }), { open: false, noAddress: true }, 'a removed recipient cannot fall back to the primary');
+  same(lands(PERSON, { contacts: [{ id: PERSON, email: '  ' }] }), { open: false, noAddress: true }, 'nor can a blank recipient');
+  same(lands(PERSON, { archived: true }), { open: false, noAddress: false }, 'a direct link cannot open a draft on an archived sponsor');
   same(lands('primary', { primaryEmail: null }), { open: false, noAddress: true }, 'with no address on file it opens nothing, and the page says why');
   same(lands('primary', { primaryEmail: '  ' }), { open: false, noAddress: true }, 'a blank address is no address');
   same(lands('primary', { archived: true }), { open: false, noAddress: false }, 'an archived sponsor is not written to');
@@ -1266,6 +1312,10 @@ same(
       // the header is the sponsor's name and how to reach them, no more.
       same(all.split('>Last tried<').length - 1, 1, '"Last tried" is said once on the page');
       ok(at2(all, '>Last tried<') > det && at2(all, '>Last answered<') > det, 'and it and "Last answered" are in the details panel');
+      ok(at2(all, '>Last contacted<') > det && all.includes('How these dates work'), 'the Ledger date sits with the History dates and an explanation');
+      ok(all.includes('no date recorded') && !all.includes('Never contacted'), 'a missing Ledger date says nothing about whether the sponsor replied');
+      const dated = page({ customer: sponsor([dana], { last_contacted_at: at(7) }) });
+      ok(dated.includes(at(7)) && dated.includes('7 days ago'), 'a newer call in History cannot replace the recorded Ledger date');
       ok(at2(all, 'data-block="overview"') > det && at2(all, 'data-block="overview"') < at2(all, '>Follow-ups</h2>'), 'the panel starts with what the app knows of the sponsor');
       const header = all.slice(at2(all, '<header'), at2(all, '</header>'));
       ok(header.includes('Harlow Example Foundation') && header.includes('dana@example.com'), 'the header names the sponsor and how to reach them');
@@ -1315,6 +1365,9 @@ same(
 
   // The line's text switch.
   {
+    const stopped = page({ texts: [textRow('stop', { body: 'STOP', keyword: 'stop', created_at: at(0) }), textIn] });
+    same(moves(stopped), ['Email: Write again'], 'an opt-out displaces the older Reply and suppresses Call again');
+    ok(stopped.includes('text in, asked to stop'), 'Last answered identifies the opt-out');
     const off = page({ textsOn: false });
     same(moves(off), ['Call: Call again', 'Email: Write again'], 'texts switched off on the line: no "Reply"');
     ok(lines(off).some((l) => l.label === 'Text in') && tidy(off), 'the text itself is still a line, with no empty row');

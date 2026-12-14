@@ -1,6 +1,9 @@
 ---
 name: "Join two accounts into one, with the history moved across"
 number: 19
+phase: 2
+title: Account merge
+stage: Planned
 group: gated
 status: named 2026-12-07 on card #11 as "not offered" · written as a card 2026-12-10 · the owner said it is wanted the same day · the list of account columns drafted the same day from the migrations in this repo, not from the live schema · the owner said the same day that it will rarely be needed, but may be, and the tool has to be there when it is · a read-only query for the live schema check is in the card, not yet run · not designed, and nothing built · "Pick up here" saved the same day, when the card's first session wound down · on 2026-12-11 the list and the query were checked on a throwaway database built from this repo's migrations: the 48 columns are all there and no others, one column's wording was wrong and is mended, the query runs and was widened · on 2026-12-11 the owner said yes to a session running the query, and it was run once on the live database: 190 lines, every line of the local result among them and agreeing · the other 121 lines are 14 of CharityTooling's own from nine newer migrations, 31 of CaseTooling's, 12 of Supabase's file tables, and 64 on four groups of tables this repo does not name · each has a draft rule, and no existing rule changed · the owner said the same day that CostTooling and CaseTooling are their own, so nobody else has to be told, and picked how the copy is made: a dump of the live schema with no rows, loaded into a Postgres on this Mac · the lines for that dump are in the card and were rehearsed on a throwaway database · the owner asked to see the lines the same day and was shown them · when the card's third session stopped, early on 2026-12-12 UTC, the dump was not made, and so the copy is not made yet
 summary: >
@@ -15,7 +18,7 @@ summary: >
   database, on the owner's yes. The draft held: every column in it is live. The live project
   also holds CaseTooling's tables and four more groups of tables that no file in this repo
   names. Every live column now has a draft rule. Nothing is designed or built.
-next: The owner types the lines under "The owner's pick" in their own terminal, which makes the dump of the live schema. A session then builds the copy from it and checks it with the card's query. The owner also reads the draft rules, and says whose the four groups of tables are that this repo does not name (`cb_`, `ic_`, `kt_`, `ss_`). Design starts only after the copy exists.
+next: Owner to supply the schema-only copy and confirm table ownership before development.
 size: L
 blocker: Step 4 of "Before anything is built": a copy of the database. The way is picked; the dump is the owner's to make. Nothing is built before the copy exists.
 ---

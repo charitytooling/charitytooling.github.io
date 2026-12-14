@@ -65,7 +65,7 @@ async function start() {
       res.end(String(err?.stack ?? err));
     }
   });
-  await new Promise((resolve) => server.listen(WORKER_PORT, resolve));
+  await new Promise((resolve) => server.listen(WORKER_PORT, 'localhost', resolve));
 }
 
 async function stop() {
@@ -671,6 +671,48 @@ test('the Worker, end to end', async (t) => {
     const read = await call(client, 'list_notes', { sponsor_id: SPONSOR, limit: 1 });
     assert.match(read.data.notes[0].body, /^Written by an agent\./);
     await client.close();
+  });
+
+  await t.test('a call locks in the rep without taking over a teammate’s follow-up', async (t) => {
+    await fetch(`${mock.base}/__reset`);
+    const rep = await connect(REP);
+    t.after(() => rep.close());
+    const ada = await connect(ADMIN);
+    t.after(() => ada.close());
+    const sponsor = { sponsor_id: SPONSOR_WEST };
+    const before = await call(rep, 'get_sponsor', sponsor);
+    assert.equal(before.data.locked_in, null);
+    const intro = before.data.open_follow_ups.find((f) => f.id === FU_ADMINS);
+    assert.equal(intro.assigned_to.user_id, ADMIN);
+
+    const body = 'The fund asked Ada for a board introduction.';
+    const callNote = await call(rep, 'add_note', { ...sponsor, kind: 'call', body });
+    assert.equal(callNote.isError, false);
+    const notes = await call(ada, 'list_notes', sponsor);
+    assert.equal(notes.data.total, 1);
+    const [saved] = notes.data.notes;
+    assert.equal(saved.id, callNote.data.added.id);
+    assert.equal(saved.kind, 'call');
+    assert.equal(saved.written_by.user_id, REP);
+    assert.equal(saved.body, 'Written by an agent.\n' + body);
+
+    // Rex can see Ada's task, but taking the call did not make it his.
+    const task = { follow_up_id: intro.id };
+    const denied = await call(rep, 'complete_follow_up', task);
+    assert.equal(denied.isError, true);
+    assert.match(denied.text, /belongs to Ada Admin/);
+    const shared = await call(ada, 'get_sponsor', sponsor);
+    assert.equal(shared.data.last_contacted_at, callNote.data.changed.last_contacted_at.to);
+    assert.equal(shared.data.locked_in.rep.user_id, REP);
+    assert.deepEqual(shared.data.open_follow_ups, before.data.open_follow_ups);
+
+    const done = await call(ada, 'complete_follow_up', task);
+    assert.equal(done.isError, false);
+    assert.deepEqual(done.data.changed, { status: { from: 'open', to: 'done' } });
+    const after = await call(rep, 'get_sponsor', sponsor);
+    assert.deepEqual(after.data.open_follow_ups, before.data.open_follow_ups.filter((f) => f.id !== intro.id));
+    assert.deepEqual(after.data.locked_in, shared.data.locked_in);
+    assert.equal(after.data.last_contacted_at, shared.data.last_contacted_at);
   });
 
   await t.test('a rep\'s agent adds a follow-up and marks its own done', async () => {

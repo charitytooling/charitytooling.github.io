@@ -310,15 +310,21 @@ export function useDisconnectMailbox(userId: string | null | undefined) {
   });
 }
 
+export function useMailboxSetting(userId?: string, charityId?: string | null) {
+  return useQuery({
+    queryKey: ['mailbox_setting', userId, charityId],
+    enabled: !!userId && !!charityId,
+    retry: false,
+    queryFn: async () => {
+      const result = await edgeFunctions.mailboxSetting(charityId!);
+      return result?.ok && Array.isArray(result.domains) ? result : null;
+    },
+  });
+}
+
 // For the charity menu: a line for each charity that has mail domains of its
-// own. "Mail: name@domain" when one of the person's Google mailboxes is on
-// one of them (the same choice the function makes: the account's own address
-// first, then the others in order), or which domain to connect a mailbox on.
-// A charity with no list has no line, so for most people the map is empty.
-// So it is for someone who turned mail reading off: none of their mailboxes
-// is read, and the menu says nothing about mail. (`activeCharityId`: the
-// charity in view, whose "can my mailbox be read" answer carries the switch.)
-// Never an error: no table yet, or a read that failed, is an empty map.
+// own. Only quote a mailbox the server actually selected. Other charities
+// may have independent choices, even when they share a Workspace domain.
 export function useCharityMail(charityIds: string[], activeCharityId: string | null): Map<string, string> {
   const { user } = useAuth();
   const ids = [...charityIds].sort();
@@ -333,19 +339,15 @@ export function useCharityMail(charityIds: string[], activeCharityId: string | n
     },
   });
   const rows = lists.data ?? [];
-  const boxes = useGoogleMailboxes(rows.length > 0 ? user?.id : null);
-  // Asked only when there is a line to show at all.
   const mine = useMyMail(rows.length > 0 ? user?.id : null, activeCharityId ?? '');
   const out = new Map<string, string>();
-  if (rows.length === 0 || boxes.isLoading || mine.state === 'off') return out;
-  const signIn = (user?.email ?? '').trim().toLowerCase();
-  const proved = (boxes.data?.mailboxes ?? []).map((m) => m.address);
-  const inOrder = [...proved.filter((a) => a === signIn), ...proved.filter((a) => a !== signIn).sort()];
+  if (rows.length === 0 || mine.state === 'off') return out;
   for (const id of ids) {
     const domains = rows.filter((r) => r.charity_id === id).map((r) => r.domain);
-    if (domains.length === 0) continue;
-    const address = inOrder.find((a) => domains.includes(a.slice(a.lastIndexOf('@') + 1)));
-    out.set(id, address ? `Mail: ${address}` : `Connect a mailbox on ${domains.join(' or ')}`);
+    if (!domains.length) continue;
+    if (id === activeCharityId && mine.address) out.set(id, 'Mail: ' + mine.address);
+    else if (id === activeCharityId && mine.state === 'connect') out.set(id, 'Choose a mailbox in Settings');
+    else out.set(id, 'Mail domains: ' + domains.join(', '));
   }
   return out;
 }

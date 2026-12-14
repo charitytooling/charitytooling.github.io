@@ -1,24 +1,29 @@
 // The walkthrough must be usable without accounts or network access.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
 import { meetingPreview } from './standin-meetings.mjs';
 
 process.env.PORT = '49325';
-const now = () => new Date().toISOString();
+let clock = '2030-12-31T22:15:00.000Z';
+const now = () => clock;
 const charity = randomUUID();
 const user = randomUUID();
 const sponsor = () => {
   const id = randomUUID();
   return { id, charity_id: charity, customer_contacts: [{ id: randomUUID(), customer_id: id, is_primary: true }] };
 };
-const [alex, sam] = [sponsor(), sponsor()];
+const [alex, sam, maya, lee, jo] = Array.from({ length: 5 }, sponsor);
 const tables = {
-  charities: [{ id: charity, default_tz: 'America/Chicago' }], customers: [alex, sam], phone_lines: [{}],
+  charities: [{ id: charity, default_tz: 'America/Chicago' }], customers: [alex, sam, maya, lee, jo], phone_lines: [{}],
+  calls: [], charity_members: [{ user_id: user, charity_id: charity, role: 'rep' }],
   profiles: [{ id: user, email: 'rep@example.test' }], notes: [],
 };
 const files = new Map();
-const app = meetingPreview(tables, randomUUID, user, charity, 'rep@example.test', randomUUID(), now, files);
-const set = (query) => app.route(null, null, new URL('http://127.0.0.1/preview?' + query), () => {});
+const app = await meetingPreview(tables, randomUUID, user, charity, 'rep@example.test', randomUUID(), now, files);
+const set = (query) => app.route(null, null, new URL('http://127.0.0.1/preview?' + query),
+  (_, code, body, headers) => new URL(headers.location, 'http://127.0.0.1').searchParams.get('to'));
 const post = (path, body) => app.handle(path, body, (code, result) => ({ code, ...result }));
 let count = 0;
 function check(value, expected) {
@@ -26,41 +31,115 @@ function check(value, expected) {
   count++;
 }
 const to = (person) => ({ charity_id: charity, customer_id: person.id, contact_id: person.customer_contacts[0].id });
+const forSponsor = (rows, sponsor = alex) => rows.filter((r) => r.customer_id === sponsor.id);
+const alexActivity = () => [tables.meetings, tables.follow_ups, tables.email_log, tables.donations].map((rows) => forSponsor(rows).length);
+check(alexActivity(), [0, 0, 0, 0]);
 const make = { ...to(alex), action: 'make', day: '2040-04-22', time: '09:30', minutes: 30, channel: 'email', meeting_id: randomUUID() };
 set('interrupt=1');
 check((await post('google-meeting', make)).error, 'retry-meeting');
 const { meeting } = await post('google-meeting', { ...make, recover_only: true });
 check(tables.meetings.length, 1);
-check(tables.follow_ups.length, 1);
+check(forSponsor(tables.follow_ups).length, 1);
 check(new URL(meeting.meet_url).hostname, '127.0.0.1');
 const mail = { ...to(alex), subject: 'Our video call', meeting_id: meeting.id, meeting_start: meeting.starts_at,
   meeting_minutes: meeting.minutes, body_html: meeting.meet_url };
 set('retry=1');
 check((await post('send-email', mail)).code, 502);
-check(tables.email_log.length, 0);
+check(forSponsor(tables.email_log).length, 0);
 check((await post('send-email', mail)).code, 200);
-check(tables.email_log.length, 1);
-check(tables.follow_ups.length, 1);
+check(forSponsor(tables.email_log).length, 1);
+check(forSponsor(tables.follow_ups).length, 1);
 await post('google-meeting', { ...make, action: 'move', minutes: 60 });
 check((await post('send-email', mail)).error, 'meeting-changed');
 await post('google-meeting', { ...make, action: 'cancel' });
-check(tables.follow_ups.length, 0);
+check(forSponsor(tables.follow_ups).length, 0);
 check((await post('google-meeting', { ...make, recover_only: true })).code, 404);
 check((await post('phone-text', { ...to(sam), agreed: true, body: 'Hello' })).error, 'opted-out');
+check(forSponsor(tables.text_messages, sam)[0].keyword, 'stop');
+check(alex.last_contacted_at, clock);
+const lastEmail = clock;
+clock = '2030-12-31T22:19:00.000Z';
 check((await post('phone-text', { ...to(alex), body: 'Hello' })).error, 'need-agreement');
 check((await post('phone-text', { ...to(alex), agreed: true, body: 'Hello' })).status, 'delivered');
 check(tables.text_messages[0].body.includes('STOP'), true);
+check(tables.text_messages[0].created_at, clock);
+check(alex.last_contacted_at, lastEmail);
+check((await post('phone-text', { ...to(alex), body: 'Thanks!' })).status, 'delivered');
+check(tables.text_messages[0].body, 'Thanks!');
+check(alex.last_contacted_at, lastEmail);
 
 const gift = { ...to(alex), method: 'check', amount_cents: 5000, received_date: now().slice(0, 10) };
 const preview = await post('send-receipt', { preview: gift });
 check(preview.preview, true);
 check(Buffer.from(preview.pdf_base64, 'base64').subarray(0, 5).toString(), '%PDF-');
-check(tables.donations.length, 0);
-check(files.size, 0);
-const saved = await post('send-receipt', gift);
-check(saved.receipt_number, 'DEMO-1001');
-check(tables.donations.length, 1);
+check(forSponsor(tables.donations).length, 0);
 check(files.size, 1);
+const saved = await post('send-receipt', gift);
+check(saved.receipt_number, 'DEMO-1002');
+check(forSponsor(tables.donations).length, 1);
+check(files.size, 2);
 check(tables.email_log[0].to_email, 'alex@birch.example');
 check(tables.notes[0].body.includes(saved.receipt_number), true);
+
+// Exercise the same merge and action selection used by History and Activity.
+const js = await build({
+  entryPoints: ['src/lib/timeline.ts'], alias: { '@': resolve('src') },
+  bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'silent',
+});
+const timeline = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'));
+const history = (person) => timeline.coreTimeline({
+  notes: forSponsor(tables.notes, person), calls: forSponsor(tables.calls, person),
+  emails: forSponsor(tables.email_log, person), followUps: forSponsor(tables.follow_ups, person),
+  now: Date.parse(clock),
+});
+const teammate = tables.profiles[1].id;
+check(set('case=handoff'), '/contact/' + maya.id);
+const handoff = history(maya);
+check(handoff.length, 3);
+check(timeline.lastAnswered(handoff)?.repId, teammate);
+check([...timeline.followOns(handoff).values()].map((action) => action.label), ['Call back']);
+check(timeline.forRep(handoff, teammate).some((item) => timeline.hasOutcome(item, 'unanswered')), false);
+check(set('case=undelivered'), '/activity?days=7&outcome=undelivered');
+const returned = history(lee);
+check(returned.length, 2);
+check(returned.filter((item) => timeline.hasOutcome(item, 'undelivered')).length, 1);
+check(timeline.followOns(returned).size, 0);
+check(set('case=team'), '/activity?days=7&rep=' + teammate);
+check(app.members().map((m) => [m.full_name, m.role]), [['Jordan Taylor', 'admin'], ['Casey Brooks', 'rep']]);
+check(set('case=admin'), '/admin/charities/' + charity);
+check(set('case=calendar'), '/calendar');
+check(app.members(), []);
+const tasks = (params) => app.pageRows(tables.follow_ups, new URLSearchParams(params));
+check(tasks({ or: '(assigned_to.eq.' + user + ',assigned_to.is.null)' }).map((f) => f.due_date), ['2030-12-31']);
+check(tasks({ due_date: 'gte.2031-01-01' }).map((f) => f.customer_id), [lee.id]);
+check(tasks({ order: 'due_date.desc', limit: '1' })[0].due_date, '2031-01-01');
+const next = { customer_id: maya.id };
+app.linkRows('follow_ups', [next]);
+check([next.status, next.assigned_to, next.customer.id], ['open', user, maya.id]);
+check(set('case=gift'), '/contact/' + jo.id);
+check(forSponsor(tables.donations, jo)[0].amount_cents, 25000);
+
+// Reset must restore connected objects, the PDF, and a clean booking path.
+maya.display_name = 'Edited';
+tables.follow_ups[0].status = 'done';
+set('retry=1');
+app.reset();
+check(alexActivity(), [0, 0, 0, 0]);
+check(forSponsor(tables.text_messages).length, 0);
+check(tables.follow_ups[0].status, 'open');
+check(tables.follow_ups[0].customer.display_name, 'Maple Street Partners');
+check(tables.follow_ups[0].customer === tables.customers[2], true);
+check(files.size, 1);
+check(files.values().next().value.bytes.subarray(0, 5).toString(), '%PDF-');
+check((await post('send-email', { ...to(alex), subject: 'Hello', body_html: 'Hello' })).code, 200);
+check((await post('send-receipt', gift)).receipt_number, 'DEMO-1002');
+const mailbox = (action, opts = {}) => post('sponsor-mail', { action, charity_id: charity, ...opts });
+check((await mailbox('status')).connect, true);
+check((await mailbox('mailbox_verify', { credential: 'jordan@elsewhere.example' })).error, 'wrong-domain');
+check((await mailbox('mailbox_verify', { credential: 'jordan@preview.example' })).address, 'jordan@preview.example');
+check((await mailbox('status')).address, 'jordan@preview.example');
+await mailbox('reading', { off: true });
+check((await mailbox('status')).reading_off, true);
+await mailbox('mailbox_reset');
+check((await mailbox('mailbox_setting')).selected, null);
 console.log(count + ' checks passed.');

@@ -1,0 +1,30 @@
+---
+name: "Conversation summary and draft recovery"
+title: Conversation summary and draft recovery
+number: 33
+phase: 3
+group: open
+stage: Planned
+status: Added to the roadmap on 2026-12-13. Design proposal for review.
+summary: >
+  A rep returning after a call needs the right person, last response and next commitment at a glance.
+next: Test a compact commitment summary and recoverable drafts with a rep.
+size: L
+blocker: none
+---
+
+# Conversation summary and draft recovery (#33)
+
+A rep returning after a call needs the right person, last response and next commitment at a glance.
+
+## Approach
+
+Keep the conversation at the center. Show owner, fit, giving, next commitment and who owes a reply. Add pinned context, previous materials and recoverable drafts keyed to account, charity, sponsor, person and channel. Let reps finish and advance without losing their place.
+
+## How to check
+
+Interrupt a draft, change contacts and change charities. Show a recovery choice only for its original context. Clear discarded or sent drafts, avoid stale recipient fallbacks and keep private mail private. Check the small-screen keyboard.
+
+## Where to start
+
+[Conversation card](sponsor-conversation/README.md) and [composer](../src/routes/contact/Composer.tsx)

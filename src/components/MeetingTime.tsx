@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { durations, localParts, meetingOverlap, meetingStart, meetingWhen } from '../../supabase/functions/_shared/meeting_time';
 import { useMeetingTimes, type Meeting, type Slot } from '@/state/meetings';
 
@@ -19,6 +19,7 @@ export function MeetingTime({ charity, zone, current, disabled, label, children,
   charity: string; zone: string; current?: Meeting; disabled: boolean; label: string; children: ReactNode;
   onSubmit: (slot: Slot) => void;
 }) {
+  const summaryId = useId();
   const [slot, setSlot] = useState<Slot>(() => current
     ? { ...localParts(new Date(current.starts_at), zone), minutes: current.minutes }
     : suggested(zone));
@@ -31,14 +32,17 @@ export function MeetingTime({ charity, zone, current, disabled, label, children,
     : Date.parse(start) <= Date.now() ? 'Choose a time in the future.' : null;
   const end = start && new Date(Date.parse(start) + slot.minutes * 60000);
   return (
-    <fieldset disabled={disabled} className="min-w-0 space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+    <fieldset disabled={disabled} className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+      <legend className="sr-only">Meeting time</legend>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="min-w-0"><span className="label">Date</span>
           <input type="date" className="field min-w-0 max-w-full text-base" min={localParts(new Date(), zone).day}
+            aria-required="true" aria-invalid={!slot.day || (!!slot.time && !!issue)} aria-describedby={summaryId}
             value={slot.day} onChange={(e) => setSlot({ ...slot, day: e.target.value })} />
         </label>
         <label className="min-w-0"><span className="label">Start time</span>
           <input type="time" className="field min-w-0 max-w-full text-base"
+            aria-required="true" aria-invalid={!slot.time || (!!slot.day && !!issue)} aria-describedby={summaryId}
             value={slot.time} onChange={(e) => setSlot({ ...slot, time: e.target.value })} />
         </label>
       </div>
@@ -47,8 +51,8 @@ export function MeetingTime({ charity, zone, current, disabled, label, children,
           {durations.map((m) => <option key={m} value={m}>{m} minutes</option>)}
         </select>
       </label>
-      <div aria-live="polite" className="text-sm">
-        {issue ? <p className="text-red-600 dark:text-red-400">{issue}</p> : start && end && (
+      <div id={summaryId} role="status" aria-atomic="true" className="text-sm">
+        {issue ? <p className="text-red-700 dark:text-red-300">{issue}</p> : start && end && (
           <p className="font-medium">{meetingWhen(start, zone)} – {end.toLocaleTimeString('en-US', {
             timeZone: zone, hour: 'numeric', minute: '2-digit',
             ...(localParts(end, zone).day !== slot.day ? { weekday: 'short' } : {}),
@@ -64,6 +68,7 @@ export function MeetingTime({ charity, zone, current, disabled, label, children,
       )}
       {children}
       <button type="button" className="btn-primary w-full min-h-11" disabled={disabled || !!issue || !!unchanged}
+        aria-describedby={summaryId}
         onClick={() => onSubmit(slot)}>{disabled ? 'Working…' : label}</button>
     </fieldset>
   );

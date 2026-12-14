@@ -1,6 +1,9 @@
 ---
 name: "My email with a sponsor: the looks nobody has made yet, and what is left to build"
 number: 21
+phase: 2
+title: Sponsor Gmail
+stage: Live checks
 group: gated
 status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 232, 233, 238, 261, 263, 265, 266, 269, 274, 281, 282, 289, 290, 296) · no real mailbox has been read
 summary: >
@@ -10,12 +13,22 @@ summary: >
   place. It was proved only against made-up Gmail answers: nobody has yet read a real mailbox
   through it. This card is the list of looks still to make, one thing to look into, and the
   pieces that were offered and not built.
-next: The owner makes the first real look (item 1), signed in with the Google button as an address on a charity's mail domain. Most other looks wait on it.
+next: Verify the new mailbox choice on #39 before checking live conversations.
 size: M for the looks and the one question; each piece under "Not built" is its own S or M
 blocker: The first real look is the owner's own, in their own mailbox. No session reads real mail.
 ---
 
 # My email with a sponsor: the punchlist (#21)
+
+## Connection check · December 13, 2026
+
+The live sponsor page displayed the mailbox setup prompt for a test sponsor with an
+email address. In Settings the personal mail-reading option was on. The current account
+had no connected address on a matching charity domain. No conversations were opened,
+linked or saved. The owner then encountered an existing-account conflict.
+[Card 39](charity-mailboxes.md) adds a separate local mailbox verification flow.
+Item 1 still needs a real Google test after setup.
+
 
 ## Pick up here
 

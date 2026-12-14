@@ -155,13 +155,13 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
     const hint = !d.enabled ? '' : status?.sign_in_with_google ? 'Sign in with Google to schedule a new Meet.'
       : status?.connect ? 'Connect your Google mailbox in Settings to schedule a new Meet.'
       : status?.not_granted ? 'Your Workspace admin hasn’t enabled Google Calendar yet.' : '';
-    return hint ? <p className="text-xs text-ink-500 dark:text-ink-400">{hint}</p> : null;
+    return hint ? <p role="status" className="text-xs text-ink-600 dark:text-ink-300">{hint}</p> : null;
   }
   if (!d.open && !d.locked) {
     return (
       <button type="button" disabled={sending} onClick={() => { d.reset(); d.setOpen(true); }}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent/5 px-3 text-sm font-medium text-accent dark:text-blue-300">
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2 text-left">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <rect x="2" y="5" width="14" height="14" rx="3" /><path d="M16 10l6-4v12l-6-4z" />
           </svg>
@@ -172,17 +172,22 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
     );
   }
   return (
-    <section className="space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm" aria-label="Google Meet">
+    <section className="min-w-0 space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm [overflow-wrap:anywhere]" aria-label="Google Meet">
       {status?.preview && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Preview only · No invitations or messages will be sent.</p>}
       {meeting ? (
         <div role="status" className="space-y-1">
-          <p className="font-semibold text-green-700 dark:text-green-400">✓ Meeting scheduled</p>
+          <p className="font-semibold text-green-700 dark:text-green-400"><span aria-hidden="true">✓ </span>Meeting scheduled</p>
           <p>{meetingWhen(meeting.starts_at, meeting.time_zone)} · {meeting.minutes} min</p>
           <p className="text-xs break-words">{isEmail ? d.existing
             ? 'This email shares the existing link. Google won’t send another invitation.'
             : (status?.preview ? 'Simulated invitation for ' : 'Google invited ') + d.guest + '. Review your email below before sending.'
             : 'Only your calendar has changed. Send the text below to share the link.'}</p>
-          {d.missing && <button type="button" className="btn-ghost w-full" onClick={() => d.add(meeting)}>Restore the meeting link</button>}
+          {d.missing && (
+            <>
+              <p className="text-amber-800 dark:text-amber-300">Restore the meeting link before sending.</p>
+              <button type="button" className="btn-ghost w-full" onClick={() => d.add(meeting)}>Restore the meeting link</button>
+            </>
+          )}
         </div>
       ) : request ? (
         <div role="status">
@@ -193,9 +198,9 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
             <h3 className="font-semibold">New Google Meet</h3>
-            <button type="button" className="text-accent dark:text-blue-300 min-h-11 px-1" onClick={() => { d.setOpen(false); d.reset(); }}>Dismiss</button>
+            <button type="button" aria-label="Dismiss Google Meet setup" className="text-accent dark:text-blue-300 min-h-11 px-1" onClick={() => { d.setOpen(false); d.reset(); }}>Dismiss</button>
           </div>
           <MeetingTime charity={d.charity} zone={zone!} disabled={sending || busy} label={isEmail ? 'Schedule and invite guest' : 'Schedule and add link'} onSubmit={d.make}>
             <div className="space-y-1 text-xs break-words">
@@ -206,8 +211,8 @@ export function MeetingDraft({ draft: d, sending }: { draft: ReturnType<typeof u
           </MeetingTime>
         </>
       )}
-      {d.changed && <p role="alert">The recipient changed. Check this meeting before continuing.</p>}
-      {d.error && <p role="alert" className="text-red-600 dark:text-red-400">{d.error.message}</p>}
+      {d.changed && <p role="alert" className="text-amber-800 dark:text-amber-300">The recipient changed. Check this meeting before continuing.</p>}
+      {d.error && <p role="alert" className="text-red-700 dark:text-red-300">{d.error.message}</p>}
       {request && !busy && (
         <button type="button" className="min-h-11 font-medium text-red-600 dark:text-red-400" disabled={sending} onClick={d.cancel}>
           Cancel meeting

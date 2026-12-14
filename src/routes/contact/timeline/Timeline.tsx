@@ -4,6 +4,7 @@ import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
 import {
+  ANSWERED_EXPLANATION,
   agoWords,
   byDay,
   chipsFor,
@@ -82,7 +83,7 @@ function LastFacts({ items, stacked = false }: { items: TimelineItem[]; stacked?
     <dl className={`flex flex-col gap-x-6 gap-y-0.5 text-xs ${stacked ? '' : 'sm:flex-row sm:flex-wrap'}`}>
       <div className="flex gap-1.5">
         <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last tried</dt>
-        <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'never'}</dd>
+        <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'nothing on record'}</dd>
       </div>
       <div className="flex gap-1.5">
         <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last answered</dt>
@@ -92,12 +93,36 @@ function LastFacts({ items, stacked = false }: { items: TimelineItem[]; stacked?
   );
 }
 
-// The same two facts on their own, for the details panel of a sponsor's page
-// (card #23). They read the lines History reads, so the two cannot disagree.
-export function LastReached({ loading, ...data }: SponsorData & { loading: boolean }) {
+// The Ledger keeps its own date. Keep it visible while History loads.
+export function LastReached({
+  loading,
+  lastContactedAt,
+  ...data
+}: SponsorData & { loading: boolean; lastContactedAt: string | null }) {
   const { items, waiting } = useSponsorItems(data);
-  if (loading || waiting) return null;
-  return <LastFacts items={items} stacked />;
+  return (
+    <div className="space-y-0.5 text-xs">
+      {!loading && !waiting && <LastFacts items={items} stacked />}
+      <dl className="flex gap-1.5">
+        <dt className="shrink-0 text-ink-500 dark:text-ink-400">Last contacted</dt>
+        <dd className="font-medium">
+          {lastContactedAt ? (
+            <time dateTime={lastContactedAt} title={new Date(lastContactedAt).toLocaleString()}>
+              {agoWords(lastContactedAt)}
+            </time>
+          ) : 'no date recorded'}
+        </dd>
+      </dl>
+      <details>
+        <summary className="cursor-pointer py-3 text-accent hover:underline">How these dates work</summary>
+        <div className="space-y-2 pb-3 text-ink-600 dark:text-ink-300">
+          <p>Last tried shows the team’s latest outreach in History, including outgoing texts, receipt emails and logged meetings.</p>
+          <p>{ANSWERED_EXPLANATION}</p>
+          <p>Last contacted is the Ledger date. Calls, emails and logged meetings can update it even without a reply. Texts, receipts and saving Gmail leave it unchanged.</p>
+        </div>
+      </details>
+    </div>
+  );
 }
 
 export function SponsorTimeline({

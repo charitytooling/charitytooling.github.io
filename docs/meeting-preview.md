@@ -72,3 +72,17 @@ Use only made-up details. No Google account, Supabase project or mail key is nee
   for the access role alone. Verify the owner’s Google connection before a real meeting.
   Live email and calendar tests need the owner’s go-ahead. Live SMS also needs the approved
   line and campaign for messages with links. Those checks and physical iPhone verification remain open.
+
+## Rehearse a working day
+
+Use one tab at a time. Each link selects the indicated role on the shared local preview.
+Return to the walkthrough to change roles. **Reset sample activity** restores the original
+records across all preview tabs, including the sample gift and the initial mailbox choice.
+
+- As Jordan, open **Choose a charity mailbox**. In Settings select **Choose my mailbox**.
+  Try the other domain first, then the Preview address. Check the displayed mailbox and
+  restore automatic selection. The chooser is simulated and has no access to Google.
+- Return Maya’s call. Compare the missed call with the answered call and its note.
+  Switch the calendar between your follow-ups and everyone’s. Find Lee’s bounced email.
+- Review Jo’s $250 check and volunteering reply. As an admin, compare Casey’s
+  activity against everyone’s and check People in the charity settings.

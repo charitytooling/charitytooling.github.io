@@ -175,6 +175,8 @@ export function EmailComposer({
   // in the message. While one is left the email does not send: the rep types
   // the value over the marker, or an admin fills the fact in.
   const gaps = openGaps(`${subject}\n${body}`);
+  const subjectGap = gaps.length > 0 && openGaps(subject).length > 0;
+  const bodyGap = gaps.length > 0 && openGaps(body).length > 0;
   // Where each gap is closed for good, so the notice points at the right page.
   const gapHomes = new Set(gaps.map(gapHome));
 
@@ -244,9 +246,9 @@ export function EmailComposer({
   if (sent) {
     return (
       <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
           {sent.withoutFiles && (
-            <p className="text-sm">
+            <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
               The email was sent, but its {attached.length === 1 ? 'file was' : 'files were'} not attached. The part of
               the app that sends email has not been updated for attachments yet. Tell the owner, and send the{' '}
               {attached.length === 1 ? 'file' : 'files'} another way for now.
@@ -273,7 +275,7 @@ export function EmailComposer({
 
   return (
     <Modal title={`Email ${displayName(customer)}`} onClose={closeDraft}>
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
         {lockedFor && (
           <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-ink-200">
             You are locked in with this sponsor for {lockedFor}. This email still goes, and the lock stays with{' '}
@@ -282,9 +284,10 @@ export function EmailComposer({
         )}
         {usable.length > 0 && (
           <div>
-            <label className="label">Template</label>
+            <label className="label" htmlFor="outgoing-template">Template</label>
             <select
-              className="field"
+              id="outgoing-template"
+              className="field min-w-0 max-w-full"
               value={templateId ?? ''}
               disabled={!fields.ready || draft.locked || send.isPending}
               onChange={(e) => setTemplateId(e.target.value || null)}
@@ -297,10 +300,11 @@ export function EmailComposer({
           </div>
         )}
         <div>
-          <label className="label">To</label>
+          <label className="label" htmlFor="outgoing-to">To</label>
           {emailContacts.length > 1 ? (
             <select
-              className="field"
+              id="outgoing-to"
+              className="field min-w-0 max-w-full"
               value={contactId}
               disabled={draft.locked || send.isPending}
               onChange={(e) => setContactId(e.target.value)}
@@ -316,15 +320,16 @@ export function EmailComposer({
               })}
             </select>
           ) : (
-            <input className="field" value={chosen?.email ?? ''} disabled />
+            <input id="outgoing-to" className="field min-w-0" value={chosen?.email ?? ''} disabled />
           )}
         </div>
         <div>
           <label className="label" htmlFor="outgoing-subject">Subject</label>
-          <input id="outgoing-subject" className="field" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <input id="outgoing-subject" className="field" value={subject} onChange={(e) => setSubject(e.target.value)}
+            aria-required="true" aria-invalid={subjectGap} aria-describedby={subjectGap ? 'outgoing-gaps' : undefined} />
         </div>
         {gaps.length > 0 && (
-          <div className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
+          <div id="outgoing-gaps" role="status" className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
             <div className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
               This email is not ready to send
             </div>
@@ -335,7 +340,7 @@ export function EmailComposer({
                 <>
                   {' '}
                   {isAdmin ? (
-                    <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline">
+                    <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline dark:text-blue-300">
                       Or fill the fact in on the charity's page.
                     </Link>
                   ) : (
@@ -346,7 +351,7 @@ export function EmailComposer({
               {gapHomes.has('person') && (
                 <>
                   {' '}
-                  <Link to={`/update?id=${customer.id}`} className="font-semibold text-accent underline">
+                  <Link to={`/update?id=${customer.id}`} className="font-semibold text-accent underline dark:text-blue-300">
                     A person's name is saved under People, on this sponsor's Update page.
                   </Link>
                 </>
@@ -354,7 +359,7 @@ export function EmailComposer({
               {gapHomes.has('signature') && (
                 <>
                   {' '}
-                  <Link to="/settings" className="font-semibold text-accent underline">
+                  <Link to="/settings" className="font-semibold text-accent underline dark:text-blue-300">
                     Your signature is set in Settings.
                   </Link>
                 </>
@@ -362,7 +367,7 @@ export function EmailComposer({
               {gapHomes.has('name') && (
                 <>
                   {' '}
-                  <Link to="/settings" className="font-semibold text-accent underline">
+                  <Link to="/settings" className="font-semibold text-accent underline dark:text-blue-300">
                     Your name is saved in Settings, under Account.
                   </Link>
                 </>
@@ -372,7 +377,7 @@ export function EmailComposer({
         )}
         <MeetingDraft draft={draft} sending={send.isPending} />
         <div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
             {preview ? <span className="label">Email preview</span> : <label className="label" htmlFor="outgoing-body">Message</label>}
             <button type="button" className="min-h-11 text-sm font-medium text-accent dark:text-blue-300"
               disabled={!preview && !body.trim()} aria-expanded={preview} onClick={() => setPreview(!preview)}>
@@ -386,11 +391,12 @@ export function EmailComposer({
             </>
           ) : (
             <textarea id="outgoing-body" className="field text-base sm:text-sm" rows={7} value={body}
+              aria-required="true" aria-invalid={bodyGap || draft.missing} aria-describedby={bodyGap ? 'outgoing-gaps' : undefined}
               placeholder="Write a message. You can use Markdown." onChange={(e) => setBody(e.target.value)} />
           )}
         </div>
         {attached.length > 0 && (
-          <ul className="space-y-1">
+          <ul aria-label="Attachments" className="space-y-1">
             {attached.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className="min-w-0 break-words">
@@ -399,7 +405,7 @@ export function EmailComposer({
                   </span>
                   {m.file_name} · {formatBytes(m.size_bytes)}
                 </span>
-                <button type="button" className="shrink-0 text-xs text-red-600" onClick={() => toggleAttached(m)}>
+                <button type="button" aria-label={`Remove ${m.file_name}`} className="min-h-11 shrink-0 text-sm text-red-700 dark:text-red-300" onClick={() => toggleAttached(m)}>
                   Remove
                 </button>
               </li>
@@ -413,7 +419,7 @@ export function EmailComposer({
               <p className="text-sm text-ink-500 dark:text-ink-400">
                 The library is empty.{' '}
                 {isAdmin ? (
-                  <Link to={`/admin/charities/${customer.charity_id}`} className="text-accent underline">
+                  <Link to={`/admin/charities/${customer.charity_id}`} className="text-accent underline dark:text-blue-300">
                     Add links and files on the charity's page.
                   </Link>
                 ) : (
@@ -421,7 +427,7 @@ export function EmailComposer({
                 )}
               </p>
             ) : (
-              <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+              <ul aria-label="Available materials" className="divide-y divide-ink-100 dark:divide-ink-800">
                 {library.map((m) => {
                   const inBody = m.kind === 'link' && bodyHasLink(body, m.url);
                   const isAttached = attachedIds.includes(m.id);
@@ -452,7 +458,8 @@ export function EmailComposer({
                       ) : (
                         <button
                           type="button"
-                          className="shrink-0 text-xs bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
+                          aria-label={`${m.kind === 'link' ? 'Add' : 'Attach'} ${m.title}`}
+                          className="min-h-11 min-w-11 shrink-0 text-sm bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
                           disabled={tooBig || send.isPending}
                           onClick={() =>
                             m.kind === 'link'
@@ -475,7 +482,7 @@ export function EmailComposer({
             <div className="label mb-0">Meeting link</div>
             {meetingUrl ? (
               <>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <div className="text-sm font-medium break-all">{meetingLinkLabel(meetingUrl)}</div>
                     <div className="text-xs text-ink-500 dark:text-ink-400">
@@ -489,7 +496,7 @@ export function EmailComposer({
                   ) : (
                     <button
                       type="button"
-                      className="shrink-0 text-xs bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
+                      className="min-h-11 shrink-0 text-sm bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-700 rounded-md px-2 py-1 disabled:opacity-50"
                       disabled={send.isPending}
                       onClick={() => setBody((b) => addToMessage(b, meetingMarkdown(meetingUrl), signature))}
                     >
@@ -507,7 +514,7 @@ export function EmailComposer({
             ) : (
               <p className="text-sm text-ink-500 dark:text-ink-400">
                 You have not saved a meeting link yet.{' '}
-                <Link to="/settings" className="text-accent underline">
+                <Link to="/settings" className="text-accent underline dark:text-blue-300">
                   Save yours in Settings.
                 </Link>
               </p>
@@ -516,23 +523,25 @@ export function EmailComposer({
         )}
         {stripeReady && (
           <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-2">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
+                className="h-5 w-5 shrink-0"
                 checked={includeDonate}
                 onChange={(e) => setIncludeDonate(e.target.checked)}
               />
               Include a "Donate now" Stripe checkout link
             </label>
             {includeDonate && (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-ink-500 dark:text-ink-400">Suggested amount (USD):</span>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label htmlFor="outgoing-amount" className="text-sm text-ink-600 dark:text-ink-300">Suggested amount (USD)</label>
                 <input
+                  id="outgoing-amount"
                   type="number"
                   inputMode="decimal"
                   step="0.01"
                   min="1"
-                  className="field w-32"
+                  className="field min-w-0 sm:w-40"
                   value={donateAmountUsd}
                   onChange={(e) => setDonateAmountUsd(e.target.value)}
                   placeholder="(donor picks)"
@@ -541,15 +550,16 @@ export function EmailComposer({
             )}
           </div>
         )}
-        {send.error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{(send.error as Error).message}
+        {send.error && <p role="alert" className="text-red-700 dark:text-red-300 text-sm">{(send.error as Error).message}
           {draft.meeting && !draft.existing && ' This email and the calendar invitation are separate. Check your calendar before retrying or cancel the meeting above.'}</p>}
-        <div className="flex gap-2 pt-2">
-          <button type="button" className="btn-ghost flex-1" onClick={closeDraft} disabled={send.isPending}>
+        <span role="status" className="sr-only">{send.isPending ? 'Sending email…' : ''}</span>
+        <div className="grid grid-cols-2 gap-2 pt-2">
+          <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft} disabled={send.isPending}>
             {draft.locked ? 'Close draft' : 'Cancel'}
           </button>
           <button
             type="button"
-            className="btn-primary flex-1"
+            className="btn-primary min-w-0 px-2"
             disabled={!subject.trim() || !body.trim() || gaps.length > 0 || send.isPending || draft.blockSend}
             onClick={() => send.mutate()}
           >
@@ -570,17 +580,17 @@ function MessagePreview({ body, donate }: { body: string; donate: boolean }) {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent;
     const children = Array.from(node.childNodes, render);
     switch (node.nodeName) {
-      case 'P': return <p key={i} className={(node as Element).previousElementSibling?.tagName === 'HR' ? 'text-xs text-ink-500' : ''}>{children}</p>;
+      case 'P': return <p key={i} className={(node as Element).previousElementSibling?.tagName === 'HR' ? 'text-xs text-ink-500 dark:text-ink-400' : ''}>{children}</p>;
       case 'BR': return <br key={i} />;
-      case 'HR': return <hr key={i} className="border-ink-200" />;
+      case 'HR': return <hr key={i} className="border-ink-200 dark:border-ink-700" />;
       case 'STRONG': return <strong key={i}>{children}</strong>;
       case 'EM': return <em key={i}>{children}</em>;
-      case 'A': return <span key={i} className="text-accent underline">{children}</span>;
+      case 'A': return <span key={i} className="text-accent underline dark:text-blue-300">{children}</span>;
       default: return null;
     }
   }
   return (
-    <div role="region" aria-label="Email preview" className="space-y-4 rounded-lg border border-ink-200 bg-white p-3 text-base text-ink-900 [overflow-wrap:anywhere]">
+    <div role="region" aria-label="Email preview" className="space-y-4 rounded-lg border border-ink-200 bg-white p-3 text-base text-ink-900 [overflow-wrap:anywhere] dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100">
       {Array.from(doc.body.childNodes, render)}
     </div>
   );

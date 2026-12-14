@@ -82,8 +82,8 @@ export function TextComposer({
 
   return (
     <Modal title={`Text ${who}`} onClose={closeDraft}>
-      <div className="space-y-3">
-        <p className="text-sm text-ink-600 dark:text-ink-300">
+      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+        <p id="text-recipient" className="text-sm text-ink-600 dark:text-ink-300">
           To {prettyNumber(number)}, from {charityName}&rsquo;s number, {prettyNumber(lineNumber)}. The text and
           whether it was delivered are kept in History, where the whole charity can read them.
         </p>
@@ -115,6 +115,9 @@ export function TextComposer({
               </label>
               <textarea
                 id="text-words"
+                aria-required="true"
+                aria-invalid={tooLong || !!missingLink || draft.missing}
+                aria-describedby="text-recipient text-limit text-feedback"
                 className="field text-base"
                 rows={5}
                 value={words}
@@ -123,15 +126,21 @@ export function TextComposer({
                 autoFocus
               />
               <p
+                id="text-limit"
                 className={
                   tooLong
-                    ? 'mt-1 text-xs text-red-600 dark:text-red-400'
+                    ? 'mt-1 text-xs text-red-700 dark:text-red-300'
                     : 'mt-1 text-xs text-ink-500 dark:text-ink-400'
                 }
-                aria-live="polite"
               >
                 {length} of {TEXT_MAX_CHARS} characters.{tooLong ? ' That is too long for a text.' : ' No pictures or files.'}
               </p>
+              {/* Announce changes in validity without speaking the count after every keystroke. */}
+              <span id="text-feedback" role="status" className="sr-only">
+                {tooLong ? `Shorten your text to ${TEXT_MAX_CHARS} characters.`
+                  : missingLink || draft.missing ? 'Restore the meeting link before sending.'
+                  : send.isPending ? 'Sending text…' : ''}
+              </span>
             </div>
             {missingLink && (
               <button type="button" className="btn-ghost w-full" onClick={() => setWords((s) => s.trim() + '\n' + updatedMeeting.meet_url)}>
@@ -145,10 +154,11 @@ export function TextComposer({
               </p>
             )}
             {needsTick && (
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex min-h-11 items-start gap-2 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-1"
+                  aria-required="true"
+                  className="mt-1 h-5 w-5 shrink-0"
                   checked={agreed}
                   onChange={(e) => setAgreed(e.target.checked)}
                 />
@@ -159,16 +169,16 @@ export function TextComposer({
               </label>
             )}
             {error && (
-              <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              <p className="text-sm text-red-700 dark:text-red-300" role="alert">
                 {error}
                 {draft.meeting && ' Check the meeting above before retrying. You can also cancel it there.'}
               </p>
             )}
-            <div className="flex gap-2">
-              <button type="button" className="btn-ghost flex-1" onClick={closeDraft}>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft}>
                 {draft.locked ? 'Close draft' : 'Cancel'}
               </button>
-              <button type="button" className="btn-primary flex-1" onClick={onSend} disabled={!canSend}>
+              <button type="button" className="btn-primary min-w-0 px-2" onClick={onSend} disabled={!canSend}>
                 {send.isPending ? 'Sending...' : 'Send text'}
               </button>
             </div>

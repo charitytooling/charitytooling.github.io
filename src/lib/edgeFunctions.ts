@@ -285,6 +285,20 @@ export const edgeFunctions = {
   // The rep's own Google Mail with a sponsor. `sponsorMailStatus` says whether
   // their mailbox can be read at all; nothing is shown while it cannot. The
   // function reads only the caller's own mailbox: none of these names one.
+  mailboxSetting(charityId: string) {
+    return invoke<{
+      ok: true; enabled: boolean; domains: string[]; signed_in: boolean; selected: string | null; until: string | null;
+    }>('sponsor-mail', { action: 'mailbox_setting', charity_id: charityId });
+  },
+  beginMailbox(charityId: string) {
+    return invoke<{ ok: true; client_id: string; nonce: string }>('sponsor-mail', { action: 'mailbox_begin', charity_id: charityId });
+  },
+  verifyMailbox(charityId: string, credential: string) {
+    return invoke<{ ok: true; address: string }>('sponsor-mail', { action: 'mailbox_verify', charity_id: charityId, credential });
+  },
+  resetMailbox(charityId: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_reset', charity_id: charityId });
+  },
   sponsorMailStatus(charityId: string) {
     // `sign_in_with_google`: the mailbox could be read, but this session was
     // not made by signing in with Google, so it is not. The charity is named

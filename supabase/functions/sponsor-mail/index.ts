@@ -73,7 +73,12 @@
 //   aside_list    { charity_id }
 //     What the rep set aside, read live by its headers, for putting back.
 //
-// Whose mailbox: one the caller has proved is theirs by signing in to Google
+// mailbox_setting / mailbox_begin / mailbox_verify / mailbox_reset:
+// optional SPONSOR_MAIL_CLIENT_ID enables a charity-specific mailbox with
+// its own Google proof. A verified choice takes precedence over the legacy
+// identity lookup below. It never grants app sign-in or changes membership.
+//
+// Legacy selection. Whose mailbox: one the caller has proved is theirs by signing in to Google
 // as that very address, and no other. The Auth server keeps each such proof
 // as a Google identity on the account: the address they sign in with, and any
 // further one they connected in Settings ("Connect a Google mailbox"), which
@@ -114,6 +119,7 @@
 // The log holds counts and Google's status codes. Never an address, a
 // subject or a word of a mail.
 
+import { verifyMailboxProof } from './google-proof.ts';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { isOAuthClientToken, requireUser, serviceClient, userClient } from '../_shared/supabase.ts';
 import {
@@ -251,11 +257,83 @@ async function charityDomains(supabase: AsCaller, charityId: string | null): Pro
   return allowedDomains(((data ?? []) as { domain: string }[]).map((r) => r.domain).join(','));
 }
 
+// Mailbox-only verification is separate from Supabase identity linking.
+// IDs come from the authenticated request. A Google-signed address is the
+// only way to change the choice. A cancelled challenge keeps the old choice.
+type Choice = { address: string | null; verified_until: string | null; challenge: string | null; challenge_until: string | null };
+const choiceTable = 'sponsor_mail_choices';
+const googleClient = () => Deno.env.get('SPONSOR_MAIL_CLIENT_ID')?.trim() || '';
+const current = (until: string | null) => !!until && Date.parse(until) > Date.now();
+
+async function choiceFor(service: Service, userId: string, charityId: string): Promise<Choice | null | 'missing'> {
+  const { data, error } = await service.from(choiceTable).select('address,verified_until,challenge,challenge_until')
+    .eq('user_id', userId).eq('charity_id', charityId).maybeSingle();
+  if (noTable(error) && !googleClient()) return 'missing';
+  if (error) throw new Refused(503, 'not-ready');
+  return data as Choice | null;
+}
+
+async function mailboxSetting(
+  req: Request, supabase: AsCaller, user: Caller & { id: string }, charityId: string, action: string, credential: string,
+) {
+  if (!UUID.test(charityId)) throw new Refused(400, 'missing-fields');
+  await requireMember(supabase, user.id, charityId);
+  const service = serviceClient();
+  const who = { charity_id: charityId, user_id: user.id };
+  if (action === 'mailbox_reset') {
+    const { error } = await service.from(choiceTable).delete().eq('user_id', user.id).eq('charity_id', charityId);
+    if (error) throw new Refused(503, 'not-ready');
+    return { ok: true };
+  }
+  const clientId = googleClient();
+  const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY');
+  const domains = await charityDomains(supabase, charityId);
+  const choice = await choiceFor(service, user.id, charityId);
+  const signedIn = signedInWithGoogle(req) && !!user.email_confirmed_at;
+  const enabled = !!clientId && !!key && domains.length > 0 && choice !== 'missing';
+  if (action === 'mailbox_setting') {
+    const saved = choice !== 'missing' && choice?.address ? choice : null;
+    return {
+      ok: true, enabled, domains, signed_in: signedIn,
+      selected: saved?.address ?? null, until: saved?.verified_until ?? null,
+    };
+  }
+  if (!enabled) throw new Refused(503, 'not-ready');
+  if (!signedIn) throw new Refused(403, 'google-sign-in');
+  if (await readingOf(service, user.id) !== 'on') throw new Refused(403, 'reading-off');
+  if (action === 'mailbox_begin') {
+    const challenge = crypto.randomUUID();
+    const { error } = await service.from(choiceTable).upsert({
+      ...who, challenge, challenge_until: new Date(Date.now() + 300_000).toISOString(),
+    }, { onConflict: 'user_id,charity_id' });
+    if (error) throw new Refused(503, 'not-ready');
+    return { ok: true, nonce: challenge, client_id: clientId };
+  }
+  if (!choice?.challenge || !current(choice.challenge_until) || !credential || credential.length > 8192) {
+    throw new Refused(400, 'verify-again');
+  }
+  const address = cleanAddress(await verifyMailboxProof(credential, clientId, choice.challenge));
+  if (!address) throw new Refused(400, 'verify-again');
+  if (!domains.includes(domainOf(address))) throw new Refused(400, 'wrong-domain');
+  // Check Workspace availability before replacing a working connection.
+  const profile = await gmailProfile(await googleToken(key, address));
+  if (cleanAddress(profile.emailAddress) !== address) throw new Refused(403, 'mailbox-mismatch');
+  const until = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  // A replacement challenge, disconnect or concurrent verification wins.
+  const { data, error } = await service.from(choiceTable)
+    .update({ address, verified_until: until, challenge: null, challenge_until: null })
+    .eq('user_id', user.id).eq('charity_id', charityId).eq('challenge', choice.challenge)
+    .gt('challenge_until', new Date().toISOString()).select('address').maybeSingle();
+  if (error) throw new Refused(503, 'not-ready');
+  if (!data) throw new Refused(400, 'verify-again');
+  return { ok: true, address, until };
+}
+
 // The caller's own mailbox, or why it cannot be read. Never throws: `status`
 // turns every "why" into "not available" and says nothing more.
 async function ownMailbox(
   req: Request,
-  user: Caller,
+  user: Caller & { id: string },
   supabase: AsCaller,
   charityId: string | null,
   reading: Reading,
@@ -274,6 +352,17 @@ async function ownMailbox(
   // The account's own address must be one somebody has proved.
   const signIn = user.email_confirmed_at ? cleanAddress(user.email) : null;
   if (!signIn) return { off: 'no-address' };
+  // A deliberate choice is scoped to this charity. Never fall through to
+  // a different mailbox after expiry, a domain change or a setup failure.
+  const choice = charityId ? await choiceFor(serviceClient(), user.id, charityId) : null;
+  if (choice && choice !== 'missing' && choice.address && charityId) {
+    await requireMember(supabase, user.id, charityId);
+    if (!signedInWithGoogle(req)) return { off: 'sign-in' };
+    if (reading !== 'on' || !googleClient() || !current(choice.verified_until) || !forCharity.includes(domainOf(choice.address))) {
+      return { off: 'connect', domains: forCharity };
+    }
+    return { mailbox: choice.address, key };
+  }
   // Every address proved at Google, the sign-in address first, the rest in a
   // fixed order; then the charity's own domains before the secret's.
   const proved = provedAtGoogle(user);
@@ -710,6 +799,10 @@ Deno.serve(async (req) => {
     const supabase = userClient(req);
     const user = await requireUser(supabase);
     const named = str('charity_id');
+
+    if (['mailbox_setting', 'mailbox_begin', 'mailbox_verify', 'mailbox_reset'].includes(action)) {
+      return json(await mailboxSetting(req, supabase, user, named, action, str('credential')), {}, origin);
+    }
 
     if (action === 'reading') {
       // The caller's own switch, and nobody else's: the row is always theirs.

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
+import { isContactNote } from '@/lib/relationships';
 import type { Database } from '@/lib/database.types';
 
 // NoteRow includes the embedded author profile so History can render the
@@ -50,7 +51,7 @@ export function useCreateNote() {
       const { data, error } = await supabase.from('notes').insert(payload).select().single();
       if (error) throw error;
       // Stamp last_contacted_at on the customer for any "contact" kind.
-      if (['call', 'email', 'meeting'].includes(input.kind)) {
+      if (isContactNote(input.kind)) {
         await supabase
           .from('customers')
           .update({ last_contacted_at: new Date().toISOString() })
@@ -61,7 +62,7 @@ export function useCreateNote() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['notes', vars.customer_id] });
       qc.invalidateQueries({ queryKey: ['customer', vars.customer_id] });
-      if (['call', 'email', 'meeting'].includes(vars.kind)) {
+      if (isContactNote(vars.kind)) {
         // last_contacted_at moved, and the Ledger reads it from the list:
         // "Contacted, no next date" must not miss a sponsor first spoken to a
         // moment ago (card #4). The email composer does the same on a send.

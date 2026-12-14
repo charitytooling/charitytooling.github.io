@@ -13,6 +13,7 @@
 // It proves the function's own logic. It cannot prove that Google behaves as
 // its documentation says: one real look at one's own mailbox does that.
 
+import { SignJWT } from 'jose';
 import { build } from 'esbuild';
 import { createVerify, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -74,6 +75,15 @@ class Query {
     this.max = null;
   }
   select() { if (this.op !== 'select') this.returning = true; return this; }
+  gt(c, v) { this.filters.push((r) => r[c] != null && r[c] > v); return this; }
+  upsert(row, { onConflict }) {
+    assert.equal(this.name, 'sponsor_mail_choices');
+    assert.equal(onConflict, 'user_id,charity_id');
+    if (table(this.name).some((r) => r.user_id === row.user_id && r.charity_id === row.charity_id)) {
+      return this.update(row).eq('user_id', row.user_id).eq('charity_id', row.charity_id);
+    }
+    return this.insert(row);
+  }
   insert(rows) { this.op = 'insert'; this.rows = Array.isArray(rows) ? rows : [rows]; return this; }
   update(patch) { this.op = 'update'; this.patch = patch; return this; }
   delete() { this.op = 'delete'; return this; }
@@ -98,6 +108,7 @@ class Query {
       assert.equal(this.key, 'service-key', 'the switch table is read and written with the service role only');
       if (db.refuseSwitch) return { data: null, error: { code: '57014', message: 'canceled' } };
     }
+    if (this.name === 'sponsor_mail_choices') assert.equal(this.key, 'service-key');
     const rows = table(this.name);
     const match = (r) => this.filters.every((f) => f(r));
     let out = [];
@@ -252,6 +263,9 @@ globalThis.fetch = async (input, init = {}) => {
   const method = init.method ?? 'GET';
   google.requests.push({ url, method });
 
+  if (url === 'https://www.googleapis.com/oauth2/v3/certs') {
+    return jsonAnswer(200, { keys: [{ ...publicKey.export({format: 'jwk'}), kid: 'demo' }] });
+  }
   if (url === 'https://oauth2.googleapis.com/token') {
     assert.equal(method, 'POST');
     const form = Object.fromEntries(init.body);
@@ -310,6 +324,7 @@ const file = join(out, 'sponsor-mail.mjs');
 await build({
   entryPoints: [join(root, 'supabase/functions/sponsor-mail/index.ts')],
   bundle: true,
+  alias: { 'npm:jose@6.3.0': 'jose' },
   format: 'esm',
   platform: 'node',
   outfile: file,
@@ -361,6 +376,7 @@ function reset({ setUp = true } = {}) {
   google.tokensFor = [];
   google.refuseToken = null;
   google.profileSays = null;
+  env.SPONSOR_MAIL_CLIENT_ID = undefined;
   env.SPONSOR_MAIL_GOOGLE_KEY = setUp ? KEY_JSON : undefined;
   env.SPONSOR_MAIL_DOMAINS = setUp ? ` ${WORKSPACE.toUpperCase()}, ` : undefined;
   const proved = '2026-01-05T10:00:00Z';
@@ -1480,6 +1496,91 @@ await check('the switch logs that it was moved, and no address or id', async () 
   const all = logged.join('\n');
   assert.ok(logged.length >= 3 && !all.includes('@') && !all.includes(REP));
   assert.ok(all.includes('switched-off'), 'status says why in the log');
+});
+
+// New Google proof is independent of both accounts' sign-in identities.
+function setupChoice() {
+  env.SPONSOR_MAIL_CLIENT_ID = 'demo-client';
+  table('sponsor_mail_domains').push({ charity_id: CHARITY, domain: WORKSPACE });
+}
+const asRep = (action, fields = {}, user = OUTSIDE_REP) => fn({ action, charity_id: CHARITY, ...fields }, { user });
+async function proof(nonce, email = REP_MAIL) {
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({ iss: 'https://accounts.google.com', aud: 'demo-client', sub: 'fixture',
+    email, email_verified: true, hd: WORKSPACE, nonce, iat: now, exp: now + 300 })
+    .setProtectedHeader({ alg: 'RS256', kid: 'demo' }).sign(privateKey);
+}
+async function startChoice() {
+  const start = await asRep('mailbox_begin');
+  assert.equal(start.status, 200);
+  return proof(start.body.nonce);
+}
+await check('a rep can use their existing second Google account without combining identities', async () => {
+  setupChoice();
+  const before = JSON.stringify(db.users);
+  const credential = await startChoice();
+  assert.equal((await asRep('mailbox_verify', { credential })).body.address, REP_MAIL);
+  assert.equal((await asRep('mailbox_verify', { credential })).status, 400);
+  assert.equal((await asRep('mailbox_setting')).body.selected, REP_MAIL);
+  assert.equal((await asRep('status')).body.address, REP_MAIL);
+  assert.equal((await asRep('list', { customer_id: CUSTOMER })).status, 200);
+  assert.equal(JSON.stringify(db.users), before);
+  assert.equal(table('sponsor_mail_choices').length, 1);
+  assert.ok(!JSON.stringify(db.tables).includes(credential));
+  assert.ok(!logged.join(' ').includes('@'));
+});
+await check('the same rep uses separate choices even for two charities on one domain', async () => {
+  setupChoice();
+  table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OUTSIDE_REP, role: 'rep' });
+  table('sponsor_mail_domains').push({ charity_id: OTHER_CHARITY, domain: WORKSPACE });
+  const other = { charity_id: OTHER_CHARITY };
+  const first = await startChoice();
+  const second = (await asRep('mailbox_begin', other)).body.nonce;
+  assert.equal((await asRep('mailbox_verify', { ...other, credential: first })).status, 400);
+  assert.equal((await asRep('mailbox_verify', { credential: first })).status, 200);
+  assert.equal((await asRep('mailbox_verify', { ...other, credential: await proof(second, REP_TWO_MAIL) })).status, 200);
+  assert.equal((await asRep('status', other)).body.address, REP_TWO_MAIL);
+  assert.equal((await asRep('status')).body.address, REP_MAIL);
+  assert.equal((await asRep('mailbox_reset')).status, 200);
+  assert.equal((await asRep('status')).body.available, false);
+  assert.equal((await asRep('status', other)).body.address, REP_TWO_MAIL);
+});
+await check('cancellation, wrong domain, expired proof or Workspace mismatch preserves the previous choice', async () => {
+  setupChoice();
+  await asRep('mailbox_verify', { credential: await startChoice() });
+  const stale = await startChoice();
+  const fresh = (await asRep('mailbox_begin')).body.nonce;
+  assert.equal((await asRep('mailbox_verify', { credential: stale })).status, 400);
+  assert.equal((await asRep('mailbox_verify', { credential: await proof(fresh, OUTSIDE_MAIL) })).body.error, 'wrong-domain');
+  google.profileSays = REP_MAIL;
+  assert.equal((await asRep('mailbox_verify', { credential: await proof(fresh, REP_TWO_MAIL) })).body.error, 'mailbox-mismatch');
+  table('sponsor_mail_choices')[0].challenge_until = '2000-01-01T00:00:00Z';
+  assert.equal((await asRep('mailbox_verify', { credential: await proof(fresh) })).status, 400);
+  assert.equal((await asRep('status')).body.address, REP_MAIL);
+});
+await check('only the signed-in member can confirm a choice, and mail off blocks it', async () => {
+  setupChoice();
+  const credential = await startChoice();
+  assert.equal((await asRep('mailbox_verify', { credential }, REP_TWO)).status, 400);
+  assert.equal((await asRep('mailbox_begin', {}, OTHER_CHARITY_REP)).status, 403);
+  assert.equal((await fn({ action: 'mailbox_begin', charity_id: CHARITY }, { methods: ['password'] })).status, 403);
+  await asRep('reading', { off: true });
+  assert.equal((await asRep('mailbox_verify', { credential })).status, 403);
+  assert.equal((await asRep('status')).body.reading_off, true);
+  assert.equal(google.requests.length, 0);
+});
+await check('an expired or removed domain cannot silently fall back to the login mailbox', async () => {
+  setupChoice();
+  const nonce = (await asRep('mailbox_begin', {}, REP)).body.nonce;
+  assert.equal((await asRep('mailbox_verify', { credential: await proof(nonce, REP_TWO_MAIL) }, REP)).status, 200);
+  assert.equal((await asRep('status', {}, REP)).body.address, REP_TWO_MAIL);
+  table('sponsor_mail_domains').length = 0;
+  assert.equal((await asRep('status', {}, REP)).body.available, false);
+  setupChoice();
+  table('sponsor_mail_choices')[0].verified_until = '2000-01-01T00:00:00Z';
+  assert.equal((await asRep('status', {}, REP)).body.available, false);
+  assert.equal((await asRep('mailbox_reset', {}, REP)).status, 200);
+  assert.equal((await asRep('status', {}, REP)).body.address, REP_MAIL);
 });
 
 say(`\n${passed} checks passed.`);

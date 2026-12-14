@@ -1,0 +1,75 @@
+name: Pull request checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App and offline checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Summarize release steps
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/release-plan.mjs "$BASE_SHA" HEAD >> "$GITHUB_STEP_SUMMARY"
+      - name: Run offline checks and service replays
+        run: npm test
+      - name: Type-check app and build configuration
+        run: npm run lint
+      - name: Build the app without live settings
+        run: npm run build
+
+  database:
+    name: Local PostgreSQL checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Ensure the local database tools are installed
+        run: |
+          if ! command -v zsh || ! test -x /usr/lib/postgresql/16/bin/initdb; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-16 zsh
+          fi
+      - name: Check table rules and rehearse all migrations
+        env:
+          PG_BIN: /usr/lib/postgresql/16/bin
+        run: bash scripts/run-database-checks.sh
+
+  agents:
+    name: Agent permissions and workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test

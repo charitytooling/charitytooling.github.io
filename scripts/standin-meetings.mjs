@@ -1,12 +1,14 @@
 // In-memory endpoints for the local UI preview. The edge function itself is
 // exercised by google-meeting-replay.mjs and the database by google-meeting-check.sql.
 import { receiptPreview } from './standin-receipts.mjs';
+import { linkRows, pageRows, seedDay } from './standin-day.mjs';
 import { build } from 'esbuild';
 const js = await build({ entryPoints: ['supabase/functions/_shared/meeting_time.ts'], bundle: true, write: false, format: 'esm' });
-const { meetingStart, meetingWhen } = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'));
+const { meetingStart, meetingWhen, localParts } = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'));
 
-export function meetingPreview(tables, newId, user, charity, address, line, now, files) {
-  const sample = tables.customers.find((c) => c.customer_contacts.length);
+export async function meetingPreview(tables, newId, user, charity, address, line, now, files) {
+  const [sample, stopped, ...sponsors] = tables.customers.filter((c) => c.customer_contacts.length);
+  if (sponsors.length < 3) throw new Error('The walkthrough needs five sponsors with contacts. Use LEDGER=20.');
   const zone = tables.charities[0].default_tz;
   Object.assign(tables.charities[0], {
     name: 'Preview Charity', ein: '00-0000000', receipt_signatory_name: 'Jordan Taylor',
@@ -16,42 +18,90 @@ export function meetingPreview(tables, newId, user, charity, address, line, now,
   Object.assign(sample, { display_name: 'Birch Landing Community Fund', address_line1: '40 Birch Street',
     city: 'Chicago', state: 'IL', zip: '60602', tags: ['Preview'] });
   Object.assign(sample.customer_contacts[0], { first_name: 'Alex', last_name: 'Rivera', email: 'alex@birch.example', phone: '(202) 555-0180' });
-  sample.last_contacted_at = new Date(Date.now() - 3600000).toISOString();
-  const stopped = tables.customers.find((c) => c !== sample && c.customer_contacts.length);
+  sample.last_contacted_at = new Date(Date.parse(now()) - 3600000).toISOString();
   stopped.display_name = 'Willow Creek Foundation';
   Object.assign(stopped.customer_contacts[0], { first_name: 'Sam', last_name: 'Ellis', phone: '(202) 555-0181',
     email: 'sam@willow.example' });
   tables.customer_contacts = tables.customers.flatMap((c) => c.customer_contacts);
   tables.email_log = [];
   tables.meetings = [];
-  const receipt = receiptPreview(tables, files, newId, user, now);
+  let receipt = receiptPreview(tables, files, newId, user, now);
   tables.follow_ups = [];
   tables.meeting_links = [{ user_id: user, url: 'https://example.test/my-room' }];
   tables.phone_lines[0].texts_enabled = true;
   tables.text_messages = [];
   tables.text_numbers = [{ charity_id: charity, phone_number: '+12025550181', opted_out_at: now(), agreed_at: null }];
-  tables.text_messages.push({ id: newId(), charity_id: charity, line_id: line, rep_id: user, customer_id: stopped.id,
+  tables.text_messages.push({ id: newId(), charity_id: charity, line_id: line, rep_id: null, customer_id: stopped.id,
     customer: stopped, contact_id: stopped.customer_contacts[0].id, direction: 'inbound', other_number: '+12025550181',
-    body: 'STOP', media_count: 0, status: 'received', created_at: now() });
+    body: 'STOP', keyword: 'stop', media_count: 0, status: 'received', created_at: now() });
   tables.notes = tables.notes.filter((n) => n.customer_id !== sample.id && n.customer_id !== stopped.id);
   tables.notes.unshift({ id: newId(), customer_id: sample.id, contact_id: sample.customer_contacts[0].id,
     charity_id: charity, customer: sample, created_by: user, author: tables.profiles[0], kind: 'call',
     body: 'Alex asked for a short video call to discuss the spring fundraiser. Send a meeting link.',
-    created_at: new Date(Date.now() - 3600000).toISOString() });
+    created_at: sample.last_contacted_at });
+  const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
+  cases.set('mailbox', '/settings');
+  let selectedMailbox = null;
+  let readingOff = false;
+  const baseline = structuredClone({ tables, files });
   const sponsorPath = '/contact/' + sample.id;
   let failSend = false;
   let interrupted = false;
+  function reset() {
+    const fresh = structuredClone(baseline);
+    for (const key of Object.keys(tables)) delete tables[key];
+    Object.assign(tables, fresh.tables);
+    files.clear();
+    for (const [path, file] of fresh.files) files.set(path, { ...file, bytes: Buffer.from(file.bytes) });
+    receipt = receiptPreview(tables, files, newId, user, now);
+    selectedMailbox = null;
+    readingOff = false;
+    failSend = interrupted = false;
+  }
+  function members() {
+    if (tables.charity_members[0].role !== 'admin') return [];
+    return tables.charity_members.map((m) => {
+      const profile = tables.profiles.find((p) => p.id === m.user_id);
+      return { ...m, full_name: profile?.full_name, email: profile?.email };
+    });
+  }
   function route(req, res, url, send) {
     if (url.pathname === '/preview') {
-      failSend = url.searchParams.get('retry') === '1';
-      interrupted = url.searchParams.has('interrupt');
-      const to = url.searchParams.has('stop') ? '/contact/' + stopped.id
-        : url.searchParams.has('sponsor') ? sponsorPath : sponsorPath + '?compose=primary';
+      const selected = url.searchParams.get('case');
+      tables.charity_members[0].role = ['team', 'admin'].includes(selected) ? 'admin' : 'rep';
+      tables.profiles[0].is_super_admin = false;
+      failSend = !selected && url.searchParams.get('retry') === '1';
+      interrupted = !selected && url.searchParams.has('interrupt');
+      const to = cases.get(selected) ?? (url.searchParams.has('stop') ? '/contact/' + stopped.id
+        : url.searchParams.has('sponsor') ? sponsorPath : sponsorPath + '?compose=primary');
       return send(res, 302, '', { location: '/standin?to=' + encodeURIComponent(to) });
     }
     return false;
   }
   async function handle(path, body, reply) {
+    if (path === 'sponsor-mail') {
+      const domains = ['preview.example'];
+      switch (body.action) {
+        case 'mailbox_setting': return reply(200, { ok: true, enabled: true, domains, signed_in: true, selected: selectedMailbox,
+          until: selectedMailbox ? new Date(Date.parse(now()) + 30 * 86400000).toISOString() : null });
+        case 'mailbox_begin': return reply(200, { ok: true, client_id: 'preview', nonce: 'preview' });
+        case 'mailbox_verify':
+          if (body.credential !== 'jordan@preview.example') return reply(400, { error: 'wrong-domain' });
+          selectedMailbox = body.credential;
+          return reply(200, { ok: true, address: selectedMailbox });
+        case 'mailbox_reset':
+          selectedMailbox = null;
+          return reply(200, { ok: true });
+        case 'reading':
+          if (typeof body.off === 'boolean') readingOff = body.off;
+          return reply(200, { ok: true, ready: true, off: readingOff });
+        case 'status':
+          return reply(200, readingOff ? { ok: true, reading_off: true } : selectedMailbox
+            ? { ok: true, available: true, address: selectedMailbox } : { ok: true, connect: true, domains });
+        case 'list': return reply(200, { ok: true, threads: [], addresses: 1, next_page_token: null, can_save: false });
+        default: return reply(200, {});
+      }
+    }
     if (path === 'send-receipt') return receipt(body, reply);
     const m = tables.meetings.find((row) => row.id === body.meeting_id);
     const customer = tables.customers.find((c) => c.id === (m?.customer_id ?? body.customer_id));
@@ -84,7 +134,7 @@ export function meetingPreview(tables, newId, user, charity, address, line, now,
       }
       const follow = tables.follow_ups.find((x) => x.google_meeting_id === meeting.id);
       Object.assign(follow, { due_date: body.day, due_time: body.time + ':00' });
-      if (interrupted && !m) {
+      if (interrupted && !m && customer.id === sample.id) {
         interrupted = false;
         return reply(503, { error: 'retry-meeting' });
       }
@@ -94,9 +144,9 @@ export function meetingPreview(tables, newId, user, charity, address, line, now,
     if (body.meeting_id && (!m || m.contact_id !== body.contact_id || m.customer_id !== body.customer_id ||
         m.minutes !== body.meeting_minutes || m.starts_at !== body.meeting_start ||
         !(body.body_html ?? body.body ?? '').includes(m.meet_url))) return reply(409, { error: 'meeting-changed' });
-    if (failSend) {
+    if (failSend && path === 'send-email' && customer.id === sample.id) {
       failSend = false;
-      return reply(502, { error: path === 'phone-text' ? 'send-failed' : 'resend-failed', detail: 'Practice retry. Nothing was sent.' });
+      return reply(502, { error: 'resend-failed', detail: 'Practice retry. Nothing was sent.' });
     }
     if (path === 'send-email') {
       customer.last_contacted_at = now();
@@ -112,7 +162,7 @@ export function meetingPreview(tables, newId, user, charity, address, line, now,
     const known = tables.text_numbers.find((r) => r.phone_number === number);
     if (known?.opted_out_at) return reply(409, { error: 'opted-out' });
     if (!known?.agreed_at && !body.agreed) return reply(409, { error: 'need-agreement' });
-    customer.last_contacted_at = now();
+    // Card 20 keeps texts in History without moving Last contacted.
     const first = !tables.text_messages.some((t) => t.direction === 'outbound' && t.other_number === number);
     const id = newId();
     if (body.agreed && !known) tables.text_numbers.push({ charity_id: charity, phone_number: number, agreed_at: now(), opted_out_at: null });
@@ -122,7 +172,7 @@ export function meetingPreview(tables, newId, user, charity, address, line, now,
       status: 'delivered', created_at: now() });
     return reply(200, { ok: true, text_id: id, status: 'delivered' });
   }
-  return { route, handle };
+  return { route, handle, reset, members, pageRows, linkRows: (name, rows) => linkRows(name, rows, tables, user) };
 }
 
 // Preview links stay local and never open a real meeting room.

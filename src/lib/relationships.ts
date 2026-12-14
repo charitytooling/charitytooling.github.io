@@ -188,11 +188,15 @@ export function splitByOwner<T extends { assigned_to: string | null; status: str
 
 type SpokenNote = { kind: string; contact_id: string | null; created_at: string };
 
-const SPOKEN_KINDS = ['call', 'email', 'meeting'];
+// Saving one of these notes updates the Ledger's Last contacted date.
+// A log entry alone does not mean the person answered.
+export function isContactNote(kind: string): boolean {
+  return kind === 'call' || kind === 'email' || kind === 'meeting';
+}
 
 // The newest call, email or meeting with a person. Notes arrive newest first.
 export function lastSpoke<T extends SpokenNote>(notes: T[], contactId: string): T | null {
-  return notes.find((n) => n.contact_id === contactId && SPOKEN_KINDS.includes(n.kind)) ?? null;
+  return notes.find((n) => n.contact_id === contactId && isContactNote(n.kind)) ?? null;
 }
 
 // The follow-up to show beside a person: their earliest one still open.
@@ -206,5 +210,5 @@ export function nextFollowUpFor<
 
 // Whether saving a note of this kind should ask "when next?".
 export function asksWhenNext(kind: string): boolean {
-  return SPOKEN_KINDS.includes(kind);
+  return isContactNote(kind);
 }

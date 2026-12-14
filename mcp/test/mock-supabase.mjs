@@ -406,5 +406,5 @@ export function startMock(port) {
     send(404, { message: `mock has no ${req.method} ${url.pathname}` });
   });
 
-  return new Promise((resolve) => server.listen(port, () => resolve({ base, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) })));
+  return new Promise((resolve) => server.listen(port, 'localhost', () => resolve({ base, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) })));
 }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { CharityMailbox } from './CharityMailbox';
+import { useMyCharities } from '@/state/charities';
 import { useAuth } from '@/auth/AuthProvider';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +11,7 @@ import {
   refusalWord,
   useDisconnectMailbox,
   useGoogleMailboxes,
+  useMailboxSetting,
   useMailReading,
   useMyMail,
   useSetMailReading,
@@ -17,17 +20,9 @@ import {
 
 // Settings, "Google mailboxes".
 //
-// On a sponsor's page a person can see their own Google Mail with that
-// sponsor. The app reads only a mailbox the person has proved is theirs, and
-// the proof is Google's own sign-in: the address they sign in to the app with,
-// and any further one they connect here. Connecting sends them to Google to
-// sign in as that address, and the sign-in server then keeps it on their
-// account. Nobody can type an address onto someone's account, an admin
-// included.
-//
-// Why more than one: a person who works for several charities may have a
-// mailbox at each. In a charity, the app reads the mailbox on that charity's
-// mail domain.
+// A charity-specific choice verifies a Workspace mailbox separately. The
+// sign-in list below is only for app identities and automatic selection.
+// A mailbox choice cannot be added by typing an address or by an admin.
 //
 // The switch: a person can turn mail reading off for themself. With it off
 // the app reads none of their mailboxes, in any charity, and no page offers
@@ -43,6 +38,10 @@ export function MailboxesSection() {
   const { user } = useAuth();
   const { activeCharityId } = useActiveCharity();
   const mail = useMyMail(user?.id, activeCharityId ?? '');
+  const charities = useMyCharities();
+  const name = charities.data?.find((row) => row.id === activeCharityId)?.name;
+  const setting = useMailboxSetting(user?.id, activeCharityId);
+  const scoped = setting.data?.enabled || setting.data?.selected;
   const boxes = useGoogleMailboxes(user?.id);
   const disconnect = useDisconnectMailbox(user?.id);
   const [busy, setBusy] = useState(false);
@@ -74,7 +73,7 @@ export function MailboxesSection() {
 
   const mailboxes = boxes.data?.mailboxes ?? [];
   // Someone just back from Google is always told what came of it.
-  const matters = mail.state !== 'no' || mailboxes.length >= 2 || !!back;
+  const matters = mail.state !== 'no' || mailboxes.length >= 2 || !!back || !!scoped;
   // Their own switch, asked only where the section shows at all.
   const reading = useMailReading(user?.id, matters && !boxes.isLoading);
   const setReading = useSetMailReading(user?.id);
@@ -119,7 +118,7 @@ export function MailboxesSection() {
 
   const remove = async (m: GoogleMailbox) => {
     const yes = await askConfirm(
-      `Disconnect ${m.address}? The app will no longer read that mailbox for you, and you will no longer be able to sign in with it. Conversations already saved on sponsors stay.`,
+      `Disconnect ${m.address}? You will lose this way to sign in and its automatic mailbox selection. Separately verified mailbox choices stay connected. Conversations already saved on sponsors stay.`,
       { confirmLabel: 'Disconnect' },
     );
     if (!yes) return;
@@ -136,9 +135,7 @@ export function MailboxesSection() {
       <div>
         <h2 className="font-semibold">Google mailboxes</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          On a sponsor’s page you can see your own Google Mail with that sponsor. The app reads only a mailbox you have proved is yours by
-          signing in to Google as it. If you have a mailbox at more than one charity, connect each: in a charity, the one on that
-          charity’s mail domain is read.
+          See your own Google Mail on a sponsor’s page. Switch charities to check which mailbox is in use.
         </p>
       </div>
       {reading.data ? (
@@ -162,8 +159,14 @@ export function MailboxesSection() {
       ) : (
         readingOff && <p className="text-sm">Mail reading is off for you. The app reads none of your mailboxes.</p>
       )}
+      {activeCharityId && name && scoped && setting.data && (
+        <CharityMailbox key={[user.id, activeCharityId, readingOff].join('/')} charityId={activeCharityId}
+          name={name} setting={setting.data} readingOff={readingOff} />
+      )}
+      {mail.address && !readingOff && <p className="break-all text-sm">Reading for {name ?? 'this charity'} · {mail.address}</p>}
+      <h3 className="text-sm font-semibold">Google addresses for signing in</h3>
       {mailboxes.length === 0 ? (
-        <p className="text-sm text-ink-500 dark:text-ink-400">No Google mailbox is connected to your account.</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">You have no Google sign-in addresses.</p>
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800">
           {mailboxes.map((m) => (
@@ -171,7 +174,6 @@ export function MailboxesSection() {
               <span className="min-w-0 text-sm">
                 <span className="break-all">{m.address}</span>
                 {m.address === signIn && <span className="block text-xs text-ink-500 dark:text-ink-400">The address on your account</span>}
-                {m.address === mail.address && <span className="block text-xs text-ink-500 dark:text-ink-400">Read in the charity in view</span>}
               </span>
               {m.address !== signIn && (boxes.data?.identities ?? 0) >= 2 && (
                 <button
@@ -188,36 +190,38 @@ export function MailboxesSection() {
           ))}
         </ul>
       )}
-      {mail.state === 'connect' && mail.domains.length > 0 && (
+      {!scoped && mail.state === 'connect' && mail.domains.length > 0 && (
         <p className="text-sm">
-          The charity in view reads mail on {mail.domains.join(', ')}. Connect your mailbox there to see your mail with its sponsors.
+          {name ?? 'This charity'} uses {mail.domains.join(', ')}. If you already use your work address to sign in to Charity Tooling, open the app in a separate browser profile and sign in with that address.
         </p>
       )}
       {mail.state === 'sign-in' && (
         <p className="text-sm">To have your mail read in the charity in view, sign out and sign in again with the Google button.</p>
       )}
-      <div className="space-y-1">
+      {import.meta.env.MODE !== 'standin' && <details>
+        <summary className="min-h-[44px] cursor-pointer py-3 text-sm font-medium">Add another way to sign in</summary>
+        <p className="text-sm">Only use an address that doesn’t already have a Charity Tooling account. It will be able to sign in to this account and may be used for mail in any matching charity.</p>
         <button type="button" className="btn-ghost min-h-[44px] w-full sm:w-auto" onClick={() => void connect()} disabled={busy}>
-          Connect a Google mailbox
+          Add Google sign-in
         </button>
-        <p className="text-xs text-ink-500 dark:text-ink-400">
-          You are sent to Google to sign in as that address, then brought back here. Afterwards you can sign in to the app with it too.
-        </p>
-      </div>
+      </details>}
       {said && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-          {said}
+          {said === 'existing-account'
+            ? setting.data?.enabled
+              ? 'That address already signs in to another account. Use “Choose my mailbox” above to read its mail here. Both accounts will stay separate.'
+              : 'That address already signs in to another account. Open Charity Tooling in a separate browser profile and sign in with that Google address. Select the charity there. If it’s missing, ask the charity admin to check membership. Keep both accounts.'
+            : said}
         </p>
       )}
       {connected && connected.length > 0 && (
         <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">
-          Connected {connected.join(', ')}. In a charity that reads mail on its domain, your mail with a sponsor now shows on the sponsor’s
-          page.
+          Added {connected.join(', ')} as a way to sign in. Check the mailbox shown for this charity.
         </p>
       )}
       {connected && connected.length === 0 && (
         <p className="text-sm text-ink-500 dark:text-ink-400" role="status">
-          No new mailbox was connected. If you chose an address that is already in the list above, there was nothing to add.
+          No new Google sign-in was added. If you chose an address that is already in the list above, there was nothing to add.
         </p>
       )}
     </section>
@@ -236,7 +240,7 @@ function wordsFor(code: string, message: string): string {
     return 'Connecting a mailbox is not switched on for this app yet. Its owner can switch it on in the sign-in settings.';
   }
   if (code === 'identity_already_exists' || m.includes('already linked') || m.includes('already exists')) {
-    return 'That Google address already has an account of its own here, so it cannot be connected to this one. To see its mail, sign out and sign in with the Google button as that address.';
+    return 'existing-account';
   }
   if (code === 'single_identity_not_deletable') return 'That is the only way into your account, so it cannot be disconnected.';
   return 'That did not work. Try again.';

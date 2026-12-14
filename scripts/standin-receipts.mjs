@@ -13,8 +13,8 @@ const { previewReceipt, issueReceipt, ReceiptRefused, ReceiptNotSent } =
   await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'));
 
 export function receiptPreview(tables, files, newId, user, now) {
-  let receipt = 1000;
-  tables.donations = [];
+  tables.donations ??= [];
+  let receipt = 1000 + tables.donations.length;
   const client = {
     rpc: async () => ({ data: 'DEMO-' + (++receipt) }),
     storage: {

@@ -12,6 +12,13 @@ Object.assign(process.env, {
 });
 await build({
   mode: 'standin', envFile: false,
+  plugins: [{
+    name: 'local-mailbox-chooser',
+    enforce: 'pre',
+    load(id) {
+      if (id.endsWith('/src/lib/googleMailboxButton.ts')) return 'export { loadMailboxButton } from "/scripts/standin-google-button.mjs";';
+    },
+  }],
   define: {
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(url),
     'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('standin'),

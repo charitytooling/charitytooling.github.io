@@ -5,6 +5,7 @@ import { teammatePickerName } from '@/lib/relationships';
 import {
   ACTIVITY_RANGES,
   OUTCOME_LABEL,
+  ANSWERED_EXPLANATION,
   activityFilters,
   activityQuery,
   byDay,
@@ -99,8 +100,7 @@ export function ActivityPage() {
       <header className="card space-y-1">
         <h1 className="text-xl font-semibold">Activity</h1>
         <p className="text-sm text-ink-500 dark:text-ink-400">
-          Every call, email and note{name ? ` at ${name}` : ''}, newest first. Open a sponsor for the recording, the
-          transcript or the email itself.
+          Calls, emails, texts and notes{name ? ` at ${name}` : ''}, newest first. Open a sponsor to see the full History.
         </p>
       </header>
       {activeCharityId ? (
@@ -302,6 +302,10 @@ export function ActivityList({ charityId }: { charityId: string }) {
           </select>
         </div>
       </div>
+
+      {outcome === 'answered' && (
+        <p className="text-sm text-ink-500 dark:text-ink-400">{ANSWERED_EXPLANATION}</p>
+      )}
 
       {activity.isLoading ? (
         <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
