@@ -87,8 +87,8 @@ state.access = 'member';
 assert.match(renderToString(visit(deep)), /role="status"[^>]*>Loading .*Admin/);
 assert.ok((await settled(visit(deep))).includes('AdminPage lake ' + deep));
 for (const [path, page] of [
-  ['/ledger', 'LedgerPage'], ['/contact/sample?view=history', 'ContactPage'],
-  ['/search', 'SearchPage'], ['/update?id=sample', 'UpdatePage'],
+  ['/ledger', 'LedgerPage'], ['/contact/sample?view=history', 'SponsorWorkspacePage'],
+  ['/search', 'SearchPage'], ['/update?id=sample', 'SponsorWorkspacePage'],
   ['/charities/lake/stripe/callback?error=cancelled', 'StripeCallback'],
 ]) {
   assert.equal(renderToString(visit(path)), page + ' lake ' + path);

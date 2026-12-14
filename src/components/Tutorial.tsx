@@ -8,8 +8,8 @@
 // card, then Next (see BottomNav and TutorialFog).
 //
 // The two bars answer a tap while it is up, without opening anything: a tab
-// turns the walk to its own card, the Calendar and Settings icons to the last
-// card, which is about them, and the rest of the top bar brings up a line
+// turns the walk to its own card, the Settings gear shows admins how to find
+// their team, and the rest of the top bar brings up a line
 // saying how to leave. A bar that did nothing read as a broken app.
 //
 // The examples are drawn here from made-up rows. They are not the charity's
@@ -34,7 +34,7 @@ import {
   type TutorialCard,
   type TutorialTab,
 } from '@/state/tutorial';
-import { ContactIcon, LedgerIcon, SearchIcon, UpdateIcon } from './BottomNav';
+import { ContactIcon, DetailsIcon, LedgerIcon, SearchIcon, UpdateIcon } from './BottomNav';
 import { CalendarIcon, SettingsIcon } from './TopBar';
 
 // How long an example runs before it plays again from the top.
@@ -60,7 +60,7 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
   const at = Math.min(step, cards.length - 1);
   const card = cards[at];
   const last = at === cards.length - 1;
-  const gap = useShellGap();
+  const gap = useShellGap(card.tab);
   const nextRef = useRef<HTMLButtonElement>(null);
 
   const close = () => closeTutorial(userId);
@@ -124,10 +124,6 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
     return () => window.clearTimeout(t);
   }, [nudge]);
 
-  // Where the marker under the card points: the middle of the card's tab.
-  const tabs: TutorialTab[] = ['update', 'contact', 'ledger', 'search', ...(isAdmin ? (['admin'] as const) : [])];
-  const tabAt = card.tab ? tabs.indexOf(card.tab) : -1;
-
   return (
     <div
       role="dialog"
@@ -144,7 +140,7 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
           <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400 flat:col-start-2 flat:row-start-1">
             {/* The first and last cards are lists, not examples of a screen. */}
             <span
-              className={`rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200 ${card.tab === null || last ? 'invisible' : ''}`}
+              className={`rounded-full bg-ink-100 px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink-700 dark:bg-ink-800 dark:text-ink-200 ${card.id === 'welcome' || last ? 'invisible' : ''}`}
             >
               Example
             </span>
@@ -202,15 +198,12 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
         )}
       </div>
 
-      {tabAt >= 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0" aria-hidden="true">
-          <div className="relative mx-auto max-w-3xl">
-            <span
-              className="absolute bottom-0 -translate-x-1/2 border-8 border-b-0 border-transparent border-t-accent transition-[left] duration-200"
-              style={{ left: `${((tabAt + 0.5) / tabs.length) * 100}%` }}
-            />
-          </div>
-        </div>
+      {gap.marker !== null && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 -translate-x-1/2 border-8 border-b-0 border-transparent border-t-accent transition-[left] duration-200"
+          style={{ left: gap.marker }}
+        />
       )}
     </div>
   );
@@ -218,26 +211,31 @@ function Walk({ step, userId }: { step: number; userId: string | undefined }) {
 
 // The walk sits between the top bar and the tab bar, whatever their height on
 // this device (safe areas, the "No charity selected" strip).
-function useShellGap() {
-  const [gap, setGap] = useState({ top: 0, bottom: 0 });
+function useShellGap(tab: TutorialTab | null) {
+  const [gap, setGap] = useState({ top: 0, bottom: 0, marker: null as number | null });
   useLayoutEffect(() => {
     const top = document.querySelector<HTMLElement>('[data-shell="top"]');
     const nav = document.querySelector<HTMLElement>('[data-shell="nav"]');
+    const button = tab && nav?.querySelector<HTMLElement>(`[data-tutorial-tab="${tab}"]`);
     const measure = () => {
       const t = top ? Math.max(0, Math.round(top.getBoundingClientRect().bottom)) : 0;
       const b = nav ? Math.max(0, Math.round(window.innerHeight - nav.getBoundingClientRect().top)) : 0;
-      setGap((g) => (g.top === t && g.bottom === b ? g : { top: t, bottom: b }));
+      // The footer can give Messages extra room, so measure the actual button.
+      const rect = button?.getBoundingClientRect();
+      const marker = rect?.width ? rect.left + rect.width / 2 : null;
+      setGap((g) => (g.top === t && g.bottom === b && g.marker === marker ? g : { top: t, bottom: b, marker }));
     };
     measure();
     const ro = new ResizeObserver(measure);
     if (top) ro.observe(top);
     if (nav) ro.observe(nav);
+    if (button) ro.observe(button);
     window.addEventListener('resize', measure);
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, []);
+  }, [tab]);
   return gap;
 }
 
@@ -249,11 +247,12 @@ function useShellGap() {
 // never cut off, and centres it when the screen is tall. An example that grows
 // needs its number here raised to match.
 const SCENE_REM: Record<TutorialCard['id'], number> = {
-  welcome: 16,
+  welcome: 21,
   ledger: 17,
   search: 15.5,
   update: 17.5,
   contact: 20.5,
+  details: 14,
   admin: 18.5,
   finish: 12,
 };
@@ -351,14 +350,15 @@ function Point({ icon: Icon, title, sub, d, n }: { icon: (p: React.SVGProps<SVGS
 
 function Scene({ id }: { id: TutorialCard['id'] }) {
   switch (id) {
-    // The four jobs light up in order, each named with its tab.
+    // Show each job with the same icon and name as its tab.
     case 'welcome':
       return (
         <div className="flex h-full flex-col justify-center gap-2">
           <Point icon={SearchIcon} title="Find organizations" sub="Search" d={0.4} n={1} />
           <Point icon={LedgerIcon} title="Keep them on your list" sub="Ledger" d={1.3} n={2} />
           <Point icon={UpdateIcon} title="Fill in the details" sub="Update" d={2.2} n={3} />
-          <Point icon={ContactIcon} title="Make the call" sub="Contact" d={3.1} n={4} />
+          <Point icon={ContactIcon} title="Start a conversation" sub="Messages" d={3.1} n={4} />
+          <Point icon={DetailsIcon} title="Check follow-ups" sub="Details" d={4} n={5} />
         </div>
       );
 
@@ -479,6 +479,15 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
             </span>
           </div>
         </>
+      );
+
+    case 'details':
+      return (
+        <div className="flex h-full flex-col justify-center gap-2">
+          <div className="text-base font-semibold">Harlow Family Foundation</div>
+          <Row name="Dana Whitfield" sub="Primary contact · (555) 010-0142" className="tut-ring" style={at(0.4)} />
+          <Row name="Follow-up Friday" sub="Call Dana about the fundraiser" className="tut-ring" style={at(2)} />
+        </div>
       );
 
     // An email is typed, Invite is tapped, the person shows up as invited.

@@ -8,11 +8,11 @@
 
 import { useSyncExternalStore } from 'react';
 
-export type TutorialTab = 'update' | 'contact' | 'ledger' | 'search' | 'admin';
+export type TutorialTab = 'update' | 'contact' | 'details' | 'ledger' | 'search';
 
 export interface TutorialCard {
-  id: 'welcome' | 'ledger' | 'search' | 'update' | 'contact' | 'admin' | 'finish';
-  // The tab the card is about. null on the first card, which is about all of them.
+  id: TutorialTab | 'welcome' | 'admin' | 'finish';
+  // Admin is reached from Settings, so it has no tab in the footer.
   tab: TutorialTab | null;
   title: string;
   body: string;
@@ -21,12 +21,13 @@ export interface TutorialCard {
 
 // In the order the work is done, not the order of the tab bar.
 const CARDS: TutorialCard[] = [
-  { id: 'welcome', tab: null, title: 'Welcome to CharityTooling', body: 'Four tabs, one for each part of the job.' },
-  { id: 'ledger', tab: 'ledger', title: 'Ledger: your list', body: 'Search it, then tap a row to open it.' },
-  { id: 'search', tab: 'search', title: 'Search: find new ones', body: 'Look up any US nonprofit. Swipe right to add it.' },
-  { id: 'update', tab: 'update', title: 'Update: fill in the gaps', body: 'Add what a record is missing, then tap Next.' },
-  { id: 'contact', tab: 'contact', title: 'Contact: make the call', body: 'Open the call script and the FAQ. Call or email, log a note, set a follow-up.' },
-  { id: 'admin', tab: 'admin', title: 'Admin: your team', body: 'Only charity admins have this tab. Invite people here.', adminOnly: true },
+  { id: 'welcome', tab: null, title: 'Welcome to CharityTooling', body: 'Use the tabs below to find a sponsor and stay in touch.' },
+  { id: 'ledger', tab: 'ledger', title: 'Your sponsor ledger', body: 'Search your list, then tap a sponsor to open their record.' },
+  { id: 'search', tab: 'search', title: 'Search for new sponsors', body: 'Look up any US nonprofit. Swipe right to add it.' },
+  { id: 'update', tab: 'update', title: 'Update a contact', body: 'Fill in missing information. Tap Next only when you want to change sponsors.' },
+  { id: 'contact', tab: 'contact', title: 'Messages and calls', body: 'Call, email, text or log a note. You can check Details and return to your draft.' },
+  { id: 'details', tab: 'details', title: 'Sponsor details', body: 'Check people and follow-ups. Update, Messages and Details keep the same sponsor open.' },
+  { id: 'admin', tab: null, title: 'Manage your team', body: 'Open Settings at the top, then Admin to invite people to your charity.', adminOnly: true },
   { id: 'finish', tab: 'ledger', title: "You're set", body: 'Three places to know before you start.' },
 ];
 
@@ -120,9 +121,8 @@ export function useTutorialClearedTabs(isAdmin: boolean): ReadonlySet<TutorialTa
   if (at === null) return cleared;
   const last = Math.min(at, cards.length - 1) === cards.length - 1;
   cards.forEach((c, n) => {
-    if (c.tab && seen.has(n)) cleared.add(c.tab);
+    if (c.tab && (last || seen.has(n))) cleared.add(c.tab);
   });
-  if (last) (['update', 'contact', 'ledger', 'search', 'admin'] as const).forEach((t) => cleared.add(t));
   return cleared;
 }
 

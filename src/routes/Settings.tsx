@@ -27,6 +27,7 @@ import { MailboxesSection } from './settings/MailboxesSection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
 import { RecordingNoticeSection } from './settings/RecordingNoticeSection';
+import { SettingsHeader } from './settings/SettingsHeader';
 import { YourNameForm } from './settings/YourNameForm';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { PageGroup } from '@/components/PageGroup';
@@ -118,7 +119,7 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
+      <SettingsHeader />
 
       {/* The page was one column of a dozen cards, and the one a person came
           for could be the ninth. Three named parts, and a jump to each. A
@@ -169,7 +170,7 @@ export function SettingsPage() {
         <section className="card space-y-3">
           <h2 className="font-semibold">Contact queue order</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            Controls Previous/Next on the Contact page and the order on the Update page, plus which sponsor opens when you tap "Contact" in the nav.
+            Sets the order for Previous and Next, and which sponsor opens first in Update or Messages.
           </p>
           <ContactSortPicker />
         </section>

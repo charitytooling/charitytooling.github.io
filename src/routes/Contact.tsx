@@ -52,6 +52,8 @@ import { agoWords, inWords, composeFromAddress, mayFollowOn, type FollowOn } fro
 import { mailboxVisit, matchesMailboxSponsor } from '@/lib/mailboxVisit';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
+import { useContactFields, ContactSaveStatus } from './contact/ContactEdits';
+import { MessageSurface } from './contact/MessageDialog';
 import { EmailComposer } from './contact/EmailComposer';
 import { DonationModal } from './contact/DonationModal';
 import { DonationsSection } from './contact/DonationsSection';
@@ -75,15 +77,13 @@ import {
 } from '@/lib/relationships';
 import { askConfirm } from '@/components/ConfirmDialog';
 
-export function ContactPage() {
-  const { id } = useParams<{ id?: string }>();
+export function ContactPage({ id: sponsor, hidden = false }: { id?: string; hidden?: boolean } = {}) {
+  const { id = sponsor } = useParams<{ id?: string }>();
   const entry = useLocation().state?.today;
-  // Next on Today replaces the sponsor entry. Start each such sponsor on
-  // its own requested side, with fresh editors even on a cache hit.
-  return <SponsorPage key={entry ? id : undefined} id={id} entry={entry} />;
+  return <SponsorPage key={id} id={id} entry={entry} hidden={hidden} />;
 }
 
-function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
+function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidden: boolean }) {
   const page = useRef<HTMLDivElement>(null);
   const customer = useCustomer(id);
   const notes = useNotes(id);
@@ -102,6 +102,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const [sentTo, setSentTo] = useState<Outreach | null>(null);
   const [reply, setReply] = useState<FollowOn['reply']>();
   const [composerOpen, setComposerOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
   // Who the composer starts on when it was opened from a Calendar row
   // (/contact/<id>?compose=<person id>); null means the primary person.
   const [composeTo, setComposeTo] = useState<string | null>(null);
@@ -114,8 +115,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const footRef = useRef<HTMLDivElement>(null);
   // Counts the times the page is sent to its foot again while the same
   // sponsor is open, and kept there a few seconds while lines arrive: the
-  // switch coming back to Conversation, and a note saved with the page at
-  // its foot. (The composer changing height is useAtFoot's, below.)
+  // most common case is saving a note while already at the foot. (The composer changing height is useAtFoot's, below.)
   const [footAgain, setFootAgain] = useState(0);
   // A note saved: if the page was at its foot, its new line arrives there.
   // A rep who has gone up to read keeps their place.
@@ -126,12 +126,18 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const [noteDone, setNoteDone] = useState(0);
   const [donationOpen, setDonationOpen] = useState(false);
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
-  // Which sponsor's Details side is showing on a narrow screen. Kept by id, so
-  // the next sponsor opens on its conversation.
-  // Today links directly to the side with follow-ups and donations.
-  const [detailsFor, setDetailsFor] = useState<string | null>(() =>
-    searchParams.get('details') === '1' ? id ?? null : null,
-  );
+  const showDetails = !hidden && searchParams.get('details') === '1';
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023px)');
+    const changed = () => setNarrow(media.matches);
+    media.addEventListener('change', changed);
+    return () => media.removeEventListener('change', changed);
+  }, []);
+  function openDetails() {
+    if (showDetails) return;
+    navigate(`/contact/${id}?details=1`, { replace: true, state: entry ? { today: entry } : null });
+  }
   // Who a new follow-up starts on: a person's id, or null for nobody yet.
   const [newFollowUpWith, setNewFollowUpWith] = useState<string | null>(null);
   // Card #4: a follow-up's person and owner, once the database can hold them.
@@ -159,10 +165,8 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // can be superseded by START, including on another sponsor sharing that number.
   const checkStop = textsOn && !!texts.data?.some(t => t.other_number === textNumber && t.keyword === 'stop');
   const permission = useTextNumber(customer.data?.charity_id, textNumber, checkStop);
-  const [textOpen, setTextOpen] = useState(false);
-  // Who the text window is for when it was opened from a line in History;
-  // null means the primary person, as the Text button.
-  const [textTo, setTextTo] = useState<string | null>(null);
+  const [textTarget, setTextTarget] = useState<{ id: string | null; number: string; who: string } | null>(null);
+  const textOpen = !!textTarget;
   const [scriptOpen, setScriptOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [micTestOpen, setMicTestOpen] = useState(false);
@@ -184,36 +188,40 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const activeSponsor = !charityError && customer.data?.charity_id === activeCharityId &&
     !!myCharities?.some((c) => c.id === activeCharityId);
   const fromMailboxes = mailbox?.customerId === id && matchesMailboxSponsor(mailbox, customer.data);
-  const revealMail = activeSponsor && fromMailboxes;
+  const revealMail = !hidden && !showDetails && activeSponsor && fromMailboxes;
   useEffect(() => {
-    if (revealMail && id) setDetailsFor(id);
-  }, [revealMail, id]);
-  useEffect(() => {
-    if (loadedId) setSticky(loadedId);
-  }, [loadedId, setSticky]);
+    if (!hidden && loadedId) setSticky(loadedId);
+  }, [hidden, loadedId, setSticky]);
 
+  const writing = !hidden && !showDetails && narrow &&
+    (composerOpen || (textOpen && textsOn && !!calling.line && !customer.data?.archived_at)) &&
+    customer.data?.charity_id === activeCharityId;
+  useEffect(() => {
+    if (composerOpen || textOpen) return;
+    if (narrow && !hidden && !showDetails) opener.current?.focus({ preventScroll: true });
+    opener.current = null;
+  }, [composerOpen, textOpen, narrow, hidden, showDetails]);
+  const reading = !hidden && !showDetails && !writing;
   // The page goes to the top whenever the sponsor changes (a row in the
   // Ledger, Next, archive-then-jump, a link), so the person lands on the
   // heading of the new card and not partway down the last page: once when the
   // address names the sponsor, and again when the sponsor has loaded and the
   // page has its full height. useStartAtTop says why it also holds it there.
-  useStartAtTop(id ?? null);
-  useStartAtTop(footFirst ? null : loadedId);
+  useStartAtTop(hidden || !id ? null : id + (writing ? ':compose' : showDetails ? ':details' : ':messages'));
+  useStartAtTop(hidden || footFirst ? null : loadedId);
   // Or at its foot, where the conversation's newest line is.
-  // And again each time `footAgain` counts: on a phone, Details and then
-  // Conversation left the page at its top; and a composer that opens, folds
-  // or saves a note with the page at its foot would leave it off its foot.
-  useStartAtFoot(footFirst && loadedId && ((!historyEvent && !fromMailboxes) || footAgain > 0) ? `${loadedId}:${footAgain}` : null, footRef);
+  // Re-pin after a save or when returning from another view.
+  useStartAtFoot(reading && footFirst && loadedId && ((!historyEvent && !fromMailboxes) || footAgain > 0) ? `${loadedId}:${footAgain}` : null, footRef);
   // And kept there as the composer changes height or an iPhone's keyboard
   // goes, where the page was at its foot.
-  const atFoot = useAtFoot(footRef, footFirst ? loadedId : null);
+  const atFoot = useAtFoot(footRef, reading && footFirst ? loadedId : null);
   // The composer sticks to the foot of the screen, and `position: sticky`
   // holds to the nearest box that scrolls. The shell's <main> is written as
   // one (Layout.tsx), though it is the page that scrolls, so inside it nothing
   // ever sticks. While this page is open with its composer at the foot, <main> is told
   // it does not scroll; it is put back when the page is left.
   useEffect(() => {
-    if (!footFirst) return;
+    if (hidden || !footFirst) return;
     const main = document.querySelector<HTMLElement>('main[data-shell="main"]');
     if (!main) return;
     const was = main.style.overflowY;
@@ -221,7 +229,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
     return () => {
       main.style.overflowY = was;
     };
-  }, [footFirst]);
+  }, [footFirst, hidden]);
 
   // Email on a Calendar row lands here with ?compose=<person id>. Open the
   // composer on that person once, then drop the parameter so a reload or the
@@ -229,19 +237,9 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // The Activity page's "Write again" lands here the same way; "primary"
   // stands for the sponsor's primary person.
   //
-  // A window belongs to the sponsor it was opened for. This page stays up
-  // while the sponsor in the address changes (Next, a link), so whatever was
-  // open or asked for is put away first: an email window asked for on a
-  // sponsor with no address used to wait, unseen, and open on the next one.
-  useEffect(() => {
-    setComposerOpen(false);
-    setReply(undefined);
-    setComposeTo(null);
-    setTextOpen(false);
-    setTextTo(null);
-    setMissingRecipient(null);
-  }, [id]);
-  const composeParam = searchParams.get('compose');
+  // SponsorPage is keyed by sponsor. A new record starts with no open
+  // editors, while a change of view on the same record keeps them intact.
+  const composeParam = hidden ? null : searchParams.get('compose');
   const loaded = customer.data ?? null;
   useEffect(() => {
     if (!loaded || loaded.id !== id || !composeParam) return;
@@ -261,8 +259,9 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
     }
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
-    setSearchParams(next, { replace: true });
-  }, [loaded, id, composeParam, searchParams, setSearchParams]);
+    next.delete('details');
+    setSearchParams(next, { replace: true, state: entry ? { today: entry } : null });
+  }, [loaded, id, composeParam, searchParams, setSearchParams, entry]);
 
   // A sponsor belongs to one charity. Opened by a link while the top bar is on
   // another of the rep's charities, this page used to show the sponsor under
@@ -290,16 +289,16 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
     !!myCharities?.some((x) => x.id === theirCharityId);
   const callGoing = !!activeCall && !activeCall.over;
   useEffect(() => {
-    if (!elsewhere || callGoing || !theirCharityId || mailbox?.customerId === id) return;
+    if (hidden || !elsewhere || callGoing || !theirCharityId || mailbox?.customerId === id) return;
     if (rememberCharity(theirCharityId)) window.location.reload();
-  }, [elsewhere, callGoing, theirCharityId, mailbox?.customerId, id]);
+  }, [hidden, elsewhere, callGoing, theirCharityId, mailbox?.customerId, id]);
 
   // If the customer in the URL no longer exists (e.g. sticky points at a
   // deleted row), drop the sticky so the next landing falls back to the queue
   // head instead of looping on a dead id.
   useEffect(() => {
-    if (customer.error) setSticky(null);
-  }, [customer.error, setSticky]);
+    if (!hidden && customer.error) setSticky(null);
+  }, [hidden, customer.error, setSticky]);
 
   if (!id) {
     return <ContactLanding />;
@@ -359,8 +358,6 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // is actively opening a brand-new follow-up via the shortcut next to the
   // Log a note header.
   const showFollowUpsCard = followUpList.length > 0 || newFollowUpOpen;
-  const showDetails = detailsFor === c.id;
-  const openFollowUps = followUpList.filter((f) => f.status !== 'done').length;
 
   const myId = user?.id ?? null;
   const team = teammates.data ?? [];
@@ -398,17 +395,19 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
     const who = (own ? `${person?.first_name ?? ''} ${person?.last_name ?? ''}`.trim() : '') || name;
     return { person, phone, who };
   };
-  const textReach = reachFor(textTo);
-  const textToNumber = usNumber(textReach?.phone);
+  const textToNumber = textTarget?.number;
 
   function openEmail(contactId: string | null, parent?: FollowOn['reply']) {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setReply(parent);
     setComposeTo(contactId);
     setComposerOpen(true);
   }
   function openText(contactId: string | null) {
-    setTextTo(contactId);
-    setTextOpen(true);
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const reach = reachFor(contactId);
+    const number = usNumber(reach?.phone);
+    if (reach && number) setTextTarget({ id: reach.person?.id ?? null, number, who: reach.who });
   }
 
   // A line's next move in History (Call again, Call back, Write again,
@@ -499,7 +498,11 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   }
 
   async function leaveTodaySponsor(button: HTMLButtonElement, next?: DayItem) {
-    if (!visit || !page.current || composerOpen || textOpen) return;
+    if (!visit || !page.current) return;
+    if (composerOpen || textOpen) {
+      navigate(`/contact/${id}`, { replace: true, state: { today: entry } });
+      return;
+    }
     // Inline note and follow-up editors don't have outgoing draft recovery.
     // Hidden composer tabs and the other side of the phone still count.
     const fields = page.current.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -554,7 +557,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
                   onClick={() => {
                     setNewFollowUpWith(primary?.id ?? null);
                     setNewFollowUpOpen(true);
-                    setDetailsFor(c.id);
+                    openDetails();
                   }}
                   className="ml-auto block text-accent text-sm"
                 >
@@ -747,7 +750,8 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   );
 
   return (
-    <div ref={page} className="mx-auto max-w-3xl px-4 py-4 space-y-4 lg:max-w-6xl">
+    <div ref={page} className="mx-auto max-w-3xl px-4 py-4 lg:max-w-6xl">
+      <div hidden={writing} className="space-y-4">
       {visit && (
         <nav aria-label="Today navigation"
           className="sticky-under-top-bar z-10 flex flex-wrap items-center justify-between gap-x-2 bg-ink-50 text-sm font-medium text-accent dark:bg-ink-950 dark:text-blue-300">
@@ -857,43 +861,15 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
         </>
       )}
 
-      {/* Below a computer's width the page shows one side at a time (card #23,
-          carriage 4): the conversation, or everything else about the sponsor.
-          Both stay on the page, so a note half typed is kept. */}
-      <div role="group" aria-label="What to show" data-block="switch" className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 dark:bg-ink-800 lg:hidden">
-        {(
-          [
-            ['conversation', 'Conversation', !showDetails],
-            ['details', 'Details', showDetails],
-          ] as const
-        ).map(([side, label, on]) => (
-          <button
-            key={side}
-            type="button"
-            data-side-button={side}
-            aria-pressed={on}
-            onClick={() => {
-              // Back from Details, the conversation is met at its newest line.
-              if (side === 'conversation' && showDetails) setFootAgain((n) => n + 1);
-              setDetailsFor(side === 'details' ? c.id : null);
-            }}
-            className={`min-h-[40px] rounded-lg px-3 text-sm font-medium ${
-              on ? 'bg-white text-ink-900 shadow-sm dark:bg-ink-950 dark:text-ink-50' : 'text-ink-600 dark:text-ink-300'
-            }`}
-          >
-            {label}
-            {side === 'details' && openFollowUps > 0 && (
-              <span className="ml-1.5 text-xs font-normal text-ink-500 dark:text-ink-400">
-                · {openFollowUps} follow-up{openFollowUps === 1 ? '' : 's'}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
       {/* From a computer's width the two sides sit beside each other. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
         <div data-region="conversation" className={`min-w-0 space-y-4 ${showDetails ? 'hidden lg:block' : ''}`}>
+          {/* The rep's own Google Mail with this sponsor. Draws nothing unless
+              their organization's Workspace has been set up for it. */}
+          {!isArchived && (
+            <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null}
+              active={activeSponsor} reveal={revealMail} />
+          )}
           {/* History and the one place to act from (card #23). History runs
               down to its newest line and the composer rests at the foot of
               the screen, over the tab bar (carriage 5); or, on a device that
@@ -907,7 +883,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
               {composerBlock && (
                 <div
                   data-part="foot-composer"
-                  className={`rounded-2xl ${callGoing ? '' : 'sticky above-tabs z-20 shadow-[0_-8px_24px_-10px_rgba(0,0,0,0.35)]'}`}
+                  className={`rounded-2xl ${activeCall ? '' : 'sticky above-tabs z-20 shadow-[0_-8px_24px_-10px_rgba(0,0,0,0.35)]'}`}
                 >
                   {nextStep}
                   {composerBlock}
@@ -937,39 +913,11 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
           className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}${
             footFirst
               ? visit
-                ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_3.25rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_8.25rem)] lg:overflow-y-auto'
-                : ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)] lg:overflow-y-auto'
+                ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_3.25rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_8.25rem_-_var(--call-bar-height,0px))] lg:overflow-y-auto'
+                : ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem_-_var(--call-bar-height,0px))] lg:overflow-y-auto'
               : ''
           }`}
         >
-          {/* What the app knows of the sponsor apart from the conversation.
-              It was the lower part of the header card; here the header stays
-              a slim title and the conversation starts higher. */}
-          <section className="card" data-block="overview">
-            <h2 className="mb-2 font-semibold">About this sponsor</h2>
-            <LastReached
-              customerId={c.id}
-              charityId={c.charity_id}
-              lastContactedAt={c.last_contacted_at}
-              notes={notes.data ?? []}
-              loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
-              calls={calls.data ?? []}
-              followUps={followUps.data ?? []}
-            />
-            <CompanyOverview customer={c} />
-            {!isArchived && (
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setArchiveNoteOpen(true)}
-                  className="text-xs text-accent hover:underline shrink-0"
-                >
-                  Archive & leave note
-                </button>
-              </div>
-            )}
-          </section>
-
           {!isArchived && (
             <>
               {showFollowUpsCard && (
@@ -1002,11 +950,39 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
                 onFollowUp={(personId) => {
                   setNewFollowUpWith(personId);
                   setNewFollowUpOpen(true);
-                  setDetailsFor(c.id);
+                  openDetails();
                 }}
               />
             </>
           )}
+
+          {/* What the app knows of the sponsor apart from the conversation.
+              It was the lower part of the header card; here the header stays
+              a slim title and the conversation starts higher. */}
+          <section className="card" data-block="overview">
+            <h2 className="mb-2 font-semibold">About this sponsor</h2>
+            <LastReached
+              customerId={c.id}
+              charityId={c.charity_id}
+              lastContactedAt={c.last_contacted_at}
+              notes={notes.data ?? []}
+              loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
+              calls={calls.data ?? []}
+              followUps={followUps.data ?? []}
+            />
+            <CompanyOverview customer={c} />
+            {!isArchived && (
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setArchiveNoteOpen(true)}
+                  className="text-xs text-accent hover:underline shrink-0"
+                >
+                  Archive & leave note
+                </button>
+              </div>
+            )}
+          </section>
 
           {/* Record a donation sits with the donations it adds to. */}
           {!isArchived && (
@@ -1022,19 +998,15 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
 
           {hasApproaches && <ApproachHistory approaches={approaches.data ?? []} myId={myId} teammates={team} />}
 
-          {/* The rep's own Google Mail with this sponsor. Draws nothing unless
-              their organization's Workspace has been set up for it. */}
-          {!isArchived && (
-            <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null}
-              active={activeSponsor} reveal={revealMail && showDetails} />
-          )}
         </div>
       </div>
 
       {visit ? <div className="flex justify-center"><VisitStopwatch /></div>
         : <ContactNav currentId={c.id} charityId={c.charity_id} />}
 
-      {composerOpen && !elsewhere && hasRecipient(composeTo) && (
+      </div>
+      <MessageSurface.Provider value={hidden || (showDetails && narrow) ? 'hidden' : narrow ? 'page' : 'modal'}>
+      {composerOpen && !elsewhere && (
         <EmailComposer
           key={JSON.stringify([myId, c.charity_id, c.id, composeTo, reply?.messageId])}
           reply={reply}
@@ -1052,8 +1024,9 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
           key={textToNumber}
           charityId={c.charity_id}
           customerId={c.id}
-          contactId={textReach?.person?.id ?? null}
-          who={textReach?.who ?? callWho}
+          contactId={textTarget.id}
+          recipientChanged={usNumber(reachFor(textTarget.id)?.phone) !== textToNumber}
+          who={textTarget.who}
           number={textToNumber}
           charityName={charityName}
           lineNumber={calling.line.phone_number}
@@ -1062,9 +1035,11 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
             (t) => t.direction === 'outbound' && t.other_number === textToNumber && t.status !== 'refused' && t.status !== 'failed',
           )}
           onSent={setSentTo}
-          onClose={() => setTextOpen(false)}
+          onClose={() => setTextTarget(null)}
         />
       )}
+
+      </MessageSurface.Provider>
 
       {donationOpen && !isArchived && (
         <DonationModal
@@ -1126,6 +1101,8 @@ function TodayNext({ visit, onNext }: { visit: Visit; onNext: (button: HTMLButto
 }
 
 function ContactLanding() {
+  const [params] = useSearchParams();
+  const side = params.get('details') === '1' ? '?details=1' : '';
   const { activeCharityId } = useActiveCharity();
   const profile = useProfile();
   const queue = useContactQueue(activeCharityId);
@@ -1134,7 +1111,7 @@ function ContactLanding() {
   // Sticky wins: if a customer was last viewed in this charity, jump straight
   // back there before consulting the queue head.
   if (sticky) {
-    return <Navigate to={`/contact/${sticky}`} replace />;
+    return <Navigate to={`/contact/${sticky}${side}`} replace />;
   }
 
   // Gate the redirect on the profile load so we honor the user's saved sort
@@ -1144,7 +1121,7 @@ function ContactLanding() {
     return <div className="mx-auto max-w-3xl px-4 py-6 text-ink-400 dark:text-ink-500">Loading...</div>;
   }
   if (queue.length > 0) {
-    return <Navigate to={`/contact/${queue[0].id}`} replace />;
+    return <Navigate to={`/contact/${queue[0].id}${side}`} replace />;
   }
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
@@ -1237,6 +1214,8 @@ function PersonRow({
 }) {
   const setPrimary = useSetPrimaryContact();
   const del = useDeleteContact();
+  const [editing, setEditing] = useState(false);
+  const { val, setField, edit } = useContactFields(person);
   const name = `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim() || '(unnamed)';
   const todayYmd = toYmd(new Date());
   const spoke = withPeople ? lastSpoke(notes, person.id) : null;
@@ -1272,19 +1251,22 @@ function PersonRow({
           )}
         </div>
         {person.title && <div className="text-sm text-ink-700 dark:text-ink-200 truncate">{person.title}</div>}
-        <div className="text-sm text-ink-500 dark:text-ink-400 truncate">
-          {person.email && (
-            <a href={`mailto:${person.email}`} className="hover:text-accent">
-              {person.email}
-            </a>
-          )}
-          {person.email && person.phone && ' - '}
-          {person.phone && (
-            <a href={`tel:${person.phone}`} className="hover:text-accent">
-              {person.phone}
-            </a>
-          )}
-        </div>
+        {editing || edit?.failed ? (
+          <div className="mt-2 space-y-2">
+            <label className="block text-sm">Email
+              <input type="email" className="field" value={val('email')} onChange={e => setField('email', e.target.value || null)} />
+            </label>
+            <label className="block text-sm">Phone
+              <input type="tel" className="field" value={val('phone')} onChange={e => setField('phone', e.target.value || null)} />
+            </label>
+            <ContactSaveStatus person={person} />
+          </div>
+        ) : (
+          <div className="text-sm text-ink-500 dark:text-ink-400 [overflow-wrap:anywhere]">
+            {val('email') && <a href={`mailto:${val('email')}`} className="block hover:text-accent">{val('email')}</a>}
+            {val('phone') && <a href={`tel:${val('phone')}`} className="block hover:text-accent">{val('phone')}</a>}
+          </div>
+        )}
         {person.note && (
           <p className="text-xs text-ink-500 dark:text-ink-400 mt-1 whitespace-pre-wrap">{person.note}</p>
         )}
@@ -1326,6 +1308,11 @@ function PersonRow({
         )}
       </div>
       <div className="flex flex-col gap-1 shrink-0 text-xs">
+        <button type="button" className="min-h-11 min-w-11 text-accent dark:text-blue-300"
+          aria-expanded={editing} aria-label={(editing ? 'Done editing ' : 'Edit email and phone for ') + name}
+          onClick={() => setEditing(value => !value)}>
+          {editing ? 'Done' : 'Edit'}
+        </button>
         {!person.is_primary && (
           <button
             type="button"

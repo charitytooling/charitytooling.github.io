@@ -35,7 +35,7 @@
      it comes to rest that same distance above the foot of the screen, so
      what sits on it rests where .above-tabs would stick it. */
   .rests-above-tabs {
-    scroll-margin-bottom: calc(3.8125rem + max(env(safe-area-inset-bottom), 0.5rem));
+    scroll-margin-bottom: calc(3.8125rem + max(env(safe-area-inset-bottom), 0.5rem) + var(--call-bar-height, 0px));
   }
   .safe-top {
     padding-top: max(env(safe-area-inset-top), 0.5rem);

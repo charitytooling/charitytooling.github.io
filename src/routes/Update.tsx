@@ -23,7 +23,6 @@ import {
   useCreateContact,
   useDeleteContact,
   useSetPrimaryContact,
-  useUpdateContact,
 } from '@/state/contacts';
 import {
   CUSTOM_FIELD_KINDS,
@@ -40,18 +39,19 @@ import {
 } from '@/state/customFields';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
 import { compactMoney, formatWholeUSD } from '@/lib/format';
+import { useContactFields, ContactSaveStatus } from './contact/ContactEdits';
 import { useDebouncedSave } from '@/lib/useDebouncedSave';
 import { VisitStopwatch } from '@/components/VisitStopwatch';
 import { askConfirm } from '@/components/ConfirmDialog';
 
-export function UpdatePage() {
+export function UpdatePage({ hiddenFor }: { hiddenFor?: string } = {}) {
   const { activeCharityId } = useActiveCharity();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const sticky = useStickyCustomer();
   const setSticky = useSetStickyCustomer();
 
-  const explicitId = params.get('id') ?? null;
+  const explicitId = hiddenFor ?? params.get('id') ?? null;
 
   // Queue of incomplete customers ordered by the user's Settings preference
   // (profiles.contact_queue_sort, shared with the Contact page).
@@ -67,18 +67,18 @@ export function UpdatePage() {
   // `customer.data`, so the error is read first.
   const loadedId = customer.error ? null : customer.data?.id ?? null;
   useEffect(() => {
-    if (loadedId) setSticky(loadedId);
-  }, [loadedId, setSticky]);
+    if (!hiddenFor && loadedId) setSticky(loadedId);
+  }, [loadedId, setSticky, hiddenFor]);
 
   // A sponsor that did not load is dropped from memory, however the page was
   // reached, so the tabs stop pointing at it. One reached by memory alone that
   // turns out to be archived is dropped too, and the queue picks a fresh
   // candidate on the next render instead of looping on a dead id.
   useEffect(() => {
-    if (customer.error || (!explicitId && customer.data?.archived_at)) {
+    if (!hiddenFor && (customer.error || (!explicitId && customer.data?.archived_at))) {
       setSticky(null);
     }
-  }, [explicitId, customer.data?.archived_at, customer.error, setSticky]);
+  }, [explicitId, customer.data?.archived_at, customer.error, setSticky, hiddenFor]);
 
   function nextCustomer() {
     setParams({});
@@ -408,6 +408,7 @@ function UpdateForm({
   notFitLast: boolean;
 }) {
   const update = useUpdateCustomer(customer.id);
+  const [researchOpen, setResearchOpen] = useState(false);
   const archive = useArchiveCustomer(customer.id);
   const profile = useProfile();
   const sort = profile.data?.contact_queue_sort ?? 'stalest_first';
@@ -444,7 +445,7 @@ function UpdateForm({
   }, [customer.id]);
 
   // Cross-route deep-link target from the ledger completeness modal:
-  // /contact/<id>?focus=field-<key>. Scroll the matching input into view and
+  // /update?id=<id>&focus=field-<key>. Scroll the matching input into view and
   // focus it. Depends on `customer` so the effect re-runs after
   // `ContactsSection` seeds a missing primary contact and the customer query
   // updates with the new id="field-first_name" inputs. The param is only
@@ -454,12 +455,12 @@ function UpdateForm({
     const target = params.get('focus');
     if (!target) return;
     const el = document.getElementById(target);
-    if (!el) return;
+    if (!el || el.closest('[hidden]')) return;
     // The shell may still be holding the page at its top (iOS): let go first.
     releaseTopHold();
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     window.setTimeout(() => {
-      if (typeof (el as HTMLElement).focus === 'function') {
+      if (!el.closest('[hidden]') && typeof (el as HTMLElement).focus === 'function') {
         (el as HTMLElement).focus({ preventScroll: true });
       }
     }, 250);
@@ -501,14 +502,14 @@ function UpdateForm({
   return (
     <div className="mx-auto max-w-2xl px-4 py-4 space-y-4">
       <header className="card">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold truncate">{displayName(customer)}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{displayName(customer)}</h1>
           <div className="flex items-center gap-3 shrink-0">
-            <CompletenessDisclosure
+            {Number.isFinite(customer.completeness_score) && <CompletenessDisclosure
               customer={customer}
               primary={primaryContact(customer)}
               variant="inline"
-            />
+            />}
             {!customer.archived_at && (
               <button
                 type="button"
@@ -521,13 +522,19 @@ function UpdateForm({
             )}
           </div>
         </div>
-        <div className="mt-1 h-1.5 bg-ink-100 dark:bg-ink-800 rounded-full overflow-hidden">
+        {Number.isFinite(customer.completeness_score) && <div className="mt-1 h-1.5 bg-ink-100 dark:bg-ink-800 rounded-full overflow-hidden">
           <div className="h-full bg-accent" style={{ width: `${customer.completeness_score}%` }} />
-        </div>
-        <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs">
+        </div>}
+        <button type="button" className="mt-1 min-h-11 text-sm font-medium text-accent dark:text-blue-300 lg:hidden"
+          aria-expanded={researchOpen} aria-controls="research-links" onClick={() => setResearchOpen(!researchOpen)}>
+          {researchOpen ? 'Hide research links' : 'Show research links'}
+        </button>
+        <div id="research-links" className={`mt-3 flex-wrap justify-center gap-2 text-xs ${researchOpen ? 'flex' : 'hidden lg:flex'}`}>
           <ResearchChips subject={customer} />
         </div>
       </header>
+
+      <ContactsSection customer={customer} />
 
       <SuggestedPanel
         customer={customer}
@@ -563,8 +570,6 @@ function UpdateForm({
       </section>
 
       <CustomFieldsSection customer={customer} />
-
-      <ContactsSection customer={customer} />
 
       <section className="card">
         <details>
@@ -677,39 +682,10 @@ export function ContactsSection({ customer }: { customer: CustomerRow }) {
   );
 }
 
-type ContactField = 'first_name' | 'last_name' | 'title' | 'email' | 'phone' | 'note';
-
 function ContactEditor({ contact }: { contact: CustomerContactRow }) {
-  const update = useUpdateContact();
   const del = useDeleteContact();
   const setPrimary = useSetPrimaryContact();
-
-  const [draft, setDraft] = useState<Partial<CustomerContactRow>>({});
-  const debounced = useDebouncedSave<Partial<CustomerContactRow>>(
-    async (patch) => {
-      await update.mutateAsync({ id: contact.id, customer_id: contact.customer_id, patch });
-    },
-    1000,
-    mergePatch,
-  );
-
-  // Drop draft fields once the saved row agrees with them (the autosave
-  // round-trip returned). Letters typed while that save was in flight stay
-  // in the draft. Editors are keyed by contact id, so a different contact is
-  // a different editor; the helper's unmount-flush covers navigating away.
-  useEffect(() => {
-    setDraft((d) => dropSaved(d, contact));
-  }, [contact]);
-
-  function setField(key: ContactField, value: string | null) {
-    setDraft((d) => ({ ...d, [key]: value }));
-    debounced.schedule({ [key]: value });
-  }
-
-  function val(key: ContactField): string {
-    if (key in draft) return ((draft as Record<string, string | null>)[key] ?? '') as string;
-    return (contact[key] as string | null) ?? '';
-  }
+  const { val, setField } = useContactFields(contact);
 
   async function onMakePrimary() {
     if (contact.is_primary) return;
@@ -747,11 +723,7 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
             Make primary
           </button>
         )}
-        <span className="text-xs text-ink-400 dark:text-ink-500 ml-auto">
-          {debounced.status === 'saving' && 'Saving...'}
-          {debounced.status === 'saved' && 'Saved'}
-          {debounced.status === 'error' && <span className="text-red-600">Save failed</span>}
-        </span>
+        <span className="ml-auto"><ContactSaveStatus person={contact} /></span>
         <button
           type="button"
           className="text-xs text-ink-500 dark:text-ink-400 hover:text-red-600 disabled:opacity-50"
@@ -765,9 +737,9 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="label" htmlFor={contact.is_primary ? 'field-first_name' : undefined}>First name</label>
+          <label className="label" htmlFor={contact.is_primary ? 'field-first_name' : `field-first_name-${contact.id}`}>First name</label>
           <input
-            id={contact.is_primary ? 'field-first_name' : undefined}
+            id={contact.is_primary ? 'field-first_name' : `field-first_name-${contact.id}`}
             className="field"
             value={val('first_name')}
             onChange={(e) => setField('first_name', e.target.value || null)}
@@ -800,9 +772,9 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
       )}
 
       <div>
-        <label className="label" htmlFor={contact.is_primary ? 'field-email' : undefined}>Email</label>
+        <label className="label" htmlFor={contact.is_primary ? 'field-email' : `field-email-${contact.id}`}>Email</label>
         <input
-          id={contact.is_primary ? 'field-email' : undefined}
+          id={contact.is_primary ? 'field-email' : `field-email-${contact.id}`}
           className="field"
           type="email"
           value={val('email')}
@@ -811,9 +783,9 @@ function ContactEditor({ contact }: { contact: CustomerContactRow }) {
       </div>
 
       <div>
-        <label className="label" htmlFor={contact.is_primary ? 'field-phone' : undefined}>Phone</label>
+        <label className="label" htmlFor={contact.is_primary ? 'field-phone' : `field-phone-${contact.id}`}>Phone</label>
         <input
-          id={contact.is_primary ? 'field-phone' : undefined}
+          id={contact.is_primary ? 'field-phone' : `field-phone-${contact.id}`}
           className="field"
           type="tel"
           value={val('phone')}

@@ -32,6 +32,11 @@ const bundle = await build({
     import { renderToStaticMarkup } from 'react-dom/server';
     import { StaticRouter } from 'react-router-dom/server';
     import { GettingStarted } from '@/routes/settings/GettingStarted';
+    import { SettingsHeader } from '@/routes/settings/SettingsHeader';
+    export { tutorialCards } from '@/state/tutorial';
+    export const header = () => renderToStaticMarkup(
+      <StaticRouter location="/settings"><SettingsHeader /></StaticRouter>
+    );
     export { FACT_SECTIONS } from '@/lib/fields';
     export const draw = location => renderToStaticMarkup(
       <StaticRouter location={location}><GettingStarted /></StaticRouter>
@@ -47,7 +52,7 @@ const bundle = await build({
 });
 const mod = {};
 new Function('require', 'module', 'state', bundle.outputFiles[0].text)(createRequire(import.meta.url), mod, state);
-const { draw, FACT_SECTIONS } = mod.exports;
+const { draw, FACT_SECTIONS, header, tutorialCards } = mod.exports;
 const open = () => draw('/settings?setup=1');
 const brook = { id: 'brook', name: 'Brook Garden', fact_what_we_do: null,
   receipt_signatory_name: null, receipt_logo_path: null, ach_account_number: 'PRIVATE' };
@@ -165,4 +170,26 @@ put(['charities', 'lee'], undefined, { isLoading: true, isPending: true, isSucce
 assert.match(open(), /role="status"/);
 state.user = null;
 assert.match(open(), /role="alert"/);
+
+// Same footer for reps and admins. Only admins are shown the route to
+// their team, including when viewing a different charity as a rep.
+for (const admin of [false, true]) {
+  const cards = tutorialCards(admin);
+  assert.deepEqual([...new Set(cards.map(c => c.tab).filter(Boolean))].sort(),
+    ['contact', 'details', 'ledger', 'search', 'update']);
+  assert.match(cards.find(c => c.id === 'contact').title, /Messages/);
+  assert.equal(cards.some(c => c.id === 'admin' && c.tab === null && c.body.includes('Settings')), admin);
+}
+state.user = 'rae';
+state.charity = 'grove';
+seen.length = 0;
+assert.match(header(), /href="\/admin"/);
+assert.ok(!seen.some(key => key.includes('pending-count')));
+put(['memberships', 'rae'], [{ charity_id: 'grove', role: 'rep' }]);
+assert.doesNotMatch(header(), /\/admin/);
+put(['profile', 'rae'], { ...rae, is_super_admin: true });
+put(['access-requests', 'pending-count'], 2);
+assert.match(header(), /href="\/admin".*>2<.*sign-in requests waiting/);
+put(['access-requests', 'pending-count'], 0);
+assert.doesNotMatch(header(), /waiting/);
 console.log('Getting started passed for admins, reps, interrupted checks, user and charity switches.');

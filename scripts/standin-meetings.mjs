@@ -62,13 +62,14 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     tables.follow_ups.push(task);
   }
   cases.set('inbox', '/calls');
+  cases.set('call', '/contact/' + sample.id);
   cases.set('setup', '/settings?setup=1');
   cases.set('rep-setup', '/settings?setup=1');
   cases.set('mailbox', '/settings');
   cases.set('mailbox-pair', '/settings');
   cases.set('mailbox-multiple', '/settings');
-  cases.set('mailbox-together', '/contact/' + sample.id + '?details=1');
-  cases.set('mailbox-expired', '/contact/' + sample.id + '?details=1');
+  cases.set('mailbox-together', '/contact/' + sample.id);
+  cases.set('mailbox-expired', '/contact/' + sample.id);
   // The first inbox in each charity is the selected one, even after expiry.
   // Keep the two-charity scenarios separate from normal walkthrough state.
   const verifiedInbox = (address, id = newId()) =>
@@ -137,6 +138,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
       rounds(selected === 'rounds');
+      if (tables.phone_lines[0]) tables.phone_lines[0].talk_enabled = selected === 'call';
       mailboxDemo(selected);
       tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
