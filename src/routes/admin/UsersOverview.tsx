@@ -38,7 +38,6 @@ function userName(r: UserOverviewRow): string {
   return r.fullName?.trim() || r.email || 'Unknown user';
 }
 
-// Renders as a section so it can be embedded at the bottom of the Admin page.
 // Callers gate visibility on super-admin; the RPC also returns no rows for
 // non-super callers.
 //
@@ -46,8 +45,8 @@ function userName(r: UserOverviewRow): string {
 // change them (to-do card #11). The activity table does not wait on that: if
 // the memberships cannot be read, the rows show as they did before.
 //
-// Whether the Add a user dialog is open is held by the page, so the row at
-// the top of Admin can open the same dialog as the button here.
+// Whether the Add a user dialog is open is held by the page, so the shortcut
+// on Platform tools can open the same dialog as the button here.
 export function UsersOverview({ adding, setAdding }: { adding: boolean; setAdding: (open: boolean) => void }) {
   const { user: me } = useAuth();
   const [range, setRange] = useState<ActivityRange>('30d');
@@ -59,7 +58,7 @@ export function UsersOverview({ adding, setAdding }: { adding: boolean; setAddin
   const [filter, setFilter] = useState<CharityFilter>('all');
 
   // The sheet locks the page behind it, which throws the page back to its
-  // top, and Users is the last thing on a long page. Remember where the row
+  // top. Remember where the row
   // was and go back there when the sheet closes.
   const scrollBack = useRef<number | null>(null);
   function openSheet(userId: string) {
@@ -106,11 +105,9 @@ export function UsersOverview({ adding, setAdding }: { adding: boolean; setAddin
     <section id="admin-users" className="space-y-3 scroll-under-tall-top-bar">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-            Users &amp; access
-          </h2>
+          <h1 className="text-xl font-semibold">Users &amp; access</h1>
           {canEdit && (
-            <button type="button" className="text-accent text-sm font-medium" onClick={() => setAdding(true)}>
+            <button type="button" className="min-h-11 text-accent text-sm font-medium" onClick={() => setAdding(true)}>
               + Add a user
             </button>
           )}
@@ -234,7 +231,7 @@ export function UsersOverview({ adding, setAdding }: { adding: boolean; setAddin
         </>
       )}
 
-      {adding && (
+      {adding && canEdit && (
         <AddUserSheet
           accounts={rows}
           charities={charities ?? []}

@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useMyMemberships, useProfile } from '@/state/profile';
 import { AdminBack } from './admin/AdminBack';
-import { AdminIndex } from './admin/AdminIndex';
+import { AdminIndex, PlatformUsers } from './admin/AdminIndex';
 import { CharitiesList } from './admin/CharitiesList';
 import { CharityNew } from './admin/CharityNew';
 import { CharityDetail } from './admin/CharityDetail';
@@ -34,6 +34,7 @@ export function AdminPage() {
   return (
     <Routes>
       <Route index element={isSuper ? <AdminIndex /> : <CharitiesList />} />
+      <Route path="users" element={isSuper ? <PlatformUsers /> : <Navigate to="/admin" replace />} />
       <Route path="charities" element={<CharitiesList />} />
       <Route
         path="charities/new"

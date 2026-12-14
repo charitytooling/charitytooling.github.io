@@ -26,7 +26,7 @@ export function CalendarFeedSection() {
   const [showWhole, setShowWhole] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (feed.isLoading) return <p role="status">Checking your calendar…</p>;
+  if (feed.isLoading || charities.isLoading) return <p role="status">Checking your calendar…</p>;
   if (!feed.data?.available || !charity || charity.role === 'super_admin') {
     return <p className="card text-sm">A personal follow-up calendar is unavailable for this charity.</p>;
   }

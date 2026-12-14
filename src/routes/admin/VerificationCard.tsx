@@ -42,7 +42,7 @@ export function VerificationCard({ charity, isSuper }: { charity: CharityRow; is
     isSuper,
   );
 
-  if (!hasTable) return null;
+  if (!hasTable) return isSuper ? <p role="status">Charity verification is currently unavailable.</p> : null;
   // A member has nothing to read until the first check is recorded.
   if (!isSuper && rows.length === 0) return null;
 

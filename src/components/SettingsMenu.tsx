@@ -12,8 +12,8 @@ export function SettingsGroup({ title, children }: { title: string; children: Re
   );
 }
 
-export function SettingsLink({ to, label, hint, icon, state }: {
-  to: string; label: string; hint?: string; icon?: ReactNode; state?: unknown;
+export function SettingsLink({ to, label, hint, icon, badge, state }: {
+  to: string; label: string; hint?: string; icon?: ReactNode; badge?: ReactNode; state?: unknown;
 }) {
   return (
     <Link to={to} state={state}
@@ -23,6 +23,7 @@ export function SettingsLink({ to, label, hint, icon, state }: {
         <span className="block font-medium">{label}</span>
         {hint && <span className="mt-0.5 block text-sm text-ink-600 dark:text-ink-300">{hint}</span>}
       </span>
+      {badge}
       <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-ink-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="m8 5 5 5-5 5" />
       </svg>

@@ -216,7 +216,7 @@ function buildHelpAvailability(charity: CharityRow | null | undefined): Record<M
   return {
     check: {
       enabled: checkConfigured,
-      hint: checkConfigured ? 'Email instructions' : 'Set up in Admin',
+      hint: checkConfigured ? 'Email instructions' : 'Set up in Receipts & donations',
     },
     cash: {
       enabled: true,
@@ -228,7 +228,7 @@ function buildHelpAvailability(charity: CharityRow | null | undefined): Record<M
     },
     ach: {
       enabled: achConfigured,
-      hint: achConfigured ? 'Email bank details' : 'Set up in Admin',
+      hint: achConfigured ? 'Email bank details' : 'Set up in Receipts & donations',
     },
     stock: { enabled: false, hint: 'Coming soon' },
     // "Other" mirrors Cash: anything in-kind whose fair market value the rep
@@ -839,7 +839,7 @@ function notEmailedWords(reason: string): { why: string; details?: string } {
   }
   if (status === 401 || status === 403) {
     return {
-      why: 'the mail service would not take mail from this charity’s sending address. Tell an admin: it may need setting up in Admin.',
+      why: 'the mail service would not take mail from this charity’s sending address. Ask a charity admin to check Sending name & address.',
       details,
     };
   }
@@ -1026,7 +1026,7 @@ function SendInstructionsForm({
             <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
               This is exactly what {chosen?.first_name?.trim() || 'the donor'} will receive. The
               {method === 'check' ? ' payable-to and mail-to address' : ' bank routing and account details'} come from
-              this charity's Donation instructions in Admin. Sent via Resend; logged to the donor's History.
+              this charity’s settings under Receipts &amp; donations. Sent via Resend; logged to the donor's History.
             </p>
           </div>
         )}
@@ -1034,7 +1034,7 @@ function SendInstructionsForm({
         {!preview && (
           <p className="text-xs text-ink-500 dark:text-ink-400">
             The {method === 'check' ? 'payable-to and mail-to address' : 'bank routing and account details'} are pulled
-            from this charity's Donation instructions in Admin and are appended automatically. Sent via Resend; logged to
+            from this charity’s settings under Receipts &amp; donations and are appended automatically. Sent via Resend; logged to
             the donor's History.
           </p>
         )}

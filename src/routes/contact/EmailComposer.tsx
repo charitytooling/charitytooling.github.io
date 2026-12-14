@@ -427,7 +427,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
                 <>
                   {' '}
                   <Link to="/settings?section=email" className="font-semibold text-accent underline dark:text-blue-300">
-                    Your signature is set in Settings.
+                    Edit your signature in Email signature &amp; privacy.
                   </Link>
                 </>
               )}

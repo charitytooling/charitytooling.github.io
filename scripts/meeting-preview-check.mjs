@@ -19,7 +19,7 @@ const sponsor = () => {
 const [alex, sam, maya, lee, jo, jamie] = Array.from({ length: 6 }, sponsor);
 const tables = {
   charities: [{ id: charity, default_tz: 'America/Chicago' }], customers: [alex, sam, maya, lee, jo, jamie], phone_lines: [{}],
-  calls: [], charity_members: [{ user_id: user, charity_id: charity, role: 'rep' }],
+  calls: [], charity_members: [{ user_id: user, charity_id: charity, role: 'rep', accepted_at: now() }],
   profiles: [{ id: user, email: 'rep@example.test' }], notes: [],
 };
 const files = new Map();
@@ -131,7 +131,7 @@ check(returned.length, 2);
 check(returned.filter((item) => timeline.hasOutcome(item, 'undelivered')).length, 1);
 check(timeline.followOns(returned).size, 0);
 check(set('case=team'), '/activity?days=7&rep=' + teammate);
-check(app.members().map((m) => [m.full_name, m.role]), [['Jordan Taylor', 'admin'], ['Casey Brooks', 'rep']]);
+check(app.members(charity).map((m) => [m.full_name, m.role]), [['Jordan Taylor', 'admin'], ['Casey Brooks', 'rep']]);
 check(set('case=admin'), '/admin/charities/' + charity);
 check(set('case=setup'), '/settings?setup=1');
 check(tables.charities[0].fact_what_we_do, 'We run free neighborhood reading groups.');
@@ -158,7 +158,7 @@ check(tables.phone_lines[0].talk_enabled, true);
 check(set('case=inbox'), '/calls');
 check(tables.phone_lines[0].talk_enabled, false);
 check(set('case=calendar'), '/calendar');
-check(app.members(), []);
+check(app.members(charity), []);
 const tasks = (params) => app.pageRows(tables.follow_ups, new URLSearchParams(params));
 check(tasks({ or: '(assigned_to.eq.' + user + ',assigned_to.is.null)' }).map((f) => f.due_date), ['2030-12-31']);
 check(tasks({ due_date: 'gte.2031-01-01' }).map((f) => f.customer_id), [lee.id]);
@@ -172,7 +172,7 @@ check(forSponsor(tables.donations, jo)[0].amount_cents, 25000);
 // Follow the same admin → rep → admin path as the walkthrough.
 check(set('case=admin'), '/admin/charities/' + charity);
 check(set('case=history'), '/contact/' + jamie.id);
-check(app.members(), []);
+check(app.members(charity), []);
 check(tables.charity_members[0].role, 'rep');
 check(jamie.display_name.split(' ')[0].length > 32, true);
 const notes = () => app.pageRows(forSponsor(tables.notes, jamie), new URLSearchParams('order=created_at.desc'));
@@ -188,9 +188,9 @@ check(notes()[0].author.full_name, 'Jordan Taylor');
 check(notes()[0].id, added.id);
 check(history(jamie).length, 131);
 set('case=team');
-check(app.members().length, 2);
+check(app.members(charity).length, 2);
 app.reset();
-check(app.members(), []);
+check(app.members(charity), []);
 check(notes().map(n => n.id), originalNoteIds);
 check(history(jamie).length, 130);
 
@@ -245,6 +245,14 @@ check((await mailbox('status')).reading_off, true);
 await mailbox('mailbox_reset');
 check((await mailbox('mailbox_setting')).selected, null);
 const originalMemberships = structuredClone([tables.charities, tables.charity_members, tables.sponsor_mail_domains]);
+check(set('case=mixed-settings'), '/settings');
+const pantry = tables.charities.find(row => row.name === 'Westside Pantry').id;
+check(app.members(charity).map(m => m.full_name), ['Jordan Taylor', 'Casey Brooks']);
+check(app.members(pantry), []);
+check(app.members(), []);
+tables.profiles[0].is_super_admin = true;
+check(app.members(pantry).map(m => m.full_name), ['Jordan Taylor']);
+check(app.members(charity).length, 2);
 check(set('case=mailbox-pair'), '/settings');
 const west = tables.charities.find((row) => row.name === 'Westside Pantry').id;
 check(tables.charity_members.some((row) => row.user_id === user && row.charity_id === west), true);

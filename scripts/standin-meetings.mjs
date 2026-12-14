@@ -85,6 +85,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('inbox', '/calls');
   cases.set('call', '/contact/' + sample.id);
   cases.set('settings', '/settings');
+  cases.set('mixed-settings', '/settings');
   cases.set('setup', '/settings?setup=1');
   cases.set('rep-setup', '/settings?setup=1');
   cases.set('mailbox', '/settings');
@@ -108,7 +109,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       else delete tables.sponsor_mail_domains;
       pair = null;
     }
-    if (!['mailbox-pair', 'mailbox-expired', 'mailbox-multiple', 'mailbox-together'].includes(selected)) return;
+    if (!['mixed-settings', 'mailbox-pair', 'mailbox-expired', 'mailbox-multiple', 'mailbox-together'].includes(selected)) return;
     west ??= newId();
     tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true,
       fact_what_we_do: 'We share groceries with neighborhood families.', receipt_logo_path: null });
@@ -158,9 +159,11 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     ordinary.off = false;
     failSend = interrupted = false;
   }
-  function members() {
-    if (tables.charity_members[0].role !== 'admin') return [];
-    return tables.charity_members.map((m) => {
+  function members(id) {
+    const rows = tables.charity_members.filter(m => m.charity_id === id);
+    const manages = rows.some(m => m.user_id === user && m.role === 'admin' && m.accepted_at && !m.deactivated_at);
+    if (!tables.profiles[0].is_super_admin && !manages) return [];
+    return rows.map((m) => {
       const profile = tables.profiles.find((p) => p.id === m.user_id);
       return { ...m, full_name: profile?.full_name, email: profile?.email };
     });
@@ -189,7 +192,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       if (tables.phone_lines[0]) tables.phone_lines[0].talk_enabled = selected === 'call';
       mailboxDemo(selected === 'channels' ? 'mailbox-together' : selected);
       if (selected === 'channels') seedChannels();
-      tables.charity_members[0].role = ['team', 'admin', 'setup', 'settings'].includes(selected) ? 'admin' : 'rep';
+      tables.charity_members[0].role = ['team', 'admin', 'setup', 'settings', 'mixed-settings'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
       failSend = !selected && url.searchParams.get('retry') === '1';
       interrupted = !selected && url.searchParams.has('interrupt');

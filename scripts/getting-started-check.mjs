@@ -158,7 +158,7 @@ put(['rep_phone', 'lee'], { user_id: 'rae', verified_at: '2026-01-01' });
 assert.doesNotMatch(open(), /Phone verified/);
 put(['phone_tables'], false);
 page = open();
-assert.doesNotMatch(page, /Verify your phone|Reading available|Google mailboxes/);
+assert.doesNotMatch(page, /Verify your phone|Reading available|My Google inboxes/);
 put(['memberships', 'lee'], []);
 assert.doesNotMatch(open(), /Grove Pantry|\/admin\/|Try a follow-up|Compare roles/);
 put(['profile', 'lee'], { id: 'lee', is_super_admin: true });
@@ -189,7 +189,11 @@ for (const admin of [false, true]) {
 state.user = 'rae';
 state.charity = 'grove';
 seen.length = 0;
+put(['charity_facts_columns'], true);
+put(['charities_facts'], new Map([['brook', 2], ['grove', 7]]));
 const mixed = header();
+assert.match(mixed, /2 facts empty/);
+assert.doesNotMatch(mixed, /7 facts empty/);
 assert.match(mixed, /href="\/admin\/charities\/brook"/);
 assert.doesNotMatch(mixed, /href="\/admin"|\/admin\/charities\/grove/);
 for (const section of ['profile', 'email', 'phone', 'app', 'inboxes', 'calendar']) {
@@ -197,7 +201,9 @@ for (const section of ['profile', 'email', 'phone', 'app', 'inboxes', 'calendar'
 }
 assert.ok(!seen.some(key => key.includes('pending-count')));
 put(['memberships', 'rae'], [{ charity_id: 'grove', role: 'rep' }]);
-assert.doesNotMatch(header(), /\/admin/);
+seen.length = 0;
+assert.doesNotMatch(header(), /\/admin|facts empty/);
+assert.ok(!seen.some(key => key.includes('charities_facts')));
 put(['profile', 'rae'], { ...rae, is_super_admin: true });
 put(['access-requests', 'pending-count'], 2);
 assert.match(header(), /href="\/admin"/);

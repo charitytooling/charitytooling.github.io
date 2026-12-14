@@ -172,11 +172,11 @@ function Checklist({ charity, userId, name, role }: {
       <h3 className="font-semibold">Your outreach</h3>
       <ul className="divide-y divide-ink-100 dark:divide-ink-800" aria-live="polite">
         <li>
-          <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=profile">Your name</Link> · {name?.trim() ? 'Name ready.' : 'Missing. Add it in Account.'}
+          <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=profile">Your name</Link> · {name?.trim() ? 'Name ready.' : 'Missing. Add it in Profile & sign-in.'}
         </li>
         <PhoneCheck charityId={id} userId={userId} />
         <li className={mail.state === 'no' ? 'py-2' : ''}>
-          {mail.state === 'no' ? <strong>Sponsor Gmail</strong> : <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=inboxes">Google mailboxes</Link>}
+          {mail.state === 'no' ? <strong>Sponsor Gmail</strong> : <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=inboxes">My Google inboxes</Link>}
           {' · '}{mailStatus[mail.state]}
         </li>
       </ul>
@@ -190,7 +190,7 @@ function Checklist({ charity, userId, name, role }: {
           : hasScript ? 'Script saved.' : 'Missing call script.'}{' '}
           {templates.isLoading ? 'Checking templates…' : !templates.isSuccess ? 'Templates unavailable.'
             : hasTemplate ? 'Template saved.' : 'Missing email template.'}
-          {suggestStandardSet && ' Review the standard set under What is sent.'}</li>
+          {suggestStandardSet && ' Review the standard set under Email templates & materials.'}</li>
         <li><strong>Receipt branding</strong> · {row.isLoading ? 'Checking…' : !saved ? 'Unavailable.' : <>
           {saved.receipt_signatory_name?.trim() ? 'Signer saved.' : 'No signer saved.'}{' '}
           {saved.receipt_logo_path?.trim() ? 'Logo saved.' : 'receipt_logo_path' in saved ? 'Logo optional.' : 'Logo status unavailable.'}

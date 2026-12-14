@@ -47,7 +47,7 @@ export function RecordingNoticeSection({ charityId, charityName }: { charityId: 
       <div>
         <h2 className="font-semibold">Recording notice</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          For every call made through the app for {charityName}. Only an admin sees this.
+          For every call made through the app for {charityName}. Turning off the announcement does not stop recording.
         </p>
       </div>
       <label className="flex items-start justify-between gap-3">

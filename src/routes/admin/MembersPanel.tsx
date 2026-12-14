@@ -58,20 +58,29 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['members', charityId] });
+  function refreshMembership(userId: string) {
+    void refresh();
+    // The menu, charity switcher and open admin page each read our own role.
+    if (userId === me?.id) {
+      void qc.invalidateQueries({ queryKey: ['memberships', userId] });
+      void qc.invalidateQueries({ queryKey: ['charities', userId] });
+      void qc.invalidateQueries({ queryKey: ['leave_options', userId] });
+    }
+  }
 
   const changeRole = useMutation({
     mutationFn: async ({ userId, role }: { userId: string; role: 'admin' | 'rep' }) => {
       const { error } = await supabase.from('charity_members').update({ role }).eq('charity_id', charityId).eq('user_id', userId);
       if (error) throw error;
     },
-    onSuccess: refresh,
+    onSuccess: (_data, { userId }) => refreshMembership(userId),
   });
   const setActive = useMutation({
     mutationFn: async ({ userId, active }: { userId: string; active: boolean }) => {
       const { error } = await supabase.from('charity_members').update({ deactivated_at: active ? null : new Date().toISOString() }).eq('charity_id', charityId).eq('user_id', userId);
       if (error) throw error;
     },
-    onSuccess: refresh,
+    onSuccess: (_data, { userId }) => refreshMembership(userId),
   });
   const remove = useMutation({
     mutationFn: async (userId: string) => {
@@ -79,15 +88,7 @@ export function MembersSection({ charityId, canAdmin, isSuper }: { charityId: st
       if (error) throw error;
       return userId;
     },
-    onSuccess: (userId) => {
-      refresh();
-      // Their own row: the top bar, Settings and the role checks read these.
-      if (userId === me?.id) {
-        qc.invalidateQueries({ queryKey: ['memberships', me.id] });
-        qc.invalidateQueries({ queryKey: ['charities', me.id] });
-        qc.invalidateQueries({ queryKey: ['leave_options', me.id] });
-      }
-    },
+    onSuccess: refreshMembership,
   });
 
   async function reset(userId: string, method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend') {
