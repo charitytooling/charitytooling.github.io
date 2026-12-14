@@ -1,3 +1,4 @@
+import { OutreachReview } from './OutreachReview';
 import { CHARITYTOOLING_FOOTER_HTML } from '../../../supabase/functions/_shared/footer';
 import type { Meeting } from '@/state/meetings';
 import { inviteLine, MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
@@ -222,7 +223,10 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         if (!res?.ok) throw new Error('No confirmation received.');
         return { ...res, hadMeeting, outreach: messageOutreach(to, body, !!draft.meeting) };
       } catch (e) {
-        const words = sendRefusalWords(await functionRefusal(e));
+        const refusal = await functionRefusal(e);
+        const review = OutreachReview.fromCode(refusal?.error);
+        if (review) throw review;
+        const words = sendRefusalWords(refusal);
         if (words) throw new Refused(words);
         throw e;
       }
@@ -597,7 +601,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
             )}
           </div>
         )}
-        {send.error && <p role="alert" className="text-red-700 dark:text-red-300 text-sm">{(send.error as Error).message}
+        {send.error && !(send.error instanceof OutreachReview) && <p role="alert" className="text-red-700 dark:text-red-300 text-sm">{(send.error as Error).message}
           {draft.meeting && !draft.existing && ' This email and the calendar invitation are separate. Check your calendar before retrying or cancel the meeting above.'}</p>}
         {recovery.notice}
         <p id="email-feedback" role="status" className="text-sm text-ink-700 dark:text-ink-200 empty:sr-only">{feedback}</p>

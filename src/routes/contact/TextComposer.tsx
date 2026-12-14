@@ -1,3 +1,4 @@
+import { OutreachReview } from './OutreachReview';
 import type { Meeting } from '@/state/meetings';
 import { MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
 import { useState } from 'react';
@@ -114,6 +115,8 @@ function TextEditor({
       if (outreach) onSent?.(outreach);
     } catch (err) {
       const refusal = await functionRefusal(err);
+      const review = OutreachReview.fromCode(refusal?.error);
+      if (review) throw review;
       setError(refusal ? textRefusalWords(refusal.error, typeof refusal.code === 'number' ? refusal.code : null) : null);
       // The number may have said STOP since the window opened.
       void known.refetch();

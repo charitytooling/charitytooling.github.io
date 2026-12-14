@@ -47,7 +47,7 @@ const mocks = {
   '@/lib/supabase': 'export const supabase = {};',
   '@/lib/edgeFunctions': `
     export const edgeFunctions = {sendEmail: () => state.result};
-    export const functionRefusal = () => null, mailServiceSaid = () => null;
+    export const functionRefusal = () => state.refusal, mailServiceSaid = () => null;
   `,
   '@tanstack/react-query': `
     export const useMutation = opts => ({mutateAsync: async () => opts.onSuccess(await opts.mutationFn())});
@@ -72,12 +72,12 @@ const mocks = {
     export const Recipient = ({children}) => children("draft"), DraftChoice = () => null;
     export const useOutgoingDraft = () => ({
       focusAfterChoice: state.restored,
-      isCurrent: () => state.live, leave: done => done(), send: dispatch => { state.sent = dispatch().catch(() => state.failed = true); }
+      isCurrent: () => state.live, leave: done => done(), send: dispatch => { state.sent = dispatch().catch(error => { state.failure = error; state.failed = true; }); }
     });
   `,
 };
 const bundle = await build({
-  stdin: { resolveDir: resolve('.'), contents: ['EmailComposer', 'TextComposer', 'NextStep', 'outreach']
+  stdin: { resolveDir: resolve('.'), contents: ['EmailComposer', 'TextComposer', 'NextStep', 'outreach', 'OutreachReview']
     .map(name => "export * from '@/routes/contact/" + name + "';").join('\n') },
   platform: 'node', format: 'cjs', bundle: true, write: false, jsx: 'automatic',
   external: ['react/jsx-runtime', 'react-router-dom'], alias: { '@': resolve('src') },
@@ -103,7 +103,7 @@ const task = { id: 'one', customer_id: 'fund', charity_id: 'lake', contact_id: '
   assigned_to: 'other', due_date: '2031-01-03', due_time: '09:00:00', reason: 'Ask about the dinner' };
 function reset() {
   Object.assign(state, {
-    slots: [], race:null, restored: false, user: 'rep', charity: 'lake', team: [{user_id:'rep'}, {user_id:'other', full_name:'Casey Lake'}],
+    slots: [], race:null, restored: false, refusal: null, failure: null, user: 'rep', charity: 'lake', team: [{user_id:'rep'}, {user_id:'other', full_name:'Casey Lake'}],
     sponsor, live: true, closed: 0, updates: [], inserts: [], withTime: true, offered: [], failed: false,
     tasks: { data: [], refetch: async () => state.tasks }, insert: row => state.inserts.push(row),
     result: {ok:true, status:'queued'}, meeting: null, consent: null,
@@ -177,10 +177,14 @@ state.restored = true;
 check(draw(sms).find('text-words').autoFocus, true);
 
 for (const editor of [email, sms]) {
-  for (const scenario of ['success', 'no confirmation', 'switched', 'meeting', 'pasted', 'saved link', 'failed text']) {
+  for (const scenario of ['success', 'no confirmation', 'duplicate-outreach', 'outreach-check-unavailable', 'switched', 'meeting', 'pasted', 'saved link', 'failed text']) {
     if ((scenario === 'saved link' && editor !== email) || (scenario === 'failed text' && editor !== sms)) continue;
     reset();
     if (scenario === 'no confirmation') state.result = null;
+    if (['duplicate-outreach', 'outreach-check-unavailable'].includes(scenario)) {
+      state.refusal = {error: scenario};
+      state.result = Promise.reject(new Error('Edge Function returned a non-2xx status code'));
+    }
     if (scenario === 'failed text') state.result.status = 'failed';
     if (scenario === 'switched') state.live = false;
     if (scenario === 'meeting') state.meeting = {id:'meet'};
@@ -199,7 +203,13 @@ for (const editor of [email, sms]) {
     check(send.disabled, false);
     send.onClick();
     await state.sent;
-    check(state.failed, scenario === 'no confirmation');
+    check(state.failed, !!state.refusal || scenario === 'no confirmation');
+    if (state.refusal) {
+      check(state.failure instanceof mod.exports.OutreachReview, true);
+      check(state.failure.message.includes('Check History'), true);
+      check(state.failure.message.includes(scenario === 'duplicate-outreach' ? 'one minute' : 'stopped'), true);
+      check(state.closed, 0);
+    }
     check(state.offered, scenario === 'success' ? [{...to, channel:editor === email ? 'email' : 'text'}] : []);
     if (scenario === 'saved link') check(draw(email).text.includes('Video call date'), true);
   }

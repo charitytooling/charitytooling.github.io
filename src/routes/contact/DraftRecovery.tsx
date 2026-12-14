@@ -1,3 +1,4 @@
+import { OutreachReview } from './OutreachReview';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { Modal } from '@/components/Modal';
@@ -87,7 +88,8 @@ export function useOutgoingDraft(key: string, to: Destination, words: Words, ena
   const focusAfterChoice = useRef(!!offer).current;
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [review, setReview] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState('');
+  const review = !!reviewMessage;
   const [warning, setWarning] = useState('');
   const live = useRef(false);
   const finished = useRef(false);
@@ -139,7 +141,9 @@ export function useOutgoingDraft(key: string, to: Destination, words: Words, ena
         finished.current = true;
         if (enabled) clearDraft(key);
       } catch (error) {
-        setReview(!(error instanceof Refused));
+        if (!(error instanceof Refused)) {
+          setReviewMessage(error instanceof OutreachReview ? error.message : uncertain);
+        }
       }
     } catch {
       setWarning(changed);
@@ -184,8 +188,8 @@ export function useOutgoingDraft(key: string, to: Destination, words: Words, ena
       )}
       {review && (
         <div className="block text-sm">
-          <span role="alert">{uncertain}</span>
-          <button type="button" className="btn-ghost w-full" onClick={() => setReview(false)}>
+          <span role="alert">{reviewMessage}</span>
+          <button type="button" className="btn-ghost w-full" onClick={() => setReviewMessage('')}>
             I checked · Resume editing
           </button>
         </div>
