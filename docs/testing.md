@@ -30,6 +30,20 @@ throw or set a failing exit code on an unexpected result.
 Rerun an individual suite with Node. To keep PDFs for visual inspection, use
 `node scripts/receipt-replay.mjs --out /path/to/empty-folder`.
 
+## Optional mobile walkthroughs
+
+Run `npm run test:mobile` with an existing Playwright installation and its Chromium
+and WebKit browsers. Set `PLAYWRIGHT_MODULE` to the absolute path to Playwright’s
+`index.mjs` if it is outside the project. The command builds and starts a fresh
+loopback preview on its own port. It does not use an open demo, a real account or
+a live provider. The preview shuts down on success or test failure.
+
+The six exercises run in each engine. They check first-time setup, a shared
+Inbox handoff, a busy Today list, the contact footer during a simulated call,
+draft recovery, and independent sharing from two inboxes followed by a briefing
+source jump. Use the separate [phone checks](../to-dos/owners-list.md) for real
+audio and account verification. This optional suite is separate from CI.
+
 ## Database
 
 After the root install, run **`npm run test:db:memory`** with Node 20 and Bash.

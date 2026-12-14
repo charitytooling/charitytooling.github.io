@@ -763,6 +763,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, preview ? '127.0.0.1' : undefined, () => {
+  if (preview) process.send?.('preview-ready');
   if (preview) return console.log('Charity Tooling preview · http://127.0.0.1:' + PORT + '/walkthrough');
   console.log(`Stand-in backend with ${orgs.length.toLocaleString()} made-up organizations, serving ${DIST}`);
   console.log(`Open http://localhost:${PORT}/standin to be signed in as the made-up rep and land on Search.`);
