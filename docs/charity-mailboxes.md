@@ -7,15 +7,17 @@ An inbox can already belong to another app account. Keep both accounts.
    Choose **Add inbox**. Choose your work address in Google. Check the address,
    charity and login before pressing **Use this inbox**. Cancelling leaves the
    current list alone. You have five minutes to finish.
-2. Repeat for another address. Each new inbox becomes active. **Switch** returns
-   to a saved inbox without extending its 90 days. Only the active inbox is read.
-   Each charity has a separate list and active choice.
-3. Open **My email with this sponsor**. Check the address above the conversations.
-   **Manage inboxes** opens Settings. **Return to sponsor** brings you back with
-   the private mail panel closed. Saving a conversation shares it in History.
-4. Open the menu beside an inbox to renew or remove it. To remove the active
-   inbox, switch to another one first if available. Removing the last inbox may
-   restore automatic selection of a matching Google sign-in address.
+2. Repeat for another address. Each inbox has its own 90-day deadline.
+   Sponsor pages show your verified inboxes for the selected charity together.
+3. Open **My email with this sponsor** and choose **Look**. The most recent
+   conversations appear first, each labeled with its source address. **Older mail**
+   loads the next available pages. An expired or unavailable inbox doesn't stop
+   the others. Saving a conversation shares that copy in charity History.
+   **Manage inboxes** opens Settings. **Return to sponsor** returns with mail closed.
+4. Open an inbox menu to renew or remove it. **My mail to file** uses one default
+   inbox for unmatched mail. Choose another default before removing it if more
+   than one is connected. Removing the last inbox can restore automatic selection
+   of a matching Google sign-in address.
 5. **Show sponsor email** pauses or resumes reading for all charities on this
    account. Turning it off preserves your inbox list and saved History.
 
@@ -24,6 +26,10 @@ outbound sender configuration, calendar ownership and historical authorship alon
 combine records. Account consolidation stays on [card 19](../to-dos/join-two-accounts.md).
 
 ## Deployment review
+
+- Keep earlier saved History intact. Legacy Gmail thread IDs do not identify
+  their source address. Verified inboxes now use mailbox-specific keys. Check
+  History before saving an older thread again because it may already be there.
 
 - When upgrading from the one-inbox version, apply
   `20261214050000_saved_charity_inboxes.sql` before updating `sponsor-mail`.
@@ -48,8 +54,8 @@ combine records. Account consolidation stays on [card 19](../to-dos/join-two-acc
   the address, expiry and any pending challenge in a private table. No Google ID token is saved.
   A new attempt replaces only the pending challenge. Removing the choice also cancels the challenge.
 - The owner chose **90 days** from successful verification. Opening Settings does not extend it.
-  At the deadline the choice blocks live reads, including automatic fallback. Verify again or
-  explicitly reset the choice. Existing stored deadlines remain unchanged until renewal.
+  At expiry, reads stop for that address without falling back to a sign-in account.
+  Other eligible inboxes still appear on the sponsor. Renewing one never extends another.
   Removing a domain or deactivating a member stops access. Restoring eligibility before the
   deadline can restore access. Deleting the account or charity removes the row.
 - Live sponsor and Calls views recheck status on focus and once a minute while open in the
@@ -80,10 +86,12 @@ Start with [Renew Jordan’s mailbox](http://127.0.0.1:49581/preview?case=mailbo
    The private conversation stays readable. Use **Reset sample activity** in
    the [walkthrough](http://127.0.0.1:49581/walkthrough) to start fresh.
 
-Try [two inboxes in one charity](http://127.0.0.1:49581/preview?case=mailbox-multiple).
-Switch to Outreach and check Jordan's mail is hidden. Remove Jordan from the
-menu, add it again, then renew it. Check there are still only two rows. Neither
-an expired nor a paused inbox should offer a switch without verification or resuming.
+Try [two inboxes for one sponsor](http://127.0.0.1:49581/preview?case=mailbox-together).
+Choose **Look** and check that the introduction from Jordan’s inbox appears above
+the reading schedule from Outreach. Open the reading schedule, check its address
+and save the sample. Only that copy should show **Saved**. The two test threads
+deliberately share the same Gmail ID. Follow **Manage inboxes** and check both
+addresses, then return to the sponsor.
 
 Then [switch between two charity mailboxes](http://127.0.0.1:49581/preview?case=mailbox-pair).
 Use one preview tab. Both choices are seeded. In Settings → Your account, check

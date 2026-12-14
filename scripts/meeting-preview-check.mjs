@@ -280,6 +280,63 @@ async function checkMultipleInboxes() {
   check((await mailbox('status', other)).address, westInbox.address);
 }
 await checkMultipleInboxes();
+async function checkTogether() {
+  check(set('case=mailbox-together'), '/contact/' + alex.id + '?details=1');
+  const setting = () => mailbox('mailbox_setting');
+  const { inboxes, sponsor_inboxes, reading_off } = await setting();
+  check(reading_off, false);
+  check(sponsor_inboxes, inboxes);
+  const [jordan, outreach] = inboxes;
+  const scope = inbox => ({ customer_id: alex.id, inbox_id: inbox.id });
+  const threads = async inbox => (await mailbox('inbox_list', scope(inbox))).threads;
+  const [intro] = await threads(jordan);
+  const [volunteers] = await threads(outreach);
+  check(intro.thread_id, volunteers.thread_id);
+  check([intro.subject, volunteers.subject], ['Spring fundraiser introduction', 'Volunteer reading schedule']);
+  check(Date.parse(intro.last_at) > Date.parse(volunteers.last_at), true);
+  const thread = inbox => ({ ...scope(inbox), thread_id: intro.thread_id });
+  const actions = ['inbox_list', 'inbox_open', 'inbox_save'];
+  for (const action of actions) {
+    check((await mailbox(action, { customer_id: alex.id })).code, 400);
+    check((await mailbox(action, { ...thread(jordan), ...other })).code, 403);
+    check((await mailbox(action, { ...thread(jordan), inbox_id: jordan.address })).code, 400);
+  }
+  check((await mailbox('inbox_open', { ...thread(jordan), customer_id: maya.id })).code, 404);
+  for (const inbox of inboxes) {
+    const opened = await mailbox('inbox_open', thread(inbox));
+    check(opened.mail[1].to_emails, [inbox.address]);
+  }
+  check(tables.sponsor_mail_messages.length, 0);
+  const first = await mailbox('inbox_save', thread(outreach));
+  check(first.added, 2);
+  check((await threads(jordan))[0].saved_id, null);
+  const second = await mailbox('inbox_save', thread(jordan));
+  check(second.added, 2);
+  check(second.saved_id !== first.saved_id, true);
+  check((await mailbox('inbox_save', thread(outreach))).added, 0);
+  check((await threads(outreach))[0].saved_id, first.saved_id);
+  check((await mailbox('untag', {saved_id: second.saved_id})).removed, 1);
+  check(tables.sponsor_mail_messages.map(row => row.subject), [volunteers.subject, volunteers.subject]);
+  check((await setting()).selected, jordan.address);
+  await mailbox('reading', { off: true });
+  check((await setting()).reading_off, true);
+  check((await setting()).sponsor_inboxes, []);
+  for (const action of actions) check((await mailbox(action, thread(outreach))).code, 403);
+  await mailbox('reading', { off: false });
+  clock = new Date(Date.parse(verifiedAt) + 86400000).toISOString();
+  await mailbox('mailbox_verify', {credential: outreach.address});
+  await mailbox('mailbox_select', {inbox_id: jordan.id});
+  clock = new Date(expiry).toISOString();
+  check((await setting()).selected, jordan.address);
+  check((await setting()).sponsor_inboxes.map(row => row.id), [outreach.id]);
+  for (const action of actions) check((await mailbox(action, thread(jordan))).code, 403);
+  check((await threads(outreach))[0].saved_id, first.saved_id);
+  await mailbox('mailbox_remove', {inbox_id: outreach.id});
+  for (const action of actions) check((await mailbox(action, thread(outreach))).code, 403);
+  clock = verifiedAt;
+  app.reset();
+}
+await checkTogether();
 async function checkRenewal() {
   // Expiry applies to Preview Charity only. Opening or reviewing a choice
   // cannot publish private messages or extend the deadline.

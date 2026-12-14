@@ -11,5 +11,5 @@ alter table public.sponsor_mail_choices
     check (jsonb_typeof(other_inboxes) = 'array' and
            (address is not null or other_inboxes = '[]'::jsonb));
 comment on table public.sponsor_mail_choices is
-  'Private Google inboxes per rep and charity. Only the active address can be read. Expiry never switches inboxes.';
+  'Private Google inboxes per rep and charity. Sponsor mail combines eligible inboxes. Unfiled mail uses the selected address only.';
 commit;

@@ -67,6 +67,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('mailbox', '/settings');
   cases.set('mailbox-pair', '/settings');
   cases.set('mailbox-multiple', '/settings');
+  cases.set('mailbox-together', '/contact/' + sample.id + '?details=1');
   cases.set('mailbox-expired', '/contact/' + sample.id + '?details=1');
   // The first inbox in each charity is the selected one, even after expiry.
   // Keep the two-charity scenarios separate from normal walkthrough state.
@@ -83,7 +84,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       else delete tables.sponsor_mail_domains;
       pair = null;
     }
-    if (!['mailbox-pair', 'mailbox-expired', 'mailbox-multiple'].includes(selected)) return;
+    if (!['mailbox-pair', 'mailbox-expired', 'mailbox-multiple', 'mailbox-together'].includes(selected)) return;
     west ??= newId();
     tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true,
       fact_what_we_do: 'We share groceries with neighborhood families.', receipt_logo_path: null });
@@ -92,9 +93,10 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     for (const [id, domain] of [[charity, 'preview.example'], [west, 'elsewhere.example']]) {
       choices.set(id, [verifiedInbox('jordan@' + domain)]);
     }
-    if (selected === 'mailbox-multiple') choices.get(charity).push(verifiedInbox('outreach@preview.example'));
+    const together = selected === 'mailbox-together';
+    if (selected === 'mailbox-multiple' || together) choices.get(charity).push(verifiedInbox('outreach@preview.example'));
     if (selected === 'mailbox-expired') choices.get(charity)[0].until = new Date(Date.parse(now()) - 60000).toISOString();
-    pair = { choices, off: false, previous: tables.sponsor_mail_domains };
+    pair = { choices, together, off: false, previous: tables.sponsor_mail_domains };
     tables.sponsor_mail_domains = [{ charity_id: charity, domain: 'preview.example' }, { charity_id: west, domain: 'elsewhere.example' }];
   }
   const baseline = structuredClone({ tables, files });
@@ -154,15 +156,19 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       const inboxes = choices.get(body.charity_id) ?? [];
       const [choice] = inboxes;
       const target = inboxes.find(row => row.id === body.inbox_id);
-      if (body.action === 'mailbox_select' || body.action === 'mailbox_remove') {
+      const scoped = ['inbox_list', 'inbox_open', 'inbox_save'].includes(body.action);
+      const manage = body.action === 'mailbox_select' || body.action === 'mailbox_remove';
+      if (scoped || manage) {
         if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.inbox_id)) return reply(400, { error: 'missing-fields' });
-        if (!target) return reply(409, { error: 'inbox-changed' });
-      }
+        if (manage && !target) return reply(409, { error: 'inbox-changed' });
+      } else if ('inbox_id' in body) return reply(400, { error: 'missing-fields' });
       const activate = inbox => choices.set(body.charity_id, [inbox, ...inboxes.filter(row => row.id !== inbox.id)]);
-      const valid = choice && Date.parse(choice.until) > Date.parse(now());
-      switch (body.action) {
+      const eligible = demo.off ? [] : inboxes.filter(row =>
+        Date.parse(row.until) > Date.parse(now()) && domains.includes(row.address.split('@')[1]));
+      const operation = scoped ? body.action.slice('inbox_'.length) : body.action;
+      switch (operation) {
         case 'mailbox_setting': return reply(200, { ok: true, enabled: true, domains, signed_in: true, selected: choice?.address ?? null,
-          until: choice?.until ?? null, inboxes });
+          until: choice?.until ?? null, inboxes, sponsor_inboxes: eligible, reading_off: demo.off });
         case 'mailbox_begin': return reply(200, { ok: true, client_id: 'preview', nonce: 'preview' });
         case 'mailbox_cancel': return reply(200, { ok: true });
         case 'mailbox_review':
@@ -192,19 +198,22 @@ export async function meetingPreview(tables, newId, user, charity, address, line
           if (typeof body.off === 'boolean') demo.off = body.off;
           return reply(200, { ok: true, ready: true, off: demo.off });
         case 'status':
-          return reply(200, demo.off ? { ok: true, reading_off: true } : valid
+          return reply(200, demo.off ? { ok: true, reading_off: true } : eligible.includes(choice)
             ? { ok: true, available: true, ...choice } : { ok: true, connect: true, domains });
         case 'list':
         case 'open':
-        case 'save':
-          if (!valid || demo.off) return reply(403, { error: 'not-available' });
-          // Alex only wrote to Jordan. An empty second inbox must never show Jordan's private thread.
-          if (choice.address === 'outreach@preview.example') {
-            return body.action === 'list'
+        case 'save': {
+          const inbox = scoped ? target : choice;
+          if (!eligible.includes(inbox)) return reply(403, { error: 'not-available' });
+          const outreach = inbox.address === 'outreach@preview.example';
+          // Earlier walkthroughs exercise an empty second inbox.
+          if (outreach && !demo.together) {
+            return operation === 'list'
               ? reply(200, { ok: true, threads: [], addresses: 1, next_page_token: null, can_save: true })
               : reply(404, { error: 'not-found' });
           }
-          return conversation(body, reply);
+          return conversation({ ...body, action: operation }, reply, outreach);
+        }
         case 'untag':
           return conversation(body, reply);
         default: return reply(200, {});

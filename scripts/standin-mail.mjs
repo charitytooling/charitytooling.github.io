@@ -3,28 +3,35 @@
 export function practiceConversation({ tables, user, charity, sample, now, newId }) {
   const thread = 'preview-introduction';
   const person = sample.customer_contacts[0];
-  const subject = 'Spring fundraiser introduction';
   const start = Date.parse(now());
   const ago = minutes => new Date(start - minutes * 60000).toISOString();
-  const common = { subject, cc_emails: [], attachments: [] };
-  const mailbox = 'jordan@preview.example';
-  const mail = [
-    { ...common, id: 'practice-out', sent_at: ago(65), direction: 'out',
-      from_name: 'Jordan Taylor', from_email: mailbox, to_emails: [person.email],
-      body_text: 'Hi Alex, could you introduce me to your community team?' },
-    { ...common, id: 'practice-in', sent_at: ago(60), direction: 'in',
-      from_name: 'Alex Rivera', from_email: person.email, to_emails: [mailbox],
-      body_text: 'Yes, I can introduce you on Thursday. Please send a one-page overview.' },
-  ];
-  const last = mail[1];
-  return (body, reply) => {
+  // Deliberately reuse Google's thread ID across two independent inboxes.
+  const conversation = (mailbox, key, subject, age, request, response) => {
+    const common = { subject, cc_emails: [], attachments: [] };
+    const mail = [
+      { ...common, id: key + '-out', sent_at: ago(age + 5), direction: 'out',
+        from_name: 'Jordan Taylor', from_email: mailbox, to_emails: [person.email], body_text: request },
+      { ...common, id: key + '-in', sent_at: ago(age), direction: 'in',
+        from_name: 'Alex Rivera', from_email: person.email, to_emails: [mailbox], body_text: response },
+    ];
+    return { subject, mail, storageKey: key + ':' + thread };
+  };
+  const introduction = conversation('jordan@preview.example', 'practice', 'Spring fundraiser introduction', 60,
+    'Hi Alex, could you introduce me to your community team?',
+    'Yes, I can introduce you on Thursday. Please send a one-page overview.');
+  const volunteers = conversation('outreach@preview.example', 'outreach', 'Volunteer reading schedule', 1500,
+    'Hi Alex, do you know how many volunteers will be available on Saturday?',
+    'Six readers can join us on Saturday. Could you send the address?');
+  return (body, reply, outreach = false) => {
+    const { subject, mail, storageKey } = outreach ? volunteers : introduction;
+    const last = mail[1];
     const threads = tables.sponsor_mail_threads;
     const messages = tables.sponsor_mail_messages;
     const found = threads.find(t => t.user_id === user && t.charity_id === charity &&
-      t.customer_id === sample.id && t.gmail_thread_id === thread);
+      t.customer_id === sample.id && (body.action === 'untag' ? t.id === body.saved_id : t.gmail_thread_id === storageKey));
     const missing = () => reply(404, { error: 'not-found' });
     if (body.action === 'untag') {
-      if (!found || found.id !== body.saved_id) return missing();
+      if (!found) return missing();
       tables.sponsor_mail_threads = threads.filter(t => t.id !== found.id);
       tables.sponsor_mail_messages = messages.filter(m => m.thread_id !== found.id);
       return reply(200, { ok: true, removed: 1 });
@@ -47,7 +54,7 @@ export function practiceConversation({ tables, user, charity, sample, now, newId
     const id = found?.id ?? newId();
     if (!found) {
       const scope = { charity_id: charity, customer_id: sample.id };
-      threads.push({ ...scope, id, user_id: user, contact_id: person.id, gmail_thread_id: thread,
+      threads.push({ ...scope, id, user_id: user, contact_id: person.id, gmail_thread_id: storageKey,
         subject, mail_count: mail.length, in_count: 1, first_mail_at: mail[0].sent_at,
         last_mail_at: last.sent_at, last_direction: last.direction, saved_at: now() });
       for (const item of mail) messages.push({ ...scope, ...item, id: newId(), thread_id: id,

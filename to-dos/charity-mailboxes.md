@@ -8,7 +8,7 @@ stage: Tested locally
 status: The single-inbox release is live. Multiple saved inboxes per charity tested locally.
 summary: >
   A rep can verify a different Google Workspace mailbox in each charity even when the work address has its own app account.
-next: Review adding, switching and removing two inboxes for one charity. Check renewal on a phone.
+next: Check the combined sponsor list, address labels and independent saves using two approved mailboxes.
 size: M
 blocker: Two approved Workspace inboxes needed for live acceptance.
 ---
@@ -22,8 +22,9 @@ blocker: Two approved Workspace inboxes needed for live acceptance.
 [Release 399](https://github.com/charitytooling/charitytooling.github.io/pull/399)
 delivered a single active choice per charity. The next change preserves the
 first address when another is verified, with independent 90-day deadlines.
-In the fictional preview, the rep switched to a second address, removed the
-inactive one and added it back. Check both inboxes with a willing rep before
+The sponsor panel shows all eligible inboxes together, newest first. In the
+fictional preview, two conversations shared a Gmail ID. Only the chosen inbox
+was marked saved. Both addresses fit at 320 and 390 pixels. Check both inboxes with a willing rep before
 acceptance. Keep sign-in, sender, Calendar and shared History separate.
 
 ## Single-inbox local evidence · December 13, 2026

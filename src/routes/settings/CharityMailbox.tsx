@@ -20,7 +20,7 @@ function InboxRow({ inbox, active, paused, allowed, disabled, canRemove, onRemov
   const expired = useMailExpired(inbox.until);
   const [more, setMore] = useState(false);
   const ready = !expired && allowed && !paused;
-  const label = !allowed ? 'Unavailable' : expired ? 'Verification expired' : paused ? 'Paused' : active ? 'Active' : 'Verified';
+  const label = !allowed ? 'Unavailable' : expired ? 'Verification expired' : paused ? 'Paused' : 'Connected';
   return (
     <li className="py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -30,19 +30,20 @@ function InboxRow({ inbox, active, paused, allowed, disabled, canRemove, onRemov
             <div className="font-medium [overflow-wrap:anywhere]">{inbox.address}</div>
             <div className={'mt-1 flex flex-wrap items-center gap-x-2 ' + muted}>
               <span className={'inline-flex items-center gap-1.5 font-medium ' + (!allowed || expired
-                ? 'text-amber-800 dark:text-amber-300' : active && ready ? 'text-emerald-700 dark:text-emerald-300' : '')}>
-                {active && <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />}
-                {active && !ready ? 'Selected · ' : ''}{label}
+                ? 'text-amber-800 dark:text-amber-300' : ready ? 'text-emerald-700 dark:text-emerald-300' : '')}>
+                {ready && <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />}
+                {label}
               </span>
               {!expired && allowed && <time dateTime={inbox.until}>· Expires {date.format(new Date(inbox.until))}</time>}
             </div>
+            {active && !canRemove && <p className={muted}>Default for My mail to file</p>}
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1">
-          {allowed && !paused && (expired || !active) && (
+          {allowed && !paused && expired && (
             <button type="button" disabled={disabled} className="btn-ghost min-h-11 px-3 text-sm"
-              aria-label={(expired ? 'Verify ' : 'Switch to ') + inbox.address} onClick={expired ? onRenew : onSwitch}>
-              {expired ? 'Verify again' : 'Switch'}
+              aria-label={'Verify ' + inbox.address} onClick={onRenew}>
+              Verify again
             </button>
           )}
           {!!inbox.id && <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"
@@ -54,9 +55,11 @@ function InboxRow({ inbox, active, paused, allowed, disabled, canRemove, onRemov
         </div>
       </div>
       {more && !disabled && <div className="mt-2 flex flex-wrap items-center justify-end gap-2 rounded-lg bg-ink-50 px-3 dark:bg-ink-800">
+        {ready && !active && <button type="button" className="min-h-11 text-sm font-medium text-accent dark:text-blue-300"
+          onClick={() => { setMore(false); onSwitch(); }}>Use for My mail to file</button>}
         {ready && <button type="button" className="min-h-11 text-sm font-medium text-accent dark:text-blue-300" onClick={() => { setMore(false); onRenew(); }}>Renew verification</button>}
         {canRemove ? <button type="button" className="min-h-11 px-2 text-sm font-medium text-red-700 dark:text-red-300" onClick={() => { setMore(false); onRemove(); }}>Remove inbox</button>
-          : <p className={'py-3 ' + muted}>Switch to another inbox before removing this one.</p>}
+          : <p className={'py-3 ' + muted}>Choose another inbox for My mail to file before removing this one.</p>}
       </div>}
     </li>
   );
@@ -102,7 +105,7 @@ export function CharityMailbox({ charityId, name, account, setting, automatic, r
       : reason === 'reading-off' ? 'Turn on sponsor email to continue.'
       : reason === 'google-sign-in' ? 'Sign in to Charity Tooling with Google first.'
       : reason === 'forbidden' ? 'Ask your charity admin to check your membership.'
-      : reason === 'switch-first' ? 'Switch to another inbox first.'
+      : reason === 'switch-first' ? 'Choose another inbox for My mail to file first.'
       : reason === 'inbox-changed' ? 'Your inboxes changed. Check the list and try again.'
       : 'Couldn’t confirm the change. Refresh Settings and check your inboxes.');
   }
@@ -142,7 +145,7 @@ export function CharityMailbox({ charityId, name, account, setting, automatic, r
     try {
       const reply = await pending;
       if (!reply?.ok || (action === 'verify' && (!('address' in reply) || reply.address !== candidate))) throw new Error();
-      setResult(action === 'remove' ? 'Inbox removed.' : (inbox?.address ?? candidate) + ' is now active.');
+      setResult(action === 'remove' ? 'Inbox removed.' : (inbox?.address ?? candidate) + ' is now used for My mail to file.');
     } catch (err) { await failed(err); }
     finally {
       try { await refreshMail(qc); } finally { stop(); }
@@ -163,6 +166,7 @@ export function CharityMailbox({ charityId, name, account, setting, automatic, r
           </button>
         )}
       </div>
+      {inboxes.length > 1 && !paused && <p className={muted}>Sponsor pages show mail from all verified inboxes.</p>}
       {inboxes.length ? <ul aria-label={'Inboxes for ' + name} className="divide-y divide-ink-200 border-y border-ink-200 dark:divide-ink-800 dark:border-ink-800">
         {inboxes.map(inbox => <InboxRow key={[inbox.id || inbox.address, selected, inbox.until].join('/')} inbox={inbox} active={selected === inbox.address}
           allowed={enabled && domains.includes(inbox.address.split('@')[1])} paused={paused} disabled={busy || !multiple}
@@ -170,7 +174,7 @@ export function CharityMailbox({ charityId, name, account, setting, automatic, r
           onRemove={() => void save('remove', inbox)} onRenew={() => begin(inbox.address)} />)}
       </ul> : automatic && !paused ? <p>{automatic} <span className={muted}>· Automatic</span></p>
         : !busy && !paused && <p className={muted}>Add a work inbox to see your email with sponsors.</p>}
-      {readingOff ? <p className={muted}>Turn on sponsor email to add or switch inboxes.</p>
+      {readingOff ? <p className={muted}>Turn on sponsor email to manage inboxes.</p>
         : !signedIn ? <p>Sign in to Charity Tooling with Google to manage inboxes.</p>
         : !multiple && <p>Inbox changes are unavailable. Refresh Settings to try again.</p>}
       <div className={busy ? 'space-y-3 rounded-xl bg-ink-50 p-3 dark:bg-ink-800' : 'hidden'}>
@@ -180,7 +184,7 @@ export function CharityMailbox({ charityId, name, account, setting, automatic, r
           : stage === 'review' ? <>
             <p>Use <strong>{candidate}</strong> for {name}?</p>
             <p className={'mt-1 ' + muted}>Your login ({account}), sender and Calendar stay the same.
-              {selected && selected !== candidate && ' Other inboxes stay connected.'}</p>
+              {selected && selected !== candidate && ' This becomes your default for My mail to file.'}</p>
           </> : null}</div>
         <div ref={button} className="max-w-full overflow-x-auto" />
         <div className="flex flex-wrap gap-2">

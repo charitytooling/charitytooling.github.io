@@ -75,6 +75,8 @@
 //
 // mailbox_setting / mailbox_begin / mailbox_review / mailbox_verify / mailbox_cancel / mailbox_reset:
 // mailbox_select / mailbox_remove accept only a saved inbox_id in the current scope.
+// inbox_list / inbox_open / inbox_save use that same ID for a sponsor only.
+// They do not switch the default mailbox or grant access to other mail.
 // Optional SPONSOR_MAIL_CLIENT_ID enables charity-specific inboxes with
 // its own Google proof. A verified choice takes precedence over the legacy
 // identity lookup below. It never grants app sign-in or changes membership.
@@ -292,6 +294,30 @@ async function choiceFor(service: Service, userId: string, charityId: string): P
   return data as Choice | null;
 }
 
+function eligibleInboxes(inboxes: Inbox[], domains: string[], enabled: boolean, signedIn: boolean, reading: Reading) {
+  if (!enabled || !signedIn || reading !== 'on') return [];
+  return inboxes.filter(i => current(i.until) && domains.includes(domainOf(i.address)));
+}
+
+// Resolve an opaque ID against this caller's verified inboxes, including
+// non-default ones. A missing or stale ID must never use the login mailbox.
+async function sponsorInbox(
+  req: Request, supabase: AsCaller, user: Caller & { id: string }, charityId: string, inboxId: string,
+) {
+  if (!UUID.test(charityId) || !UUID.test(inboxId)) throw new Refused(400, 'missing-fields');
+  await requireMember(supabase, user.id, charityId);
+  const service = serviceClient();
+  const [choice, domains, reading] = await Promise.all([
+    choiceFor(service, user.id, charityId), charityDomains(supabase, charityId), readingOf(service, user.id),
+  ]);
+  const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY');
+  const signedIn = signedInWithGoogle(req) && !!user.email_confirmed_at;
+  const eligible = eligibleInboxes(inboxesFor(choice), domains, !!key && !!googleClient(), signedIn, reading);
+  const inbox = eligible.find(i => i.id === inboxId);
+  if (!key || !inbox) throw new Refused(403, 'not-available');
+  return { mailbox: inbox.address, key, until: inbox.until };
+}
+
 async function mailboxSetting(
   req: Request, supabase: AsCaller, user: Caller & { id: string }, charityId: string, action: string, credential: string, nonce: string, inboxId: string,
 ) {
@@ -316,8 +342,10 @@ async function mailboxSetting(
   const enabled = !!clientId && !!key && domains.length > 0 && choice !== 'missing';
   if (action === 'mailbox_setting') {
     const saved = choice !== 'missing' && choice?.address ? choice : null;
+    const reading = await readingOf(service, user.id);
     return {
-      ok: true, enabled, domains, signed_in: signedIn, inboxes,
+      ok: true, enabled, domains, signed_in: signedIn, inboxes, reading_off: reading === 'off',
+      sponsor_inboxes: eligibleInboxes(inboxes, domains, enabled, signedIn, reading),
       selected: saved?.address ?? null, until: saved?.verified_until ?? null,
     };
   }
@@ -640,10 +668,27 @@ async function knownTo(supabase: AsCaller, charityId: string, ownDomains: string
   return knownOf(sponsors, people, ownDomains);
 }
 
+// Gmail thread IDs are local to a mailbox. Scope verified inboxes without
+// exposing their addresses in the shared History key. The key is stable
+// across switching, renewal and re-adding the same account. Legacy automatic
+// mail continues to use its existing unprefixed IDs. Never send a stored
+// prefix to Google or accept one from the client.
+async function threadPrefix(user: string, charity: string, own: { mailbox: string; until?: string }) {
+  if (!own.until) return '';
+  const bytes = new TextEncoder().encode(JSON.stringify([user, charity, own.mailbox]));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') + ':';
+}
+
+function localThread(stored: string, prefix: string) {
+  const id = stored.slice(prefix.length);
+  return stored.startsWith(prefix) && THREAD_ID.test(id) ? id : null;
+}
+
 // The conversations this rep set aside in this charity, newest first. The
 // table is read with the service role and always by the caller's own id:
 // nobody signed in can read it at all. `ready` is false until it exists.
-async function setAsideBy(service: Service, userId: string, charityId: string): Promise<{ ids: string[]; ready: boolean }> {
+async function setAsideBy(service: Service, userId: string, charityId: string, prefix: string): Promise<{ ids: string[]; ready: boolean }> {
   const { data, error } = await service
     .from('sponsor_mail_set_aside')
     .select('gmail_thread_id, set_aside_at')
@@ -652,12 +697,16 @@ async function setAsideBy(service: Service, userId: string, charityId: string): 
     .order('set_aside_at', { ascending: false })
     .limit(2000);
   if (error) return { ids: [], ready: false };
-  return { ids: ((data ?? []) as { gmail_thread_id: string }[]).map((r) => r.gmail_thread_id), ready: true };
+  const ids = ((data ?? []) as { gmail_thread_id: string }[]).flatMap(r => {
+    const id = localThread(r.gmail_thread_id, prefix);
+    return id ? [id] : [];
+  });
+  return { ids, ready: true };
 }
 
 // The conversations this rep has saved on a sponsor of this charity, and on
 // which. `ready` is false until a conversation can be saved at all.
-async function filedBy(supabase: AsCaller, userId: string, charityId: string): Promise<{ on: Map<string, string>; ready: boolean }> {
+async function filedBy(supabase: AsCaller, userId: string, charityId: string, prefix: string): Promise<{ on: Map<string, string>; ready: boolean }> {
   const { data, error } = await supabase
     .from('sponsor_mail_threads')
     .select('gmail_thread_id, customer_id')
@@ -665,7 +714,12 @@ async function filedBy(supabase: AsCaller, userId: string, charityId: string): P
     .eq('charity_id', charityId)
     .limit(5000);
   if (error) return { on: new Map(), ready: false };
-  return { on: new Map(((data ?? []) as { gmail_thread_id: string; customer_id: string }[]).map((r) => [r.gmail_thread_id, r.customer_id])), ready: true };
+  const on = new Map<string, string>();
+  for (const row of (data ?? []) as { gmail_thread_id: string; customer_id: string }[]) {
+    const id = localThread(row.gmail_thread_id, prefix);
+    if (id) on.set(id, row.customer_id);
+  }
+  return { on, ready: true };
 }
 
 // Conversations by their headers, five at a time, in the order asked. One
@@ -691,7 +745,7 @@ const newest = (a: { last_at: string | null }, b: { last_at: string | null }) =>
 async function unfiled(
   action: string,
   body: Record<string, unknown>,
-  a: { supabase: AsCaller; userId: string; charityId: string; mailbox: string; key: string; colleagues: string[] },
+  a: { supabase: AsCaller; userId: string; charityId: string; mailbox: string; key: string; prefix: string; colleagues: string[] },
 ): Promise<Record<string, unknown>> {
   const str = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
   const rules = { mailbox: a.mailbox, own: a.colleagues };
@@ -705,8 +759,8 @@ async function unfiled(
   if (action === 'unfiled' || action === 'aside_list') {
     const [known, aside, filed] = await Promise.all([
       knownTo(a.supabase, a.charityId, rules.own),
-      setAsideBy(serviceClient(), a.userId, a.charityId),
-      filedBy(a.supabase, a.userId, a.charityId),
+      setAsideBy(serviceClient(), a.userId, a.charityId, a.prefix),
+      filedBy(a.supabase, a.userId, a.charityId, a.prefix),
     ]);
     const asideIds = new Set(aside.ids);
     const base = { ok: true, can_file: filed.ready, can_set_aside: aside.ready, set_aside: aside.ids.length };
@@ -790,7 +844,7 @@ async function unfiled(
         .delete()
         .eq('user_id', a.userId)
         .eq('charity_id', a.charityId)
-        .eq('gmail_thread_id', threadId);
+        .eq('gmail_thread_id', a.prefix + threadId);
       if (noTable(error)) throw new Refused(503, 'not-ready');
       if (error) throw new Refused(500, 'failed');
       log({ action, back: true });
@@ -798,7 +852,7 @@ async function unfiled(
     }
     // Only a conversation that is in the caller's own mailbox can be set aside.
     await gmailThreadHeaders(await googleToken(a.key, a.mailbox), threadId);
-    const { error } = await service.from('sponsor_mail_set_aside').insert({ user_id: a.userId, charity_id: a.charityId, gmail_thread_id: threadId });
+    const { error } = await service.from('sponsor_mail_set_aside').insert({ user_id: a.userId, charity_id: a.charityId, gmail_thread_id: a.prefix + threadId });
     if (noTable(error)) throw new Refused(503, 'not-ready');
     // Set aside a moment ago from another tab: it is set aside.
     if (error && error.code !== '23505') throw new Refused(500, 'failed');
@@ -843,7 +897,7 @@ async function unfiled(
     log({ action, mail: mail.length, left_out: leftOut });
     return { ok: true, thread_id: threadId, subject: mail[0].subject, mail: mail.map(shown), left_out: leftOut };
   }
-  const kept = await save(serviceClient(), { charityId: a.charityId, customerId, userId: a.userId, threadId, mail, personOf, side, contactId });
+  const kept = await save(serviceClient(), { charityId: a.charityId, customerId, userId: a.userId, threadId: a.prefix + threadId, mail, personOf, side, contactId });
   log({ action, mail: kept.mail, added: kept.added, left_out: leftOut, person: !!contactId });
   return { ok: true, ...kept, left_out: leftOut };
 }
@@ -860,7 +914,11 @@ Deno.serve(async (req) => {
     action = typeof body.action === 'string' ? body.action : '';
     const str = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
 
-    if (NAMES_A_MAILBOX.some((k) => k in body) || (action.startsWith('mailbox_') && 'address' in body)) return json({ error: 'own-mailbox-only' }, { status: 400 }, origin);
+    const scoped = ['inbox_list', 'inbox_open', 'inbox_save'].includes(action);
+    if (NAMES_A_MAILBOX.some((k) => k in body) || ((scoped || action.startsWith('mailbox_')) && 'address' in body) ||
+        ('inbox_id' in body && !scoped && !['mailbox_select', 'mailbox_remove'].includes(action))) {
+      return json({ error: 'own-mailbox-only' }, { status: 400 }, origin);
+    }
     if (isOAuthClientToken(req)) return json({ error: 'forbidden' }, { status: 403 }, origin);
 
     const supabase = userClient(req);
@@ -895,7 +953,9 @@ Deno.serve(async (req) => {
       return json({ ok: true, ready: now !== 'no-table', off: now === 'off' }, {}, origin);
     }
 
-    const own = await ownMailbox(req, user, supabase, UUID.test(named) ? named : null, await readingOf(serviceClient(), user.id));
+    const resolveInbox = () => sponsorInbox(req, supabase, user, named, str('inbox_id'));
+    const own = scoped ? await resolveInbox()
+      : await ownMailbox(req, user, supabase, UUID.test(named) ? named : null, await readingOf(serviceClient(), user.id));
 
     if (action === 'status') {
       if ('off' in own) {
@@ -1006,19 +1066,26 @@ Deno.serve(async (req) => {
       // The rep's own organization: their own domain, and every domain a rep
       // of this charity may be on. Mail among those is mail among colleagues.
       const colleagues = [...new Set([domainOf(own.mailbox), ...allowedDomains(Deno.env.get('SPONSOR_MAIL_DOMAINS')), ...(await charityDomains(supabase, named))])];
-      return json(await unfiled(action, body, { supabase, userId: user.id, charityId: named, mailbox: own.mailbox, key: own.key, colleagues }), {}, origin);
+      return json(await unfiled(action, body, { supabase, userId: user.id, charityId: named, mailbox: own.mailbox, key: own.key, prefix: await threadPrefix(user.id, named, own), colleagues }), {}, origin);
     }
 
-    if (action !== 'list' && action !== 'open' && action !== 'save') return json({ error: 'unknown-action' }, { status: 400 }, origin);
+    const operation = scoped ? action.slice('inbox_'.length) : action;
+    if (!['list', 'open', 'save'].includes(operation)) return json({ error: 'unknown-action' }, { status: 400 }, origin);
 
     const charityId = named;
     const customerId = str('customer_id');
     if (!UUID.test(charityId) || !UUID.test(customerId)) return json({ error: 'missing-fields' }, { status: 400 }, origin);
     if ('off' in own) return json({ error: 'not-available' }, { status: 403 }, origin);
-    await requireMember(supabase, user.id, charityId);
+    if (!scoped) await requireMember(supabase, user.id, charityId);
     const { addresses, personOf } = await addressesOf(supabase, charityId, customerId, own.mailbox);
+    const prefix = await threadPrefix(user.id, charityId, own);
+    // Recheck after Google responds, before exposing messages or saving
+    // anything to shared History. A switch alone does not revoke an inbox.
+    const recheck = async () => {
+      if (scoped && (await resolveInbox()).mailbox !== own.mailbox) throw new Refused(403, 'not-available');
+    };
 
-    if (action === 'list') {
+    if (operation === 'list') {
       // No address on file: there is nothing to look for, and Google is not asked.
       if (addresses.length === 0) {
         log({ action, addresses: 0, threads: 0 });
@@ -1060,16 +1127,17 @@ Deno.serve(async (req) => {
           .select('id, gmail_thread_id')
           .eq('user_id', user.id)
           .eq('customer_id', customerId)
-          .in('gmail_thread_id', threads.map((t) => t.thread_id));
+          .in('gmail_thread_id', threads.map((t) => prefix + t.thread_id));
         if (keptError) canSave = false;
         for (const k of (kept ?? []) as { id: string; gmail_thread_id: string }[]) {
-          const t = threads.find((x) => x.thread_id === k.gmail_thread_id);
+          const t = threads.find((x) => prefix + x.thread_id === k.gmail_thread_id);
           if (t) t.saved_id = k.id;
         }
       } else {
         const { error: probeError } = await supabase.from('sponsor_mail_threads').select('id').limit(1);
         if (probeError) canSave = false;
       }
+      await recheck();
       log({ action, addresses: addresses.length, threads: threads.length, more: !!page.nextPageToken, can_save: canSave });
       return json({ ok: true, addresses: addresses.length, threads, next_page_token: page.nextPageToken ?? null, can_save: canSave }, {}, origin);
     }
@@ -1082,11 +1150,12 @@ Deno.serve(async (req) => {
     const { mail, leftOut } = sponsorMail(await gmailThreadFull(token, threadId), own.mailbox, addresses);
     // A conversation the sponsor is not on is not this sponsor's, whatever its id.
     if (mail.length === 0) return json({ error: 'not-found' }, { status: 404 }, origin);
-    if (action === 'open') {
+    await recheck();
+    if (operation === 'open') {
       log({ action, mail: mail.length, left_out: leftOut });
       return json({ ok: true, thread_id: threadId, subject: mail[0].subject, mail: mail.map(shown), left_out: leftOut }, {}, origin);
     }
-    const kept = await save(serviceClient(), { charityId, customerId, userId: user.id, threadId, mail, personOf });
+    const kept = await save(serviceClient(), { charityId, customerId, userId: user.id, threadId: prefix + threadId, mail, personOf });
     log({ action, mail: kept.mail, added: kept.added, left_out: leftOut });
     return json({ ok: true, ...kept, left_out: leftOut }, {}, origin);
   } catch (err) {
