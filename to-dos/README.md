@@ -17,7 +17,7 @@ and live verification are separate decisions.
 
 ## Cards
 
-24 active cards · 6 open · 9 building · 9 gated · 0 parked
+24 active cards · 5 open · 10 building · 9 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -51,7 +51,7 @@ and live verification are separate decisions.
 | Card | Group | Progress | Next action |
 |---|---|---|---|
 | [#32 Today for each rep](today.md) | building | Tested locally | Review the charity clock, shared calls and first-contact suggestions with a rep. |
-| [#33 Conversation summary and draft recovery](sponsor-summary.md) | open | Tested locally | Review same-tab draft recovery and check the keyboard on a physical iPhone. |
+| [#33 Conversation summary and draft recovery](sponsor-summary.md) | building | Tested locally | Review same-tab draft recovery and check the keyboard on a physical iPhone. |
 | [#34 Shared inbox and unfiled replies](inbox.md) | open | Planned | Prototype a review list with shared events and a separate private mail entry. |
 | [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | open | Planned | Extend the existing note picker to an optional prompt after successful outreach. |
 

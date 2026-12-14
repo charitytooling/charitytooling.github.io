@@ -1,6 +1,7 @@
 import { localParts } from '../../supabase/functions/_shared/meeting_time';
 import type { Database } from './database.types';
 import { byDayThenTime } from './followUpTime';
+import { dueLabel } from './relationships';
 import { didNotGo } from './texts';
 import { emailOutcome } from './timeline';
 
@@ -45,6 +46,13 @@ export function charityDay(now: Date, zone: string) {
   } catch {
     return null;
   }
+}
+
+// A rep opening a sponsor from Today may be a calendar day ahead of the charity.
+// If the charity clock is unavailable, show the stored date without guessing.
+export function commitmentDate(due: string, now: Date, zone?: string | null) {
+  const day = zone && charityDay(now, zone);
+  return day ? dueLabel(due, day).text : due;
 }
 
 export function buildDay(data: TodaySources, charity: string, rep: string, day: string, zone: string): DayItem[] {

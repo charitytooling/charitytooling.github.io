@@ -3,7 +3,7 @@ name: "Conversation summary and draft recovery"
 title: Conversation summary and draft recovery
 number: 33
 phase: 3
-group: open
+group: building
 stage: Tested locally
 status: Local draft recovery and compact summary tested with a fictional rep account. Open for review.
 summary: >
@@ -23,7 +23,7 @@ Keep the conversation at the center. Show owner, fit, giving, next commitment an
 
 ## Local review, 2026-12-13
 
-For reps and admins using the sponsor conversation. Expand the line beside the newest History entry for the primary person, last response in shared History, approach holder when recorded, fit and giving. The earliest unfinished follow-up shows its date, time, contact, owner and reason. It uses the existing order and assignment labels. Last response follows History’s definition, including a STOP text. It makes no claim about who owes a reply.
+For reps and admins using the sponsor conversation. Expand the line beside the newest History entry for the primary person, last response in shared History, approach holder when recorded, fit and giving. The earliest unfinished follow-up shows its date, time, contact, owner and reason. The summary uses the sponsor charity’s clock like Today, falling back to the stored date if the time zone is missing or invalid. It uses the existing order and assignment labels. Last response follows History’s definition, including a STOP text. It makes no claim about who owes a reply.
 
 ### Drafts
 

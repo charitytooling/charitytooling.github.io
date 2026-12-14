@@ -21,6 +21,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
 import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
+import { commitmentDate } from '@/lib/today';
 import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@/state/approaches';
@@ -338,7 +339,8 @@ export function ContactPage() {
   const approach = openApproach(approaches.data ?? []);
   const next = followUpList.filter((f) => f.status !== 'done').sort(byDayThenTime)[0];
   const withPerson = next?.contact_id ? allContacts.find((p) => p.id === next.contact_id) : null;
-  const charityName = myCharities?.find((x) => x.id === c.charity_id)?.name ?? 'this charity';
+  const sponsorCharity = myCharities?.find((x) => x.id === c.charity_id);
+  const charityName = sponsorCharity?.name ?? 'this charity';
   // Who the Call button rings: the primary person by name when the number is
   // their own, else the sponsor.
   const callWho =
@@ -706,7 +708,7 @@ export function ContactPage() {
               <summary className="cursor-pointer py-3 font-medium">
                 {next ? (
                   <>
-                    Next · {dueLabel(next.due_date, toYmd(new Date())).text} {timeLabel(next.due_time)}
+                    Next · {commitmentDate(next.due_date, new Date(), sponsorCharity?.default_tz)} {timeLabel(next.due_time)}
                     {next.contact_id && <> · {withPerson ? personName(withPerson) : 'Contact unavailable'}</>}
                     <span className="line-clamp-2 text-xs font-normal">
                       {ownerLabel(next.assigned_to ?? null, myId, team)} · {next.reason || 'Follow up'}

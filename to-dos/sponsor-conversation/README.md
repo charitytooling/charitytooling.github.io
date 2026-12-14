@@ -33,12 +33,11 @@ cannot show from what it keeps today. Every name, address, number and word in it
   earlier drew 130 rows and note 31 moved from 458 to 457 px below the top.
   Saving a practice note at the foot drew row 131, its bottom 33 px above the
   folded composer. Reset restored All 130 at 402 px.
-- **Open for #33.** Choose Read a long conversation and scroll to the sponsor
-  heading. The long unbroken word in GreatLakesCommunityPartnershipFoundation
-  leaves the page 213, 158 and 131 px too wide at 320, 375 and 402 respectively.
-  Inspect the flex heading in `src/routes/Contact.tsx` for a minimum width and
-  wrapping fix. The shared email dialog now fits at all three widths. No sponsor
-  route or composer edits here. Repeat with the software keyboard up and down
+- **Heading corrected in #33.** The long sample name originally left the page
+  213, 158 and 131 px too wide at 320, 375 and 402 respectively. The heading
+  now wraps with zero horizontal overflow in Chromium and WebKit at all three
+  widths. The shared email dialog also fits at all three widths.
+  Repeat with the software keyboard up and down
   on a physical iPhone in Safari and the installed app. Check typing, the tab
   bar gap, Save note and returning from Details. This run used no live site.
 

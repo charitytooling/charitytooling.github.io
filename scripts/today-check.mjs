@@ -43,7 +43,7 @@ const bundle = await build({
     import { StaticRouter } from 'react-router-dom/server';
     import Today from '@/routes/Today';
     export { loadToday } from '@/state/today';
-    export { charityDay } from '@/lib/today';
+    export { charityDay, commitmentDate } from '@/lib/today';
     export function draw() { return renderToStaticMarkup(<StaticRouter location="/today"><Today /></StaticRouter>); }
   ` },
   platform: 'node', format: 'cjs', bundle: true, write: false, jsx: 'automatic',
@@ -56,7 +56,7 @@ const bundle = await build({
 });
 const mod = {};
 new Function('require', 'module', 'state', bundle.outputFiles[0].text)(createRequire(import.meta.url), mod, state);
-const { draw, loadToday, charityDay } = mod.exports;
+const { draw, loadToday, charityDay, commitmentDate } = mod.exports;
 let checks = 0;
 function same(actual, expected) {
   assert.deepEqual(actual, expected);
@@ -74,6 +74,12 @@ same(charityDay(midnight, 'Asia/Tokyo'), '2031-01-01');
 same(charityDay(new Date(+midnight + 1000), zone), '2031-01-01');
 same(charityDay(new Date('2030-03-10T08:00Z'), zone), '2030-03-10');
 same(charityDay(midnight, 'Unknown/zone'), null);
+
+same(commitmentDate(day, midnight, zone), 'today');
+same(commitmentDate(day, midnight, 'Asia/Tokyo'), '1 day late');
+same(commitmentDate(day, new Date(+midnight + 1000), zone), '1 day late');
+same(commitmentDate(day, midnight, 'Unknown/zone'), day);
+same(commitmentDate(day, midnight), day);
 
 const quiet = await load();
 same(quiet, { rows: [], cut: false, unavailable: [] });
