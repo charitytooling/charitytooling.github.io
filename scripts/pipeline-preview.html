@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Fundraising pipeline · Fictional prototype · Charity Tooling</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f1f5f9; color:#0f172a; font:16px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+  main { max-width:1080px; margin:auto; padding:clamp(14px,3vw,32px) }
+  header,.bar,.line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
+  header { font-weight:700; letter-spacing:-.03em }
+  header span { color:#115e59; background:#ccfbf1; padding:5px 12px; border-radius:20px; font-size:14px; letter-spacing:0 }
+  h1,h2,h3,p { margin:0 }
+  h1,h2,h3 { line-height:1.2; letter-spacing:-.03em }
+  h1 { font-size:clamp(27px,4vw,38px); margin:22px 0 6px }
+  h2 { font-size:21px }
+  h3 { font-size:17px }
+  p,small,footer { color:#475569 }
+  small,footer { display:block; font-size:14px }
+  button,select,input { min-width:0; max-width:100%; font:inherit; color:inherit; background:white; border:1px solid #94a3b8; border-radius:9px; min-height:44px; padding:9px 12px }
+  button,select,summary { cursor:pointer }
+  button,label { font-weight:600 }
+  button:hover,select:hover { border-color:#1d4ed8 }
+  :focus-visible,#sponsor:focus { outline:3px solid #2563eb; outline-offset:3px }
+  .bar { margin:20px 0 12px }
+  .bar label { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+  #totals { background:#0f172a; color:white; padding:20px; border-radius:18px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
+  #totals strong { font-size:clamp(24px,3vw,32px); display:block; letter-spacing:-.03em }
+  #totals small { color:#cbd5e1 }
+  #totals p { grid-column:1/-1; border-top:1px solid #475569; padding-top:13px; color:#99f6e4 }
+  .workspace,form { display:grid; gap:16px }
+  .workspace { grid-template-columns:1fr 1fr; align-items:start }
+  .panel { background:white; border:1px solid #dbe3ec; border-radius:16px; padding:clamp(14px,2vw,22px); min-width:0 }
+  #leads button { display:block; text-align:left; width:100%; border-color:#dbe3ec; margin-top:10px; padding:14px }
+  #leads button[aria-pressed=true] { background:#eff6ff; border-color:#2563eb; box-shadow:inset 3px 0 #2563eb }
+  #leads button:hover { border-color:#2563eb }
+  #leads small { font-weight:400; margin-top:5px }
+  .stage { font-size:14px; color:#115e59 }
+  .flag { color:#92400e; font-weight:650 }
+  #status { padding:10px 2px; font-size:14px; color:#115e59 }
+  #balance { margin:12px 0; padding:12px; background:#f1f5f9; border-radius:10px }
+  form { margin:16px 0; gap:12px }
+  form select, input[type=text] { display:block; width:100%; margin-top:4px; font-weight:400 }
+  input[type=checkbox] { min-height:0; width:20px; height:20px; vertical-align:middle; margin:0 6px 0 0 }
+  #consent { padding:10px 0; cursor:pointer }
+  #hint { margin-top:5px }
+  #error { color:#991b1b; font-weight:600 }
+  #apply { color:white; background:#1d4ed8; border-color:#1d4ed8 }
+  #apply:hover { background:#1e40af }
+  #ledger { padding-top:8px }
+  #ledger div { padding:6px 0; border-top:1px solid #e2e8f0 }
+  #channels { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); margin-top:14px }
+  #channels div { border-top:1px solid #cbd5e1; padding-top:10px }
+  .comparison { margin:16px 0 }
+  details { margin-top:12px }
+  summary { padding:10px 0; color:#1e40af; font-weight:600 }
+  [hidden] { display:none }
+  @media(max-width:780px) {
+    .workspace,#totals { grid-template-columns:1fr }
+    #totals { gap:10px; padding:16px }
+    #totals div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:2px 10px }
+    #totals small { width:100% }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>Charity Tooling <span>Prototype for feedback</span></header>
+  <h1>Fundraising pipeline</h1>
+  <p>Fictional spring appeal · December 13, 2026. Try a change below. Refresh or reset to discard practice changes for both charities.</p>
+  <noscript>Enable JavaScript to try this offline prototype.</noscript>
+  <div class="bar">
+    <label>Charity <select id="charity" autocomplete="off"></select></label>
+    <button id="reset" type="button">Reset both charities</button>
+  </div>
+  <section id="totals" aria-label="Appeal totals"></section>
+  <p id="status" role="status" aria-atomic="true"></p>
+  <div class="workspace">
+    <section class="panel">
+      <h2>Opportunities</h2>
+      <small id="attention"></small>
+      <div id="leads"></div>
+      <details>
+        <summary>How stages work</summary>
+        <p>Start with Prospect, then try Contacted, Interested or Proposal. Only a confirmed amount counts as Committed. Declined, Not a fit and Revisit later drop out of the forecast.</p>
+        <p>On an active opportunity, Donated appears when net gifts cover the target or there’s a gift without a target. A refund can reopen the opportunity. An open opportunity stalls after 14 days without contact.</p>
+      </details>
+    </section>
+    <section class="panel" aria-labelledby="sponsor">
+      <h2 id="sponsor" tabindex="-1"></h2>
+      <small id="contact"></small>
+      <div id="balance"></div>
+      <form id="editor" autocomplete="off" novalidate>
+        <label>Practice action<select id="action"></select></label>
+        <label id="stageLabel">Stage<select id="stage"></select></label>
+        <div id="amountField">
+          <label><span id="amountLabel"></span><input type="text" id="amount" inputmode="decimal" aria-describedby="hint error"></label>
+          <small id="hint"></small>
+        </div>
+        <label id="consent" hidden><input id="confirmed" type="checkbox">The sponsor confirmed this total commitment.</label>
+        <p id="error" role="alert" hidden></p>
+        <button type="submit" id="apply">Apply change</button>
+      </form>
+      <h3>Sample gift ledger</h3>
+      <div id="ledger"></div>
+    </section>
+  </div>
+  <section class="panel comparison">
+    <h2>Conversion by outreach channel</h2>
+    <p>Each sponsor with a positive net gift counts once, including partial gifts. Conversion uses all opportunities in the channel.</p>
+    <div id="channels"></div>
+  </section>
+  <footer>For review with a rep and a charity lead · Which stages help you decide whom to contact next? Use fictional amounts only. Nothing is sent or saved.</footer>
+</main>
+<script>
+'use strict';
+const openStages = ['Prospect', 'Contacted', 'Interested', 'Proposal'];
+const stages = [...openStages, 'Committed', 'Declined', 'Not a fit', 'Revisit later'];
+const today = '2026-12-13';
+const usd = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', minimumFractionDigits:0 });
+function money(cents) {
+  return cents % 100 ? (cents / 100).toLocaleString('en-US', { style:'currency', currency:'USD' }) : usd.format(cents / 100);
+}
+
+// One appeal per charity. A commitment replaces the estimate for that appeal.
+// Each gift has one current gross amount, even after a receipt correction.
+function samples() {
+  return [
+    { name:'Stand-in Charity', rows:[
+      { name:'Maple Street Partners', owner:'Jordan', channel:'Phone', last:'2026-12-10',
+        stage:'Committed', target:100000, gifts:[{ date:'Dec 10', gross:25000, refunded:0 }] },
+      { name:'Clear Lake Fund', owner:'Casey', channel:'Email', last:'2026-11-24',
+        stage:'Proposal', target:60000, gifts:[] },
+      { name:'Oak Grove Trust', owner:'Jordan', channel:'Email', last:'2026-12-08',
+        stage:'Interested', target:0, gifts:[
+          { date:'Nov 8', gross:5000, refunded:0 }, { date:'Dec 8', original:7500, gross:5000, refunded:0 }
+        ] },
+      { name:'Juniper Books', owner:'Casey', channel:'Phone', last:null,
+        stage:'Prospect', target:0, gifts:[] }
+    ] },
+    { name:'Westside Pantry', rows:[
+      { name:'Maple Street Partners', owner:'Casey', channel:'Email', last:'2026-12-01',
+        stage:'Contacted', target:30000, gifts:[] },
+      { name:'Orchard Lane Club', owner:'Jordan', channel:'Phone', last:'2026-11-29',
+        stage:'Committed', target:50000, gifts:[{ date:'Dec 1', gross:20000, refunded:5000 }] }
+    ] }
+  ];
+}
+
+function summarize(row) {
+  const received = row.gifts.reduce((sum, gift) => sum + gift.gross - gift.refunded, 0);
+  const remaining = Math.max(0, row.target - received);
+  const due = row.stage === 'Committed' ? remaining : 0;
+  const possible = openStages.includes(row.stage) ? remaining : 0;
+  const active = openStages.includes(row.stage) || row.stage === 'Committed';
+  const stage = active && received > 0 && remaining === 0 ? 'Donated' : row.stage;
+  const days = row.last ? (Date.parse(today) - Date.parse(row.last)) / 86400000 : null;
+  const stalled = (due > 0 || openStages.includes(stage)) && days >= 14;
+  return { stage, received, due, possible, stalled };
+}
+
+function report(rows) {
+  const result = { count:rows.length, donors:0, received:0, due:0, possible:0, stalled:0 };
+  for (const row of rows) {
+    const item = summarize(row);
+    result.received += item.received;
+    result.due += item.due;
+    result.possible += item.possible;
+    result.donors += Number(item.received > 0);
+    result.stalled += Number(item.stalled);
+  }
+  result.forecast = result.received + result.due;
+  result.conversion = rows.length ? Math.round(100 * result.donors / rows.length) : 0;
+  return result;
+}
+
+function readAmount(value) {
+  const parts = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!parts) throw new Error('Enter a positive USD amount up to 9,999,999.99 without commas, like 125.50.');
+  const cents = Number(parts[1]) * 100 + Number((parts[2] || '').padEnd(2, '0'));
+  if (!cents) throw new Error('Enter an amount greater than zero.');
+  return cents;
+}
+
+function changeStage(row, stage, value, confirmed) {
+  if (!stages.includes(stage)) throw new Error('Donated requires a gift.');
+  const pledge = stage === 'Committed';
+  if (pledge && !confirmed) throw new Error('Confirm the sponsor’s commitment first.');
+  const target = pledge || (openStages.includes(stage) && value.trim()) ? readAmount(value) : 0;
+  Object.assign(row, { stage, target });
+}
+
+function changeGift(row, action, value, index) {
+  const amount = readAmount(value);
+  if (action === 'add') {
+    row.gifts.push({ date:'Dec 13', gross:amount, refunded:0 });
+    return;
+  }
+  const gift = row.gifts[index];
+  if (!gift) throw new Error('Choose a gift from this sponsor.');
+  if (action === 'refund') {
+    if (amount > gift.gross - gift.refunded) throw new Error('Refund exceeds the balance of this gift.');
+    gift.refunded += amount;
+  } else if (action === 'correct') {
+    if (amount < gift.refunded) throw new Error('Corrected amount cannot be less than prior refunds.');
+    gift.original ??= gift.gross;
+    gift.gross = amount;
+  } else {
+    throw new Error('Choose a gift action.');
+  }
+}
+
+function start(document) {
+  const byId = id => document.getElementById(id);
+  let charities = samples();
+  let selected = 0;
+  const charity = () => charities[byId('charity').selectedIndex];
+  const current = () => charity().rows[selected];
+  const option = (text, value) => `<option value="${value}">${text}</option>`;
+  const contact = row => row.last ? 'Last contact ' + row.last.slice(5).replace('-', '/') : 'No past contact';
+  const balance = item => item.due ? money(item.due) + ' due'
+    : item.possible ? money(item.possible) + ' unconfirmed' : '';
+  const net = gift => gift.gross - gift.refunded;
+  byId('charity').innerHTML = charities.map((c, i) => option(c.name, i)).join('');
+  byId('charity').selectedIndex = 0;
+  byId('stage').innerHTML = stages.map(stage => option(stage, stage)).join('');
+
+  function clearError() {
+    byId('error').hidden = true;
+    byId('error').textContent = '';
+  }
+
+  function prepare() {
+    clearError();
+    const row = current();
+    const [action, index] = byId('action').value.split(':');
+    const editing = action === 'stage';
+    const stage = byId('stage').value;
+    const pledge = editing && stage === 'Committed';
+    const gift = row.gifts[index];
+    byId('stageLabel').hidden = !editing;
+    byId('consent').hidden = !pledge;
+    byId('confirmed').checked = false;
+    byId('amountField').hidden = editing && !pledge && !openStages.includes(stage);
+    const keepTarget = stage === row.stage || (openStages.includes(stage) && openStages.includes(row.stage));
+    const existing = editing && keepTarget ? row.target : action === 'correct' ? gift.gross : 0;
+    byId('amount').value = existing ? (existing / 100).toFixed(2) : '';
+    byId('amountLabel').textContent = editing ? (pledge ? 'Total commitment (USD)' : 'Estimated total (USD, optional)')
+      : action === 'add' ? 'New gift (USD)' : action === 'refund' ? 'Amount to refund (USD)' : 'Corrected gift total (USD)';
+    byId('hint').textContent = editing ? 'Include any gifts already received. Switching stages replaces the previous target.'
+      : action === 'add' ? 'Add one payment to this appeal.'
+      : action === 'refund' ? 'Up to ' + money(net(gift)) + ' remaining on this gift.'
+      : 'Replace the original amount before refunds. This keeps a single gift.';
+    byId('apply').textContent = editing ? (pledge ? 'Confirm commitment' : row.stage === 'Committed' ? 'Remove commitment and update stage' : 'Update stage')
+      : action === 'add' ? 'Add sample gift' : action === 'refund' ? 'Apply refund' : 'Correct sample gift';
+  }
+
+  function render(message) {
+    const { rows } = charity();
+    const totals = report(rows);
+    // Only fixed sample strings, stage choices and formatted numbers enter markup.
+    byId('totals').innerHTML = `
+      <div>Net gifts<strong>${money(totals.received)}</strong><small>After corrections and refunds</small></div>
+      <div>Commitments due<strong>${money(totals.due)}</strong><small>Confirmed balance after gifts</small></div>
+      <div>Unconfirmed<strong>${money(totals.possible)}</strong><small>Open estimates outside forecast</small></div>
+      <p><b>${money(totals.forecast)} forecast</b> · Net gifts plus commitments due</p>`;
+    byId('attention').textContent = `${totals.stalled} stalled · ${totals.donors} of ${totals.count} gave (${totals.conversion}%)`;
+    byId('leads').innerHTML = rows.map((row, i) => {
+      const item = summarize(row);
+      return `<button type="button" data-row="${i}" aria-pressed="${i === selected}">
+        <span class="line">${row.name}<span class="stage">${item.stage}</span></span>
+        <small>${row.owner} · ${row.channel} · ${contact(row)} ${item.stalled ? '<span class="flag">· Stalled</span>' : ''}</small>
+        <small>${[balance(item), item.received ? money(item.received) + ' received' : ''].filter(Boolean).join(' · ')}</small>
+      </button>`;
+    }).join('');
+    byId('channels').innerHTML = [...new Set(rows.map(r => r.channel))].map(channel => {
+      const group = report(rows.filter(r => r.channel === channel));
+      return `<div><b>${channel} · ${group.conversion}%</b> (${group.donors} of ${group.count})
+        <small>${money(group.received)} net gifts · ${money(group.due)} due</small></div>`;
+    }).join('');
+
+    const row = current();
+    const item = summarize(row);
+    byId('sponsor').textContent = row.name;
+    byId('contact').textContent = [row.owner, row.channel, contact(row)].join(' · ');
+    byId('balance').innerHTML = `<b>${item.stage}</b> · ${money(item.received)} net gifts
+      <small>${balance(item) || 'No remaining balance'}</small>
+      ${item.stage === 'Donated' ? '<small>Gifts cover this opportunity. The stage below applies if it reopens.</small>' : ''}`;
+    byId('ledger').innerHTML = row.gifts.map((gift, i) => `
+      <div><span class="line">Gift ${i + 1} · ${gift.date}<b>${money(net(gift))} net</b></span>
+      <small>${gift.original !== undefined ? 'Corrected from ' + money(gift.original) + ' to ' : ''}${money(gift.gross)} received${gift.refunded ? ' · ' + money(gift.refunded) + ' refunded' : ''}</small></div>
+    `).join('') || '<small>No gifts yet.</small>';
+    byId('action').innerHTML = option('Change stage or target', 'stage') + option('Add gift', 'add') +
+      row.gifts.map((gift, i) => option('Correct gift ' + (i + 1), 'correct:' + i) +
+        (net(gift) ? option('Refund gift ' + (i + 1), 'refund:' + i) : '')).join('');
+    byId('action').value = 'stage';
+    byId('stage').value = row.stage;
+    prepare();
+    byId('status').textContent = message;
+  }
+
+  byId('charity').onchange = () => {
+    selected = 0;
+    render(charity().name + ' selected. Only this charity’s appeal is shown.');
+  };
+  byId('reset').onclick = () => {
+    charities = samples();
+    selected = byId('charity').selectedIndex = 0;
+    render('Both samples restored. Showing ' + charity().name + '.');
+  };
+  byId('leads').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    selected = Number(button.dataset.row);
+    render('Editing ' + current().name + '.');
+    byId('sponsor').focus();
+  };
+  byId('action').onchange = () => {
+    byId('stage').value = current().stage;
+    prepare();
+  };
+  byId('stage').onchange = prepare;
+  byId('editor').onsubmit = event => {
+    event.preventDefault();
+    const row = current();
+    const [action, index] = byId('action').value.split(':');
+    const amount = byId('amount').value;
+    try {
+      if (action === 'stage') changeStage(row, byId('stage').value, amount, byId('confirmed').checked);
+      else changeGift(row, action, amount, index);
+    } catch (error) {
+      byId('error').hidden = false;
+      byId('error').textContent = error.message;
+      const needsCheck = action === 'stage' && byId('stage').value === 'Committed' && !byId('confirmed').checked;
+      byId(needsCheck ? 'confirmed' : 'amount').focus();
+      return;
+    }
+    const item = summarize(row);
+    render(`${row.name} · ${item.stage} · ${money(item.received)} net gifts · ${money(item.due)} due · ${money(report(charity().rows).forecast)} forecast`);
+    byId('action').focus();
+  };
+  render('Try adding a $250 gift for Maple Street Partners. Watch the balance due.');
+}
+
+if (typeof document !== 'undefined') start(document);
+</script>
+</body>
+</html>

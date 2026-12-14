@@ -17,7 +17,7 @@ and live verification are separate decisions.
 
 ## Cards
 
-24 active cards · 3 open · 12 building · 9 gated · 0 parked
+24 active cards · 2 open · 13 building · 9 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -65,7 +65,7 @@ and live verification are separate decisions.
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#37 Fundraising opportunities and forecasts](fundraising-pipeline.md) | open | Planned | Test stage definitions with a rep and a charity lead before storing new fields. |
+| [#37 Fundraising opportunities and forecasts](fundraising-pipeline.md) | building | Tested locally | Review stages, the 14-day stall rule and forecast with a rep and charity lead. |
 | [#38 Guided charity onboarding](charity-onboarding.md) | building | Tested locally | Observe a new charity admin and a first-time rep using fictional records. |
 
 <!-- punch-list:end -->
