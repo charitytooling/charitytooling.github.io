@@ -26,8 +26,7 @@ import { useIsAnyCharityAdmin } from '@/state/profile';
 import {
   closeTutorial,
   goToTutorialStep,
-  isTutorialDue,
-  openTutorial,
+  resetTutorial,
   tutorialCards,
   useTutorialNudge,
   useTutorialStep,
@@ -45,10 +44,8 @@ export function Tutorial() {
   const userId = user?.id;
   const step = useTutorialStep();
 
-  // A person this device has just seen let in: show the walk without being asked.
-  useEffect(() => {
-    if (isTutorialDue(userId)) openTutorial();
-  }, [userId]);
+  // The shared shell outlives an individual sign-in.
+  useLayoutEffect(() => resetTutorial, [userId]);
 
   if (step === null) return null;
   return <Walk step={step} userId={userId} />;

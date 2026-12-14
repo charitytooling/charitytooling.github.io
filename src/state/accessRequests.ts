@@ -54,7 +54,7 @@ export function readAccessHint(userId: string | undefined): AccessState | null {
 }
 function writeAccessHint(userId: string, state: AccessState) {
   // The first time this device sees the account let in (approved while it
-  // waited, an invite, a code, or a first sign-in here), the tutorial is due.
+  // waited, an invite, a code, or a first sign-in here), check for a first visit.
   // A member this device already knew is left alone.
   if (state === 'member' && readAccessHint(userId) !== 'member') markTutorialDue(userId);
   try {
