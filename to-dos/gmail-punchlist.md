@@ -27,7 +27,11 @@ email address. In Settings the personal mail-reading option was on. The current 
 had no connected address on a matching charity domain. No conversations were opened,
 linked or saved. The owner then encountered an existing-account conflict.
 [Card 39](charity-mailboxes.md) adds a separate local mailbox verification flow.
-Item 1 still needs a real Google test after setup.
+On the local branch at `44168a6`, a fictional renewal opened Alex’s two
+messages only after **Look**. Confirmation shared those messages in History.
+Removing the copy cleared the sharing notice and left private mail available.
+Saving again and fetching newer mail produced no duplicates. This preview
+uses a local stand-in. Item 1 still needs a real Google test after setup.
 
 
 ## Pick up here

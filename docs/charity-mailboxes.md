@@ -59,8 +59,24 @@ combine records. Account consolidation stays on [card 19](../to-dos/join-two-acc
 
 ## One-minute offline walkthrough
 
-Run `PORT=49539 npm run preview:meetings` and open
-[Switch between two charity mailboxes](http://127.0.0.1:49539/preview?case=mailbox-pair).
+Run `PORT=49581 npm run preview:meetings` if the preview is stopped.
+Start with [Renew Jordan’s mailbox](http://127.0.0.1:49581/preview?case=mailbox-expired).
+
+1. In Birch Landing’s Details, find **My email with this sponsor** and open
+   Google mailboxes in Settings. The expired Preview address stays visible.
+2. Choose **Verify mailbox again**. The Elsewhere address should be refused.
+   Retry with the Preview address. Check the charity and app account before
+   confirming. The reading period starts again for 90 days.
+3. Select **Return to sponsor**. The card should have focus and stay closed
+   until you select **Look**. A reload or browser history navigation ends this
+   shortcut. Changing account or charity prevents a mismatched return.
+4. Open Alex’s introduction. Confirm the two messages are private. Choose
+   **Save to this sponsor** and read the sharing warning. After confirmation,
+   find two Gmail entries in History. **Take off** removes the shared copy.
+   The private conversation stays readable. Use **Reset sample activity** in
+   the [walkthrough](http://127.0.0.1:49581/walkthrough) to start fresh.
+
+Then [switch between two charity mailboxes](http://127.0.0.1:49581/preview?case=mailbox-pair).
 Use one preview tab. Both choices are seeded. In Settings → Your account, check
 **Preview Charity** and `jordan@preview.example`. Switch in the top bar to **Westside Pantry**.
 Check `jordan@elsewhere.example` and its expiry. Choose the Preview address to see the domain
@@ -69,7 +85,7 @@ check the original address. Opening another walkthrough case removes the extra m
 and restores the ordinary demo's choices and reading preference. This uses a local chooser.
 
 Run `npm test` for the offline checks. The focused scripts are `google-proof-check.mjs`,
-`sponsor-mail-replay.mjs`, `sponsor-mail-cache-check.mjs` and `meeting-preview-check.mjs`
+`sponsor-mail-replay.mjs`, `sponsor-mail-cache-check.mjs`, `mailbox-return-check.mjs` and `meeting-preview-check.mjs`
 under `scripts/`. The replay uses signed synthetic proofs with the real handler and app callback.
 It also covers two charities on one domain. No Workspace, sends or database are needed.
 

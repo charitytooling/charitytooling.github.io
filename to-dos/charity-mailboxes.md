@@ -8,7 +8,7 @@ stage: Tested locally
 status: Owner chose 90-day verification on December 13. Tested offline with fictional users. Awaiting review.
 summary: >
   A rep can verify a different Google Workspace mailbox in each charity even when the work address has its own app account.
-next: Review the two-charity demo and retention policy. Keep Workspace checks on hold for owner approval.
+next: Review renewal from a sponsor and the two-charity demo. Decide how reinstatement affects verification before a pilot.
 size: M
 blocker: Test Google web client and Workspace setup required for live verification.
 ---
@@ -44,6 +44,15 @@ kept its original choice. The confirmation showed the account, charity and addre
 After confirming, the expiry was 90 days away. Switching back restored the first address.
 The in-memory database check passed all 64 migrations and both SQL suites, including
 the charity mailbox checks. A native database rehearsal remains outstanding.
+
+## Renewal from a sponsor · `44168a6`
+
+[Practice renewal](http://127.0.0.1:49581/preview?case=mailbox-expired) with
+fictional records. In a desktop browser and at 390 × 844, Settings focused
+Google mailboxes and the sponsor return focused the collapsed private mail
+card. A different charity’s address was rejected. The right one restored the
+90-day reading window. The 37 routing and confirmation checks and 179
+walkthrough checks passed locally. A physical device and Google remain untested.
 
 ## Still open
 
