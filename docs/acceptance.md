@@ -33,6 +33,9 @@ cards may share a thread if one walkthrough tests the same behavior.
    Review [release steps](release-review.md) separately. Acceptance alone does
    not authorize a push, deploy, live message or account change.
 
+The [usability review](usability-review.md) supplies role-specific tasks and an
+observation sheet for feedback. Simulated scenarios do not establish user satisfaction.
+
 ## Review format
 
 | Question | Evidence |
