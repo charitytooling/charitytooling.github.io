@@ -77,7 +77,16 @@ async function exercise(width) {
       await hasRoom();
     };
     const labels = await nav.getByRole('link').allInnerTexts();
-    assert.deepEqual(labels.map(t => t.trim()), ['Update', 'Messages', 'Details', 'Ledger', 'Search']);
+    assert.deepEqual(labels.map(t => t.trim()), ['Update', 'Messages', 'Details', 'Saved', 'Search']);
+    const saved = nav.getByRole('link', { name: 'Saved', exact: true });
+    assert.equal(await saved.getAttribute('href'), '#/ledger');
+    const divider = await saved.locator('span[aria-hidden=true]').first().boundingBox();
+    const target = await saved.boundingBox();
+    assert.ok(target.width >= 44 && target.height >= 44);
+    assert.equal(divider.width, 1);
+    assert.equal(divider.height, 32);
+    assert.ok(Math.abs(divider.x - target.x) < 1);
+    assert.ok(Math.abs(divider.y + divider.height / 2 - target.y - target.height / 2) < 1);
     await open('call');
     await page.getByRole('button', { name: /^Call here/ }).tap();
     await page.getByRole('tab', { name: 'FAQ' }).tap();

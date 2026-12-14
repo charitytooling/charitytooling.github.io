@@ -46,7 +46,7 @@ export function ledgerView<T extends { ein: string }>(
 // when rows are hidden, and the hidden ones are counted beside it.
 export function shownLine(shown: number, total: number, hidden: number): string {
   const base = `${shown.toLocaleString()} of ${total.toLocaleString()} shown`;
-  return hidden > 0 ? `${base} · ${hidden.toLocaleString()} in ledger hidden` : base;
+  return hidden > 0 ? `${base} · ${hidden.toLocaleString()} hidden (saved)` : base;
 }
 
 // The switch is remembered on this device, like the swipe tip's dismissal.

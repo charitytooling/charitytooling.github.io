@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useAddOrgToLedger } from '@/state/orgs';
 import type { ContactDraft, LedgerOrgInput } from '@/lib/customerHelpers';
 
-// The foot of an organization's window: "In this charity's ledger" when it is
-// there, and otherwise the Add to ledger button with its optional primary
+// The foot of an organization's window: "Saved for this charity" when it is
+// there, and otherwise the Save button with its optional primary
 // contact. One piece, so the Search window and the DAF Metrics sponsor window
 // add in the same way and say the same thing.
 export function AddToLedgerPanel({
@@ -31,7 +31,7 @@ export function AddToLedgerPanel({
     <div className="pt-2 border-t border-ink-100 dark:border-ink-800">
       {isIn ? (
         <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
-          ✓ In this charity&apos;s ledger
+          ✓ Saved for this charity
         </p>
       ) : (
         <div className="space-y-3">
@@ -61,7 +61,7 @@ export function AddToLedgerPanel({
               add.mutate({ org, contact: showContact ? contact : undefined });
             }}
           >
-            {add.isPending ? 'Adding…' : 'Add to ledger'}
+            {add.isPending ? 'Saving…' : 'Save'}
           </button>
           {!charityId && (
             <p className="text-xs text-ink-500 dark:text-ink-400">

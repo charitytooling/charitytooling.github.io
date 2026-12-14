@@ -197,8 +197,8 @@ export function CalendarPage() {
                 : 'No open follow-ups.'
               : 'No open follow-ups from today on.'
             : 'No follow-ups in this window.'}{' '}
-          Open a sponsor from the{' '}
-          <Link to="/ledger" className="text-accent">Ledger</Link> to add one.
+          Open a sponsor from{' '}
+          <Link to="/ledger" className="text-accent">Saved</Link> to add one.
         </div>
       )}
 

@@ -132,7 +132,7 @@ export function LastReached({
         <div className="space-y-2 pb-3 text-ink-600 dark:text-ink-300">
           <p>Last tried shows the team’s latest outreach in History, including outgoing texts, receipt emails and logged meetings.</p>
           <p>{ANSWERED_EXPLANATION}</p>
-          <p>Last contacted is the Ledger date. Calls, emails and logged meetings can update it even without a reply. Texts, receipts and saving Gmail leave it unchanged.</p>
+          <p>Last contacted shows the same date as Saved. Calls, emails and logged meetings can update it even without a reply. Texts, receipts and saving Gmail leave it unchanged.</p>
         </div>
       </details>
     </div>

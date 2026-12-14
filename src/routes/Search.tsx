@@ -102,7 +102,7 @@ export function SearchPage() {
   const [optimisticAdded, setOptimisticAdded] = useState<Set<string>>(() => new Set());
   const isInLedger = (ein: string) => !!ledgerEins?.has(ein) || optimisticAdded.has(ein);
 
-  // The In ledger switch. On (as it starts), a result already in the ledger is
+  // The Saved switch. On (as it starts), a result already in the ledger is
   // drawn in the ledger's green; off, it is left out of the list. A row added
   // while it is off stays where it is, in green, until the switch is turned
   // or the search changes: it should not vanish under the finger that swiped
@@ -220,7 +220,7 @@ export function SearchPage() {
     overscan: 8,
     scrollMargin: listTop,
     // A row's measured height is kept under its EIN, not its place in the
-    // list: the In ledger switch takes rows out from the middle, and the rows
+    // list: the Saved switch takes rows out from the middle, and the rows
     // after them must keep their own heights, not the ones of the old places.
     getItemKey: rowKey,
   });
@@ -277,7 +277,7 @@ export function SearchPage() {
       const ok = await askConfirm(
         `This search finds ${total.toLocaleString()} organizations. One file holds up to ${ORGS_EXPORT_CAP.toLocaleString()}: ` +
           `it will have the first ${ORGS_EXPORT_CAP.toLocaleString()} in the order the list shows` +
-          (activeCharityId && !showInLedger ? ', less those already in your ledger. ' : '. ') +
+          (activeCharityId && !showInLedger ? ', excluding organizations already saved. ' : '. ') +
           'Narrow the search or the filters to take them all.',
         { confirmLabel: `Export ${ORGS_EXPORT_CAP.toLocaleString()}` },
       );
@@ -289,7 +289,7 @@ export function SearchPage() {
         cap: ORGS_EXPORT_CAP,
         onProgress: (got, of) => setExporting({ got, of }),
       });
-      // As in the list: with the In ledger switch off, those are left out.
+      // As in the list: with the Saved switch off, those are left out.
       const known = activeCharityId && ledgerEins ? isInLedger : undefined;
       const kept = known && !showInLedger ? gathered.filter((o) => !known(o.ein)) : gathered;
       const csv = orgsCsv(kept, { inLedger: known });
@@ -375,7 +375,7 @@ export function SearchPage() {
           </button>
         </div>
 
-        {/* The count with Export CSV beside it, the In ledger switch and the
+        {/* The count with Export CSV beside it, the Saved switch and the
             sort. On a phone they do not fit on one line, so the count and the
             export take the first and the switch and the sort share the
             second. */}
@@ -444,7 +444,7 @@ export function SearchPage() {
 
           {showHint && activeCharityId && rows.length > 0 && (
             <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-              <span>Tip: swipe a row right to add it to your ledger →</span>
+              <span>Swipe right to save an organization →</span>
               <button
                 type="button"
                 onClick={dismissHint}
@@ -473,8 +473,8 @@ export function SearchPage() {
           ) : allHidden ? (
             <p className="mt-6 text-sm text-ink-500 dark:text-ink-400">
               {hasNextPage
-                ? 'Every result loaded so far is already in your ledger, and those are hidden.'
-                : 'Every organization that matches is already in your ledger, and those are hidden.'}{' '}
+                ? 'All results loaded so far are saved and hidden.'
+                : 'All matching organizations are saved and hidden.'}{' '}
               <button type="button" className="font-medium text-accent" onClick={toggleShowInLedger}>
                 Show them
               </button>
@@ -771,7 +771,7 @@ function OrgRow({
       const nowArmed = clamped >= SWIPE_THRESHOLD;
       if (nowArmed !== g.armed) {
         g.armed = nowArmed;
-        if (labelRef.current) labelRef.current.textContent = nowArmed ? '＋ Release to add' : '＋ Add to ledger';
+        if (labelRef.current) labelRef.current.textContent = nowArmed ? 'Release to save' : 'Save';
         if (nowArmed && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8);
       }
     }
@@ -785,7 +785,7 @@ function OrgRow({
     g.armed = false;
     if (rowRef.current) rowRef.current.style.transition = 'transform 0.16s ease-out';
     paint(0);
-    if (labelRef.current) labelRef.current.textContent = '＋ Add to ledger';
+    if (labelRef.current) labelRef.current.textContent = 'Save';
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -809,7 +809,7 @@ function OrgRow({
           ref={revealRef}
           className="absolute inset-y-0 left-0 z-0 flex w-0 items-center overflow-hidden bg-emerald-600 pl-4 text-xs font-semibold text-white"
         >
-          <span ref={labelRef} className="whitespace-nowrap">＋ Add to ledger</span>
+          <span ref={labelRef} className="whitespace-nowrap">Save</span>
         </div>
       )}
       <div
@@ -823,7 +823,7 @@ function OrgRow({
         className="relative z-10 flex w-full select-none items-center gap-2 bg-ink-50 px-2 dark:bg-ink-950 sm:px-3"
       >
         {/* In the ledger: one soft green across the whole row, the same green
-            as the In ledger switch above the list. It is a layer of its own
+            as the Saved switch above the list. It is a layer of its own
             over the row's solid colour, so the row still covers the swipe
             strip behind it, and so it can come in gently when a row is added
             (at once where the device asks for less motion). The button and
@@ -845,7 +845,7 @@ function OrgRow({
           <div className="flex items-center gap-2">
             <span className="truncate font-medium">{org.name}</span>
             {/* The colour is not the only word for it: a screen reader hears it. */}
-            {inLedger && <span className="sr-only">, in your ledger.</span>}
+            {inLedger && <span className="sr-only">, saved for this charity.</span>}
             {org.is_daf_sponsor && (
               <span
                 className={[

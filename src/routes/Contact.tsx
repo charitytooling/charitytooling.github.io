@@ -332,7 +332,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
             </button>
           )}
           <Link to="/ledger" className="btn-ghost">
-            Go to the Ledger
+            Go to Saved
           </Link>
         </div>
       </div>
@@ -1186,8 +1186,8 @@ function ContactLanding() {
     <div className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="text-xl font-semibold">Contact</h1>
       <p className="mt-2 text-ink-500 dark:text-ink-400 text-sm">
-        No sponsors to contact. Add one in the{' '}
-        <Link className="text-accent" to="/ledger">Ledger</Link>.
+        No sponsors to contact. Add one in{' '}
+        <Link className="text-accent" to="/ledger">Saved</Link>.
       </p>
     </div>
   );

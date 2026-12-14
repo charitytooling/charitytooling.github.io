@@ -72,7 +72,7 @@ export function MetricsPage() {
   const tableRef = useRef<HTMLDivElement>(null);
   const howRef = useRef<HTMLDetailsElement>(null);
 
-  // The charity's ledger, for the green rows, the In ledger switch and the
+  // The charity's ledger, for the green rows, the Saved switch and the
   // sponsor window's Add to ledger: the same pieces as on Search.
   const { activeCharityId } = useActiveCharity();
   const { data: ledgerEins } = useLedgerEinSet(activeCharityId);
@@ -229,7 +229,7 @@ export function MetricsPage() {
           </button>
         </div>
 
-        {/* The count, the In ledger switch and the export. On a phone the
+        {/* The count, the Saved switch and the export. On a phone the
             count takes the first line and the other two share the second,
             as on Search. */}
         <div className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-ink-500 dark:text-ink-400">
@@ -239,7 +239,7 @@ export function MetricsPage() {
               : isError
                 ? 'Nothing loaded'
                 : `${filtered.length.toLocaleString()} ${unit}${
-                    ledger.hidden > 0 ? ` · ${ledger.hidden.toLocaleString()} in ledger hidden` : ''
+                    ledger.hidden > 0 ? ` · ${ledger.hidden.toLocaleString()} hidden (saved)` : ''
                   }`}
           </span>
           {activeCharityId && (
@@ -451,7 +451,7 @@ export function MetricsPage() {
                                 </span>
                               )}
                               {r.name ?? r.ein}
-                              {inLedger && <span className="sr-only">, in your ledger</span>}
+                              {inLedger && <span className="sr-only">, saved for this charity</span>}
                             </span>
                             {hasStatus && sponsorFlags(r).map((f) => <SponsorFlagBadge key={f.kind} flag={f} />)}
                           </div>
@@ -722,9 +722,8 @@ function HowItIsWorkedOut({
             that is a donation processor. Filters has a row for each.
           </HowRow>
           <HowRow term="A green row with a tick">
-            A sponsor already in your charity&apos;s ledger, in the same green as on Search. The In ledger switch
-            above the list, turned off, leaves those sponsors out of the cards, the charts, the table and the
-            file.
+            Your charity has saved this sponsor. Turn off Saved above the list to exclude saved sponsors
+            from the cards, charts, table and exported file.
           </HowRow>
           {hasStatus && (
             <HowRow term="Closed, Unconfirmed and the other badges">

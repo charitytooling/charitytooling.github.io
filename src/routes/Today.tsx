@@ -67,7 +67,7 @@ function StartChoice({ user }: { user: string }) {
           setFailed(!saved);
           if (saved) setEnabled(next);
         }} />
-        Start on Today instead of Ledger on this device
+        Start on Today instead of Saved on this device
       </label>
       {failed && <p role="alert" className={muted}>This browser couldn’t save your preference. You can still open Today from Calendar.</p>}
     </div>
@@ -136,8 +136,8 @@ function Agenda(scope: Scope) {
       {!rows.length && !partial && (
         <div className="card space-y-2">
           <h2 className="font-semibold">Nothing on your list today.</h2>
-          <p className={muted}>Your upcoming follow-ups are in Calendar. You can also find a sponsor in the Ledger.</p>
-          <Link to="/ledger" className="btn-ghost">Open Ledger</Link>
+          <p className={muted}>Your upcoming follow-ups are in Calendar. You can also find a sponsor in Saved.</p>
+          <Link to="/ledger" className="btn-ghost">Open Saved</Link>
         </div>
       )}
       {sections.length > 1 && rows.length > 5 && (

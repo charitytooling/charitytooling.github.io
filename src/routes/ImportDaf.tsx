@@ -215,7 +215,7 @@ export function ImportDafPage() {
       <div className="mx-auto max-w-3xl px-4 py-6 space-y-3">
         <h1 className="text-xl font-semibold">Import from DAF Tooling</h1>
         <p className="text-sm text-red-600">{parsed.error}</p>
-        <Link to="/ledger" className="text-accent text-sm">Back to Ledger</Link>
+        <Link to="/ledger" className="text-accent text-sm">Back to Saved</Link>
       </div>
     );
   }
@@ -283,7 +283,7 @@ export function ImportDafPage() {
             className="btn-primary mt-3"
             onClick={() => navigate('/ledger')}
           >
-            Back to Ledger
+            Back to Saved
           </button>
         </section>
       )}

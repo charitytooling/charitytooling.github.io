@@ -102,7 +102,7 @@ export function SortMenu({
         <div
           ref={menuRef}
           role="menu"
-          aria-label="Sort the ledger by"
+          aria-label="Sort saved sponsors by"
           onKeyDown={onMenuKey}
           className="absolute right-0 top-full z-20 mt-1 max-h-[min(60vh,calc(100dvh-16rem))] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-ink-100 bg-white py-1 shadow-lg dark:border-ink-700 dark:bg-ink-900"
         >

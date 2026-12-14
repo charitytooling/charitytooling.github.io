@@ -372,9 +372,11 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
           'z-10 bg-ink-50/90 dark:bg-ink-950/90 backdrop-blur px-4 pt-4 pb-2 border-b border-ink-100 dark:border-ink-800',
         ].join(' ')}
       >
+        <h1 className="mx-auto mb-2 max-w-3xl text-lg font-semibold">Saved Sponsors</h1>
         <div className="mx-auto max-w-3xl flex items-center gap-2">
           <input
             type="search"
+            aria-label="Search saved sponsors"
             inputMode="search"
             placeholder="Search by name, email, phone..."
             className="field min-w-0 flex-1"
@@ -472,7 +474,7 @@ function LedgerList({ activeCharityId }: { activeCharityId: string | null }) {
       <div className="flex-1 overflow-y-auto px-4 py-2">
         {!activeCharityId ? (
           <div className="mx-auto max-w-3xl text-ink-500 dark:text-ink-400 text-sm mt-6">
-            Pick or create a charity from the top bar to view its ledger.
+            Pick or create a charity from the top bar to view its saved sponsors.
           </div>
         ) : filtered.length === 0 && !isLoading ? (
           <div className="mx-auto max-w-3xl text-ink-500 dark:text-ink-400 text-sm mt-6">
