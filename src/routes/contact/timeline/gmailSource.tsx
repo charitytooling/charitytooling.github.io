@@ -98,7 +98,8 @@ function Fold({ item, ctx }: { item: TimelineItem<SavedMailDetail>; ctx: Timelin
 
   return (
     <div className="mt-1 space-y-2">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
+        <span className="mr-auto text-xs text-ink-500 dark:text-ink-400">Saved from {mine ? 'your' : `${repLabel}’s`} Google Mail</span>
         <button type="button" className="text-accent" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? 'Hide the mail' : 'Read the mail'}
         </button>
@@ -107,7 +108,6 @@ function Fold({ item, ctx }: { item: TimelineItem<SavedMailDetail>; ctx: Timelin
             {untag.isPending ? 'Taking off...' : 'Take off this sponsor'}
           </button>
         )}
-        <span className="text-xs text-ink-500 dark:text-ink-400">Saved from {mine ? 'your' : `${repLabel}’s`} Google Mail</span>
       </div>
       {failed && <p className="text-sm text-red-600">{failed}</p>}
       {open && mail.isLoading && <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>}
