@@ -1124,6 +1124,13 @@ export interface Database {
       };
     };
     Functions: {
+      save_outreach_follow_up: {
+        Args: {
+          p_rep: string; p_charity: string; p_sponsor: string; p_person: string | null;
+          p_finish: string | null; p_day: string | null; p_time: string | null; p_reason: string | null;
+        };
+        Returns: 'existing' | 'changed' | 'created' | 'completed';
+      };
       // Whether the caller may leave a charity: null for yes, or
       // 'not-a-member' or 'only-admin'. Missing until the migration
       // 20261208200000_leave_charity.sql has run.

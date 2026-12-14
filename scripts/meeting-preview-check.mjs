@@ -233,4 +233,17 @@ set('case=mailbox-pair');
 app.reset();
 check(tables.charities.length, 1);
 check((await mailbox('status')).connect, true);
+const reminder = { p_rep: user, p_charity: charity, p_sponsor: alex.id, p_person: alex.customer_contacts[0].id,
+  p_day: '2031-01-05', p_time: '09:30', p_reason: 'Call Alex', p_finish: null };
+check(app.saveTask(reminder), 'created');
+check(app.saveTask(reminder), 'existing');
+const [created] = forSponsor(tables.follow_ups);
+check(forSponsor(tables.follow_ups).length, 1);
+check(created.customer.id, alex.id);
+check(app.saveTask({ ...reminder, p_rep: teammate, p_finish: created.id }), 'changed');
+check(app.saveTask({ ...reminder, p_finish: created.id }), 'completed');
+check(app.saveTask({ ...reminder, p_finish: created.id }), 'changed');
+check(app.saveTask(reminder), 'created');
+app.reset();
+check(forSponsor(tables.follow_ups).length, 0);
 console.log(count + ' checks passed.');

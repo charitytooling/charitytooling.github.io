@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { useFollowUpDay } from './followUpDay';
@@ -345,6 +345,29 @@ export function useNextFollowUpDays(charityId: string | null, mineFor: string | 
   });
 }
 
+function refreshFollowUps(qc: QueryClient, sponsor: string) {
+  qc.invalidateQueries({ queryKey: ['follow_ups', sponsor] });
+  for (const key of ['follow_ups_calendar', 'next_follow_up', 'customer_ids_with_open_followups',
+    'follow_ups_due_by_customer', 'inbox_ownership']) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+// The optional next step coordinates all reps at the database. Never fall back
+// to an unguarded insert when a response is lost or a migration is missing.
+export function useSaveOutreachFollowUp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: Database['public']['Functions']['save_outreach_follow_up']['Args']) => {
+      const { data, error } = await supabase.rpc('save_outreach_follow_up', input);
+      if (error || !data) throw error ?? new Error('No follow-up result');
+      return data;
+    },
+    retry: false,
+    onSettled: (_, __, input) => refreshFollowUps(qc, input.p_sponsor),
+  });
+}
+
 export function useCreateFollowUp() {
   const qc = useQueryClient();
   return useMutation({
@@ -354,11 +377,7 @@ export function useCreateFollowUp() {
       return data;
     },
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['follow_ups', vars.customer_id] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_calendar'] });
-      qc.invalidateQueries({ queryKey: ['next_follow_up'] });
-      qc.invalidateQueries({ queryKey: ['customer_ids_with_open_followups'] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_due_by_customer'] });
+      refreshFollowUps(qc, vars.customer_id);
     },
   });
 }
@@ -377,11 +396,7 @@ export function useUpdateFollowUp() {
       return data;
     },
     onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ['follow_ups', data.customer_id] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_calendar'] });
-      qc.invalidateQueries({ queryKey: ['next_follow_up'] });
-      qc.invalidateQueries({ queryKey: ['customer_ids_with_open_followups'] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_due_by_customer'] });
+      refreshFollowUps(qc, data.customer_id);
     },
   });
 }

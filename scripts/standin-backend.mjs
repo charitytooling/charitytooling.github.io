@@ -451,6 +451,7 @@ const rpc = {
   charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
   approach_signals: () => [],
   list_charity_members: () => preview?.members() ?? [],
+  save_outreach_follow_up: (p) => JSON.stringify(preview?.saveTask(p) ?? null),
   can_leave_charity: () => false,
   // Admin, Users: the made-up account and one made-up teammate. The real
   // function answers no rows to anyone but a super admin.

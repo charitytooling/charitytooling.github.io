@@ -212,7 +212,26 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       status: 'delivered', created_at: now() });
     return reply(200, { ok: true, text_id: id, status: 'delivered' });
   }
-  return { route, handle, reset, members, pageRows, linkRows: (name, rows) => linkRows(name, rows, tables, user) };
+  function saveTask({ p_rep, p_charity, p_sponsor, p_person, p_finish, p_day, p_time, p_reason }) {
+    const sponsor = tables.customers.find(c => c.id === p_sponsor && c.charity_id === p_charity && !c.archived_at);
+    if (p_rep !== user || !sponsor || (p_person && !sponsor.customer_contacts.some(p => p.id === p_person))) return 'changed';
+    const open = tables.follow_ups.filter(row => row.charity_id === p_charity && row.customer_id === p_sponsor &&
+      (row.contact_id ?? null) === p_person && row.status !== 'done');
+    if (p_finish) {
+      const task = open.find(row => row.id === p_finish && row.assigned_to === user && !row.google_meeting_id);
+      if (!task) return 'changed';
+      task.status = 'done';
+      return 'completed';
+    }
+    if (open.length) return 'existing';
+    if (!p_day) return 'changed';
+    const task = { id: newId(), created_at: now(), charity_id: p_charity, customer_id: p_sponsor,
+      contact_id: p_person, due_date: p_day, due_time: p_time, reason: p_reason, assigned_to: user };
+    linkRows('follow_ups', [task], tables, user);
+    tables.follow_ups.push(task);
+    return 'created';
+  }
+  return { route, handle, reset, members, saveTask, pageRows, linkRows: (name, rows) => linkRows(name, rows, tables, user) };
 }
 
 // Preview links stay local and never open a real meeting room.

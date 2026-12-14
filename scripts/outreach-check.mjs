@@ -32,8 +32,16 @@ const mocks = {
   `,
   '@/state/notes': `
     export const useFollowUps = () => state.tasks;
-    export const useCreateFollowUp = () => ({mutateAsync: state.insert});
-    export const useUpdateFollowUp = () => ({mutateAsync: row => state.updates.push(row)});
+    export const useSaveOutreachFollowUp = () => ({mutateAsync: async p => {
+      if (state.race) return state.race;
+      if (p.p_finish) {
+        state.updates.push({id:p.p_finish, status:'done'});
+        return 'completed';
+      }
+      state.insert({customer_id:p.p_sponsor, charity_id:p.p_charity, contact_id:p.p_person,
+        assigned_to:p.p_rep, due_date:p.p_day, ...(p.p_time ? {due_time:p.p_time} : {}), reason:p.p_reason});
+      return 'created';
+    }});
   `,
   '@/components/Modal': 'export const Modal = ({children}) => children;',
   '@/lib/supabase': 'export const supabase = {};',
@@ -94,7 +102,7 @@ const task = { id: 'one', customer_id: 'fund', charity_id: 'lake', contact_id: '
   assigned_to: 'other', due_date: '2031-01-03', due_time: '09:00:00', reason: 'Ask about the dinner' };
 function reset() {
   Object.assign(state, {
-    slots: [], user: 'rep', charity: 'lake', team: [{user_id:'rep'}, {user_id:'other', full_name:'Casey Lake'}],
+    slots: [], race:null, user: 'rep', charity: 'lake', team: [{user_id:'rep'}, {user_id:'other', full_name:'Casey Lake'}],
     sponsor, live: true, closed: 0, updates: [], inserts: [], withTime: true, offered: [], failed: false,
     tasks: { data: [], refetch: async () => state.tasks }, insert: row => state.inserts.push(row),
     result: {ok:true, status:'queued'}, meeting: null, consent: null,
@@ -247,5 +255,18 @@ for (const scenario of ['conflict','unmounted','lookup error','lost reply']) {
   }
   check(state.inserts.length, scenario === 'lost reply' ? 1 : 0);
   check(state.closed, 0);
+}
+// A second rep won the race after the client rechecked. Leave the prompt
+// open and refresh the original task, even if the server response is late.
+for (const [race, words] of [['existing','No second reminder'], ['changed','Review it in Details']]) {
+  reset();
+  let reads = 0;
+  state.tasks.refetch = async () => { reads++; return state.tasks; };
+  state.race = race;
+  draw().find('Follow up').onClick();
+  draw().find('Tomorrow').onClick();
+  await draw().save.onClick();
+  check(draw().text.includes(words), true);
+  check([reads,state.closed,state.inserts,state.updates], [2,0,[],[]]);
 }
 console.log(count + ' checks passed');

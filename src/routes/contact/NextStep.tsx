@@ -7,7 +7,7 @@ import { useCharityDate } from '@/state/followUpDay';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useMyCharities, type CharitySummary } from '@/state/charities';
 import { displayName, useCustomer } from '@/state/customers';
-import { useCreateFollowUp, useFollowUps, useUpdateFollowUp } from '@/state/notes';
+import { useFollowUps, useSaveOutreachFollowUp } from '@/state/notes';
 import { useFollowUpTime, useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { matchingTask, type Outreach } from './outreach';
 
@@ -57,8 +57,7 @@ function NextStepForm({ to, onClose, who, charity, team, today }: Props & {
 }) {
   const tasks = useFollowUps(to.sponsor);
   const withTime = useFollowUpTime();
-  const create = useCreateFollowUp();
-  const update = useUpdateFollowUp();
+  const saveTask = useSaveOutreachFollowUp();
   const [expanded, setExpanded] = useState(to.channel === 'note');
   const [date, setDate] = useState('');
   const [time, setTime] = useState<string | null>(null);
@@ -105,21 +104,24 @@ function NextStepForm({ to, onClose, who, charity, team, today }: Props & {
       if (!current.current) return;
       if (!fresh.data || !navigator.onLine) throw new Error();
       const match = matchingTask(to, fresh.data);
-      if (existing) {
-        if (!match || match.id !== existing.id || match.assigned_to !== to.user || match.google_meeting_id) return;
-        await update.mutateAsync({ id: match.id, status: 'done' });
-      } else {
-        if (match) return;
-        await create.mutateAsync({
-          charity_id: to.charity,
-          customer_id: to.sponsor,
-          contact_id: to.person,
-          assigned_to: to.user,
-          due_date: date,
-          ...(withTime ? { due_time: time } : {}),
-          reason: reason.trim() || null,
-        });
+      if (existing && (!match || match.id !== existing.id || match.assigned_to !== to.user || match.google_meeting_id)) {
+        setError('This follow-up changed. Review it in Details before continuing.');
+        return;
       }
+      if (!existing && match) return;
+      const result = await saveTask.mutateAsync({
+        p_rep: to.user, p_charity: to.charity, p_sponsor: to.sponsor, p_person: to.person,
+        p_finish: existing?.id ?? null, p_day: existing ? null : date,
+        p_time: withTime && !existing ? time : null, p_reason: existing ? null : reason.trim() || null,
+      });
+      if (!current.current) return;
+      if (result === 'existing' || result === 'changed') {
+        setError(result === 'existing' ? 'A follow-up was already scheduled. No second reminder was added.'
+          : 'This follow-up changed. Review it in Details before continuing.');
+        await tasks.refetch();
+        return;
+      }
+      if (result !== (existing ? 'completed' : 'created')) throw new Error();
       if (current.current) onClose();
     } catch {
       setError('Couldn’t confirm the change. Check Follow-ups before trying again.');
