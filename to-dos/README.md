@@ -17,7 +17,7 @@ and live verification are separate decisions.
 
 ## Cards
 
-24 active cards · 4 open · 11 building · 9 gated · 0 parked
+24 active cards · 3 open · 12 building · 9 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -59,7 +59,7 @@ and live verification are separate decisions.
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#36 AI assistance with rep review](rep-assistance.md) | open | Planned | Start with a source-linked briefing from fictional sponsor records. |
+| [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Review the excerpts and check source jumps on a phone. |
 
 ### Phase 5 · Scale
 

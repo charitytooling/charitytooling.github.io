@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MeetingActions } from '@/components/MeetingActions';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { timeLabel } from '@/lib/followUpTime';
@@ -42,6 +42,7 @@ import { CallDetails } from '../CallDetails';
 import { MailIcon, MessageIcon, PhoneIcon } from '../ReachOut';
 import type { TimelineCtx } from './source';
 import { MORE_SOURCES } from './sources';
+import { SponsorBriefing } from './SponsorBriefing';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const PAGE = 100;
@@ -181,6 +182,7 @@ export function SponsorTimeline({
   // the top (card #23, carriage 5). Off, the newest line is first.
   newestLast?: boolean;
 }) {
+  const linePrefix = useId();
   const [chip, setChip] = useState<TimelineChip>('all');
   // Whose lines are listed: 'all', 'me', or a teammate's id (admins only).
   const [by, setBy] = useState<string>(startBy);
@@ -230,10 +232,20 @@ export function SponsorTimeline({
   // The newest `shown` lines either way; newest last, they are turned round.
   const drawn = newestLast ? [...visible].reverse() : visible;
   const earlier = filtered.length - visible.length;
+  const briefing = userId && visible.length > 0 && (
+    <SponsorBriefing
+      key={JSON.stringify([userId, charityId, customerId, active, picked])}
+      visible={visible.filter((item) => item.key !== editingKey)}
+      scope={{ charityId, customerId }}
+      prefix={linePrefix}
+      people={people}
+    />
+  );
 
   return (
     <div className="space-y-3">
       {!newestLast && summary}
+      {!newestLast && briefing}
       {/* Said of the sponsor, whoever is picked. */}
       {facts && <LastFacts items={items} />}
 
@@ -320,6 +332,7 @@ export function SponsorTimeline({
               {group.items.map((item) => (
                 <li key={item.key} data-side={sideOf(item)} className="py-1">
                   <Line
+                    id={linePrefix + item.key}
                     item={item}
                     ctx={ctx}
                     customerId={customerId}
@@ -333,6 +346,7 @@ export function SponsorTimeline({
           </div>
         ))
       )}
+      {newestLast && briefing}
       {newestLast && summary}
       {!newestLast && earlier > 0 && (
         <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
@@ -436,6 +450,7 @@ const LONG = 220;
 // email's copy, a call's transcript and recording, a text's number and how it
 // went, the whole of a long note. A text is a bubble; the rest are cards.
 function Line({
+  id,
   item,
   ctx,
   customerId,
@@ -443,6 +458,7 @@ function Line({
   onEdit,
   followOn,
 }: {
+  id: string;
   item: TimelineItem;
   ctx: TimelineCtx;
   customerId: string;
@@ -602,11 +618,13 @@ function Line({
     </>
   );
 
+  const target = { id, tabIndex: -1 };
   if (side === 'none') {
     return (
       // As wide as its words, and the full width while it is being changed.
       <div
-        className={`mx-auto max-w-[94%] rounded-xl bg-ink-100 px-3 py-1.5 dark:bg-ink-800/70 sm:max-w-[80%] ${
+        {...target}
+        className={`focus:ring-2 focus:ring-accent mx-auto max-w-[94%] rounded-xl bg-ink-100 px-3 py-1.5 dark:bg-ink-800/70 sm:max-w-[80%] ${
           editing ? 'w-full' : 'w-fit'
         }`}
       >
@@ -643,7 +661,7 @@ function Line({
   const needsALook = item.tone === 'bad' && (item.direction === 'in' || item.channel === 'email');
 
   return (
-    <div className={`flex items-start gap-2 ${ours ? 'justify-end' : ''}`}>
+    <div {...target} className={`focus:ring-2 focus:ring-accent flex items-start gap-2 ${ours ? 'justify-end' : ''}`}>
       {!ours && patch}
       {isText ? (
         // A text: its first row, then its words in a bubble as wide as they are.
