@@ -3,12 +3,12 @@ name: "Today for each rep"
 title: Today for each rep
 number: 32
 phase: 3
-group: open
-stage: Planned
-status: Added to the roadmap on 2026-12-13. Design proposal for review.
+group: building
+stage: Building
+status: Started December 13 on codex/ct-32-today. Pending tests and owner review.
 summary: >
   A rep should be able to start the morning knowing what needs attention and who is waiting.
-next: Prototype an optional view with a rep’s real follow-up and calendar rules.
+next: Review the optional Today view with a busy rep, a new rep and a charity switch.
 size: M
 blocker: none
 ---

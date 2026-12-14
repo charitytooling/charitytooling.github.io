@@ -8,7 +8,7 @@ stage: Tested locally
 status: Built on codex/meetings after the owner encountered a second existing account on December 13. Local checks only.
 summary: >
   A rep can verify a different Google Workspace mailbox in each charity even when the work address has its own app account.
-next: Review the 30-day renewal period and verify with a test Workspace before release.
+next: Test 90-day verification offline. Hold the live Workspace check.
 size: M
 blocker: Test Google web client and Workspace setup required for live verification.
 ---
@@ -28,4 +28,4 @@ No sign-in identity or existing history was moved.
 
 Check this with separate rep accounts and the actual Google chooser in a test project. Confirm
 a former member cannot read live mail and that the correct mailbox is shown after changing charity.
-Check the expiry and reset paths. Review the expiry and retention policy with the owner.
+Check the expiry and reset paths. The owner chose 90 days on December 13 and requested offline testing only for now.

@@ -9,11 +9,15 @@ A **gated** card names an outside dependency. **Live checks** means some steps s
 a real account, device or provider. Refer to [owner actions](owners-list.md) and the
 [release checklist](../docs/release-review.md) for those steps.
 
+[Review and acceptance](../docs/acceptance.md) explains how work moves from its own thread
+to a joint decision. **Tested locally** still needs review. Owner acceptance, release approval
+and live verification are separate decisions.
+
 <!-- punch-list:start -->
 
 ## Cards
 
-24 active cards · 7 open · 8 building · 9 gated · 0 parked
+24 active cards · 5 open · 10 building · 9 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -25,7 +29,7 @@ a real account, device or provider. Refer to [owner actions](owners-list.md) and
 | [#29 Accessible forms and dialogs](shared-controls.md) | building | Tested locally | Verify screen reader and physical iPhone behavior with #23. |
 | [#30 Release inventory and verification](release-review.md) | building | Tested locally | Review the two migrations and five functions before release. |
 | [#31 One current punch list](punch-list-index.md) | building | Tested locally | Verify the generated index in the first draft PR. |
-| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | building | Tested locally | Review the 30-day renewal period and verify with a test Workspace before release. |
+| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | building | Tested locally | Test 90-day verification offline. Hold the live Workspace check. |
 
 ### Phase 2 · Complete existing work
 
@@ -39,15 +43,15 @@ a real account, device or provider. Refer to [owner actions](owners-list.md) and
 | [#21 Sponsor Gmail](gmail-punchlist.md) | gated | Live checks | Verify the new mailbox choice on #39 before checking live conversations. |
 | [#22 History and Activity](timeline-punchlist.md) | gated | Live checks | Check live delivery outcomes with approval and review the local recipient fixes. |
 | [#23 Sponsor conversation](sponsor-conversation/README.md) | gated | Live checks | Verify typing and returning to History on a physical iPhone. |
-| [#24 Owner actions and approvals](owners-list.md) | gated | Tracking | Start with the mailbox check and carrier review. Track approvals separately. |
+| [#24 Owner actions and approvals](owners-list.md) | gated | Tracking | Review the offline mailbox demo. Keep live Google checks on hold. |
 | [#25 Google Meet scheduling](meetings-on-google-calendar.md) | building | Tested locally | Review the local walkthrough and the coordinated release plan before live verification. |
 
 ### Phase 3 · Simplify the daily routine
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#32 Today for each rep](today.md) | open | Planned | Prototype an optional view with a rep’s real follow-up and calendar rules. |
-| [#33 Conversation summary and draft recovery](sponsor-summary.md) | open | Planned | Test a compact commitment summary and recoverable drafts with a rep. |
+| [#32 Today for each rep](today.md) | building | Building | Review the optional Today view with a busy rep, a new rep and a charity switch. |
+| [#33 Conversation summary and draft recovery](sponsor-summary.md) | building | Building | Review recovery after interruption and confirm that another person or charity cannot see the draft. |
 | [#34 Shared inbox and unfiled replies](inbox.md) | open | Planned | Map the existing Calls and Activity filters to inbox states. |
 | [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | open | Planned | Extend the existing note picker to an optional prompt after successful outreach. |
 
@@ -225,8 +229,8 @@ blocker: What it waits on, or "none".
 
 - **Add**: write the file with the next free number, in a pull request like any other.
 - **Change**: edit the front matter (`status`, `next`, `group`) and the prose under it as the work moves.
-- **Retire**: delete the file when the work has shipped. The pull requests carry the record from then on.
-- **When a card counts as shipped**, by the owner's answer of 2026-12-11 ("Built and checked"): once everything a session can build and check is done. Steps only the owner or an outside party can take move to the Owner's list, card #24 (`owners-list.md`). A card that still owes a session a build, a mend, a walker's look or a check stays open, even when that waits on the owner.
+- **Accept** after the fix has been built, tested and reviewed together. Record the accepted scope, revision and date on the card. Keep each working thread open until explicit acceptance.
+- **Retire** once all required work and checks are complete and the owner has accepted the result. Keep the record in Git and add the number to the retirement list. Move outstanding owner or outside steps to [#24](owners-list.md). Never treat an unfinished check as passed. See the [review process](../docs/acceptance.md).
 
 ## Retired cards
 

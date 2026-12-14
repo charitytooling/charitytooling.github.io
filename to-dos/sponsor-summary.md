@@ -3,12 +3,12 @@ name: "Conversation summary and draft recovery"
 title: Conversation summary and draft recovery
 number: 33
 phase: 3
-group: open
-stage: Planned
-status: Added to the roadmap on 2026-12-13. Design proposal for review.
+group: building
+stage: Building
+status: Started December 13 on codex/ct-33-drafts. Pending tests and owner review.
 summary: >
   A rep returning after a call needs the right person, last response and next commitment at a glance.
-next: Test a compact commitment summary and recoverable drafts with a rep.
+next: Review recovery after interruption and confirm that another person or charity cannot see the draft.
 size: L
 blocker: none
 ---
