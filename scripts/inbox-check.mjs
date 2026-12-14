@@ -5,7 +5,9 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
 import { PostgrestClient } from '@supabase/postgrest-js';
-import { QueryClient } from '@tanstack/react-query';
+
+// Match the bundled page's CommonJS instance of the online manager.
+const { onlineManager, QueryClient } = createRequire(import.meta.url)('@tanstack/react-query');
 
 const charity = 'river', user = 'jordan', other = 'casey';
 const state = { charity, user, qc: new QueryClient(), requests: [], tables: {} };
@@ -32,10 +34,14 @@ const bundle = await build({
     import { QueryClientProvider } from '@tanstack/react-query';
     import { CallsPage } from '@/routes/Calls';
     import { SponsorTimeline } from '@/routes/contact/timeline/Timeline';
-    import { useInbox } from '@/state/inbox';
+    import { useInbox, useInboxOwnership } from '@/state/inbox';
     export { sortCallsIn } from '@/routes/Calls';
-    export { stillCurrent, reviewList } from '@/routes/calls/review';
-    function Capture() { state.inbox = useInbox(state.charity, state.user); return null; }
+    export { checkReview, reviewList } from '@/routes/calls/review';
+    function Capture() {
+      state.inbox = useInbox(state.charity, state.user);
+      state.ownership = useInboxOwnership(state.charity, state.user, state.day);
+      return null;
+    }
     function render(component, location) {
       return renderToStaticMarkup(<QueryClientProvider client={state.qc}>
         <StaticRouter location={location}>{component}</StaticRouter>
@@ -55,7 +61,7 @@ const bundle = await build({
 });
 const mod = {};
 new Function('require', 'module', 'state', bundle.outputFiles[0].text)(createRequire(import.meta.url), mod, state);
-const { draw, capture, history, sortCallsIn, reviewList, stillCurrent } = mod.exports;
+const { draw, capture, history, sortCallsIn, reviewList, checkReview } = mod.exports;
 let checks = 0;
 function same(actual, expected) { assert.deepEqual(actual, expected); checks++; }
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
@@ -303,26 +309,61 @@ try {
 
   // Refetch the clicked source through the real observer. A changed
   // conversation or a refused read cannot proceed on the cached result.
+  state.day = day;
   capture();
   const [saved, incoming, failed] = reviewList(all, null);
-  same(await stillCurrent(incoming, state.inbox, null), true);
+  const check = (row, rep = null) => checkReview(row, state.inbox, rep, state.ownership);
+  const start = state.requests.length;
+  onlineManager.setOnline(false);
+  try {
+    same(await check(incoming, user), 'unavailable');
+    same(state.requests.length, start);
+  } finally {
+    onlineManager.setOnline(true);
+  }
+  same(await check(incoming), 'current');
+  same(await check(failed, other), 'current');
+  same(await check(saved, user), 'current');
+  same(state.requests.slice(start).map((r) => r.table), ['text_messages', 'email_log', 'sponsor_mail_messages']);
+
+  // A shared text can leave the filtered list without the text itself
+  // changing. Hand it off to Casey after Jordan has already rendered it.
+  same(await check(incoming, user), 'current');
+  same(draw('?rep=me&outcome=answered').includes('Could we volunteer?'), true);
+  state.tables.follow_ups = [{ ...task, assigned_to: other }];
+  same(await check(incoming, user), 'coverage');
+  same(draw('?rep=me').includes('Could we volunteer?'), false);
+  same(draw('?rep=casey').includes('Could we volunteer?'), true);
+  same(incomingText(draw()).includes('Follow-up · Casey Sample · due today'), true);
+  same(await check(incoming, other), 'current');
+  same(draw('?rep=me&outcome=undelivered').includes('Show all conversations for everyone'), true);
+  same(draw().includes('Show all conversations for everyone'), false);
+  state.tables.approaches = [{ ...account, rep_id: user }];
+  same(await check(incoming, user), 'current');
+  state.tables.approaches = [{ ...account, rep_id: user, closed_at: now }];
+  same(await check(incoming, user), 'coverage');
+  state.tables.follow_ups = null;
+  same(await check(incoming, other), 'unavailable');
+  same(draw('?rep=casey').includes('Couldn’t load follow-ups'), true);
+  state.tables.follow_ups = [task];
+  same(await check(incoming, user), 'current');
   state.tables.text_messages = [text, sent];
-  same(await stillCurrent(incoming, state.inbox, null), false);
+  same(await check(incoming), 'changed');
   state.tables.text_messages = [text, stop];
-  same(await stillCurrent(incoming, state.inbox, null), false);
+  same(await check(incoming, user), 'changed');
   same(draw().includes('Could we volunteer?'), false);
   state.tables.sponsor_mail_messages = [mail, copy];
   const [otherCopy] = reviewList({ mail: [mail, copy] }, other);
-  same(await stillCurrent(otherCopy, state.inbox, other), true);
+  same(await check(otherCopy, other), 'current');
   state.tables.sponsor_mail_messages = [];
-  same(await stillCurrent(saved, state.inbox, null), false);
+  same(await check(saved), 'changed');
   state.tables.email_log = null;
-  same(await stillCurrent(failed, state.inbox, null), false);
+  same(await check(failed), 'unavailable');
   same(draw().includes('Retry'), true);
   same(draw().includes('No conversations to review'), false);
   same(draw().includes('Spring plans'), false);
   state.tables.email_log = [email];
-  same(await stillCurrent(failed, state.inbox, null), true);
+  same(await check(failed), 'current');
   same(draw().includes('Spring plans'), true);
   seed(['calls', 'in', charity], null);
   same(draw().includes('Couldn’t load all calls'), true);

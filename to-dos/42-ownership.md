@@ -5,7 +5,7 @@ number: 42
 phase: 3
 group: building
 stage: Tested locally
-status: Read-only review on codex/ct-42-ownership. Owner review pending.
+status: Tested a shared-text handoff in the local mobile preview. Two-rep review pending.
 summary: >
   A covering rep can see who sent or saved a message, who holds the approach and who owns a matching follow-up.
 next: Review a handoff and a shared conversation with two reps.
@@ -44,15 +44,26 @@ Private mail stays separate. STOP remains in History. The review adds no writes.
 
 ## Local evidence and remaining review
 
-On December 13, 2026, `node scripts/inbox-check.mjs` passed 185 checks using
+On December 13, 2026, `node scripts/inbox-check.mjs` passed 204 checks using
 fictional records, an in-memory reader and rendered markup. Cases included
 reassignment, missing sources, conflicting contacts, opt-outs and switching
 users and charities. The Today, timeline, sponsor mail cache and unfiled mail
 checks and `npm run lint` passed. The three walkthrough rows were also rendered
 with the local sample data.
 
+When a rep opens an incoming shared text through **Me** or a teammate filter,
+the app rechecks assignments and the message together. If the text moved out
+of that rep’s coverage, the list explains the change and keeps History closed.
+An empty filtered list offers **Show all conversations for everyone**. Opening
+a saved email, a delivery problem or a row under Everyone skips the extra reads.
+
+Run `PORT=49742 npm run preview:meetings`, then `node scripts/inbox-walkthrough.mjs`
+with Playwright available. The [walkthrough](../scripts/inbox-walkthrough.mjs)
+simulates a teammate taking over a due follow-up between rendering and opening
+the text. Chromium and WebKit passed at 320 pixels, including keyboard focus,
+clearing the filters and opening the original in History.
+
 A source reaching 1,000 records can omit assignments. The list flags partial
-results. Another rep can change an assignment between refreshes. Review the
-wording and simultaneous coverage on a phone with two reps. Browser interaction,
-live access policies and providers were outside this offline check. Owner
-acceptance is pending.
+results. A teammate can still change coverage after the recheck. Two signed-in
+reps should review the handoff, wording and phone behavior together. Live access
+policies, provider delivery and owner acceptance remain open.

@@ -5,7 +5,7 @@ number: 34
 phase: 3
 group: building
 stage: Tested locally
-status: Shared review on codex/ct-34-inbox. Local review pending.
+status: Shared review and handoff tested with fictional records. Two-rep review pending.
 summary: >
   A rep covering a teammate needs one list of conversations that still need an answer.
 next: Review coverage filters, History links and private mail separation with two reps.
@@ -61,6 +61,8 @@ separately when the signed-in rep has an eligible mailbox. Only **Look** opens i
   email destination or saved thread before filtering. STOP stays in History.
   A new message elsewhere or in an unsaved mailbox cannot establish resolution.
   Review opens History without starting a draft or retrying delivery.
+- A [handoff](42-ownership.md) while a filtered shared text is open in the list
+  triggers a coverage recheck on the way to History.
 - A source failure offers a retry. The list flags sources reaching 1,000 rows.
   A removed event or one beyond History’s own limits can be unavailable.
 
