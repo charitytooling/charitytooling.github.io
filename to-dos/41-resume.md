@@ -5,10 +5,10 @@ number: 41
 phase: 3
 group: building
 stage: Tested locally
-status: Offline route checks passed on codex/ct-41-resume. Open for owner review.
+status: Tested busy-day navigation, returning to the right row and preserving a note through the footer.
 summary: >
   Reps can return to the same place in Today or move to the next sponsor without completing work.
-next: Review Back and Next on a busy day with a rep and check phone scrolling and focus.
+next: Try Back and Next on a busy day and check spoken feedback on the phone.
 size: M
 blocker: none
 ---
@@ -23,8 +23,7 @@ Use the fictional [Today preview](http://127.0.0.1:49580/preview?case=rounds) wi
 1. Open **Read conversation** on Maya’s callback. Check the note in History, then press
    **Back to Today**. Focus should return to that link. Try **Open follow-ups** and
    browser Back too. On a phone the follow-up opens Details.
-2. For a longer list, give Jordan untimed follow-ups for today on six other fictional
-   sponsors using the date picker. In Today, press **Show more** and open the sixth row.
+2. For a longer list, open **Work through a busy day** from the walkthrough. In Today, press **Show more** and open the sixth row.
    Type a note, choose **Next sponsor** and then **Keep editing**. Check the text is still
    there. Clear it and try Next again. The seventh sponsor should open.
 3. Go back once. The list should still be expanded with focus on the seventh row.
@@ -59,3 +58,7 @@ Review the actual browser history, confirmation dialog, sticky controls, screen 
 and phone keyboard with the owner. The additional Today read on a sponsor page can
 take time on large lists. Work can change between refreshes. No live service, device
 or database check was run here. Combined checks and owner acceptance remain open.
+
+## December 13 follow-up
+
+Open **Work through a busy day** in the local walkthrough. The first nine follow-ups are due today, with one more overdue. Use **Show more** to focus row six. In Messages type a note, switch to Update, then Details, select Next sponsor and Keep editing. Return to Messages, clear the note and go to the next sponsor. Back to Today returns to row seven. The [browser exercise](../scripts/today-walkthrough.mjs) also checks browser Back to the secondary conversation link. Chromium and WebKit passed at 320 and 390 CSS pixels.

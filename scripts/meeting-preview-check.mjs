@@ -140,7 +140,15 @@ check(set('case=admin'), '/admin/charities/' + charity);
 check(set('case=rounds'), '/today');
 check(set('case=rounds'), '/today');
 check(tables.follow_ups.filter(t => t.assigned_to === user).map(t => t.customer.id), [maya.id, alex.id]);
+for (let i = 0; i < 2; i++) {
+  check(set('case=busy'), '/today');
+  const busy = tables.follow_ups.filter(t => t.assigned_to === user);
+  check(busy.length, 4);
+  check(new Set(busy.map(t => t.customer.id)).size, busy.length);
+  check(busy.some(t => t.customer.id === lee.id || t.customer.id === sam.id), false);
+}
 check(set('case=today'), '/today');
+check(tables.follow_ups.map(t => t.customer.id), [maya.id, lee.id]);
 check(tables.charity_members[0].role, 'rep');
 check(set('case=call'), '/contact/' + alex.id);
 check(tables.phone_lines[0].talk_enabled, true);

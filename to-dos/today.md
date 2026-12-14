@@ -5,7 +5,7 @@ number: 32
 phase: 3
 group: building
 stage: Tested locally
-status: Optional Today view on codex/ct-32-today. Local review pending.
+status: Busy lists have section shortcuts and keyboard focus on newly revealed sponsors.
 summary: >
   A rep should be able to start the morning knowing what needs attention and who is waiting.
 next: Review the charity clock, shared calls and first-contact suggestions with a rep.
@@ -86,3 +86,7 @@ The Calendar grid, overdue list, next task badge and follow-up date pickers in
 Calendar and sponsor Details use the charity day. If its zone is missing, Calendar
 labels its device-time fallback. Today asks for a valid zone before listing work.
 Check a delegate across midnight and confirm that a month chosen by hand stays put.
+
+## December 13 follow-up
+
+With more than five rows in at least two sections, choose a section at the top to jump to its heading. Show more puts focus on the first new sponsor. Neither action changes a task or adds a browser history entry.

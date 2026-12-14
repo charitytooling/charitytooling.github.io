@@ -49,10 +49,30 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
   cases.set('today', '/today');
   cases.set('rounds', '/today');
+  cases.set('busy', '/today');
+  const practiceTasks = new Set();
   const roundTask = newId();
-  function rounds(enabled) {
+  function rounds(selected) {
+    tables.follow_ups = tables.follow_ups.filter(task => !practiceTasks.has(task.id));
+    practiceTasks.clear();
+    if (selected === 'busy') {
+      const day = localParts(new Date(now()), zone).day;
+      const yesterday = new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+      for (const sponsor of tables.customers) {
+        if (sponsor.archived_at || sponsor.id === stopped.id || sponsor.id === sample.id ||
+            tables.follow_ups.some(task => task.customer_id === sponsor.id && ['open', 'snoozed'].includes(task.status))) continue;
+        const task = { id: newId(), charity_id: charity, customer_id: sponsor.id,
+          contact_id: sponsor.customer_contacts[0]?.id ?? null, reason: 'Review spring fundraiser plans',
+          assigned_to: user, created_by: user, created_at: now(), status: 'open',
+          due_date: practiceTasks.size === 7 ? yesterday : day, due_time: null };
+        linkRows('follow_ups', [task], tables, user);
+        tables.follow_ups.push(task);
+        practiceTasks.add(task.id);
+        if (practiceTasks.size === 8) break;
+      }
+    }
     tables.follow_ups = tables.follow_ups.filter(task => task.id !== roundTask);
-    if (!enabled || tables.follow_ups.some(task => task.customer_id === sample.id &&
+    if (!['rounds', 'busy'].includes(selected) || tables.follow_ups.some(task => task.customer_id === sample.id &&
         ['open', 'snoozed'].includes(task.status))) return;
     const task = { id: roundTask, charity_id: charity, customer_id: sample.id,
       contact_id: sample.customer_contacts[0].id, reason: 'Thank Alex for the introduction',
@@ -116,6 +136,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   }
   function reset() {
     recent.clear();
+    practiceTasks.clear();
     const fresh = structuredClone(baseline);
     for (const key of Object.keys(tables)) delete tables[key];
     Object.assign(tables, fresh.tables);
@@ -137,7 +158,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   function route(req, res, url, send) {
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
-      rounds(selected === 'rounds');
+      rounds(selected);
       if (tables.phone_lines[0]) tables.phone_lines[0].talk_enabled = selected === 'call';
       mailboxDemo(selected);
       tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';

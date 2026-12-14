@@ -5,10 +5,10 @@ number: 27
 phase: 1
 group: building
 stage: Tested locally
-status: Local work on codex/meetings, pending release review.
+status: The walkthrough includes a busy day with ten follow-ups and resets between scenarios.
 summary: >
   A new rep needs somewhere to practice. A team lead needs to demonstrate a handoff without exposing a donor record.
-next: Try the walkthrough on a physical phone and review reset behavior.
+next: Ask a new rep to try the busy day and reset the fictional records.
 size: M
 blocker: none
 ---
@@ -51,3 +51,7 @@ clearing practice activity. All 24 offline suites, lint and build passed.
 in one tab. Records and role are shared by the preview server. Pending meeting
 retries are per tab. Review this reset behavior and repeat on a physical phone
 before acceptance. No live accounts, providers or database were exercised.
+
+## December 13 follow-up
+
+The busy-day example adds only practice tasks. Opening another scenario removes those sample tasks. Reset sample activity clears all practice changes. The preview suite checks repeated entry and removal and preserves existing assignments.

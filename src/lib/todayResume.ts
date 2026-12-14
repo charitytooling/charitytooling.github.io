@@ -98,6 +98,9 @@ export function restoreLink(link: HTMLAnchorElement, top: number) {
   const shell = link.ownerDocument;
   const header = shell.querySelector('[data-shell="top"]')?.getBoundingClientRect().bottom ?? 0;
   const tabs = shell.querySelector('[data-shell="nav"]')?.getBoundingClientRect().top ?? window.innerHeight;
-  const offset = Math.max(header, Math.min(top, tabs - 60));
-  window.scrollBy({ top: link.getBoundingClientRect().top - offset });
+  const call = shell.querySelector('[data-call-bar]')?.getBoundingClientRect().top ?? tabs;
+  const rect = link.getBoundingClientRect();
+  // Fit the whole action, including a wrapping sponsor name and reason.
+  const offset = Math.max(header, Math.min(top, Math.min(call, tabs) - Math.max(60, rect.height)));
+  window.scrollBy({ top: rect.top - offset });
 }

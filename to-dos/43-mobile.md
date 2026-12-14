@@ -5,7 +5,7 @@ number: 43
 phase: 3
 group: building
 stage: Tested locally
-status: Offline review on codex/ct-43-mobile from 06b970f. Owner review pending.
+status: Phone walkthrough now checks Details with an active follow-up badge.
 summary: >
   A rep can check the recipient, resume a draft and return to the same sponsor action using a keyboard.
 next: Review initial focus, draft recovery and spoken feedback on a phone.
@@ -78,3 +78,7 @@ checks after the conversation settled preserved position. The sponsor tab row
 still uses Tab and Enter without arrow-key navigation. This pass leaves the
 conversation layout and tab row unchanged. No live providers or deliveries were
 tested. Owner acceptance remains open.
+
+## December 13 follow-up
+
+The footer names the destination before the full count, such as “Details, 1 open follow-up”. The visual badge still caps at 9+. Test the spoken label with VoiceOver on a phone.

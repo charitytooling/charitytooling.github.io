@@ -140,6 +140,21 @@ function Agenda(scope: Scope) {
           <Link to="/ledger" className="btn-ghost">Open Ledger</Link>
         </div>
       )}
+      {sections.length > 1 && rows.length > 5 && (
+        <nav aria-label="Jump to a section of Today" className="flex flex-wrap gap-2">
+          {sections.map(({ group, rows }) => (
+            <button key={group} type="button" aria-controls={'today-' + group}
+              className={action + ' min-h-11 rounded-xl border border-ink-200 px-3 text-sm dark:border-ink-700'}
+              onClick={() => {
+                const heading = document.getElementById('today-' + group);
+                heading?.focus({ preventScroll: true });
+                heading?.scrollIntoView({ block: 'start' });
+              }}>
+              {groups[group]} <span className={muted}>({rows.length})</span>
+            </button>
+          ))}
+        </nav>
+      )}
       {sections.map(({ group, rows: list }) => {
         const limit = shown[group] ?? 5;
         return <Section key={group} group={group} rows={list} day={day} zone={zone} link={link}
@@ -156,21 +171,32 @@ function Agenda(scope: Scope) {
 function Section({ group, rows, day, zone, link, limit, showMore }: {
   group: Group; rows: Item[]; day: string; zone: string; link: SponsorLink; limit: number; showMore: () => void;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  const firstNew = useRef<number | null>(null);
+  useEffect(() => {
+    if (firstNew.current === null) return;
+    const added = list.current?.children[firstNew.current]?.querySelector('a');
+    firstNew.current = null;
+    if (added) restoreLink(added, 0);
+  }, [limit]);
   return (
     <section className="card !p-0" aria-label={groups[group]}>
       <header className="px-4 py-3 border-b border-ink-100 dark:border-ink-800">
-        <h2 className="font-semibold flex items-baseline justify-between gap-2">
+        <h2 id={'today-' + group} tabIndex={-1} className="scroll-under-tall-top-bar font-semibold flex items-baseline justify-between gap-2">
           <span className={group === 'overdue' ? 'text-red-700 dark:text-red-400' : ''}>{groups[group]}</span>
           <span className={muted}>{rows.length}</span>
         </h2>
         {group === 'review' && <p className={muted}>Check History for a later response before reaching out.</p>}
         {group === 'suggestions' && <p className={muted}>You marked these sponsors Fit. There’s no recorded outreach or scheduled follow-up.</p>}
       </header>
-      <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+      <ul ref={list} className="divide-y divide-ink-100 dark:divide-ink-800">
         {rows.slice(0, limit).map((item) => <Row key={item.key} item={item} day={day} zone={zone} link={link} />)}
       </ul>
       {rows.length > limit && (
-        <button className={action + ' px-4 min-h-11 text-sm'} onClick={showMore}>
+        <button className={action + ' px-4 min-h-11 text-sm'} onClick={() => {
+          firstNew.current = limit;
+          showMore();
+        }}>
           Show more ({rows.length - limit} left)
         </button>
       )}

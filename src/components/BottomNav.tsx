@@ -78,7 +78,6 @@ export function BottomNav() {
                 {!!badge && (
                   <span data-follow-ups="" className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-blue-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
                     {badge > 9 ? '9+' : badge}
-                    <span className="sr-only"> open {badge === 1 ? 'follow-up' : 'follow-ups'}</span>
                   </span>
                 )}
               </span>
@@ -89,6 +88,7 @@ export function BottomNav() {
             <li key={tab} className={tab === 'contact' ? 'flex-[1.25]' : 'flex-1'}>
               {card === null ? (
                 <Link to={to} aria-current={active ? 'page' : undefined}
+                  aria-label={badge ? `${label}, ${badge} open ${badge === 1 ? 'follow-up' : 'follow-ups'}` : undefined}
                   data-side-button={tab === 'contact' ? 'conversation' : tab === 'details' ? 'details' : undefined}
                   state={withinSponsor && state?.today ? { today: state.today } : null}
                   replace={withinSponsor && !!state?.today}
