@@ -51,7 +51,7 @@ export function practiceConversation({ tables, user, charity, sample, now, newId
         subject, mail_count: mail.length, in_count: 1, first_mail_at: mail[0].sent_at,
         last_mail_at: last.sent_at, last_direction: last.direction, saved_at: now() });
       for (const item of mail) messages.push({ ...scope, ...item, id: newId(), thread_id: id,
-        from_sponsor: item.direction === 'in', snippet: item.body_text, created_at: now() });
+        rfc_message_id: '<' + item.id + '@birch.example>', from_sponsor: item.direction === 'in', snippet: item.body_text, created_at: now() });
     }
     return reply(200, { ok: true, saved_id: id, mail: mail.length, added: found ? 0 : mail.length, left_out: 1 });
   };

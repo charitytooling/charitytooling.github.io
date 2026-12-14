@@ -48,6 +48,14 @@ const words = { subject: 'Spring event', body: 'Thanks, Alex!' };
 check(saveDraft(key, { ...words, agreed: true, mail: 'private', meeting: 'id', attachments: ['file'] }, false), true);
 check(Object.keys(readDraft(key)).sort(), ['body', 'checking', 'expires', 'subject']);
 check(readDraft(key).body, words.body);
+const replyKey = await draftKey({ ...email, replyToMessageId: 'saved-message-a' });
+check(replyKey.includes('saved-message-a'), false);
+check(readDraft(replyKey), null);
+check(saveDraft(replyKey, { subject: 'Re: Spring event', body: 'Reply to Alex' }, true), true);
+check(readDraft(await draftKey({ ...email, replyToMessageId: 'saved-message-b' })), null);
+check(readDraft(replyKey).checking, true);
+check(readDraft(key).body, words.body);
+clearDraft(replyKey);
 for (const different of [
   { user: 'other' },
   { charity: 'two' },

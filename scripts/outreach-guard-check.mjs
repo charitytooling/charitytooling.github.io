@@ -12,7 +12,16 @@ const recipient = 'alex@example.test';
 const target = { charity_id: lake, customer_id: 'birch' };
 const email = { ...target, subject: 'Dinner', body_html: '<p>Tuesday?</p>' };
 const sms = { ...target, action: 'send', body: 'Tuesday?\nAt six?' };
+const saved = {
+  ...target, id: '30000000-0000-4000-8000-000000000001', direction: 'in', from_sponsor: true,
+  from_email: 'Alex@example.test', rfc_message_id: '<fundraiser@example.test>', subject: 'Fundraiser',
+  // Match the nested PostgREST filters against the joined thread.
+  'thread.charity_id': lake, 'thread.customer_id': 'birch', 'thread.contact_id': 'alex',
+};
+const reply = { ...target, contact_id: 'alex', reply_to_message_id: saved.id,
+  reply_subject: 'Re: Fundraiser', body_html: '<p>See you there!</p>' };
 const data = {
+  sponsor_mail_messages: [saved],
   charities: [lake, pine].map(id => ({ id, name: 'Sample fund' })),
   profiles: [],
   charity_members: [lake, pine].flatMap(charity_id => ['maya', 'lee'].map(user_id => ({ charity_id, user_id }))),
@@ -57,7 +66,13 @@ function fixture(_url, key, options) {
       const eq = {};
       let rows = data[table], change, remove;
       return {
-        select() { return this; },
+        select(columns) {
+          if (table === 'sponsor_mail_messages') {
+            assert.equal(key, 'anon');
+            assert.match(columns, /thread:sponsor_mail_threads!inner/);
+          }
+          return this;
+        },
         eq(field, value) { eq[field] = value; return this; },
         in(field, values) { rows = rows.filter(row => values.includes(row[field])); return this; },
         order() { return this; }, limit() { return this; }, gte() { return this; },
@@ -149,6 +164,7 @@ try {
   const winner = await simultaneous(email, { ...email, contact_id: 'alias', template_id: 'copy' }, 'lee');
   check(data.email_log.map(row => row.sent_by), [winner]);
   check(data.notes.map(row => row.created_by), [winner]);
+  check('headers' in calls.at(-1), false);
   console.log('Two reps, same email → one provider request, one log, one note.');
   await simultaneous(sms, { ...sms, body: '  Tuesday?\r\nAt six?', contact_id: 'alias' }, 'maya');
   check(data.text_messages.length, 1);
@@ -174,7 +190,35 @@ try {
   await db.exec("update public.outreach_claims set claimed_at = statement_timestamp() - interval '61 seconds'");
   await simultaneous(email, email, 'lee');
 
+  // Only the saved inbound mail supplies headers. No draft or caller header
+  // can forge them, and a stale or mismatched parent must stop before a claim.
+  const spoofed = { ...reply, rfc_message_id: '<ignored@example.test>', headers: { References: 'ignored' } };
+  check((await send(spoofed, 'lee')).ok, true);
+  check(calls.at(-1).headers, { 'In-Reply-To': saved.rfc_message_id, References: saved.rfc_message_id });
+  check(calls.at(-1).to, recipient);
+  check(calls.at(-1).subject, reply.reply_subject);
+  check(data.email_log.at(-1).subject, reply.reply_subject);
+  check((await send(reply)).error, 'duplicate-outreach');
   const before = requests.length;
+  const mailCount = calls.length;
+  const unavailable = { error: 'reply-unavailable', status: 409 };
+  for (const changed of [
+    { contact_id: undefined }, { contact_id: 'alias' }, { contact_id: 'gone' }, { subject: 'New mail' },
+    { reply_subject: undefined }, { reply_subject: 'Re: Other' }, { reply_to_message_id: undefined },
+    { reply_to_message_id: lake }, { reply_to_message_id: saved.rfc_message_id },
+  ]) check(await send({ ...reply, ...changed }), unavailable);
+  for (const changed of [
+    { charity_id: pine }, { customer_id: 'ash' }, { 'thread.charity_id': pine }, { 'thread.customer_id': 'ash' },
+    { 'thread.contact_id': null }, { direction: 'out' }, { from_sponsor: false }, { from_email: 'other@example.test' },
+    { rfc_message_id: null }, { rfc_message_id: '<bad@example.test>\r\nCc: x@example.test' },
+  ]) {
+    data.sponsor_mail_messages = [{ ...saved, ...changed }];
+    check(await send(reply), unavailable);
+  }
+  data.sponsor_mail_messages = [saved];
+  check(calls.length, mailCount);
+  check(requests.length, before);
+  console.log('Saved incoming email → threaded reply. Stale, mismatched or malformed replies stop before delivery.');
   const sent = calls.length;
   check((await send(email, 'stranger')).status, 403);
   check((await send(sms, 'stranger')).status, 403);

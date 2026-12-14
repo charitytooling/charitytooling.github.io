@@ -39,6 +39,7 @@ type EmailProps = {
   // The person to start on, when the composer was opened for someone other
   // than the primary person (Email on a Calendar row). Never substitute another address.
   initialContactId?: string | null;
+  reply?: { messageId: string; subject: string; email: string } | null;
   existingMeeting?: Meeting;
   // Card #6. The other charity this rep is locked in for at this sponsor: the
   // email still goes, under a warning. Null when they are free.
@@ -49,15 +50,19 @@ type EmailProps = {
 
 export function EmailComposer(props: EmailProps) {
   const { user } = useAuth();
-  const { customer, initialContactId, existingMeeting, onClose } = props;
+  const { customer, initialContactId, existingMeeting, reply, onClose } = props;
   const [selected, setSelected] = useState(() => initialContactId ?? primaryContact(customer)?.id);
   const emailContacts = sortedContacts(customer).filter((c) => c.email?.trim());
   const chosen = emailContacts.find((c) => c.id === selected);
+  if (reply && (!reply.messageId || !reply.subject.trim() || !initialContactId || chosen?.id !== initialContactId ||
+      chosen.email?.trim().toLowerCase() !== reply.email.trim().toLowerCase())) return (
+    <Modal title="Check recipient" onClose={onClose}>The original sender no longer matches this contact. Check People before replying.</Modal>
+  );
   if (!chosen || !user) return (
     <Modal title="Check recipient" onClose={onClose}>This address is no longer available. Check People before writing again.</Modal>
   );
   const to: Destination = { user: user.id, charity: customer.charity_id, sponsor: customer.id,
-    person: chosen.id, address: chosen.email!.trim(), channel: 'email' };
+    person: chosen.id, address: chosen.email!.trim(), channel: 'email', replyToMessageId: reply?.messageId };
   return (
     <Recipient key={JSON.stringify([to, existingMeeting?.id])} to={to} onClose={onClose}>
       {(id) => <EmailEditor {...props} to={to} draftId={id} chosen={chosen} emailContacts={emailContacts} select={setSelected} />}
@@ -65,13 +70,15 @@ export function EmailComposer(props: EmailProps) {
   );
 }
 
-function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select }: EmailProps & {
+function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select }: EmailProps & {
   to: Destination; draftId: string; chosen: CustomerContactRow; emailContacts: CustomerContactRow[]; select: (id: string) => void;
 }) {
   const templates = useTemplates(customer.charity_id);
   const usable = (templates.data ?? []).filter((t) => t.kind !== 'donation_receipt');
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const [subject, setSubject] = useState(existingMeeting ? 'Our video call' : '');
+  const title = `${reply ? 'Reply to' : 'Email'} ${displayName(customer)}`;
+  const [newSubject, setSubject] = useState(existingMeeting ? 'Our video call' : '');
+  const subject = reply?.subject ?? newSubject;
   const [body, setBody] = useState(() => existingMeeting ? inviteLine(existingMeeting) : '');
   const [showPreview, setPreview] = useState(false);
   const preview = showPreview && !!body.trim();
@@ -107,7 +114,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
     queryFn: async () => {
       const { data, error } = await supabase
         .from('charities')
-        .select('stripe_charges_enabled')
+        .select('stripe_charges_enabled, resend_from_email')
         .eq('id', customer.charity_id)
         .maybeSingle();
       if (error) throw error;
@@ -162,7 +169,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
     },
     onCanceled: () => { setPreview(false); send.reset(); },
   });
-  const dirty = !!subject.trim() || (!!body.trim() && body !== '\n\n' + signature);
+  const dirty = (!reply && !!subject.trim()) || (!!body.trim() && body !== '\n\n' + signature);
   const recovery = useOutgoingDraft(draftId, to, { subject, body }, !draft.meeting, dirty);
   const signed = useRef(false);
   useEffect(() => {
@@ -215,7 +222,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
           customer_id: customer.id,
           contact_id: chosen.id,
           ...(draft.meeting ? meetingMessage(draft.meeting, draft.guest ?? '') : {}),
-          subject,
+          ...(reply ? { reply_to_message_id: reply.messageId, reply_subject: reply.subject } : { subject }),
           body_html: bodyHtml,
           template_id: templateId ?? undefined,
           ...(materialIds.length > 0 ? { material_ids: materialIds } : {}),
@@ -226,6 +233,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         const refusal = await functionRefusal(e);
         const review = OutreachReview.fromCode(refusal?.error);
         if (review) throw review;
+        if (reply && refusal?.error === 'missing-fields') throw new Refused('Replying is unavailable. Your email was not sent. Save your draft and try again later.');
         const words = sendRefusalWords(refusal);
         if (words) throw new Refused(words);
         throw e;
@@ -261,7 +269,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
   };
   if (sent) {
     return (
-      <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
+      <Modal title={title} onClose={onClose}>
         <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
           {sent.withoutFiles && (
             <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
@@ -298,7 +306,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         </p>
       )}
       <div>
-        {emailContacts.length > 1 ? (
+        {!reply && emailContacts.length > 1 ? (
           <>
             <label className="label" htmlFor="outgoing-to">To</label>
             <select
@@ -324,12 +332,18 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
           </>
         ) : <span className="label">To</span>}
         <p id="outgoing-address" className="mt-1 break-all text-sm">{chosen.email}</p>
+        {reply && (
+          <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
+            This reply uses the charity’s sending address{charity.data?.resend_from_email?.trim() && ` (${charity.data.resend_from_email.trim()})`}.
+            The subject stays the same to keep the conversation together.
+          </p>
+        )}
       </div>
     </>
   );
   if (recovery.offer) {
     return (
-      <Modal title={`Email ${displayName(customer)}`} onClose={onClose}>
+      <Modal title={title} onClose={onClose}>
         <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
           {recipient}
           <DraftChoice email draft={recovery} restore={(saved) => {
@@ -349,10 +363,10 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
     : draft.blockSend ? 'Review the meeting above before sending.'
     : !subject.trim() && !body.trim() ? 'Add a subject and message to send.'
     : !subject.trim() ? 'Add a subject to send.'
-    : !body.trim() ? 'Add a message to send.' : '';
+    : !body.trim() || (reply && !dirty) ? 'Add a message to send.' : '';
 
   return (
-    <Modal title={`Email ${displayName(customer)}`} onClose={closeDraft}>
+    <Modal title={title} onClose={closeDraft}>
       <fieldset className="min-w-0 space-y-3 [overflow-wrap:anywhere]" disabled={recovery.busy}>
         {recipient}
         {usable.length > 0 && (
@@ -374,8 +388,8 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         )}
         <div>
           <label className="label" htmlFor="outgoing-subject">Subject</label>
-          <input id="outgoing-subject" className="field" value={subject} onChange={(e) => setSubject(e.target.value)}
-            autoFocus={recovery.focusAfterChoice} aria-required="true" aria-invalid={subjectGap}
+          <input id="outgoing-subject" className="field" value={subject} readOnly={!!reply} onChange={reply ? undefined : (e) => setSubject(e.target.value)}
+            autoFocus={!reply && recovery.focusAfterChoice} aria-required="true" aria-invalid={subjectGap}
             aria-describedby={subjectGap ? 'outgoing-address outgoing-gaps' : 'outgoing-address'} />
         </div>
         {gaps.length > 0 && (
@@ -441,7 +455,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
               {stripeReady && includeDonate && <p className="text-xs">The donation link is created when you send.</p>}
             </>
           ) : (
-            <textarea id="outgoing-body" className="field text-base" rows={7} value={body}
+            <textarea id="outgoing-body" className="field text-base" rows={7} value={body} autoFocus={!!reply && recovery.focusAfterChoice}
               aria-required="true" aria-invalid={bodyGap || draft.missing} aria-describedby={bodyGap ? 'outgoing-gaps' : undefined}
               placeholder="Write a message. You can use Markdown." onChange={(e) => setBody(e.target.value)} />
           )}
@@ -613,10 +627,10 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
             type="button"
             className="btn-primary min-w-0 px-2"
             aria-describedby="email-feedback"
-            disabled={!subject.trim() || !body.trim() || gaps.length > 0 || recovery.busy || recovery.review || draft.blockSend}
+            disabled={!subject.trim() || !body.trim() || (!!reply && !dirty) || gaps.length > 0 || recovery.busy || recovery.review || draft.blockSend}
             onClick={() => void recovery.send(async () => { await send.mutateAsync(); })}
           >
-            {recovery.busy ? 'Sending...' : 'Send'}
+            {recovery.busy ? 'Sending...' : reply ? 'Send reply' : 'Send'}
           </button>
         </div>
         {!draft.locked && dirty && (
@@ -656,6 +670,7 @@ function MessagePreview({ body, donate }: { body: string; donate: boolean }) {
 // this screen has no better words for.
 function sendRefusalWords(refusal: { error: string; [k: string]: unknown } | null): string | null {
   if (!refusal) return null;
+  if (refusal.error === 'reply-unavailable') return 'Your reply was not sent. Check the sender in People and reopen the original email in History.';
   if (refusal.error === 'meeting-changed') return 'The meeting or recipient changed. Check the address and reopen the meeting from your calendar.';
   if (refusal.error === 'attachments-too-large') return 'These files are too big to send in one email. Remove one and send it apart.';
   if (refusal.error === 'material-unavailable') return 'One of the files could not be read from the library. Remove it and try again, or ask an admin to upload it again.';

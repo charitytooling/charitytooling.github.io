@@ -100,6 +100,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const navigate = useNavigate();
   const setSticky = useSetStickyCustomer();
   const [sentTo, setSentTo] = useState<Outreach | null>(null);
+  const [reply, setReply] = useState<FollowOn['reply']>();
   const [composerOpen, setComposerOpen] = useState(false);
   // Who the composer starts on when it was opened from a Calendar row
   // (/contact/<id>?compose=<person id>); null means the primary person.
@@ -234,6 +235,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // sponsor with no address used to wait, unseen, and open on the next one.
   useEffect(() => {
     setComposerOpen(false);
+    setReply(undefined);
     setComposeTo(null);
     setTextOpen(false);
     setTextTo(null);
@@ -250,6 +252,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
     });
     if (asked.open) {
       setMissingRecipient(null);
+      setReply(undefined);
       setComposeTo(asked.to);
       setComposerOpen(true);
     } else {
@@ -398,7 +401,8 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const textReach = reachFor(textTo);
   const textToNumber = usNumber(textReach?.phone);
 
-  function openEmail(contactId: string | null) {
+  function openEmail(contactId: string | null, parent?: FollowOn['reply']) {
+    setReply(parent);
     setComposeTo(contactId);
     setComposerOpen(true);
   }
@@ -451,7 +455,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
           type="button"
           className={LINK}
           aria-haspopup="dialog"
-          onClick={() => openEmail(next.contactId)}
+          onClick={() => openEmail(next.contactId, next.reply)}
         >
           {next.label}
         </button>
@@ -1032,7 +1036,8 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
 
       {composerOpen && !elsewhere && hasRecipient(composeTo) && (
         <EmailComposer
-          key={JSON.stringify([myId, c.charity_id, c.id, composeTo])}
+          key={JSON.stringify([myId, c.charity_id, c.id, composeTo, reply?.messageId])}
+          reply={reply}
           customer={c}
           initialContactId={composeTo}
           lockedFor={lockedFor}

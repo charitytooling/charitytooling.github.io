@@ -226,6 +226,12 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       return reply(502, { error: 'resend-failed', detail: 'Practice retry. Nothing was sent.' });
     }
     if (path === 'send-email') {
+      if (body.reply_to_message_id) {
+        const parent = tables.sponsor_mail_messages.find(row => row.id === body.reply_to_message_id);
+        if (!parent?.from_sponsor || parent.customer_id !== customer.id || parent.from_email !== person?.email ||
+            body.reply_subject !== 'Re: ' + parent.subject) return reply(409, { error: 'reply-unavailable' });
+        body.subject = body.reply_subject;
+      }
       if (!m && duplicate(path, person?.email, body.subject, body.body_html, [...(body.material_ids ?? [])].sort()))
         return reply(409, { error: 'duplicate-outreach' });
       customer.last_contacted_at = now();

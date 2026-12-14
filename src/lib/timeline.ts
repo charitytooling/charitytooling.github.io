@@ -697,7 +697,7 @@ export type FollowOnKind = 'call' | 'email' | 'text';
 // `number` is the number a call or a text came IN from: the
 // page offers the move only where it would go back to that same number, so a
 // reply never lands on somebody else's phone.
-export type FollowOn = { kind: FollowOnKind; label: string; contactId: string | null; number: string | null };
+export type FollowOn = { reply?: { messageId: string; subject: string; email: string }; kind: FollowOnKind; label: string; contactId: string | null; number: string | null };
 
 // The number an item came in from, where its row has one (a call's and a
 // text's both call it other_number).

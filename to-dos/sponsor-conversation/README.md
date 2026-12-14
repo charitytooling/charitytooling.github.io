@@ -29,14 +29,19 @@ earlier email and text tabs. It is awaiting owner review.
 - **New email** and **New text** open the existing draft directly. **Add note**
   and **Call** expand in place. An unfinished note stays mounted while writing.
 - **Email Alex** on the latest logged call opens a new email addressed to Alex.
-  A saved incoming Gmail message can offer this when the sender still matches
-  exactly one current contact. The email starts a new message.
+- **Reply to Alex** on a saved incoming Gmail message keeps its subject and
+  recipient and opens a separate draft for that message. The service rechecks
+  the selected contact, sponsor and charity, then sets In-Reply-To and References
+  from the saved Message-ID. It sends from the charity's usual address. If the
+  original is removed, sending stops. The latest message without threading
+  information can still offer **Email Alex** to start a separate conversation.
+  Check conversation grouping with a consenting test recipient before acceptance.
 - [Jo’s incoming text](http://127.0.0.1:49582/preview?case=gift) shows **Reply**
   for the matching number. [Sam’s opt-out](http://127.0.0.1:49582/preview?stop=1)
   keeps **New text** disabled and explains why. No message sends on opening.
 - The local browser check covered desktop and 320 and 390 pixel widths, focus
   return, retained note text and fictional delivery in History. All 37 app
-  suites passed, including 616 timeline checks. Physical iPhone keyboard and
+  suites passed, including 620 timeline checks. Physical iPhone keyboard and
   VoiceOver review remain open.
 
 

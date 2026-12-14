@@ -46,7 +46,7 @@ const mocks = {
   '@/components/Modal': 'export const Modal = ({children}) => children;',
   '@/lib/supabase': 'export const supabase = {};',
   '@/lib/edgeFunctions': `
-    export const edgeFunctions = {sendEmail: () => state.result};
+    export const edgeFunctions = {sendEmail: args => { state.emailArgs = args; return state.result; }};
     export const functionRefusal = () => state.refusal, mailServiceSaid = () => null;
   `,
   '@tanstack/react-query': `
@@ -162,6 +162,37 @@ change(draw(email).find('outgoing-subject'), 'Book fair');
 check(feedback(email, 'Send'), '');
 state.restored = true;
 check(draw(email).find('outgoing-subject').autoFocus, true);
+
+// Replies are tied to the original sender and subject, even for a non-primary person.
+const parent = { messageId: 'saved-message', email: alex.email, subject: 'Re: Spring event' };
+const reply = () => EmailComposer({ customer: sponsor, initialContactId: alex.id, reply: parent, onClose, onSent });
+reset();
+check(draw(() => EmailComposer({ customer: sponsor, initialContactId: 'primary', reply: parent, onClose })).text.includes('Check People'), true);
+for (const error of [null, 'reply-unavailable', 'missing-fields']) {
+  reset();
+  check(draw(reply).find('outgoing-to'), undefined);
+  check(draw(reply).byId.get('outgoing-address').label, alex.email);
+  check(draw(reply).byId.get('outgoing-subject').readOnly, true);
+  check(draw(reply).byId.get('outgoing-subject').value, parent.subject);
+  check(draw(reply).find('Discard draft'), undefined);
+  check(feedback(reply, 'Send reply'), 'Add a message to send.');
+  change(draw(reply).find('outgoing-body'), 'Count me in');
+  if (error) {
+    state.refusal = { error };
+    state.result = Promise.reject(new Error('Refusal'));
+  }
+  draw(reply).find('Send reply').onClick();
+  await state.sent;
+  check(state.emailArgs.contact_id, alex.id);
+  check(state.emailArgs.reply_to_message_id, parent.messageId);
+  check(state.emailArgs.reply_subject, parent.subject);
+  check('subject' in state.emailArgs, false);
+  check(state.closed, error ? 0 : 1);
+  if (error) {
+    check(state.failure.message.includes('was not sent'), true);
+    check(draw(reply).find('outgoing-body').value, 'Count me in');
+  }
+}
 
 reset();
 check(draw(sms).find('text-words').autoFocus, false);

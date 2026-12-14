@@ -1,3 +1,4 @@
+import { replyMessageId, replySubject } from '../../../../supabase/functions/_shared/emailReply';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MeetingActions } from '@/components/MeetingActions';
 import { askConfirm } from '@/components/ConfirmDialog';
@@ -138,23 +139,26 @@ export function LastReached({
   );
 }
 
-// Offer a fresh email from the latest logged conversation, never a fictitious
-// Gmail thread reply. A call without a named contact must not default to the
-// primary person. A saved Gmail sender must still match exactly one address.
-function emailAfterConversation(items: TimelineItem[], ctx: TimelineCtx, customerId: string) {
-  const item = items.find(i => i.source !== 'follow_ups');
-  if (!item || item.customerId !== customerId || !item.contactId) return;
+// Each saved incoming message can be answered even after newer activity.
+// Only a named call or a message without threading data offers a fresh email.
+function emailAfterConversation(item: TimelineItem, latest: boolean, ctx: TimelineCtx, customerId: string): FollowOn | undefined {
+  if (item.customerId !== customerId || !item.contactId) return;
   const person = ctx.people.find(p => p.id === item.contactId);
   const address = person?.email?.trim().toLowerCase();
   if (!person || !address) return;
+  const name = person.first_name?.trim() || personName(person);
+  const target = { kind: 'email', contactId: person.id, number: null } as const;
   if (item.source === 'sponsor_mail_messages' && item.direction === 'in') {
     const { line, thread } = item.detail as SavedMailDetail;
     if (thread?.charity_id !== ctx.charityId || thread.customer_id !== customerId ||
         line.from_email?.trim().toLowerCase() !== address ||
         ctx.people.filter(p => p.email?.trim().toLowerCase() === address).length !== 1) return;
+    const subject = replySubject(line.subject);
+    if (line.direction === 'in' && subject && replyMessageId(line.rfc_message_id)) {
+      return { ...target, label: 'Reply to ' + name, reply: { messageId: line.id, subject, email: address } };
+    }
   } else if (item.channel !== 'call' || !(item.typed || item.attempt === 'answered')) return;
-  const name = person.first_name?.trim() || personName(person);
-  return { key: item.key, action: { kind: 'email', contactId: person.id, number: null, label: 'Email ' + name } as FollowOn };
+  if (latest) return { ...target, label: 'Email ' + name };
 }
 
 export function SponsorTimeline({
@@ -243,7 +247,12 @@ export function SponsorTimeline({
   // The emails are waited for the first time, so an email's note is not drawn
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
-  const email = !archived && renderFollowOn ? emailAfterConversation(items, ctx, customerId) : undefined;
+  const latest = items.find(i => i.source !== 'follow_ups');
+  function actionFor(item: TimelineItem) {
+    if (archived || !renderFollowOn || editingKey === item.key) return null;
+    const action = next.get(item.key) ?? emailAfterConversation(item, item.key === latest?.key, ctx, customerId);
+    return action ? renderFollowOn(action) : null;
+  }
   const summary = renderSummary?.(lastAnswered(items));
   if (items.length === 0) return <>{missing}<p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>{summary}</>;
 
@@ -379,9 +388,7 @@ export function SponsorTimeline({
                     customerId={customerId}
                     editing={editingKey === item.key}
                     onEdit={(on) => setEditingKey(on ? item.key : null)}
-                    followOn={editingKey === item.key || !renderFollowOn ? null
-                      : next.has(item.key) ? renderFollowOn(next.get(item.key)!)
-                      : email?.key === item.key ? renderFollowOn(email.action) : null}
+                    followOn={actionFor(item)}
                   />
                 </li>
               ))}

@@ -8,6 +8,7 @@ export type Destination = {
   person: string | null;
   channel: 'email' | 'text';
   address: string;
+  replyToMessageId?: string;
 };
 
 const prefix = 'ct.outgoing.v1.';
@@ -17,6 +18,8 @@ const lifetime = 24 * 60 * 60 * 1000;
 // Session storage is local to the tab. The message itself is plain text.
 export async function draftKey(d: Destination) {
   const tuple = [d.user, d.charity, d.sponsor, d.person, d.channel, d.address];
+  // Keep existing draft keys intact, and each saved message’s reply separate.
+  if (d.replyToMessageId) tuple.push(d.replyToMessageId);
   const bytes = new TextEncoder().encode(JSON.stringify(tuple));
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return prefix + d.user + '.' + Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');

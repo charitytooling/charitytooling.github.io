@@ -137,10 +137,13 @@ export const edgeFunctions = {
   adminReset(args: { user_id: string; charity_id?: string; method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend' }) {
     return invoke<{ ok: true; link?: string | null; expires_minutes?: number; password?: string } | { error: string }>('admin-reset', args);
   },
-  sendEmail(args: Partial<MeetingMessage> & {
+  // A legacy service requires subject, so it cannot send a reply as a new email.
+  sendEmail(args: Partial<MeetingMessage> & (
+    | { subject: string; reply_to_message_id?: never; reply_subject?: never }
+    | { subject?: never; reply_to_message_id: string; reply_subject: string; contact_id: string }
+  ) & {
     customer_id: string;
     charity_id: string;
-    subject: string;
     body_html: string;
     template_id?: string;
     contact_id?: string;

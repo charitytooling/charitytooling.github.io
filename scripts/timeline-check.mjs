@@ -1452,6 +1452,12 @@ same(
       from_email:lee.email, subject:'An introduction', snippet:'Thursday'}];
     const threads = [{id:'thread',charity_id:'ch',customer_id:SPONSOR,contact_id:PERSON_TWO,user_id:REP}];
     const incoming = {...work,notes:[],saved,threads};
+    const parent = {...saved[0], direction:'in', rfc_message_id:'<parent@mail.example>'};
+    const threaded = {...incoming, saved:[parent]};
+    same(moves(page(threaded)), ['Gmail: Reply to Lee'], 'a saved internet message offers a reply');
+    same(moves(page({...threaded,notes:[note('later',{kind:'note',created_at:at(1)})]})), ['Gmail: Reply to Lee'], 'a later note does not hide a reply');
+    same(moves(page({...threaded,customer:sponsor([dana,lee],{archived_at:at(0)})})), [], 'archived sponsors cannot receive replies');
+    same(moves(page({...threaded,saved:[{...parent,rfc_message_id:'<id@mail.example>\r\nOther: x'}]})), ['Gmail: Email Lee'], 'unsafe IDs never offer a reply');
     same(moves(page(incoming)), ['Gmail: Email Lee'], 'saved incoming mail offers a fresh email to a matching contact');
     same(moves(page({...incoming,customer:sponsor([dana,{...lee,email:'changed@example.test'}])})), [], 'changed address suppresses action');
     same(moves(page({...incoming,customer:sponsor([{...dana,email:lee.email},lee])})), [], 'shared address is ambiguous');
