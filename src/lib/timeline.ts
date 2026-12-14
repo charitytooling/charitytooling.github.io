@@ -762,7 +762,7 @@ export function followOns(items: TimelineItem[], quiet?: (sponsorId: string) => 
     } else if (item.channel === 'text' && first('text')) {
       const number = cameFrom(item);
       if (number && item.tone !== 'bad') {
-        out.set(item.key, { kind: 'text', label: 'Reply', contactId: item.contactId, number });
+        out.set(item.key, { kind: 'text', label: 'Reply by text', contactId: item.contactId, number });
       }
     }
     if (item.attempt === 'answered') reached.add(sponsor);

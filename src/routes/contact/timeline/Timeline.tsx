@@ -155,7 +155,7 @@ function emailAfterConversation(item: TimelineItem, latest: boolean, ctx: Timeli
         ctx.people.filter(p => p.email?.trim().toLowerCase() === address).length !== 1) return;
     const subject = replySubject(line.subject);
     if (line.direction === 'in' && subject && replyMessageId(line.rfc_message_id)) {
-      return { ...target, label: 'Reply to ' + name, reply: { messageId: line.id, subject, email: address } };
+      return { ...target, label: 'Reply by email', reply: { messageId: line.id, subject, email: address } };
     }
   } else if (item.channel !== 'call' || !(item.typed || item.attempt === 'answered')) return;
   if (latest) return { ...target, label: 'Email ' + name };
@@ -248,9 +248,16 @@ export function SponsorTimeline({
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
   const latest = items.find(i => i.source !== 'follow_ups');
+  // A text from a different contact should not hide the last call's
+  // email shortcut. Keep only one such shortcut, until we reach out again.
+  const lastCall = items.find(i => i.channel === 'call');
+  const callForEmail = lastCall?.contactId
+    ? items.find(i => i.source !== 'follow_ups' && i.contactId === lastCall.contactId)
+    : null;
   function actionFor(item: TimelineItem) {
     if (archived || !renderFollowOn || editingKey === item.key) return null;
-    const action = next.get(item.key) ?? emailAfterConversation(item, item.key === latest?.key, ctx, customerId);
+    const latestForAction = item.channel === 'call' ? item === lastCall && item === callForEmail : item === latest;
+    const action = next.get(item.key) ?? emailAfterConversation(item, latestForAction, ctx, customerId);
     return action ? renderFollowOn(action) : null;
   }
   const summary = renderSummary?.(lastAnswered(items));
@@ -376,7 +383,7 @@ export function SponsorTimeline({
             <h3 className="flex items-center gap-3 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400 before:h-px before:flex-1 before:bg-ink-200 after:h-px after:flex-1 after:bg-ink-200 dark:before:bg-ink-800 dark:after:bg-ink-800">
               {group.day}
             </h3>
-            <ul>
+            <ul className="mt-1 space-y-1">
               {group.items.map((item) => (
                 <li key={item.key} data-side={sideOf(item)}
                   className={item.key === eventKey ? 'py-1 rounded-lg ring-2 ring-accent' : 'py-1'}
@@ -563,9 +570,11 @@ function Line({
   const facts = item.source === 'calls' ? (item.detail as CallDetail).facts : null;
   const side = sideOf(item);
   const ours = side === 'us';
+  const savedMail = item.source === 'sponsor_mail_messages';
   const isText = item.channel === 'text';
 
-  const long = !!item.text && (item.text.length > LONG || item.text.split('\n').length > 3);
+  // A short text can wrap to several lines on a phone. Always show it whole.
+  const long = !savedMail && !isText && !!item.text && (item.text.length > LONG || item.text.split('\n').length > 3);
   const cut = long && !open ? 'line-clamp-3' : '';
   // A text's number and how it went are said when asked for, and unasked
   // where there is something to act on: it did not go, or it was a keyword.
@@ -575,75 +584,85 @@ function Line({
   // The first row: what, with whom, how it ended, and when.
   const head = (
     <div data-part="head" className="flex items-start gap-x-2 text-xs text-ink-500 dark:text-ink-400">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
-      <Mark item={item} />
-      <span data-part="label" className="text-[13px] font-semibold text-ink-900 dark:text-ink-100">
-        {item.label}
-      </span>
-      {!editing && withWords && <span className="min-w-0 break-words font-medium text-ink-700 dark:text-ink-200">{withWords}</span>}
-      {item.outcome && (
-        <span className={`font-medium ${TONE[item.tone]}`}>
-          {item.outcome}
-          {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <Mark item={item} />
+        <span data-part="label" className="text-[13px] font-semibold text-ink-900 dark:text-ink-100">
+          {item.label}
         </span>
-      )}
-      {/* Beside a line of the charity's the rep's initials say who; here it is
-          said in words too, shown where there are no initials. */}
-      {who && <span className={side === 'none' ? '' : 'sr-only'}>by {who}</span>}
+        {!editing && withWords && <span className="min-w-0 break-words font-medium text-ink-700 dark:text-ink-200">{withWords}</span>}
+        {item.outcome && (
+          <span className={savedMail && withWords ? 'sr-only' : `font-medium ${TONE[item.tone]}`}>
+            {item.outcome}
+            {facts && <span className="font-normal text-ink-500 dark:text-ink-400"> · {facts}</span>}
+          </span>
+        )}
+        {/* Beside a line of the charity's the rep's initials say who; here it is
+            said in words too, shown where there are no initials. */}
+        {who && <span className={side === 'none' ? '' : 'sr-only'}>by {who}</span>}
       </div>
       {/* The time keeps the row's right end, whatever wraps beside it. */}
-      <time dateTime={item.at} title={whenWords(item.at)} className="shrink-0 whitespace-nowrap pt-px">
+      <time dateTime={item.at} title={whenWords(item.at)} className="shrink-0 whitespace-nowrap pt-px tabular-nums">
         {timeWords(item.at)}
       </time>
     </div>
   );
   const hasControls = !editing && !!note && (canEdit || canDelete);
-  // The last row: the next move, what may be done to a note, and the way in.
-  const isEmail = item.source === 'email_log';
+  // Keep email reading and replying together, and note controls beside each other.
+  const isEmail = savedMail || item.source === 'email_log';
   const foot = (followOn || hasControls || hasMore || isEmail) && (
-    <div data-part="line-foot" className="mt-1 flex self-stretch flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
+    <div data-part="line-foot" className="mt-2 flex self-stretch flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[13px] font-medium text-ink-600 dark:text-ink-300 sm:gap-x-3">
+      {isEmail && (
+        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-xs text-blue-700 hover:underline dark:text-blue-300 sm:text-[13px]"
+          aria-expanded={emailOpen} onClick={() => setEmailOpen(!emailOpen)}>
+          {emailOpen ? 'Hide email' : 'View email'}
+          <svg aria-hidden="true" viewBox="0 0 16 16" className={`hidden h-3.5 w-3.5 sm:block ${emailOpen ? 'rotate-180' : ''}`}
+            fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 6l5 5 5-5" />
+          </svg>
+        </button>
+      )}
+      {hasMore && (
+        <button type="button" data-part="more" aria-expanded={open} className="min-h-11 min-w-11 hover:underline" onClick={() => setOpen(!open)}>
+          {open ? 'Less' : long ? 'More' : 'Details'}
+        </button>
+      )}
       {followOn && (
         <span data-part="move" className="min-w-0 text-[13px] [overflow-wrap:anywhere]">
           {followOn}
         </span>
       )}
-      {!editing && canEdit && (
-        <button type="button" className="text-accent hover:underline" onClick={() => onEdit(true)}>
-          {ownNote ? 'Edit' : 'Edit note'}
-        </button>
+      {hasControls && (
+        <span className="inline-flex items-center gap-2 sm:gap-3">
+          {canEdit && (
+            <button type="button" className="min-h-11 min-w-11 text-blue-700 hover:underline dark:text-blue-300" onClick={() => onEdit(true)}>
+              {ownNote ? 'Edit' : 'Edit note'}
+            </button>
+          )}
+          {canDelete && note && (
+            <DeleteButton
+              noteId={note.id}
+              customerId={customerId}
+              label={ownNote ? 'Delete' : 'Delete note'}
+              question={
+                ownNote
+                  ? 'Delete this note? This cannot be undone.'
+                  : `Delete the note on this ${item.channel === 'email' ? 'email' : 'call'}? The ${
+                      item.channel === 'email' ? 'email' : 'call'
+                    } itself stays in History. This cannot be undone.`
+              }
+            />
+          )}
+        </span>
       )}
-      {!editing && canDelete && note && (
-        <DeleteButton
-          noteId={note.id}
-          customerId={customerId}
-          label={ownNote ? 'Delete' : 'Delete note'}
-          question={
-            ownNote
-              ? 'Delete this note? This cannot be undone.'
-              : `Delete the note on this ${item.channel === 'email' ? 'email' : 'call'}? The ${
-                  item.channel === 'email' ? 'email' : 'call'
-                } itself stays in History. This cannot be undone.`
-          }
-        />
-      )}
-      {isEmail && (
-        <button type="button" className="text-accent hover:underline" aria-expanded={emailOpen} onClick={() => setEmailOpen(!emailOpen)}>
-          {emailOpen ? 'Hide the email' : 'View the email'}
-        </button>
-      )}
-      {hasMore && (
-        <button type="button" data-part="more" aria-expanded={open} className="hover:underline" onClick={() => setOpen(!open)}>
-          {open ? 'Less' : long ? 'More' : 'Details'}
-        </button>
-      )}
+
     </div>
   );
   // A rep's words: the note being changed, or the line's own.
   const words =
     editing && note ? (
       <NoteEditor noteId={note.id} customerId={customerId} initialBody={note.body} onDone={() => onEdit(false)} />
-    ) : item.text && !isText ? (
-      <p className={`text-sm whitespace-pre-wrap break-words ${cut}`}>{item.text}</p>
+    ) : item.text && !isText && !savedMail ? (
+      <p className={`mt-1.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${cut}`}>{item.text}</p>
     ) : null;
   const folds = (
     <>
@@ -662,7 +681,7 @@ function Line({
       {item.source === 'follow_ups' && <FollowUpFacts item={item as TimelineItem<FollowUpDetail>} ctx={ctx} />}
       {MORE_SOURCES.map((s) =>
         s.source === item.source && s.Fold && (s.source !== 'text_messages' || open || textNeedsSaying) ? (
-          <s.Fold key={s.source} item={item} ctx={ctx} />
+          <s.Fold key={s.source} item={item} ctx={ctx} open={savedMail ? emailOpen : open} />
         ) : null,
       )}
     </>
@@ -719,10 +738,10 @@ function Line({
           {head}
           {item.text && (
             <p
-              className={`mt-0.5 rounded-2xl px-3 py-1.5 text-sm whitespace-pre-wrap break-words ${cut} ${
+              className={`mt-1 w-fit max-w-full rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${
                 ours
-                  ? 'rounded-br-md bg-accent text-white'
-                  : 'rounded-bl-md bg-ink-200 text-ink-900 dark:bg-ink-800 dark:text-ink-100'
+                  ? 'rounded-br-sm bg-accent text-white'
+                  : 'rounded-bl-sm bg-ink-100 text-ink-900 dark:bg-ink-700 dark:text-ink-50'
               }`}
             >
               {item.text}
@@ -735,8 +754,10 @@ function Line({
         // A card keeps one width, so its rows line up down the page and what
         // opens inside it has room.
         <div
-          className={`w-[88%] min-w-0 rounded-xl border bg-white px-3 py-2 dark:bg-ink-900 sm:w-[80%] ${ours ? 'rounded-br-sm' : 'rounded-bl-sm'} ${
-            needsALook ? 'border-red-300 dark:border-red-500/50' : 'border-ink-200 dark:border-ink-700'
+          className={`w-[90%] min-w-0 rounded-2xl border px-3 pb-2 pt-3 sm:w-[80%] sm:px-4 ${ours
+            ? 'rounded-br-md bg-blue-50/70 dark:bg-blue-950/35'
+            : 'rounded-bl-md bg-white dark:bg-ink-800/50'} ${
+            needsALook ? 'border-red-300 dark:border-red-500/50' : ours ? 'border-blue-100 dark:border-blue-900/70' : 'border-ink-200 dark:border-ink-700/80'
           }`}
         >
           {head}
@@ -905,7 +926,7 @@ function DeleteButton({
   return (
     <button
       type="button"
-      className="text-red-600 hover:underline disabled:opacity-50"
+      className="min-h-11 min-w-11 text-red-700 hover:underline disabled:opacity-50 dark:text-red-300"
       onClick={handleClick}
       disabled={del.isPending}
     >

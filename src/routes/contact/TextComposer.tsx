@@ -7,6 +7,7 @@ import { DraftChoice, Recipient, Refused, useOutgoingDraft } from './DraftRecove
 import type { Destination } from './outgoingDraft';
 import { messageOutreach, type Outreach } from './outreach';
 import { usePendingAddress } from './ContactEdits';
+import { MessageAddresses } from './MessageAddresses';
 import { MessageDialog } from './MessageDialog';
 import { functionRefusal } from '@/lib/edgeFunctions';
 import { prettyNumber } from '@/lib/phone';
@@ -136,10 +137,10 @@ function TextEditor({
   return (
     <MessageDialog title={`Text ${who}`} onClose={closeDraft}>
       <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-        <p id="text-recipient" className="text-sm text-ink-600 dark:text-ink-300">
-          To {prettyNumber(number)}, from {charityName}&rsquo;s number, {prettyNumber(lineNumber)}. The text and
-          whether it was delivered are kept in History, where the whole charity can read them.
-        </p>
+        <MessageAddresses id="text-recipient" to={prettyNumber(number)}
+          from={`${charityName} · ${prettyNumber(lineNumber)}`}>
+          Your team can see this text and its delivery status in History.
+        </MessageAddresses>
         {lockedFor && (
           <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-ink-200">
             You are locked in with this sponsor for {lockedFor}. This text still goes, and the lock stays with{' '}

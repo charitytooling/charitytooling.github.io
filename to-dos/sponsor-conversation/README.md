@@ -20,6 +20,33 @@ blocker: A physical iPhone and a signed-in rep for the remaining keyboard checks
 
 # A sponsor's conversation (#23)
 
+## Email and text · December 14, 2026
+
+Run `npm run preview:meetings` and open **Reply by email or text**
+(`/preview?case=channels`). The two people on this fictional sponsor make it
+easy to check which person receives a reply.
+
+- **Reply by email** keeps Alex and the volunteer schedule subject.
+- **Reply by text** opens Lee’s number. The entire text is visible in History.
+- **New email** and **New text** let you pick either person. Check **To** and
+  **From** before writing. The charity’s sending address can differ from the
+  connected Google inbox. A server-only email default appears as **Default
+  sending address**.
+
+The browser checks use fictional messages. No provider delivery is required.
+
+## History cards · December 14, 2026
+
+On `codex/ct-history-polish`, check the volunteer schedule in the fictional
+two-inbox walkthrough. The saved subject sits above the preview. **View email**
+loads the message in place and reveals who saved it. **Remove from History**
+applies to the entire shared conversation and requires confirmation. Cancel it
+and try **Reply by email** to check that the subject stays attached.
+
+The [mailbox walkthrough](../../scripts/mailbox-walkthrough.mjs) covers
+these steps, right alignment and touch targets at 320, 390 and 1280 pixels.
+It uses fictional data and sends no email.
+
 ## Mobile footer · December 13, 2026
 
 Update, Messages and Details stay on the same sponsor. Messages contains

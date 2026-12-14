@@ -32,7 +32,7 @@ export type TimelineSource<D> = {
   useItems: (scope: TimelineScope) => TimelineRead<D>;
   // What is drawn under an item's line and words: a text's delivery line, a
   // saved conversation's messages. Leave it out when the line says it all.
-  Fold?: (props: { item: TimelineItem<D>; ctx: TimelineCtx }) => ReactNode;
+  Fold?: (props: { item: TimelineItem<D>; ctx: TimelineCtx; open: boolean }) => ReactNode;
 };
 
 // For a source with nothing to show yet.

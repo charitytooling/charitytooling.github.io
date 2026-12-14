@@ -38,6 +38,9 @@ async function exercise() {
   const active = page.getByLabel('Active charity');
   const open = async (channel) => {
     await get('#composer-' + channel).tap();
+    if (await active.inputValue() === first) {
+      await dialog.getByRole('button', { name: /Alex Rivera/ }).tap();
+    }
   };
   const drafts = () =>
     page.evaluate(() =>

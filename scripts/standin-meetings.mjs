@@ -90,6 +90,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('mailbox', '/settings');
   cases.set('mailbox-pair', '/settings');
   cases.set('mailbox-multiple', '/settings');
+  cases.set('channels', '/contact/' + sample.id);
   cases.set('mailbox-together', '/contact/' + sample.id);
   cases.set('mailbox-expired', '/contact/' + sample.id);
   // The first inbox in each charity is the selected one, even after expiry.
@@ -164,12 +165,30 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       return { ...m, full_name: profile?.full_name, email: profile?.email };
     });
   }
+  // One shared sponsor, an email from Alex and a text from Lee. Use the
+  // same local save as the inbox walkthrough and keep repeat visits stable.
+  function seedChannels() {
+    const sponsor = tables.customers.find(c => c.id === sample.id);
+    const email = 'lee@birch.example';
+    if (sponsor.customer_contacts.some(c => c.email === email)) return;
+    const lee = { ...sponsor.customer_contacts[0], id: newId(), first_name: 'Lee', last_name: 'Morgan',
+      phone: '(202) 555-0167', email, is_primary: false };
+    sponsor.customer_contacts.push(lee);
+    tables.customer_contacts.push(lee);
+    conversation({ action: 'save', customer_id: sample.id, charity_id: charity,
+      thread_id: 'preview-introduction' }, () => {}, true);
+    tables.text_messages.unshift({ id: newId(), charity_id: charity, line_id: line, rep_id: null,
+      customer_id: sponsor.id, customer: sponsor, contact_id: lee.id, direction: 'inbound',
+      other_number: '+12025550167', body: 'Hi, it’s Lee. Can we set up before the readers arrive?',
+      keyword: null, media_count: 0, status: 'received', created_at: now() });
+  }
   function route(req, res, url, send) {
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
       rounds(selected);
       if (tables.phone_lines[0]) tables.phone_lines[0].talk_enabled = selected === 'call';
-      mailboxDemo(selected);
+      mailboxDemo(selected === 'channels' ? 'mailbox-together' : selected);
+      if (selected === 'channels') seedChannels();
       tables.charity_members[0].role = ['team', 'admin', 'setup', 'settings'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
       failSend = !selected && url.searchParams.get('retry') === '1';
