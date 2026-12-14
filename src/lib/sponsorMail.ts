@@ -6,6 +6,9 @@
 // conversation the rep presses Save on is kept, and from then on every member
 // of the charity reads it on the sponsor's page.
 
+export type VerifiedInbox = { id: string; address: string; until: string };
+export type SponsorInbox = VerifiedInbox | { id: null; address: string; until?: string };
+
 // One conversation in the rep's own mailbox, by its headers.
 export type MailThread = {
   thread_id: string;
@@ -58,6 +61,18 @@ export type MailList = {
   // False until the database can keep a saved conversation.
   can_save: boolean;
 };
+
+// A Gmail thread ID is unique only within its source inbox. Overlapping
+// result pages can repeat a thread. Keep its first (most recent) appearance.
+export function sponsorConversations(pages: { inbox: SponsorInbox; page: MailList }[]) {
+  const seen = new Set<string>();
+  return pages.flatMap(({ inbox, page }) => page.threads.flatMap(thread => {
+    const key = JSON.stringify([inbox.id, thread.thread_id]);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ key, inbox, thread, canSave: page.can_save, at: Date.parse(thread.last_at ?? '') || 0 }];
+  })).sort((a, b) => b.at - a.at || a.key.localeCompare(b.key));
+}
 
 export type MailAttachment = { name: string; size: number | null };
 

@@ -3,8 +3,8 @@ import { mailboxLink } from '@/lib/mailboxVisit';
 import { releaseTopHold } from '@/lib/scrollToTop';
 import { Link } from 'react-router-dom';
 import { askConfirm } from '@/components/ConfirmDialog';
-import { refusalWords, senderLabel, sharingNotice, type MailThread } from '@/lib/sponsorMail';
-import { LiveMailbox, refusalWord, useMailFold, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
+import { refusalWords, senderLabel, sharingNotice, sponsorConversations, type MailThread, type SponsorInbox } from '@/lib/sponsorMail';
+import { LiveMailbox, refusalWord, useSponsorMailFold, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
 import { MailMessages } from './MailMessages';
 
 // "My email with this sponsor": the signed-in rep's own Google Mail to and
@@ -18,7 +18,7 @@ import { MailMessages } from './MailMessages';
 export function MyMail({ charityId, customerId, userId, active, reveal }: {
   charityId: string; customerId: string; userId: string | null; active: boolean; reveal: boolean;
 }) {
-  const { state, address, domains, open, scope, toggle } = useMailFold(userId, charityId, customerId);
+  const { state, inboxes, unavailable, domains, open, scope, toggle } = useSponsorMailFold(userId, charityId, customerId);
   const card = useRef<HTMLElement>(null);
   const shown = useRef(false);
   useEffect(() => {
@@ -72,11 +72,26 @@ export function MyMail({ charityId, customerId, userId, active, reveal }: {
         onClick={toggle}
       >
         <h2 className="font-semibold">My email with this sponsor</h2>
-        <span className="text-accent text-sm shrink-0">{open ? 'Close' : 'Look'}</span>
+        <span className="text-accent text-sm shrink-0 dark:text-blue-300">{open ? 'Close' : 'Look'}</span>
       </button>
-      {open && address && <p className="break-all text-xs text-ink-500 dark:text-ink-400">Reading {address}</p>}
+      {open && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="text-xs text-ink-500 [overflow-wrap:anywhere] dark:text-ink-400">
+            {inboxes.length > 1 ? inboxes.length + ' inboxes' : inboxes[0].address} · Private until saved
+          </p>
+          {active && userId && (
+            <Link {...mailboxLink({ userId, charityId, customerId }, 'settings')}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-accent dark:text-blue-300">
+              Manage inboxes
+            </Link>
+          )}
+        </div>
+      )}
       {open && <LiveMailbox.Provider key={scope} value={scope}>
-        <Conversations charityId={charityId} customerId={customerId} />
+        {unavailable.map(box => <p key={box.id} className="text-sm text-amber-800 [overflow-wrap:anywhere] dark:text-amber-300">
+          {box.address} · {Date.parse(box.until) <= Date.now() ? 'Verification expired' : 'Unavailable'}
+        </p>)}
+        <Conversations charityId={charityId} customerId={customerId} inboxes={inboxes} />
       </LiveMailbox.Provider>}
     </section>
   );
@@ -101,42 +116,49 @@ export function useRefusal(err: unknown): string | null {
   return words;
 }
 
-function Conversations({ charityId, customerId }: { charityId: string; customerId: string }) {
-  const list = useMyMailList(charityId, customerId, true);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const refused = useRefusal(list.error);
-  const pages = list.data?.pages ?? [];
-  const threads = pages.flatMap((p) => p.threads);
-  const first = pages[0];
-  const canSave = pages.some((p) => p.can_save);
+function PageError({ address, error, retry }: { address: string; error: unknown; retry: () => void }) {
+  const refused = useRefusal(error);
+  return (
+    <p role="alert" className="text-sm text-amber-800 [overflow-wrap:anywhere] dark:text-amber-300">
+      {address} · {refused ?? 'Couldn’t load mail.'}{' '}
+      <button type="button" className="min-h-11 underline" onClick={retry}>Try again</button>
+    </p>
+  );
+}
 
-  if (list.isLoading) return <p className="text-sm text-ink-400 dark:text-ink-500">Reading your mailbox...</p>;
-  if (list.isError) {
-    return (
-      <p className="text-sm text-ink-600 dark:text-ink-300">
-        {refused ?? 'That did not work.'}{' '}
-        <button type="button" className="text-accent underline" onClick={() => list.refetch()}>
-          Try again
-        </button>
-      </p>
-    );
-  }
+function Conversations({ charityId, customerId, inboxes }: {
+  charityId: string; customerId: string; inboxes: SponsorInbox[];
+}) {
+  const lists = useMyMailList(charityId, customerId, inboxes);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const failed = lists.filter(({ query }) => query.isError);
+  const pages = lists.flatMap(({ query, inbox }) =>
+    query.data && !query.isError ? [{ inbox, page: query.data }] : []);
+  const rows = sponsorConversations(pages);
+  const loading = lists.some(({ query }) => query.isLoading);
+  const older = lists.filter(({ more, query }) => more && !query.isError);
   return (
     <>
-      {first && first.addresses === 0 ? (
+      {failed.map(({ query, inbox, token }) =>
+        <PageError key={JSON.stringify([inbox.id, token])} address={inbox.address}
+          error={query.error} retry={() => void query.refetch()} />)}
+      {loading && <p role="status" className="text-sm text-ink-500 dark:text-ink-400">Loading conversations…</p>}
+      {!loading && !failed.length && !rows.length && (
         <p className="text-sm text-ink-500 dark:text-ink-400">
-          Nobody on this sponsor has an email address yet, so there is nothing to look for.
+          {pages.every(({ page }) => page.addresses === 0)
+            ? 'Add an email address to this sponsor to find conversations.'
+            : 'No email with this sponsor yet.'}
         </p>
-      ) : threads.length === 0 ? (
-        <p className="text-sm text-ink-500 dark:text-ink-400">No mail with this sponsor in your mailbox.</p>
-      ) : (
+      )}
+      {rows.length > 0 && (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-          {threads.map((t) => (
-            <li key={t.thread_id} className="py-2">
+          {rows.map(({ key, inbox, thread, canSave }) => (
+            <li key={key} className="py-3">
               <ThreadRow
-                thread={t}
-                open={openId === t.thread_id}
-                onToggle={() => setOpenId((id) => (id === t.thread_id ? null : t.thread_id))}
+                thread={thread}
+                inbox={inbox}
+                open={openId === key}
+                onToggle={() => setOpenId(id => id === key ? null : key)}
                 charityId={charityId}
                 customerId={customerId}
                 canSave={canSave}
@@ -145,21 +167,17 @@ function Conversations({ charityId, customerId }: { charityId: string; customerI
           ))}
         </ul>
       )}
-      {list.hasNextPage && (
-        <button type="button" className="btn-ghost" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-          {list.isFetchingNextPage ? 'Reading...' : 'Older mail'}
-        </button>
+      {!!older.length && (
+        <button type="button" className="btn-ghost" disabled={loading}
+          onClick={() => older.forEach(({ more }) => more?.())}>Older mail</button>
       )}
-      <p className="text-xs text-ink-500 dark:text-ink-400">
-        Only you see this list, read from your own Google Mail just now. Nothing is kept until you save a conversation; a saved
-        conversation goes in this sponsor&rsquo;s History, where everyone in the charity can read it.
-      </p>
     </>
   );
 }
 
 function ThreadRow({
   thread: t,
+  inbox,
   open,
   onToggle,
   charityId,
@@ -167,6 +185,7 @@ function ThreadRow({
   canSave,
 }: {
   thread: MailThread;
+  inbox: SponsorInbox;
   open: boolean;
   onToggle: () => void;
   charityId: string;
@@ -177,10 +196,16 @@ function ThreadRow({
   return (
     <>
       <button type="button" className="block w-full text-left min-h-[44px]" aria-expanded={open} onClick={onToggle}>
+        <span className="mb-1 inline-flex max-w-full items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+          <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" /><path d="m3 6 9 7 9-7" />
+          </svg>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{inbox.address}</span>
+        </span>
         <div className="flex items-center justify-between gap-3 text-xs text-ink-500 dark:text-ink-400">
           <span className="min-w-0 truncate">
             {who}
-            {t.count > 1 ? ` · ${t.count} mails` : ''}
+            {t.count > 1 ? ` · ${t.count} messages` : ''}
             {t.saved_id && (
               <span className="ml-2 rounded-full bg-ink-100 dark:bg-ink-800 px-2 py-0.5 text-[11px]">Saved</span>
             )}
@@ -190,14 +215,14 @@ function ThreadRow({
         <p className="text-sm font-medium break-words">{t.subject?.trim() || '(no subject)'}</p>
         {!open && t.snippet && <p className="text-sm text-ink-500 dark:text-ink-400 line-clamp-2 break-words">{t.snippet}</p>}
       </button>
-      {open && <Opened thread={t} charityId={charityId} customerId={customerId} canSave={canSave} />}
+      {open && <Opened inbox={inbox} thread={t} charityId={charityId} customerId={customerId} canSave={canSave} />}
     </>
   );
 }
 
-function Opened({ thread: t, charityId, customerId, canSave }: { thread: MailThread; charityId: string; customerId: string; canSave: boolean }) {
-  const opened = useMyMailOpened(charityId, customerId, t.thread_id);
-  const save = useSaveMail(charityId, customerId);
+function Opened({ thread: t, inbox, charityId, customerId, canSave }: { thread: MailThread; inbox: SponsorInbox; charityId: string; customerId: string; canSave: boolean }) {
+  const opened = useMyMailOpened(charityId, customerId, t.thread_id, inbox.id);
+  const save = useSaveMail(charityId, customerId, inbox.id);
   const untag = useUntagMail(customerId);
   const refused = useRefusal(opened.error ?? save.error ?? untag.error);
   const busy = save.isPending || untag.isPending;
@@ -205,7 +230,7 @@ function Opened({ thread: t, charityId, customerId, canSave }: { thread: MailThr
   async function onSave() {
     if (!t.saved_id) {
       const ok = await askConfirm(
-        'Save this conversation on the sponsor? Everyone in the charity will be able to read it in History. Your mailbox is not changed.',
+        'Save this conversation from ' + inbox.address + '? Everyone in this charity will be able to read it in History.',
         { confirmLabel: 'Save' },
       );
       if (!ok) return;

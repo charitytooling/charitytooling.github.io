@@ -138,6 +138,11 @@ class Query {
         if (this.name === 'sponsor_mail_set_aside') assert.equal(this.key, 'service-key', 'the set-aside table is written with the service role only');
         if (this.name === 'sponsor_mail_messages') assert.ok(!rows.some((x) => x.thread_id === r.thread_id && x.gmail_message_id === r.gmail_message_id), 'a mail is never written twice');
         const row = { id: randomUUID(), ...r };
+        if (this.name === 'sponsor_mail_choices') {
+          row.inbox_revision ??= randomUUID();
+          row.active_inbox_id ??= randomUUID();
+          row.other_inboxes ??= [];
+        }
         // The table's own default.
         if (this.name === 'sponsor_mail_set_aside') row.set_aside_at ??= new Date(Date.now() + rows.length).toISOString();
         rows.push(row);
@@ -297,6 +302,7 @@ globalThis.fetch = async (input, init = {}) => {
     }
     const one = path.match(/^\/threads\/([^/]+)$/);
     if (one) {
+      google.onThread?.();
       const t = box.find((x) => x.id === one[1]);
       if (!t) return jsonAnswer(404, { error: { message: 'Requested entity was not found.' } });
       if (u.searchParams.get('format') === 'metadata') {
@@ -393,6 +399,7 @@ function reset({ setUp = true } = {}) {
   db.refuseSwitch = false;
   logged.length = 0;
   google.onProfile = undefined;
+  google.onThread = undefined;
   google.requests = [];
   google.tokensFor = [];
   google.refuseToken = null;
@@ -1549,6 +1556,184 @@ await check('a rep can use their existing second Google account without combinin
   assert.equal(table('sponsor_mail_choices').length, 1);
   assert.ok(!JSON.stringify(db.tables).includes(credential));
   assert.ok(!logged.join(' ').includes('@'));
+});
+async function addInbox(address) {
+  const { body } = await asRep('mailbox_begin');
+  const result = await asRep('mailbox_verify', { credential: await proof(body.nonce, address) });
+  assert.equal(result.status, 200);
+  return result.body.until;
+}
+const settings = async () => (await asRep('mailbox_setting')).body;
+await check('add, switch, renew, and remove inboxes without losing earlier choices or extending other proofs', async () => {
+  setupChoice();
+  const until = await addInbox(REP_MAIL);
+  const [first] = (await settings()).inboxes;
+  assert.deepEqual(first, { id: first.id, address: REP_MAIL, until });
+  const otherUntil = await addInbox(REP_TWO_MAIL);
+  const [second, retained] = (await settings()).inboxes;
+  assert.deepEqual(retained, first);
+  assert.equal(second.address, REP_TWO_MAIL);
+  assert.notEqual(first.id, second.id);
+  assert.equal((await asRep('status')).body.address, REP_TWO_MAIL);
+  assert.equal((await asRep('mailbox_reset')).body.error, 'switch-first');
+  assert.equal((await asRep('mailbox_remove', { inbox_id: second.id })).body.error, 'switch-first');
+  const pending = await startChoice();
+  assert.equal((await asRep('mailbox_select', { inbox_id: first.id })).status, 200);
+  assert.equal((await asRep('mailbox_verify', { credential: pending })).status, 400);
+  assert.equal((await asRep('status')).body.address, REP_MAIL);
+  assert.deepEqual((await settings()).inboxes, [first, second]);
+  await addInbox(REP_TWO_MAIL);
+  const fresh = await settings();
+  assert.equal(fresh.inboxes.length, 2);
+  assert.equal(fresh.inboxes[0].id, second.id);
+  assert.ok(Date.parse(fresh.inboxes[0].until) >= Date.parse(otherUntil));
+  assert.deepEqual(fresh.inboxes[1], first);
+  assert.equal((await asRep('mailbox_remove', { inbox_id: first.id })).status, 200);
+  assert.deepEqual((await settings()).inboxes, [fresh.inboxes[0]]);
+  assert.equal((await asRep('mailbox_select', { inbox_id: first.id })).status, 409);
+  assert.equal((await asRep('mailbox_remove', { inbox_id: second.id })).status, 200);
+  assert.deepEqual((await settings()).inboxes, []);
+  assert.equal((await settings()).selected, null);
+  assert.ok(!logged.join(' ').includes('@'));
+});
+await check('an inbox ID is scoped to a single rep and charity and cannot be supplied as an address', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  await addInbox(REP_TWO_MAIL);
+  const before = await settings();
+  const target = { inbox_id: before.inboxes[1].id };
+  table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OUTSIDE_REP, role: 'rep' });
+  for (const action of ['mailbox_select', 'mailbox_remove']) {
+    assert.equal((await asRep(action, target, REP_TWO)).status, 409);
+    assert.equal((await asRep(action, { ...target, charity_id: OTHER_CHARITY })).status, 409);
+    assert.equal((await asRep(action, { inbox_id: REP_MAIL })).status, 400);
+    assert.equal((await asRep(action, { ...target, address: REP_MAIL })).status, 400);
+    assert.equal((await asRep(action, target, OTHER_CHARITY_REP)).status, 403);
+  }
+  assert.deepEqual(await settings(), before);
+});
+await check('switching refuses revoked domains, expired proofs and reading off, and cannot replay a removed inbox', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  await addInbox(REP_TWO_MAIL);
+  const target = { inbox_id: (await settings()).inboxes[1].id };
+  table('sponsor_mail_domains')[0].domain = 'elsewhere.example';
+  assert.equal((await asRep('mailbox_select', target)).body.error, 'wrong-domain');
+  table('sponsor_mail_domains')[0].domain = WORKSPACE;
+  await asRep('reading', { off: true });
+  assert.equal((await asRep('mailbox_select', target)).body.error, 'reading-off');
+  await asRep('reading', { off: false });
+  const old = table('sponsor_mail_choices')[0].other_inboxes[0];
+  old.until = '2000-01-01T00:00:00Z';
+  assert.equal((await asRep('mailbox_select', target)).body.error, 'verify-again');
+  assert.equal((await asRep('status')).body.address, REP_TWO_MAIL);
+  const fresh = await startChoice();
+  assert.equal((await asRep('mailbox_remove', target)).status, 200);
+  assert.equal((await asRep('mailbox_verify', { credential: fresh })).status, 400);
+  assert.equal((await settings()).inboxes.length, 1);
+});
+await check('a stale update cannot overwrite a newer inbox revision', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  const nonce = (await asRep('mailbox_begin')).body.nonce;
+  const before = await settings();
+  google.onProfile = () => { table('sponsor_mail_choices')[0].inbox_revision = randomUUID(); };
+  assert.equal((await asRep('mailbox_verify', { credential: await proof(nonce, REP_TWO_MAIL) })).status, 400);
+  assert.deepEqual(await settings(), before);
+});
+const scopedMail = (action, inbox_id, fields = {}) => asRep(action, {
+  inbox_id, customer_id: CUSTOMER, thread_id: 'thread0001', ...fields,
+});
+await check('read and save two inboxes with identical Gmail thread ids, independently of the default', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  await addInbox(REP_TWO_MAIL);
+  google.mailboxes[REP_TWO_MAIL].push({
+    id: 'thread0001',
+    messages: [mail('m1', { from: SPONSOR_MAIL, to: REP_TWO_MAIL, subject: 'Second inbox only',
+      at: '2026-03-01T08:00:00Z', text: 'Separate test.' })],
+  });
+  const choices = await settings();
+  const [second, first] = choices.sponsor_inboxes;
+  assert.deepEqual(choices.inboxes, [second, first]);
+  assert.equal((await scopedMail('inbox_open', first.id)).body.subject, 'Spring gala sponsorship');
+  assert.equal((await scopedMail('inbox_open', second.id)).body.subject, 'Second inbox only');
+  const savedFirst = (await scopedMail('inbox_save', first.id)).body.saved_id;
+  assert.ok(savedFirst);
+  const findThread = async (id) => (await scopedMail('inbox_list', id)).body.threads.find(t => t.thread_id === 'thread0001');
+  assert.equal((await findThread(second.id)).saved_id, null);
+  const savedSecond = (await scopedMail('inbox_save', second.id)).body.saved_id;
+  assert.ok(savedSecond);
+  assert.notEqual(savedFirst, savedSecond);
+  assert.equal((await findThread(first.id)).saved_id, savedFirst);
+  assert.equal((await findThread(second.id)).saved_id, savedSecond);
+  assert.equal((await scopedMail('inbox_save', first.id)).body.added, 0);
+  assert.equal(savedRows().length, 2);
+  assert.equal((await settings()).selected, REP_TWO_MAIL);
+  assert.equal((await asRep('open', { customer_id: CUSTOMER, thread_id: 'thread0001' })).body.subject, 'Second inbox only');
+  assert.ok(!logged.join(' ').includes('@'));
+});
+await check('an expired default does not hide a valid secondary inbox and no implicit inbox is included', async () => {
+  setupChoice();
+  assert.deepEqual((await asRep('mailbox_setting', {}, REP)).body.sponsor_inboxes, []);
+  await addInbox(REP_MAIL);
+  await addInbox(REP_TWO_MAIL);
+  const [second, first] = (await settings()).sponsor_inboxes;
+  table('sponsor_mail_choices')[0].verified_until = '2000-01-01T00:00:00Z';
+  assert.deepEqual((await settings()).sponsor_inboxes, [first]);
+  assert.equal((await scopedMail('inbox_open', first.id)).status, 200);
+  const before = google.requests.length;
+  assert.equal((await scopedMail('inbox_list', second.id)).status, 403);
+  await asRep('reading', { off: true });
+  assert.equal((await settings()).reading_off, true);
+  assert.deepEqual((await settings()).sponsor_inboxes, []);
+  assert.equal((await scopedMail('inbox_list', first.id)).status, 403);
+  await asRep('reading', { off: false });
+  env.SPONSOR_MAIL_CLIENT_ID = undefined;
+  assert.deepEqual((await settings()).sponsor_inboxes, []);
+  assert.equal((await scopedMail('inbox_open', first.id)).status, 403);
+  env.SPONSOR_MAIL_CLIENT_ID = 'demo-client';
+  table('sponsor_mail_domains').length = 0;
+  assert.deepEqual((await settings()).sponsor_inboxes, []);
+  assert.equal((await scopedMail('inbox_save', first.id)).status, 403);
+  assert.equal(google.requests.length, before);
+});
+await check('scoped reads require this user, charity and Google session, and never use an automatic fallback', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  const [first] = (await settings()).sponsor_inboxes;
+  const before = google.requests.length;
+  table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OUTSIDE_REP, role: 'rep' });
+  for (const action of ['inbox_list', 'inbox_open', 'inbox_save']) {
+    const ask = { action, inbox_id: first.id, customer_id: CUSTOMER, charity_id: CHARITY, thread_id: 'thread0001' };
+    assert.equal((await fn(ask, { user: REP })).status, 403);
+    assert.equal((await fn(ask, { user: OUTSIDE_REP, methods: ['password'] })).status, 403);
+    assert.equal((await scopedMail(action, first.id, { charity_id: OTHER_CHARITY })).status, 403);
+    assert.equal((await scopedMail(action, first.id, { address: REP_MAIL })).status, 400);
+    assert.equal((await scopedMail(action, undefined)).status, 400);
+    assert.equal((await scopedMail(action, REP_MAIL)).status, 400);
+    assert.equal((await scopedMail(action, randomUUID())).status, 403);
+  }
+  for (const action of ['list','open','save','status','untag','unfiled','reading','mailbox_begin']) {
+    assert.equal((await scopedMail(action, first.id)).status, 400);
+  }
+  assert.equal(google.requests.length, before);
+});
+await check('revocation during Google requests hides results and blocks shared saves', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  const [first] = (await settings()).sponsor_inboxes;
+  for (const action of ['inbox_list', 'inbox_open', 'inbox_save']) {
+    google.onThread = () => { table('sponsor_mail_choices')[0].verified_until = '2000-01-01T00:00:00Z'; };
+    const result = await scopedMail(action, first.id);
+    assert.equal(result.status, 403);
+    assert.deepEqual(result.body, { error: 'not-available' });
+    table('sponsor_mail_choices')[0].verified_until = first.until;
+  }
+  google.onThread = () => { table('sponsor_mail_choices').length = 0; };
+  assert.equal((await scopedMail('inbox_save', first.id)).status, 403);
+  assert.equal(savedRows().length, 0);
+  assert.equal(savedMail().length, 0);
 });
 await check('the same rep uses separate choices even for two charities on one domain', async () => {
   setupChoice();

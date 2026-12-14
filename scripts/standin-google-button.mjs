@@ -4,7 +4,7 @@ export async function loadMailboxButton() {
   return {
     initialize({ callback }) { choose = callback; },
     renderButton(host) {
-      for (const credential of ['jordan@preview.example', 'jordan@elsewhere.example']) {
+      for (const credential of ['jordan@preview.example', 'outreach@preview.example', 'jordan@elsewhere.example']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn-ghost block min-h-[44px] w-full text-left text-sm break-words';

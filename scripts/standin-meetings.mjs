@@ -66,9 +66,13 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('rep-setup', '/settings?setup=1');
   cases.set('mailbox', '/settings');
   cases.set('mailbox-pair', '/settings');
+  cases.set('mailbox-multiple', '/settings');
+  cases.set('mailbox-together', '/contact/' + sample.id + '?details=1');
   cases.set('mailbox-expired', '/contact/' + sample.id + '?details=1');
-  // Like the rest of this preview, use one tab at a time. Give the pair its
-  // own choices and switch. Only this case adds a second charity to the menu.
+  // The first inbox in each charity is the selected one, even after expiry.
+  // Keep the two-charity scenarios separate from normal walkthrough state.
+  const verifiedInbox = (address, id = newId()) =>
+    ({ id, address, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
   let west;
   const ordinary = { choices: new Map(), off: false };
   let pair = null;
@@ -80,17 +84,19 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       else delete tables.sponsor_mail_domains;
       pair = null;
     }
-    if (selected !== 'mailbox-pair' && selected !== 'mailbox-expired') return;
+    if (!['mailbox-pair', 'mailbox-expired', 'mailbox-multiple', 'mailbox-together'].includes(selected)) return;
     west ??= newId();
     tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true,
       fact_what_we_do: 'We share groceries with neighborhood families.', receipt_logo_path: null });
     tables.charity_members.push({ ...tables.charity_members[0], role: 'rep', charity_id: west });
     const choices = new Map();
     for (const [id, domain] of [[charity, 'preview.example'], [west, 'elsewhere.example']]) {
-      choices.set(id, { address: 'jordan@' + domain, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
+      choices.set(id, [verifiedInbox('jordan@' + domain)]);
     }
-    if (selected === 'mailbox-expired') choices.get(charity).until = new Date(Date.parse(now()) - 60000).toISOString();
-    pair = { choices, off: false, previous: tables.sponsor_mail_domains };
+    const together = selected === 'mailbox-together';
+    if (selected === 'mailbox-multiple' || together) choices.get(charity).push(verifiedInbox('outreach@preview.example'));
+    if (selected === 'mailbox-expired') choices.get(charity)[0].until = new Date(Date.parse(now()) - 60000).toISOString();
+    pair = { choices, together, off: false, previous: tables.sponsor_mail_domains };
     tables.sponsor_mail_domains = [{ charity_id: charity, domain: 'preview.example' }, { charity_id: west, domain: 'elsewhere.example' }];
   }
   const baseline = structuredClone({ tables, files });
@@ -147,33 +153,67 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       const demo = pair ?? ordinary;
       const { choices } = demo;
       const domains = [pair && body.charity_id === west ? 'elsewhere.example' : 'preview.example'];
-      const choice = choices.get(body.charity_id);
-      const valid = choice && Date.parse(choice.until) > Date.parse(now());
-      switch (body.action) {
+      const inboxes = choices.get(body.charity_id) ?? [];
+      const [choice] = inboxes;
+      const target = inboxes.find(row => row.id === body.inbox_id);
+      const scoped = ['inbox_list', 'inbox_open', 'inbox_save'].includes(body.action);
+      const manage = body.action === 'mailbox_select' || body.action === 'mailbox_remove';
+      if (scoped || manage) {
+        if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.inbox_id)) return reply(400, { error: 'missing-fields' });
+        if (manage && !target) return reply(409, { error: 'inbox-changed' });
+      } else if ('inbox_id' in body) return reply(400, { error: 'missing-fields' });
+      const activate = inbox => choices.set(body.charity_id, [inbox, ...inboxes.filter(row => row.id !== inbox.id)]);
+      const eligible = demo.off ? [] : inboxes.filter(row =>
+        Date.parse(row.until) > Date.parse(now()) && domains.includes(row.address.split('@')[1]));
+      const operation = scoped ? body.action.slice('inbox_'.length) : body.action;
+      switch (operation) {
         case 'mailbox_setting': return reply(200, { ok: true, enabled: true, domains, signed_in: true, selected: choice?.address ?? null,
-          until: choice?.until ?? null });
+          until: choice?.until ?? null, inboxes, sponsor_inboxes: eligible, reading_off: demo.off });
         case 'mailbox_begin': return reply(200, { ok: true, client_id: 'preview', nonce: 'preview' });
         case 'mailbox_cancel': return reply(200, { ok: true });
         case 'mailbox_review':
         case 'mailbox_verify':
-          if (body.credential !== 'jordan@' + domains[0]) return reply(400, { error: 'wrong-domain' });
+          if (demo.off) return reply(403, { error: 'reading-off' });
+          if (body.credential !== 'jordan@' + domains[0] &&
+            !(body.charity_id === charity && body.credential === 'outreach@preview.example')) {
+            return reply(400, { error: 'wrong-domain' });
+          }
           if (body.action === 'mailbox_review') return reply(200, { ok: true, address: body.credential });
-          choices.set(body.charity_id, { address: body.credential, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
-          return reply(200, { ok: true, ...choices.get(body.charity_id) });
+          activate(verifiedInbox(body.credential, inboxes.find(row => row.address === body.credential)?.id));
+          return reply(200, { ok: true, ...choices.get(body.charity_id)[0] });
+        case 'mailbox_select':
+          if (demo.off) return reply(403, { error: 'reading-off' });
+          if (Date.parse(target.until) <= Date.parse(now())) return reply(400, { error: 'verify-again' });
+          activate(target);
+          return reply(200, { ok: true });
+        case 'mailbox_remove':
+          if (target === choice && inboxes.length > 1) return reply(409, { error: 'switch-first' });
+          choices.set(body.charity_id, inboxes.filter(row => row !== target));
+          return reply(200, { ok: true });
         case 'mailbox_reset':
+          if (inboxes.length > 1) return reply(409, { error: 'switch-first' });
           choices.delete(body.charity_id);
           return reply(200, { ok: true });
         case 'reading':
           if (typeof body.off === 'boolean') demo.off = body.off;
           return reply(200, { ok: true, ready: true, off: demo.off });
         case 'status':
-          return reply(200, demo.off ? { ok: true, reading_off: true } : valid
+          return reply(200, demo.off ? { ok: true, reading_off: true } : eligible.includes(choice)
             ? { ok: true, available: true, ...choice } : { ok: true, connect: true, domains });
         case 'list':
         case 'open':
-        case 'save':
-          if (!valid || demo.off) return reply(403, { error: 'not-available' });
-          return conversation(body, reply);
+        case 'save': {
+          const inbox = scoped ? target : choice;
+          if (!eligible.includes(inbox)) return reply(403, { error: 'not-available' });
+          const outreach = inbox.address === 'outreach@preview.example';
+          // Earlier walkthroughs exercise an empty second inbox.
+          if (outreach && !demo.together) {
+            return operation === 'list'
+              ? reply(200, { ok: true, threads: [], addresses: 1, next_page_token: null, can_save: true })
+              : reply(404, { error: 'not-found' });
+          }
+          return conversation({ ...body, action: operation }, reply, outreach);
+        }
         case 'untag':
           return conversation(body, reply);
         default: return reply(200, {});

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueries, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetConnect } from '@/lib/mailboxConnect';
 import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { useAuth } from '@/auth/AuthProvider';
@@ -11,6 +11,7 @@ import {
   SAVED_THREAD_COLUMNS,
   type MailDomains,
   type MailList,
+  type SponsorInbox,
   type MailMessage,
   type MailOpened,
   type SavedLine,
@@ -189,39 +190,88 @@ export async function refusalWord(err: unknown): Promise<string | null> {
   return (await functionRefusal(err))?.error ?? null;
 }
 
+// A sponsor can have mail in several verified inboxes, independently of
+// which one is selected for unfiled mail. Refresh eligibility while open.
+// Only the legacy single-inbox path needs the automatic status lookup.
+export function useSponsorMailFold(userId: string | null, charityId: string, customerId: string) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const settings = useMailboxSetting(userId ?? undefined, charityId, !!opened);
+  const data = settings.isError ? null : settings.data;
+  const scoped = !!data?.selected && Array.isArray(data.sponsor_inboxes);
+  const fallback = useMyMail(data && !scoped ? userId : null, charityId, !!opened);
+  const inboxes: SponsorInbox[] = [];
+  if (data && !data.reading_off) {
+    if (scoped && data.signed_in && data.enabled) {
+      const now = Date.now();
+      for (const box of data.sponsor_inboxes ?? []) {
+        if (box.id && box.address && Date.parse(box.until) > now) inboxes.push(box);
+      }
+    } else if (!scoped && fallback.state === 'yes' && fallback.address) {
+      inboxes.push({ id: null, address: fallback.address, until: fallback.until });
+    }
+  }
+  // Wake at the nearest deadline. Expiry drops that source and its cached
+  // pages, but another verified account can keep the panel available.
+  const next = inboxes.map(i => i.until).filter((d): d is string => !!d)
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  useMailExpired(next);
+  const state = !data ? 'no' : data.reading_off ? 'off' : inboxes.length ? 'yes'
+    : !scoped ? fallback.state : !data.signed_in ? 'sign-in' : 'connect';
+  const identity = JSON.stringify([userId, charityId, customerId]);
+  const scope = JSON.stringify([identity, inboxes.map(i => [i.id, i.address, i.until])]);
+  const open = state === 'yes' && opened === identity;
+  useEffect(() => { if (!open) setOpened(null); }, [open]);
+  return { state, inboxes, scope, open, domains: data?.domains ?? fallback.domains,
+    unavailable: scoped ? data.inboxes?.filter(box => !inboxes.some(i => i.id === box.id)) ?? [] : [],
+    toggle: () => setOpened(open ? null : identity) };
+}
+
 // The rep's own conversations with this sponsor, a page at a time, read live.
 // Asked only while the fold is open, and dropped when it closes: the list is
 // never kept on the device.
-export function useMyMailList(charityId: string, customerId: string, enabled: boolean) {
-  return useInfiniteQuery({
-    queryKey: ['sponsor_mail_list', customerId, charityId, useLiveMailbox()],
-    enabled,
-    staleTime: 60_000,
-    gcTime: 0,
-    retry: false,
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }): Promise<MailList> =>
-      edgeFunctions.sponsorMailList({ charity_id: charityId, customer_id: customerId, ...(pageParam ? { page_token: pageParam } : {}) }),
-    getNextPageParam: (last) => last.next_page_token,
+export function useMyMailList(charityId: string, customerId: string, inboxes: SponsorInbox[]) {
+  const scope = useLiveMailbox();
+  const [older, setOlder] = useState<{ inbox: SponsorInbox; token: string }[]>([]);
+  const requests = [...inboxes.map(inbox => ({ inbox, token: '' })), ...older];
+  const results = useQueries({
+    queries: requests.map(({ inbox, token }) => ({
+      queryKey: ['sponsor_mail_list', customerId, charityId, scope, inbox.id, token],
+      staleTime: 60_000,
+      gcTime: 0,
+      retry: false,
+      queryFn: (): Promise<MailList> => edgeFunctions.sponsorMailList({
+        charity_id: charityId, customer_id: customerId,
+        ...(inbox.id ? { inbox_id: inbox.id } : {}),
+        ...(token ? { page_token: token } : {}),
+      }),
+    })),
+  });
+  return results.map((query, i) => {
+    const { inbox, token } = requests[i];
+    const next = query.data?.next_page_token;
+    const more = next && !requests.some(r => r.inbox.id === inbox.id && r.token === next)
+      ? () => setOlder(previous => previous.some(r => r.inbox.id === inbox.id && r.token === next)
+        ? previous : [...previous, { inbox, token: next }]) : null;
+    return { query, inbox, token, more };
   });
 }
 
 // One conversation's words, read live and dropped when it is closed.
-export function useMyMailOpened(charityId: string, customerId: string, threadId: string | null) {
+export function useMyMailOpened(charityId: string, customerId: string, threadId: string | null, inboxId: string | null = null) {
   return useQuery({
-    queryKey: ['sponsor_mail_open', customerId, threadId, charityId, useLiveMailbox()],
+    queryKey: ['sponsor_mail_open', customerId, threadId, charityId, useLiveMailbox(), inboxId],
     enabled: !!threadId,
     staleTime: 60_000,
     gcTime: 0,
     retry: false,
-    queryFn: (): Promise<MailOpened> => edgeFunctions.sponsorMailOpen({ charity_id: charityId, customer_id: customerId, thread_id: threadId! }),
+    queryFn: (): Promise<MailOpened> => edgeFunctions.sponsorMailOpen({ charity_id: charityId, customer_id: customerId, thread_id: threadId!, ...(inboxId ? { inbox_id: inboxId } : {}) }),
   });
 }
 
-export function useSaveMail(charityId: string, customerId: string) {
+export function useSaveMail(charityId: string, customerId: string, inboxId: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (threadId: string) => edgeFunctions.sponsorMailSave({ charity_id: charityId, customer_id: customerId, thread_id: threadId }),
+    mutationFn: (threadId: string) => edgeFunctions.sponsorMailSave({ charity_id: charityId, customer_id: customerId, thread_id: threadId, ...(inboxId ? { inbox_id: inboxId } : {}) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sponsor_mail_list', customerId] });
       qc.invalidateQueries({ queryKey: ['sponsor_mail_saved'] });
@@ -389,9 +439,10 @@ export function useDisconnectMailbox(userId: string | null | undefined) {
   });
 }
 
-export function useMailboxSetting(userId?: string, charityId?: string | null) {
+export function useMailboxSetting(userId?: string, charityId?: string | null, monitor = false) {
   return useQuery({
     queryKey: ['mailbox_setting', userId, charityId],
+    refetchInterval: monitor ? 60_000 : false,
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: true,

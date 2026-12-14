@@ -24,7 +24,7 @@ const mocks = {
   '@tanstack/react-query': `
     export const useQuery = state.read;
     export const useMutation = () => { throw Error('Unexpected mutation'); };
-    export const useQueryClient = null, useInfiniteQuery = null;
+    export const useQueryClient = null, useQueries = null, useInfiniteQuery = null;
   `,
 };
 const bundle = await build({

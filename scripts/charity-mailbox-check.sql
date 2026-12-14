@@ -22,6 +22,20 @@ insert into public.sponsor_mail_choices(user_id,charity_id,challenge,challenge_u
 on conflict (user_id,charity_id) do update set challenge=excluded.challenge,challenge_until=excluded.challenge_until;
 do $$ begin
   assert (select count(*) from public.sponsor_mail_choices) = 2;
+  assert (select count(distinct active_inbox_id) from public.sponsor_mail_choices) = 2;
+  assert (select count(distinct inbox_revision) from public.sponsor_mail_choices) = 2;
+  assert (select bool_and(other_inboxes = '[]'::jsonb) from public.sponsor_mail_choices);
+  update public.sponsor_mail_choices
+    set other_inboxes = jsonb_build_array(jsonb_build_object(
+      'id', gen_random_uuid(), 'address', 'second@work.example', 'until', now() + interval '2 days'))
+    where challenge is not null;
+  assert (select other_inboxes->0->>'address' from public.sponsor_mail_choices where challenge is not null) = 'second@work.example';
+  assert (select other_inboxes from public.sponsor_mail_choices where challenge is null) = '[]'::jsonb;
+  begin
+    update public.sponsor_mail_choices set address=null, verified_until=null where challenge is not null;
+    raise exception 'Accepted saved inboxes without an active selection';
+  exception when check_violation then null;
+  end;
   assert (select address from public.sponsor_mail_choices where challenge is not null) = 'a@work.example';
   assert (select address from public.sponsor_mail_choices where challenge is null) = 'b@work.example';
   begin

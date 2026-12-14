@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { MailDomains, MailList, MailOpened } from './sponsorMail';
+import type { MailDomains, MailList, MailOpened, VerifiedInbox } from './sponsorMail';
 import type { AsideList, UnfiledList } from './unfiledMail';
 
 export type MeetingMessage = {
@@ -288,9 +288,18 @@ export const edgeFunctions = {
   // The rep's own Google Mail with a sponsor. `sponsorMailStatus` says whether
   // their mailbox can be read at all; nothing is shown while it cannot. The
   // function reads only the caller's own mailbox: none of these names one.
+  selectInbox(charityId: string, inboxId: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_select', charity_id: charityId, inbox_id: inboxId });
+  },
+  removeInbox(charityId: string, inboxId: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_remove', charity_id: charityId, inbox_id: inboxId });
+  },
   mailboxSetting(charityId: string) {
     return invoke<{
       ok: true; enabled: boolean; domains: string[]; signed_in: boolean; selected: string | null; until: string | null;
+      inboxes?: VerifiedInbox[];
+      sponsor_inboxes?: VerifiedInbox[];
+      reading_off?: boolean;
     }>('sponsor-mail', { action: 'mailbox_setting', charity_id: charityId });
   },
   beginMailbox(charityId: string) {
@@ -344,16 +353,16 @@ export const edgeFunctions = {
   sponsorMailDomainRemove(args: { charity_id: string; domain_id: string }) {
     return invoke<MailDomains>('sponsor-mail', { action: 'domain_remove', ...args });
   },
-  sponsorMailList(args: { charity_id: string; customer_id: string; page_token?: string }) {
-    return invoke<MailList>('sponsor-mail', { action: 'list', ...args });
+  sponsorMailList(args: { inbox_id?: string; charity_id: string; customer_id: string; page_token?: string }) {
+    return invoke<MailList>('sponsor-mail', { action: args.inbox_id ? 'inbox_list' : 'list', ...args });
   },
-  sponsorMailOpen(args: { charity_id: string; customer_id: string; thread_id: string }) {
-    return invoke<MailOpened>('sponsor-mail', { action: 'open', ...args });
+  sponsorMailOpen(args: { inbox_id?: string; charity_id: string; customer_id: string; thread_id: string }) {
+    return invoke<MailOpened>('sponsor-mail', { action: args.inbox_id ? 'inbox_open' : 'open', ...args });
   },
   // Keeps the conversation on the sponsor, for the whole charity to read.
-  sponsorMailSave(args: { charity_id: string; customer_id: string; thread_id: string }) {
+  sponsorMailSave(args: { inbox_id?: string; charity_id: string; customer_id: string; thread_id: string }) {
     return invoke<{ ok: true; saved_id: string; mail: number; added: number; left_out: number }>('sponsor-mail', {
-      action: 'save',
+      action: args.inbox_id ? 'inbox_save' : 'save',
       ...args,
     });
   },

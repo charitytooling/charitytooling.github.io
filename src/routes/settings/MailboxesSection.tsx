@@ -149,88 +149,85 @@ export function MailboxesSection() {
 
   return (
     <section ref={card} id="settings-mailboxes" tabIndex={-1} aria-label="Google mailboxes" className="card space-y-3 scroll-under-tall-top-bar">
-      <div>
-        <h2 className="font-semibold">Google mailboxes</h2>
-        {visit && canReturn && (
-          <Link {...mailboxLink(visit, 'sponsor')}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline [overflow-wrap:anywhere] dark:text-blue-300">
-            Return to sponsor · {displayName(sponsor.data)}
-          </Link>
-        )}
-        <p className="text-xs text-ink-500 dark:text-ink-400">
-          See your own Google Mail on a sponsor’s page. Switch charities to check which mailbox is in use.
-        </p>
-      </div>
-      {reading.data ? (
-        <label className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-sm font-medium">Read my Google Mail with sponsors</div>
-            <div className="text-xs text-ink-500 dark:text-ink-400">
-              {readingOff
-                ? 'Off. The app reads none of your mailboxes, in any charity. Your mail is not shown on a sponsor’s page or under “My mail to file” on the Calls page. Conversations already saved on sponsors stay in their History.'
-                : 'On. Only you see your mail, and nothing is kept until you save a conversation on a sponsor. Turn this off and the app reads none of your mailboxes, in any charity. Nobody else sees whether this is on or off.'}
-            </div>
-          </div>
-          <input
-            type="checkbox"
-            className="mt-1 h-5 w-5 shrink-0"
-            checked={!readingOff}
-            disabled={setReading.isPending}
-            onChange={(e) => void turnReading(e.target.checked)}
-          />
-        </label>
-      ) : (
-        readingOff && <p className="text-sm">Mail reading is off for you. The app reads none of your mailboxes.</p>
+      {(!scoped || !name || !setting.data || setting.isError || setReading.isPending) &&
+          <h2 className="font-semibold">Google mailboxes</h2>}
+      {visit && canReturn && (
+        <Link {...mailboxLink(visit, 'sponsor')}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline [overflow-wrap:anywhere] dark:text-blue-300">
+          Return to sponsor · {displayName(sponsor.data)}
+        </Link>
       )}
       {activeCharityId && name && scoped && setting.data && !setting.isError && !setReading.isPending && (
         <CharityMailbox
           key={[user.id, activeCharityId, readingOff, setting.data.signed_in, setting.data.enabled, ...setting.data.domains].join('/')}
-          charityId={activeCharityId} name={name} account={signIn} setting={setting.data} readingOff={readingOff}
+          charityId={activeCharityId} name={name} account={signIn} setting={setting.data} automatic={mail.address} readingOff={readingOff}
         />
       )}
       {setting.isError && <p role="alert" className="text-sm">Couldn’t check this charity’s mailbox. Refresh Settings to try again.</p>}
-      {mail.address && !readingOff && <p className="break-all text-sm">Reading for {name ?? 'this charity'} · {mail.address}</p>}
-      <h3 className="text-sm font-semibold">Google addresses for signing in</h3>
-      {mailboxes.length === 0 ? (
-        <p className="text-sm text-ink-500 dark:text-ink-400">You have no Google sign-in addresses.</p>
-      ) : (
-        <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-          {mailboxes.map((m) => (
-            <li key={m.identity.identity_id} className="flex items-center justify-between gap-3 py-1">
-              <span className="min-w-0 text-sm">
-                <span className="break-all">{m.address}</span>
-                {m.address === signIn && <span className="block text-xs text-ink-500 dark:text-ink-400">The address on your account</span>}
-              </span>
-              {m.address !== signIn && (boxes.data?.identities ?? 0) >= 2 && (
-                <button
-                  type="button"
-                  className="btn-ghost min-h-[44px] shrink-0"
-                  onClick={() => void remove(m)}
-                  disabled={disconnect.isPending || busy}
-                  aria-label={`Disconnect ${m.address}`}
-                >
-                  Disconnect
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {!scoped && mail.address && !readingOff &&
+        <p className="text-sm [overflow-wrap:anywhere]">{name} · {mail.address}</p>}
       {!scoped && mail.state === 'connect' && mail.domains.length > 0 && (
         <p className="text-sm">
           {name ?? 'This charity'} uses {mail.domains.join(', ')}. If you already use your work address to sign in to Charity Tooling, open the app in a separate browser profile and sign in with that address.
         </p>
       )}
-      {mail.state === 'sign-in' && (
+      {!scoped && mail.state === 'sign-in' && (
         <p className="text-sm">To have your mail read in the charity in view, sign out and sign in again with the Google button.</p>
       )}
-      {import.meta.env.MODE !== 'standin' && <details>
-        <summary className="min-h-[44px] cursor-pointer py-3 text-sm font-medium">Add another way to sign in</summary>
-        <p className="text-sm">Only use an address that doesn’t already have a Charity Tooling account. It will be able to sign in to this account and may be used for mail in any matching charity.</p>
-        <button type="button" className="btn-ghost min-h-[44px] w-full sm:w-auto" onClick={() => void connect()} disabled={busy}>
-          Add Google sign-in
-        </button>
-      </details>}
+      {reading.data ? (
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+          <span>
+            <span className="block text-sm font-medium">Show sponsor email</span>
+            <span className="block text-xs text-ink-500 dark:text-ink-400">
+              {readingOff ? 'Paused for all charities. Saved History stays visible.' : 'All charities · Private until you save to History.'}
+            </span>
+          </span>
+          <span className="relative inline-flex shrink-0">
+            <input type="checkbox" role="switch" className="peer sr-only" checked={!readingOff}
+              disabled={setReading.isPending} onChange={(e) => void turnReading(e.target.checked)} />
+            <span className="h-6 w-11 rounded-full bg-ink-400 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50" />
+            <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+          </span>
+        </label>
+      ) : readingOff && <p className="text-sm">Sponsor mail is paused for all charities.</p>}
+      <details className="border-t border-ink-200 dark:border-ink-800">
+        <summary className="min-h-11 cursor-pointer pt-3 text-sm font-medium text-ink-600 dark:text-ink-300">Google sign-in addresses</summary>
+        {mailboxes.length === 0 ? (
+          <p className="text-sm text-ink-500 dark:text-ink-400">You have no Google sign-in addresses.</p>
+        ) : (
+          <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+            {mailboxes.map((m) => (
+              <li key={m.identity.identity_id} className="flex items-center justify-between gap-3 py-1">
+                <span className="min-w-0 text-sm">
+                  <span className="break-all">{m.address}</span>
+                  {m.address === signIn && <span className="block text-xs text-ink-500 dark:text-ink-400">The address on your account</span>}
+                </span>
+                {m.address !== signIn && (boxes.data?.identities ?? 0) >= 2 && (
+                  <button
+                    type="button"
+                    className="btn-ghost min-h-[44px] shrink-0"
+                    onClick={() => void remove(m)}
+                    disabled={disconnect.isPending || busy}
+                    aria-label={`Disconnect ${m.address}`}
+                  >
+                    Disconnect
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {import.meta.env.MODE !== 'standin' && (
+          <div className="space-y-1">
+            <p className="text-xs text-ink-500 dark:text-ink-400">
+              Add another login only if it has no Charity Tooling account. {scoped && 'For sponsor email, use Add inbox above.'}
+            </p>
+            <button type="button" className="btn-ghost min-h-11" onClick={() => void connect()} disabled={busy}>
+              Add Google sign-in
+            </button>
+          </div>
+        )}
+      </details>
       {said && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {said === 'existing-account'
