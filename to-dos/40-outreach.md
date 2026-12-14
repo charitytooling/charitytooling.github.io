@@ -3,9 +3,9 @@ name: "Duplicate sponsor outreach"
 title: Duplicate sponsor outreach
 number: 40
 phase: 3
-group: building
-stage: Tested locally
-status: Offline checks passed on codex/ct-40-outreach. Owner review pending.
+group: review
+stage: Merged
+status: Merged in PR #399. Native database concurrency check passed.
 summary: >
   Two reps or devices sending the same message together should reach the sponsor once.
 next: Review the one-minute rule, shared addresses and retry guidance with the owner.
@@ -83,3 +83,7 @@ The handler tests cover the actual fingerprint rules with simulated providers.
 - Native concurrent database sessions, physical devices,
   provider behavior and owner acceptance remain open. No deployment or live
   sends were part of this review.
+
+## December 13 follow-up
+
+The PostgreSQL 16 job in [CI on PR #401](https://github.com/charitytooling/charitytooling.github.io/actions/runs/49220779156) passed the simultaneous claim test for an identical message. No provider delivery was attempted.

@@ -3,9 +3,9 @@ name: "One follow-up prompt across channels"
 title: One follow-up prompt across channels
 number: 35
 phase: 3
-group: building
-stage: Tested locally
-status: Tested offline on codex/ct-35-followups. Owner review pending.
+group: review
+stage: Merged
+status: Merged in PR #399. Native concurrent reminder saves passed.
 summary: >
   A rep finishing an interaction should be able to record the next step in a few taps.
 next: Review dismissal, teammate tasks and call wrap-up on a phone.
@@ -55,3 +55,7 @@ see Casey’s task, or use a fresh preview and choose **No follow-up**.
 - The combined composer and prompt suite passed 182 checks. The [two-rep test](../scripts/outreach-task-check.sql)
   passed in memory. The two-connection PostgreSQL check still needs a native
   run. Phone layout, live providers and owner review remain open.
+
+## December 13 follow-up
+
+The PostgreSQL 16 job in [CI on PR #401](https://github.com/charitytooling/charitytooling.github.io/actions/runs/49220779156) passed the simultaneous reminder test for two reps. The user still needs to review wrap-up on a phone.
