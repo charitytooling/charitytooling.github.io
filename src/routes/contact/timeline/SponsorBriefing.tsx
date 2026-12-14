@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { prettyNumber } from '@/lib/phone';
-import { personName } from '@/lib/relationships';
+import { parseYmd, personName, toYmd } from '@/lib/relationships';
 import type { TextMessage } from '@/lib/texts';
 import type { CallDetail, EmailDetail, NoteDetail, TimelineItem } from '@/lib/timeline';
 import type { NoteRow } from '@/state/notes';
@@ -33,6 +33,7 @@ function classify(item: TimelineItem, { charityId, customerId }: Scope): Kind | 
     }
     case 'sponsor_mail_messages': {
       const { line, thread } = item.detail as SavedMailDetail;
+      if ('charity_id' in line && line.charity_id !== charityId) return null;
       return thread && here(thread) && line.thread_id === thread.id && line.customer_id === customerId ? 'exchange' : null;
     }
     case 'text_messages': {
@@ -58,13 +59,20 @@ function excerpt(text: string | null) {
 
 // Keep room for conflicting notes even in a run of messages. A text
 // preference is a dated event, never permission for this or another number.
-export function briefingItems(visible: TimelineItem[], scope: Scope) {
+// A date switches from highlights to every eligible entry in the visible
+// range. History groups by device-local calendar day, including across DST.
+export function briefingItems(visible: TimelineItem[], scope: Scope, since?: Date) {
   const remaining = { note: 2, exchange: 2, stop: 1, start: 1 };
   const entries = [];
   for (const item of visible) {
     const kind = classify(item, scope);
-    if (!kind || !remaining[kind]) continue;
-    remaining[kind]--;
+    if (!kind) continue;
+    if (since) {
+      if (!(Date.parse(item.at) >= since.getTime())) continue;
+    } else {
+      if (!remaining[kind]) continue;
+      remaining[kind]--;
+    }
     const preference = kind === 'stop' || kind === 'start';
     const refused = kind === 'stop' && item.direction === 'out';
     entries.push({
@@ -101,20 +109,68 @@ export function SponsorBriefing(props: Props) {
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary className="cursor-pointer py-3 font-medium text-accent">Sponsor briefing</summary>
-      {open && <BriefingEntries {...props} />}
+      {open && <BriefingPanel {...props} />}
     </details>
   );
 }
 
-export function BriefingEntries({ visible, scope, prefix, people }: Props) {
-  const entries = briefingItems(visible, scope);
-  if (!entries.length) return <p>No notes or exchanges to quote in this view.</p>;
+export function weekStart(today: Date) {
+  const first = new Date(today);
+  first.setDate(first.getDate() - 6);
+  return toYmd(first);
+}
+
+// Keep the choice inside the open panel. No visit log, extra reads or
+// persistent filter when a different rep, sponsor or charity opens History.
+function BriefingPanel(props: Props) {
+  const [date, setDate] = useState('');
+  const today = new Date();
+  const latest = toYmd(today);
+  const invalid = date > latest;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-end gap-x-3">
+        <label className="min-w-0 max-w-full font-medium">
+          Catch up since
+          <input
+            className="field mt-1 min-h-11 px-2 py-2"
+            type="date"
+            max={latest}
+            value={date}
+            aria-invalid={invalid}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="min-h-11 font-medium text-accent underline"
+          onClick={() => setDate(date ? '' : weekStart(today))}
+        >
+          {date ? 'Highlights' : 'Last 7 days'}
+        </button>
+      </div>
+      {invalid
+        ? <p role="alert">Choose today or an earlier date.</p>
+        : <BriefingEntries {...props} since={date ? parseYmd(date) : undefined} />}
+    </div>
+  );
+}
+
+export function BriefingEntries({ visible, scope, prefix, people, since }: Props & { since?: Date }) {
+  const entries = briefingItems(visible, scope, since);
+  if (!entries.length && !since) return <p>No notes or exchanges to quote in this view.</p>;
 
   return (
     <>
-      <p className="text-ink-600 dark:text-ink-300">
-        {entries.length === 1 ? 'Only one entry to show from this view.' : 'Selected from the History shown. Notes may disagree.'}
-        {' '}Verify promises in the originals and confirm permission before texting.
+      <p role="status" className="text-ink-600 dark:text-ink-300">
+        {since ? (
+          <>
+            {entries.length === 0 ? 'No matching entries' : entries.length === 1 ? '1 entry' : `${entries.length} entries`}
+            {' '}since {since.toLocaleDateString(undefined, { dateStyle: 'medium' })}, in your local time.
+            {' '}Only notes and exchanges in the History shown are included.
+          </>
+        ) : entries.length === 1 ? 'Only one entry to show from this view.' : 'Selected from the History shown. Notes may disagree.'}
+        {entries.length > 0 && ' Verify promises in the originals and confirm permission before texting.'}
       </p>
       <ul className="divide-y divide-ink-200 dark:divide-ink-700">
         {entries.map(({ key, at, label, outcome, quote, warning, contactId, number }) => {

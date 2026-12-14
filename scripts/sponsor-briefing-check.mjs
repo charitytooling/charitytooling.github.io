@@ -15,16 +15,16 @@ const built = await build({
       import { SponsorTimeline } from '@/routes/contact/timeline/Timeline';
       import { BriefingEntries } from '@/routes/contact/timeline/SponsorBriefing';
       import { captured, reset } from 'capture-props';
-      export { briefingItems } from '@/routes/contact/timeline/SponsorBriefing';
+      export { briefingItems, weekStart } from '@/routes/contact/timeline/SponsorBriefing';
       export { textItems } from '@/routes/contact/timeline/textSource';
       export { savedMailItem } from '@/routes/contact/timeline/gmailSource';
       export { coreTimeline, mergeTimeline } from '@/lib/timeline';
-      export function draw(props, emails = []) {
+      export function draw(props, emails = [], since) {
         reset();
         const client = new QueryClient();
         client.setQueryData(['email_log', 'customer', props.customerId, props.notes[0]?.id ?? ''], emails);
         const history = render(<QueryClientProvider client={client}><SponsorTimeline {...props} /></QueryClientProvider>);
-        const body = captured && BriefingEntries(captured);
+        const body = captured && BriefingEntries({ ...captured, since });
         const buttons = [];
         function visit(node) {
           if (Array.isArray(node)) return node.forEach(visit);
@@ -63,7 +63,7 @@ const built = await build({
 });
 const mod = {};
 new Function('module', 'require', built.outputFiles[0].text)(mod, createRequire(import.meta.url));
-const { briefingItems, coreTimeline, draw, mergeTimeline, savedMailItem, textItems } = mod.exports;
+const { briefingItems, coreTimeline, draw, mergeTimeline, savedMailItem, textItems, weekStart } = mod.exports;
 let count = 0;
 function check(actual, expected) {
   assert.deepEqual(actual, expected);
@@ -177,4 +177,31 @@ check([footer.outcome, footer.warning], ['Sent', false]);
 const refused = brief(textItems([text('blocked', null, 6, { status: 'refused', direction: 'outbound' })]))[0];
 check([refused.outcome, refused.quote, refused.warning], ['Not sent after opt-out', '', true]);
 check(keys(textItems([text('aside', null, 0, { set_aside_at: at(2) }), text('other', null, 0, { charity_id: 'other' })])), []);
+// Catch-up uses the reader's calendar, including the whole chosen day.
+// Relative dates straddling DST must still span exactly seven local dates.
+check(weekStart(new Date(2026, 2, 9, 0, 5)), '2026-03-03');
+check(weekStart(new Date(2026, 10, 2, 23, 55)), '2026-10-27');
+check(weekStart(new Date(2027, 0, 3)), '2026-12-28');
+const start = new Date(2026, 10, 1);
+const dated = [
+  note('boundary', 'From midnight', 0, { created_at: start.toISOString() }),
+  note('before', 'Earlier day', 0, { created_at: new Date(+start - 1).toISOString() }),
+];
+const caught = draw({ ...props, notes: [...notes, ...dated] }, emails, start);
+check(caught.open.includes('6 entries since') && caught.open.includes('History shown'), true);
+check(caught.open.includes('Older note') && caught.open.includes('From midnight'), true);
+check(/Earlier day|Hidden mail body/.test(caught.open), false);
+check(caught.buttons.map(b => b['aria-controls'].split('notes:').at(-1)).slice(2), ['one', 'two', 'three', 'boundary']);
+check(caught.buttons.every(b => caught.history.includes('id="' + b['aria-controls'] + '"')), true);
+check(draw({ ...props, notes, startBy: 'me', userId: 'kim' }, [], start).buttons.length, 1);
+check(draw({ ...props, notes, followUps }, [], start).open.includes('No matching entries'), true);
+check(draw({ ...props, notes, customerId: 'other' }, [], start).buttons.length, 0);
+check(draw({ ...props, notes }, [], new Date(2027, 0, 1)).buttons.length, 0);
+check(briefingItems([...texts, ...rows({ notes })], scope, start).length, 8);
+check(briefingItems([
+  savedMailItem({ ...line, charity_id: 'other' }, thread),
+  savedMailItem(line, { ...thread, charity_id: 'other' }),
+  { ...folded[0], at: 'unknown' },
+  { ...folded[0], source: 'unfiled' },
+], scope, start), []);
 console.log(count + ' checks passed.');
