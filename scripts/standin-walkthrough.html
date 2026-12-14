@@ -43,11 +43,18 @@
   <header><img src="/icon.svg" width="38" height="38" alt="">Charity Tooling<span>Local preview</span></header>
   <div role="status" id="fresh" hidden>Sample activity restored. You can start again.</div>
   <article>
-    <h1>Set up a call with Alex</h1>
-    <p>Alex Rivera wants to talk about the spring fundraiser. Choose “Schedule a Google Meet” in the email draft, then send the sample message. Look for the call in History and on the calendar.</p>
-    <a class="primary" href="/preview">Open email draft <span aria-hidden="true">→</span></a>
+    <h1>What needs your attention today?</h1>
+    <p>You’re Jordan, covering for Casey. Find Maya’s follow-up, check the latest conversation and decide what to do next. Everything here uses fictional records.</p>
+    <a class="primary" href="/preview?case=today">Open Today <span aria-hidden="true">→</span></a>
   </article>
-  <h2>Start the day as Jordan, a rep</h2>
+  <h2>Work through the day as a rep</h2>
+  <section>
+    <a href="/preview?case=rep-setup"><div><strong>Get started as a new rep</strong><small>Check what you can do now and where you need help from your admin.</small></div></a>
+    <a href="/preview?case=inbox"><div><strong>Review the team inbox</strong><small>Find the missed call and the failed delivery. Check what’s shared and what stays private.</small></div></a>
+    <a href="/preview"><div><strong>Write to Alex</strong><small>Try a short email and decide whether to follow up. Or schedule a Google Meet and check that it creates just one reminder.</small></div></a>
+    <a href="/preview?sponsor=1"><div><strong>Pick up an unfinished draft</strong><small>Write a few words in Email, close it, then reopen it for the same person and restore your draft.</small></div></a>
+  </section>
+  <h2>Switch charities and check conversations</h2>
   <section>
     <a href="/preview?case=mailbox-pair"><div><strong>Switch between two charity mailboxes</strong><small>Check Jordan’s address in Settings. Switch to Westside Pantry, verify the Elsewhere address, then switch back. Both mailboxes are fictional.</small></div></a>
     <a href="/preview?case=mailbox"><div><strong>Choose a charity mailbox</strong><small>In Your account, choose a mailbox. Try the wrong charity first, then use Jordan’s Preview address. Google is simulated.</small></div></a>
@@ -59,6 +66,8 @@
   </section>
   <h2>Review work as a charity admin</h2>
   <section>
+    <a href="/preview?case=setup"><div><strong>Check charity setup</strong><small>Look for the next setup step and compare it with the new rep’s view.</small></div></a>
+    <a href="/preview/pipeline"><div><strong>Try the fundraising prototype</strong><small>Compare a pledge with a gift. This separate exercise uses sample opportunities only.</small></div></a>
     <a href="/preview?case=team"><div><strong>Review Casey’s outreach</strong><small>Activity opens on Casey’s calls and emails. Switch to Everyone to see the team’s conversations.</small></div></a>
     <a href="/preview?case=admin"><div><strong>Review the charity</strong><small>Find Jordan and Casey under People. Check the sample charity’s settings and contact information.</small></div></a>
   </section>
@@ -88,7 +97,10 @@
 <script>
   if (new URLSearchParams(location.search).has('fresh')) {
     for (const key of Object.keys(sessionStorage)) {
-      if (key.startsWith('pendingMeet.')) sessionStorage.removeItem(key);
+      if (key.startsWith('pendingMeet.') || key.startsWith('ct.outgoing.v1.')) sessionStorage.removeItem(key);
+    }
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('ct.startPage.')) localStorage.removeItem(key);
     }
     for (const key of ['ct.calendar.scope', 'ct.composer.tab', 'ct.composer.open', 'ct.conversation.foot']) {
       localStorage.removeItem(key);

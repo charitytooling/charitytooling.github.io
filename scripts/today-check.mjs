@@ -42,6 +42,9 @@ const bundle = await build({
     import { renderToStaticMarkup } from 'react-dom/server';
     import { StaticRouter } from 'react-router-dom/server';
     import Today from '@/routes/Today';
+    import { DayNav } from '@/components/DayNav';
+    export { startPage, setStartToday } from '@/lib/startPage';
+    export function nav(path) { return renderToStaticMarkup(<StaticRouter location={path}><DayNav /></StaticRouter>); }
     export { loadToday } from '@/state/today';
     export { charityDay, commitmentDate } from '@/lib/today';
     export function draw() { return renderToStaticMarkup(<StaticRouter location="/today"><Today /></StaticRouter>); }
@@ -81,7 +84,40 @@ same(commitmentDate(day, new Date(+midnight + 1000), zone), '1 day late');
 same(commitmentDate(day, midnight, 'Unknown/zone'), day);
 same(commitmentDate(day, midnight), day);
 
+const { nav, startPage, setStartToday } = mod.exports;
+const device = new Map();
+globalThis.localStorage = {
+  getItem: (key) => device.get(key) ?? null,
+  setItem: (key, value) => device.set(key, value),
+  removeItem: (key) => device.delete(key),
+};
+same(startPage(rep), '/ledger');
+same(setStartToday(rep, true), true);
+same(startPage(rep), '/today');
+same(startPage('another-account'), '/ledger');
+same(setStartToday(rep, false), true);
+same(device.size, 0);
+device.set('ct.startPage.' + rep, '/calls');
+same(startPage(rep), '/ledger');
+same(setStartToday('', true), false);
+globalThis.localStorage = { getItem() { throw Error(); }, setItem() { throw Error(); } };
+same(startPage(rep), '/ledger');
+same(setStartToday(rep, true), false);
+delete globalThis.localStorage;
+for (const path of ['/calendar', '/calls', '/today']) {
+  const links = nav(path);
+  same((links.match(/aria-current="page"/g) ?? []).length, 1);
+  for (const link of ['/calendar', '/calls', '/today']) same(links.includes('href="' + link + '"'), true);
+}
+same(nav('/ledger'), '');
+same(nav('/contact/abc'), '');
+state.team = [];
+same(nav('/calls'), '');
+state.team = [{ user_id: rep }];
+
 const quiet = await load();
+same(render({ data: quiet }).includes('/settings?setup=1'), true);
+same(render({ data: quiet }).includes('Start on Today'), true);
 same(quiet, { rows: [], cut: false, unavailable: [] });
 same(render({ data: quiet }).includes('Nothing on your list'), true);
 same(state.key.slice(2, 4), [charity, rep]);

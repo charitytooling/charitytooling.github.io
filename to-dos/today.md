@@ -32,7 +32,7 @@ Test a new rep, an overdue morning, a charity switch, a delegate working across 
 ## Local review on 2026-12-13
 
 Open **Calendar → Today** or bookmark `#/today`. Sign-in and the existing landing page
-stay as they are. Active members get their own list, even if Calendar is set to Everyone.
+stay as they are by default. Active members get their own list, even if Calendar is set to Everyone.
 A rep covering a teammate sees tasks assigned to them. A nonmember gets no list.
 
 - The charity’s time zone sets the day. Open and snoozed tasks stay overdue until moved
@@ -72,3 +72,12 @@ shared-event matching and Fit suggestions with a rep. Try a physical phone and
 verify the query joins and access policies against an approved test environment
 before release. The walkthrough and offline checks use stand-ins. No live accounts,
 provider actions, schema changes or deployment were part of this check.
+
+## Daily navigation and start page
+
+Today, Inbox and Calendar share one navigation row for active members. Today links
+to Getting started. A rep can check **Start on Today instead of Ledger on this device**
+below the list. The preference applies to that account across charities in this browser.
+Clearing the checkbox returns the default to Ledger. An explicit sponsor link takes
+priority. A browser that blocks storage reports that the preference could not be saved.
+Test both accounts on the same device and switch back before accepting this behavior.

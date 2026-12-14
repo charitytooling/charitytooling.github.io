@@ -1,5 +1,7 @@
 // The walkthrough must be usable without accounts or network access.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -30,6 +32,27 @@ function check(value, expected) {
   assert.deepEqual(value, expected);
   count++;
 }
+// Exercise the walkthrough's real reset script, including browser-only drafts.
+// Starting a new scenario by itself must leave unfinished work intact.
+const walkthrough = readFileSync(new URL('./standin-walkthrough.html', import.meta.url), 'utf8');
+const resetScript = walkthrough.match(/<script>([^]*?)<\/script>/)[1];
+const storage = (keys) => {
+  const store = Object.fromEntries(keys.map((key) => [key, 'sample']));
+  return Object.defineProperty(store, 'removeItem', { value(key) { delete this[key]; } });
+};
+const tab = storage(['pendingMeet.rep', 'ct.outgoing.v1.rep.abc', 'unrelated']);
+const device = storage(['ct.startPage.rep', 'ct.calendar.scope', 'unrelated']);
+const exerciseReset = (search) => runInNewContext(resetScript, {
+  sessionStorage: tab, localStorage: device, URLSearchParams, location: { search },
+  document: { getElementById: () => ({ hidden: true }) }, history: { replaceState() {} },
+});
+exerciseReset('');
+check(Object.keys(tab).length, 3);
+check(Object.keys(device).length, 3);
+exerciseReset('?fresh=1');
+check(Object.keys(tab), ['unrelated']);
+check(Object.keys(device), ['unrelated']);
+
 const to = (person) => ({ charity_id: charity, customer_id: person.id, contact_id: person.customer_contacts[0].id });
 const forSponsor = (rows, sponsor = alex) => rows.filter((r) => r.customer_id === sponsor.id);
 const alexActivity = () => [tables.meetings, tables.follow_ups, tables.email_log, tables.donations].map((rows) => forSponsor(rows).length);
@@ -107,6 +130,14 @@ check(timeline.followOns(returned).size, 0);
 check(set('case=team'), '/activity?days=7&rep=' + teammate);
 check(app.members().map((m) => [m.full_name, m.role]), [['Jordan Taylor', 'admin'], ['Casey Brooks', 'rep']]);
 check(set('case=admin'), '/admin/charities/' + charity);
+check(set('case=setup'), '/settings?setup=1');
+check(tables.charity_members[0].role, 'admin');
+check(set('case=rep-setup'), '/settings?setup=1');
+check(tables.charity_members[0].role, 'rep');
+check(set('case=admin'), '/admin/charities/' + charity);
+check(set('case=today'), '/today');
+check(tables.charity_members[0].role, 'rep');
+check(set('case=inbox'), '/calls');
 check(set('case=calendar'), '/calendar');
 check(app.members(), []);
 const tasks = (params) => app.pageRows(tables.follow_ups, new URLSearchParams(params));

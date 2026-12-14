@@ -132,9 +132,6 @@ export function CalendarPage() {
               {rows.length} follow-up{rows.length === 1 ? '' : 's'}
             </p>
           </div>
-          {teammates.some((member) => member.user_id === myId) && (
-            <Link className="btn-ghost min-h-11" to="/today">Today</Link>
-          )}
         </div>
         {hasMine && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Whose follow-ups">

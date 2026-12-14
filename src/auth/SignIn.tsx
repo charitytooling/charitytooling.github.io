@@ -1,3 +1,4 @@
+import { startPage } from '@/lib/startPage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
@@ -49,7 +50,7 @@ export function SignIn() {
   if (loading) return null;
   if (session) {
     const redirect = params.get('redirect');
-    return <Navigate to={redirect ? decodeURIComponent(redirect) : '/ledger'} replace />;
+    return <Navigate to={redirect ? decodeURIComponent(redirect) : startPage(session.user.id)} replace />;
   }
 
   // Where Supabase sends the browser back to after a magic link or Google.
@@ -126,7 +127,7 @@ export function SignIn() {
       const { error: err } = await supabase.auth.signInWithPassword({ email, password });
       if (err) throw err;
       // AuthProvider's onAuthStateChange will fire; the `if (session)` guard
-      // above then Navigates to /ledger or the `?redirect=` target.
+      // above then navigates to the saved start page or the `?redirect=` target.
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.');
     } finally {

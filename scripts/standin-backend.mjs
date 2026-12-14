@@ -631,6 +631,9 @@ const server = http.createServer(async (req, res) => {
   if (preview && p === '/preview/widths') {
     return send(res, 200, fs.readFileSync(new URL('./standin-widths.html', import.meta.url)), { 'content-type': TYPES['.html'] });
   }
+  if (preview && p === '/preview/pipeline') {
+    return send(res, 200, fs.readFileSync(new URL('./pipeline-preview.html', import.meta.url)), { 'content-type': TYPES['.html'] });
+  }
   if (preview && p === '/walkthrough') {
     return send(res, 200, fs.readFileSync(new URL('./standin-walkthrough.html', import.meta.url)), { 'content-type': TYPES['.html'] });
   }

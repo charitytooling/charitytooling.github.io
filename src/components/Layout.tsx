@@ -1,5 +1,6 @@
 import { MeetingProvider } from './MeetingActions';
 import { Outlet } from 'react-router-dom';
+import { DayNav } from './DayNav';
 import { BottomNav } from './BottomNav';
 import { TopBar } from './TopBar';
 import { InstallPrompt } from './InstallPrompt';
@@ -29,6 +30,7 @@ export function Layout() {
             plain gap here and not safe-top: with both, the installed app
             showed the status bar's height twice, as a blank band. */}
         <main data-shell="main" data-walk-hold className="flex-1 overflow-y-auto pb-24 pt-2">
+          <DayNav />
           <MeetingProvider><Outlet /></MeetingProvider>
         </main>
         <Tutorial />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { setStartToday, startPage } from '@/lib/startPage';
 import { useAuth } from '@/auth/AuthProvider';
 import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { dueLabel, parseYmd, shortDate } from '@/lib/relationships';
@@ -52,7 +53,7 @@ export default function TodayPage() {
             {' · '}{zone}
           </p>}
         </div>
-        <Link to="/calendar" className="btn-ghost">Calendar</Link>
+        {member && <Link to="/settings?setup=1" className={action + ' inline-flex min-h-11 items-center text-sm'}>Getting started</Link>}
       </header>
       {charities.isLoading || team.isLoading ? <p role="status">Checking access…</p>
         : charities.isError || team.isError ? <p role="alert" className="card">Couldn’t check your charity access. Try opening Today again.</p>
@@ -60,6 +61,26 @@ export default function TodayPage() {
         : !user || !member ? <p className="card">Today is for active members of this charity.</p>
         : !zone || !day ? <p className="card">Ask an admin to check this charity’s time zone.</p>
         : <Agenda key={[charity.id, user.id, day].join(':')} charity={charity.id} rep={user.id} day={day} zone={zone} />}
+      {user && member && <StartChoice key={user.id} user={user.id} />}
+    </div>
+  );
+}
+
+function StartChoice({ user }: { user: string }) {
+  const [enabled, setEnabled] = useState(() => startPage(user) === '/today');
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="border-t border-ink-200 pt-2 dark:border-ink-800">
+      <label className="flex min-h-11 items-center gap-3 text-sm cursor-pointer">
+        <input type="checkbox" checked={enabled} className="h-5 w-5 shrink-0" onChange={(e) => {
+          const next = e.currentTarget.checked;
+          const saved = setStartToday(user, next);
+          setFailed(!saved);
+          if (saved) setEnabled(next);
+        }} />
+        Start on Today instead of Ledger on this device
+      </label>
+      {failed && <p role="alert" className={muted}>This browser couldn’t save your preference. You can still open Today from Calendar.</p>}
     </div>
   );
 }

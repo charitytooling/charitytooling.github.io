@@ -1,3 +1,4 @@
+import { startPage } from '@/lib/startPage';
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -6,7 +7,7 @@ import PublicLayout from '@/components/PublicLayout';
 export function LandingPage() {
   const { user, loading } = useAuth();
   if (loading) return null;
-  if (user) return <Navigate to="/ledger" replace />;
+  if (user) return <Navigate to={startPage(user.id)} replace />;
   return <DonorLanding />;
 }
 

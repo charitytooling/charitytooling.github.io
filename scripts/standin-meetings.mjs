@@ -40,6 +40,10 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     body: 'Alex asked for a short video call to discuss the spring fundraiser. Send a meeting link.',
     created_at: sample.last_contacted_at });
   const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
+  cases.set('today', '/today');
+  cases.set('inbox', '/calls');
+  cases.set('setup', '/settings?setup=1');
+  cases.set('rep-setup', '/settings?setup=1');
   cases.set('mailbox', '/settings');
   cases.set('mailbox-pair', '/settings');
   // Like the rest of this preview, use one tab at a time. Give the pair its
@@ -93,7 +97,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
       mailboxDemo(selected === 'mailbox-pair');
-      tables.charity_members[0].role = ['team', 'admin'].includes(selected) ? 'admin' : 'rep';
+      tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
       failSend = !selected && url.searchParams.get('retry') === '1';
       interrupted = !selected && url.searchParams.has('interrupt');
