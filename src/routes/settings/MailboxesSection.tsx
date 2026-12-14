@@ -143,13 +143,19 @@ export function GoogleSignIns() {
   const now = (boxes.data?.mailboxes ?? []).map((m) => m.address).join(' ');
 
   useEffect(() => {
-    if (!back || !loaded) return;
+    if (!back) return;
+    // Consume the return immediately. The lookup can fail or the user can
+    // leave early, and either way the gear must open Settings again.
     forgetConnect();
     // The reason is in the address bar. Once it is on screen, drop it, so a
     // reload or a bookmark does not show it again.
     if (new URLSearchParams(window.location.search).has('error')) {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash);
     }
+  }, [back]);
+
+  useEffect(() => {
+    if (!back || !loaded) return;
     const fresh = now.split(' ').filter((a) => a && !back.had.includes(a));
     if (!said) setConnected(fresh);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

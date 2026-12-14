@@ -102,6 +102,15 @@ async function exercise(role) {
     await page.waitForURL(url => url.hash === '#/settings?section=inboxes');
     await link(/^Return to sponsor.*Birch Landing/).tap();
     await page.getByRole('heading', { name: 'Birch Landing Community Fund' }).waitFor();
+    // A failed sign-in address lookup on return from Google must not keep
+    // sending the user back to Profile each time they open Settings.
+    await page.route(origin + '/auth/v1/user', route => route.fulfill({ status: 503, json: {} }));
+    await page.evaluate(() => sessionStorage.setItem('ct.mailbox-connect', JSON.stringify({ at: Date.now(), had: [] })));
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.waitForURL(url => url.hash === '#/settings?section=profile');
+    await main.getByText('Couldn’t check Google sign-in addresses.').waitFor();
+    await link(/^Settings$/).click();
+    await settings.waitFor();
   } else if (role === 'mixed') {
     const selector = page.getByLabel('Active charity', { exact: true });
     assert.equal(await selector.inputValue(), active.id);
