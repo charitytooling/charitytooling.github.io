@@ -42,21 +42,21 @@ export function Composer({ email, text, panels, title, foldable = false, foldCou
 
   const button = 'inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-xs font-semibold leading-tight transition-colors sm:flex-row sm:gap-2 sm:px-2 sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
   const secondary = 'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50 dark:border-ink-600 dark:bg-ink-800 dark:text-ink-100 dark:hover:bg-ink-700';
-  const disabled = 'disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500 dark:disabled:bg-ink-800 dark:disabled:text-ink-400';
+  const message = button + ' bg-accent text-white enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500 dark:disabled:bg-ink-800 dark:disabled:text-ink-400';
 
   return (
     <section className="card space-y-2 !p-2 sm:!p-3" data-block="composer" aria-label="Contact sponsor or add a note">
       {title && <p data-part="title" className="truncate px-1 text-xs font-medium text-ink-600 dark:text-ink-300">{title}</p>}
-      <div className={text ? 'grid grid-cols-[1.2fr_1.1fr_1.1fr_0.8fr] gap-1 sm:gap-2' : 'grid grid-cols-3 gap-2'}>
+      <div className={text ? 'grid grid-cols-[1.15fr_1.15fr_1.1fr_0.8fr] gap-1 sm:gap-2' : 'grid grid-cols-3 gap-2'}>
         <button id="composer-email" type="button" aria-haspopup="dialog" disabled={!!email.off}
           aria-describedby={email.off ? 'email-unavailable' : undefined} onClick={email.open}
-          className={`${button} ${disabled} bg-accent text-white hover:bg-accent-hover`}>
+          className={message}>
           <span aria-hidden="true"><MailIcon /></span>New email
         </button>
         {text && (
           <button id="composer-text" type="button" aria-haspopup="dialog" disabled={!!text.off}
             aria-describedby={text.off ? (text.off === email.off ? 'email-unavailable' : 'text-unavailable') : undefined} onClick={text.open}
-            className={`${button} ${disabled} ${email.off ? 'bg-accent text-white hover:bg-accent-hover' : 'border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'}`}>
+            className={message}>
             <span aria-hidden="true"><MessageIcon /></span>New text
           </button>
         )}

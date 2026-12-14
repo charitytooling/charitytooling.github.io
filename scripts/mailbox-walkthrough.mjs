@@ -62,7 +62,7 @@ try {
   await outreach.getByText('Saved').waitFor();
   // Check the rendered right edge, including incoming items and short notes.
   const footers = page.locator('[data-part="line-foot"]');
-  const reply = footers.getByRole('button', { name: 'Reply to Alex', exact: true });
+  const reply = footers.getByRole('button', { name: 'Reply by email', exact: true });
   const edit = footers.getByRole('button', { name: 'Edit', exact: true });
   const remove = footers.getByRole('button', { name: 'Delete', exact: true });
   await reply.waitFor();
@@ -111,7 +111,48 @@ try {
   const subject = page.locator('#outgoing-subject');
   assert.equal(await subject.inputValue(), 'Re: Volunteer reading schedule');
   assert.equal(await subject.isEditable(), false);
+  const editor = page.getByRole('dialog', { name: 'Reply by email to Alex Rivera' });
+  assert.equal(await editor.locator('#outgoing-address').innerText(), 'alex@birch.example');
+  await editor.getByText('Preview Charity · receipts@example.test').waitFor();
+  assert.equal(await editor.locator('#outgoing-to').count(), 0);
   console.log('Saved email loads on demand, removal can be canceled and Reply preserves the subject');
+  await page.request.post(origin + '/preview/reset');
+  await page.goto(origin + '/preview?case=channels');
+  const sms = page.getByRole('button', { name: 'Reply by text', exact: true });
+  const message = page.getByRole('dialog');
+  const cancel = () => message.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const newMessage = channel => page.getByRole('button', { name: 'New ' + channel, exact: true });
+  await sms.waitFor();
+  const bubble = page.getByText('Hi, it’s Lee. Can we set up before the readers arrive?', { exact: true });
+  assert.ok(await bubble.evaluate(el => el.clientHeight >= el.scrollHeight));
+  await footers.getByRole('button', { name: 'Email Alex' }).waitFor();
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const layout = await Promise.all(['email', 'text'].map(channel => newMessage(channel).evaluate(el => {
+      const css = getComputedStyle(el);
+      return [el.offsetWidth, el.offsetHeight, css.backgroundColor, css.color];
+    })));
+    assert.deepEqual(layout[0], layout[1]);
+    await sms.click();
+    await message.getByText('Text Lee Morgan').waitFor();
+    assert.equal(await message.locator('#text-recipient').innerText(), '(202) 555-0167');
+    await message.getByText('Preview Charity · (202) 555-0100').waitFor();
+    assert.equal(await message.locator('#outgoing-subject').count(), 0);
+    await cancel();
+    await newMessage('text').click();
+    await message.getByRole('button', { name: /Alex Rivera.*0180/ }).click();
+    await message.getByText('Text Alex Rivera').waitFor();
+    assert.equal(await message.locator('#text-recipient').innerText(), '(202) 555-0180');
+    await cancel();
+    await newMessage('email').click();
+    await message.getByRole('button', { name: /Lee Morgan.*lee@birch.example/ }).click();
+    await message.getByText('Email Lee Morgan').waitFor();
+    assert.equal(await message.locator('#outgoing-address').innerText(), 'lee@birch.example');
+    assert.ok(await message.locator('#outgoing-subject').isEditable());
+    assert.ok(await message.evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth));
+    await cancel();
+  }
+  console.log('Replies kept their person and channel. New text and New email selected alternate contacts.');
   await page.request.post(origin + '/preview/reset');
   await page.goto(origin + '/preview?case=handoff');
   await page.getByText('Sponsor briefing', { exact: true }).tap();

@@ -55,7 +55,7 @@ const mocks = {
     export const useMutation = opts => ({mutateAsync: async () => opts.onSuccess(await opts.mutationFn())});
     export const useQuery = () => ({}), useQueryClient = () => ({invalidateQueries() {}});
   `,
-  '@/state/fields': 'export const useFieldValues = () => ({values:{}});',
+  '@/state/fields': 'export const useFieldValues = () => ({values:{}}), useCharityRow = () => ({data:state.sender});',
   '@/state/materials': 'export const useMaterialsTable = () => false, useMaterials = () => ({});',
   '@/state/profile': 'export const useIsCharityAdmin = () => false;',
   '@/state/templates': 'export const useTemplates = () => ({}), renderTemplate = () => ({});',
@@ -149,6 +149,10 @@ function feedback(render, action) {
   return status.label;
 }
 reset();
+state.sender = { name: 'Lake Fund', resend_from_name: 'Lake Fund', resend_from_email: '  team@lake.example  ' };
+check(draw(email).text.includes('Lake Fund · team@lake.example'), true);
+state.sender = { name: 'Lake Fund', resend_from_name: 'Outreach', resend_from_email: ' ' };
+check(draw(email).text.includes('Lake Fund · Outreach · Default sending address'), true);
 check(draw(email).find('outgoing-subject').autoFocus, false);
 check(feedback(email, 'Send'), 'Add a subject and message to send.');
 change(draw(email).find('outgoing-to'), 'alex');

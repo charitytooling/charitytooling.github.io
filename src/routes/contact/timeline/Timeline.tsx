@@ -155,7 +155,7 @@ function emailAfterConversation(item: TimelineItem, latest: boolean, ctx: Timeli
         ctx.people.filter(p => p.email?.trim().toLowerCase() === address).length !== 1) return;
     const subject = replySubject(line.subject);
     if (line.direction === 'in' && subject && replyMessageId(line.rfc_message_id)) {
-      return { ...target, label: 'Reply to ' + name, reply: { messageId: line.id, subject, email: address } };
+      return { ...target, label: 'Reply by email', reply: { messageId: line.id, subject, email: address } };
     }
   } else if (item.channel !== 'call' || !(item.typed || item.attempt === 'answered')) return;
   if (latest) return { ...target, label: 'Email ' + name };
@@ -248,9 +248,16 @@ export function SponsorTimeline({
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
   const latest = items.find(i => i.source !== 'follow_ups');
+  // A text from a different contact should not hide the last call's
+  // email shortcut. Keep only one such shortcut, until we reach out again.
+  const lastCall = items.find(i => i.channel === 'call');
+  const callForEmail = lastCall?.contactId
+    ? items.find(i => i.source !== 'follow_ups' && i.contactId === lastCall.contactId)
+    : null;
   function actionFor(item: TimelineItem) {
     if (archived || !renderFollowOn || editingKey === item.key) return null;
-    const action = next.get(item.key) ?? emailAfterConversation(item, item.key === latest?.key, ctx, customerId);
+    const latestForAction = item.channel === 'call' ? item === lastCall && item === callForEmail : item === latest;
+    const action = next.get(item.key) ?? emailAfterConversation(item, latestForAction, ctx, customerId);
     return action ? renderFollowOn(action) : null;
   }
   const summary = renderSummary?.(lastAnswered(items));
@@ -566,7 +573,8 @@ function Line({
   const savedMail = item.source === 'sponsor_mail_messages';
   const isText = item.channel === 'text';
 
-  const long = !savedMail && !!item.text && (item.text.length > LONG || item.text.split('\n').length > 3);
+  // A short text can wrap to several lines on a phone. Always show it whole.
+  const long = !savedMail && !isText && !!item.text && (item.text.length > LONG || item.text.split('\n').length > 3);
   const cut = long && !open ? 'line-clamp-3' : '';
   // A text's number and how it went are said when asked for, and unasked
   // where there is something to act on: it did not go, or it was a keyword.
@@ -604,13 +612,18 @@ function Line({
   const foot = (followOn || hasControls || hasMore || isEmail) && (
     <div data-part="line-foot" className="mt-2 flex self-stretch flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[13px] font-medium text-ink-600 dark:text-ink-300 sm:gap-x-3">
       {isEmail && (
-        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-blue-700 hover:underline dark:text-blue-300"
+        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-xs text-blue-700 hover:underline dark:text-blue-300 sm:text-[13px]"
           aria-expanded={emailOpen} onClick={() => setEmailOpen(!emailOpen)}>
           {emailOpen ? 'Hide email' : 'View email'}
-          <svg aria-hidden="true" viewBox="0 0 16 16" className={`h-3.5 w-3.5 ${emailOpen ? 'rotate-180' : ''}`}
+          <svg aria-hidden="true" viewBox="0 0 16 16" className={`hidden h-3.5 w-3.5 sm:block ${emailOpen ? 'rotate-180' : ''}`}
             fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 6l5 5 5-5" />
           </svg>
+        </button>
+      )}
+      {hasMore && (
+        <button type="button" data-part="more" aria-expanded={open} className="min-h-11 min-w-11 hover:underline" onClick={() => setOpen(!open)}>
+          {open ? 'Less' : long ? 'More' : 'Details'}
         </button>
       )}
       {followOn && (
@@ -641,11 +654,7 @@ function Line({
           )}
         </span>
       )}
-      {hasMore && (
-        <button type="button" data-part="more" aria-expanded={open} className="min-h-11 min-w-11 hover:underline" onClick={() => setOpen(!open)}>
-          {open ? 'Less' : long ? 'More' : 'Details'}
-        </button>
-      )}
+
     </div>
   );
   // A rep's words: the note being changed, or the line's own.
@@ -729,10 +738,10 @@ function Line({
           {head}
           {item.text && (
             <p
-              className={`mt-0.5 rounded-2xl px-3 py-1.5 text-sm whitespace-pre-wrap break-words ${cut} ${
+              className={`mt-1 w-fit max-w-full rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${
                 ours
-                  ? 'rounded-br-md bg-accent text-white'
-                  : 'rounded-bl-md bg-ink-200 text-ink-900 dark:bg-ink-800 dark:text-ink-100'
+                  ? 'rounded-br-sm bg-accent text-white'
+                  : 'rounded-bl-sm bg-ink-100 text-ink-900 dark:bg-ink-700 dark:text-ink-50'
               }`}
             >
               {item.text}

@@ -478,7 +478,7 @@ same(edited.map((i) => i.text), ['Email sent: Thank you for meeting. She wrote b
   same(moves([mailLine({ key: 'e1', outcome: 'Marked as spam by the reader', tone: 'bad' })]), [], 'nor does a spam complaint');
 
   const textLine = (over) => line({ source: 'text_messages', channel: 'text', label: 'Text in', direction: 'in', outcome: null, tone: 'plain', attempt: 'answered', detail: { other_number: '+15553010188' }, ...over });
-  same(tl.followOns([textLine({ key: 't1' })]).get('t1'), { kind: 'text', label: 'Reply', contactId: PERSON, number: '+15553010188' }, 'a text in offers "Reply", to the number it came from');
+  same(tl.followOns([textLine({ key: 't1' })]).get('t1'), { kind: 'text', label: 'Reply by text', contactId: PERSON, number: '+15553010188' }, 'a text in offers "Reply", to the number it came from');
   same(moves([textLine({ key: 't1', outcome: 'Asked to stop', tone: 'bad' })]), [], 'a text that asked to stop offers no reply');
   const stop = textLine({ tone: 'bad', outcome: 'Asked to stop' });
   const simultaneous = textLine({ at: stop.at });
@@ -508,7 +508,7 @@ same(edited.map((i) => i.text), ['Email sent: Thank you for meeting. She wrote b
   const again = { kind: 'call', label: 'Call again', contactId: PERSON, number: null };
   const back = { kind: 'call', label: 'Call back', contactId: PERSON, number: '+15553010177' };
   const write = { kind: 'email', label: 'Write again', contactId: PERSON, number: null };
-  const reply = { kind: 'text', label: 'Reply', contactId: PERSON, number: '+15553010177' };
+  const reply = { kind: 'text', label: 'Reply by text', contactId: PERSON, number: '+15553010177' };
   ok(tl.mayFollowOn(again, on()) && !tl.mayFollowOn(again, on({ phone: null })) && !tl.mayFollowOn(again, on({ phone: '  ' })), 'a call needs a number on file');
   ok(tl.mayFollowOn(again, on({ phone: '+44 20 7946 0000' })), 'calling again works for a number the line cannot ring: the rep’s own dialer takes it');
   ok(tl.mayFollowOn(back, on()) && tl.mayFollowOn(back, on({ phone: '555.301.0177 ext 4' })), 'a call back goes ahead when the number on file is the one that rang, however it is written');
@@ -923,7 +923,7 @@ same(
     ok(writes.length <= 1 && opens.length <= 1, 'one sponsor: at most one "Write again" and one "Open to call ..." on the page');
     ok(writes.length + opens.length >= 1, 'and at least one next move is offered');
     ok(writes.every((w) => w.includes(`/contact/${SPONSOR}?compose=`)), '"Write again" opens the sponsor’s page with the email window asked for');
-    ok(!/<button[^>]*>(Call again|Call back|Reply|Write again)</.test(asRep), 'nothing is called or sent from the list itself: the moves are links to the sponsor');
+    ok(!/<button[^>]*>(Call again|Call back|Reply by text|Write again)</.test(asRep), 'nothing is called or sent from the list itself: the moves are links to the sponsor');
     ok(!/<\/a><a [^>]*>(Write again|Open to )/.test(asRep) && /<div class="mt-1"><a [^>]*>(Write again|Open to )/.test(asRep), 'each move is on a row of its own, not run on from the sponsor’s name');
   }
   // The next moves the page offers one sponsor, as drawn: the words of each link.
@@ -980,7 +980,7 @@ same(
     // A sponsor only a text names is read on its own, and its archived mark
     // with it: archived, it is offered nothing, and the others keep theirs.
     {
-      same(movesFor(drawn, OTHER_SPONSOR), ['Open to reply'], 'a sponsor only a text names is offered its reply');
+      same(movesFor(drawn, OTHER_SPONSOR), ['Open to reply by text'], 'a sponsor only a text names is offered its reply');
       const otherShut = drawActivity('ch', every().map(([k, v]) => (k[0] === 'sponsor_names' ? [k, { ...v, archived: new Set([OTHER_SPONSOR]) }] : [k, v])));
       same(movesFor(otherShut, OTHER_SPONSOR), [], 'archived, that sponsor is offered none');
       same(movesFor(otherShut, SPONSOR), movesFor(drawn, SPONSOR), 'and the sponsor beside it is offered what it was');
@@ -1283,7 +1283,7 @@ same(
       // The move sits in the last row, after any email disclosure, and
       // holds one link or one button and nothing else.
       const footer = body.match(/<div data-part="line-foot"[^>]*>(.*?)<\/div>/s)?.[1] ?? '';
-      const m = footer.match(/<span data-part="move" class="[^"]*"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/span>/);
+      const m = footer.match(/<span data-part="move" class="[^"]*"><(a|button)((?: [^>]*)?)>(?:<span aria-hidden="true"[^>]*><svg.*?<\/svg><\/span>)?([^<]*)<\/\1><\/span>/);
       return {
         label: body.match(/<span data-part="label"[^>]*>([^<]*)<\/span>/)?.[1] ?? null,
         rows: body.split(ROW).length - 1,
@@ -1425,11 +1425,11 @@ same(
     }
   }
   same(lines(all).map((l) => l.label), ['Call', 'Email', 'Text in', 'Call', 'Email', 'Note'], 'the sponsor’s page draws History: six lines, newest first');
-  same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'the newest call, email and text each end in their next move, and the older ones in none');
+  same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply by text'], 'the newest call, email and text each end in their next move, and the older ones in none');
   ok(tidy(all), 'each next move is a row of its own at the end of its line, holding one control');
   ok(LINK?.includes('min-h-11') && lines(all).filter(l => l.move).every(l => l.move.look === LINK), 'History actions are consistent, thumb-sized controls');
   ok(!history(all).includes('btn-primary') && all.includes('btn-primary'), 'none is drawn as one of the big buttons, which stay at the top of the page');
-  same([moveOn(all, 'Write again').tag, moveOn(all, 'Write again').type, moveOn(all, 'Reply').tag, moveOn(all, 'Reply').type], ['button', 'button', 'button', 'button'], '"Write again" and "Reply" are buttons that open a window on this page and submit nothing');
+  same([moveOn(all, 'Write again').tag, moveOn(all, 'Write again').type, moveOn(all, 'Reply by text').tag, moveOn(all, 'Reply by text').type], ['button', 'button', 'button', 'button'], '"Write again" and "Reply" are buttons that open a window on this page and submit nothing');
   {
     const again = moveOn(all, 'Call again');
     same([again.tag, again.type, again.off, again.href], ['button', 'button', false, null], 'where the rep has proved a phone, "Call again" is a button that rings it, ready to press');
@@ -1452,8 +1452,8 @@ same(
     const incoming = {...work,notes:[],saved,threads};
     const parent = {...saved[0], direction:'in', rfc_message_id:'<parent@mail.example>'};
     const threaded = {...incoming, saved:[parent]};
-    same(moves(page(threaded)), ['Gmail: Reply to Lee'], 'a saved internet message offers a reply');
-    same(moves(page({...threaded,notes:[note('later',{kind:'note',created_at:at(1)})]})), ['Gmail: Reply to Lee'], 'a later note does not hide a reply');
+    same(moves(page(threaded)), ['Gmail: Reply by email'], 'a saved internet message offers a reply');
+    same(moves(page({...threaded,notes:[note('later',{kind:'note',created_at:at(1)})]})), ['Gmail: Reply by email'], 'a later note does not hide a reply');
     same(moves(page({...threaded,customer:sponsor([dana,lee],{archived_at:at(0)})})), [], 'archived sponsors cannot receive replies');
     same(moves(page({...threaded,saved:[{...parent,rfc_message_id:'<id@mail.example>\r\nOther: x'}]})), ['Gmail: Email Lee'], 'unsafe IDs never offer a reply');
     same(moves(page(incoming)), ['Gmail: Email Lee'], 'saved incoming mail offers a fresh email to a matching contact');
@@ -1465,7 +1465,7 @@ same(
   // Who rings: the rep's own dialer where the line cannot.
   {
     const own = page({ repPhone: null });
-    same(moves(own), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'a rep with no proved phone is offered the same moves');
+    same(moves(own), ['Call: Call again', 'Email: Write again', 'Text in: Reply by text'], 'a rep with no proved phone is offered the same moves');
     const again = moveOn(own, 'Call again');
     same([again.tag, again.href, again.look], ['a', 'tel:(555) 301-0177', LINK], 'and "Call again" is a link that opens their own dialer on the person’s number, drawn the same');
     ok(tidy(own), 'still one control on a row of its own');
@@ -1502,7 +1502,7 @@ same(
   {
     const missed = call('c-in', { direction: 'inbound', status: 'missed', rep_id: null, started_at: at(0, -3600) });
     const back = page({ calls: [missed, ...unanswered] });
-    same(moves(back), ['Call in: Call back', 'Email: Write again', 'Text in: Reply'], 'a call nobody took offers "Call back", and the older calls out offer nothing');
+    same(moves(back), ['Call in: Call back', 'Email: Write again', 'Text in: Reply by text'], 'a call nobody took offers "Call back", and the older calls out offer nothing');
     same([moveOn(back, 'Call back').tag, moveOn(back, 'Call back').look], ['button', LINK], 'drawn as "Call again" is');
     ok(tidy(back));
 
@@ -1525,7 +1525,7 @@ same(
 
     // The email went to Lee, who has an address; Dana, the primary, has none.
     const toLee = page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), emails: [{ ...sent[0], to_email: lee.email }, sent[1]], notes: [sentNote(PERSON_TWO), typed] });
-    same(moves(toLee), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], '"Write again" goes by the address of the person the email was to, not the primary person’s');
+    same(moves(toLee), ['Call: Call again', 'Email: Write again', 'Text in: Reply by text'], '"Write again" goes by the address of the person the email was to, not the primary person’s');
     // A receipt has no email note. Its logged address still identifies the recipient.
     const receipt = [email('e-receipt', { subject: 'Your receipt R-0012', sent_at: at(1, 60), status: null }), ...sent];
     same(moves(page({ emails: receipt })).filter((m) => m.startsWith('Email')), ['Email: Write again'], 'a receipt addressed to Dana offers Write again to Dana');
@@ -1543,11 +1543,11 @@ same(
   // An email that bounced, and a sponsor that is archived.
   {
     const bounced = page({ emails: [email('e-bounced', { subject: 'Payment instructions', sent_at: at(1, 30), status: 'bounced' }), ...sent] });
-    same(moves(bounced), ['Call: Call again', 'Text in: Reply'], 'a bounce on top: no "Write again", on it or on the emails under it');
+    same(moves(bounced), ['Call: Call again', 'Text in: Reply by text'], 'a bounce on top: no "Write again", on it or on the emails under it');
     ok(history(bounced).includes('Check the address before writing again.') && tidy(bounced));
 
     const failed = page({ emails: [{ ...sent[0], status: 'failed' }, sent[1]] });
-    same(moves(failed), ['Call: Call again', 'Text in: Reply'], 'no Write again on failure or on older mail');
+    same(moves(failed), ['Call: Call again', 'Text in: Reply by text'], 'no Write again on failure or on older mail');
     ok(history(failed).includes('Not sent') && !history(failed).includes('Sent to dana@example.com'), 'a failed send never claims it was sent');
     ok(tidy(failed));
     const changed = page({ customer: sponsor([{ ...dana, email: 'new@example.com' }, lee]) });

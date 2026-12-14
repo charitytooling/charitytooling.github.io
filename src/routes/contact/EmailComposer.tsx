@@ -3,7 +3,7 @@ import { CHARITYTOOLING_FOOTER_HTML } from '../../../supabase/functions/_shared/
 import type { Meeting } from '@/state/meetings';
 import { inviteLine, MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePendingAddress } from './ContactEdits';
 import { MessageDialog } from './MessageDialog';
 import { Link } from 'react-router-dom';
@@ -21,8 +21,8 @@ import {
 } from '@/lib/materials';
 import { gapHome, listWords, openGaps } from '@/lib/fields';
 import { meetingLinkLabel, meetingMarkdown, meetingService } from '@/lib/meetingLink';
-import { supabase } from '@/lib/supabase';
-import { useFieldValues } from '@/state/fields';
+import { MessageAddresses } from './MessageAddresses';
+import { useCharityRow, useFieldValues } from '@/state/fields';
 import { useMaterials, useMaterialsTable } from '@/state/materials';
 import { useMeetingLink } from '@/state/meetingLink';
 import { useIsCharityAdmin } from '@/state/profile';
@@ -83,7 +83,8 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
   const templates = useTemplates(customer.charity_id);
   const usable = (templates.data ?? []).filter((t) => t.kind !== 'donation_receipt');
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const title = `${reply ? 'Reply to' : 'Email'} ${displayName(customer)}`;
+  const recipientName = [chosen.first_name, chosen.last_name].join(' ').trim() || displayName(customer);
+  const title = `${reply ? 'Reply by email to' : 'Email'} ${recipientName}`;
   const [newSubject, setSubject] = useState(existingMeeting ? 'Our video call' : '');
   const subject = reply?.subject ?? newSubject;
   const [body, setBody] = useState(() => existingMeeting ? inviteLine(existingMeeting) : '');
@@ -116,18 +117,16 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
     setAttachedIds((ids) => (ids.includes(m.id) ? ids.filter((x) => x !== m.id) : [...ids, m.id]));
   }
 
-  const charity = useQuery({
-    queryKey: ['charity-stripe', customer.charity_id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('charities')
-        .select('stripe_charges_enabled, resend_from_email')
-        .eq('id', customer.charity_id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-  });
+  const charity = useCharityRow(customer.charity_id);
+  // The service can override its default address. Never guess it or
+  // substitute the inbox that supplied the original message.
+  const sender = charity.isLoading ? 'Checking sender…'
+    : charity.isError || !charity.data ? 'Charity sender unavailable'
+    : [
+        charity.data.name,
+        charity.data.resend_from_name?.trim(),
+        charity.data.resend_from_email?.trim() || 'Default sending address',
+      ].filter((part, index, all) => part && all.indexOf(part) === index).join(' · ');
   const stripeReady = charity.data?.stripe_charges_enabled === true;
 
   // The charity's facts and the rep's own name (to-do card #8). A template
@@ -312,13 +311,14 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
           {lockedFor}.
         </p>
       )}
-      <div>
-        {!changed && !reply && emailContacts.length > 1 ? (
-          <>
-            <label className="label" htmlFor="outgoing-to">To</label>
+      <MessageAddresses id="outgoing-address" to={chosen.email!.trim()} from={sender}
+        change={!changed && !reply && emailContacts.length > 1 && (
+          <label className="relative inline-flex min-h-11 cursor-pointer items-center overflow-hidden font-medium text-blue-700 focus-within:underline dark:text-blue-300">
+            Change
             <select
               id="outgoing-to"
-              className="field min-w-0 max-w-full truncate"
+              aria-label="Change email recipient"
+              className="absolute inset-0 h-full w-full min-w-0 max-w-full cursor-pointer opacity-0"
               value={chosen.id}
               disabled={draft.locked || recovery.busy}
               onChange={(e) => {
@@ -336,16 +336,10 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
                 );
               })}
             </select>
-          </>
-        ) : <span className="label">To</span>}
-        <p id="outgoing-address" className="mt-1 break-all text-sm">{chosen.email}</p>
-        {reply && (
-          <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
-            This reply uses the charity’s sending address{charity.data?.resend_from_email?.trim() && ` (${charity.data.resend_from_email.trim()})`}.
-            The subject stays the same to keep the conversation together.
-          </p>
-        )}
-      </div>
+          </label>
+        )}>
+        {reply && 'The subject stays the same to keep this reply in the email thread.'}
+      </MessageAddresses>
     </>
   );
   if (recovery.offer) {

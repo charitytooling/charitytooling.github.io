@@ -34,7 +34,7 @@ import { approachView, openApproach, holderGone, holderLabel, normEin, type Appr
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
-import { MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { MailIcon, MessageIcon, MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { Composer } from '@/routes/contact/Composer';
 import { TextComposer } from '@/routes/contact/TextComposer';
 import { useCustomerTexts, useLineTexts, useTextNumber } from '@/state/texts';
@@ -53,7 +53,7 @@ import { mailboxVisit, matchesMailboxSponsor } from '@/lib/mailboxVisit';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { useContactFields, ContactSaveStatus } from './contact/ContactEdits';
-import { MessageSurface } from './contact/MessageDialog';
+import { MessageDialog, MessageSurface } from './contact/MessageDialog';
 import { EmailComposer } from './contact/EmailComposer';
 import { DonationModal } from './contact/DonationModal';
 import { DonationsSection } from './contact/DonationsSection';
@@ -101,6 +101,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
   const setSticky = useSetStickyCustomer();
   const [sentTo, setSentTo] = useState<Outreach | null>(null);
   const [reply, setReply] = useState<FollowOn['reply']>();
+  const [choosing, setChoosing] = useState<'email' | 'text' | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   // Who the composer starts on when it was opened from a Calendar row
@@ -194,13 +195,13 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
   }, [hidden, loadedId, setSticky]);
 
   const writing = !hidden && !showDetails && narrow &&
-    (composerOpen || (textOpen && textsOn && !!calling.line && !customer.data?.archived_at)) &&
+    (choosing || composerOpen || (textOpen && textsOn && !!calling.line && !customer.data?.archived_at)) &&
     customer.data?.charity_id === activeCharityId;
   useEffect(() => {
-    if (composerOpen || textOpen) return;
+    if (choosing || composerOpen || textOpen) return;
     if (narrow && !hidden && !showDetails) opener.current?.focus({ preventScroll: true });
     opener.current = null;
-  }, [composerOpen, textOpen, narrow, hidden, showDetails]);
+  }, [choosing, composerOpen, textOpen, narrow, hidden, showDetails]);
   const reading = !hidden && !showDetails && !writing;
   // The page goes to the top whenever the sponsor changes (a row in the
   // Ledger, Next, archive-then-jump, a link), so the person lands on the
@@ -248,6 +249,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
       contacts: sortedContacts(loaded),
       archived: loaded.archived_at != null,
     });
+    setChoosing(null);
     if (asked.open) {
       setMissingRecipient(null);
       setReply(undefined);
@@ -274,8 +276,8 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
     setSentTo(null);
   }, [id, activeCharityId, user?.id]);
   useEffect(() => {
-    if (composerOpen || textOpen) setSentTo(null);
-  }, [composerOpen, textOpen]);
+    if (choosing || composerOpen || textOpen) setSentTo(null);
+  }, [choosing, composerOpen, textOpen]);
   const activeCall = useActiveCall();
   const theirCharityId = customer.data?.charity_id ?? null;
   const zone = entry && !charityError ? myCharities?.find(c => c.id === activeCharityId)?.default_tz : null;
@@ -397,14 +399,21 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
   };
   const textToNumber = textTarget?.number;
 
+  function rememberOpener() {
+    // A recipient choice is part of this same dialog. Restore focus to the
+    // original message action when the user finishes or cancels.
+    if (!choosing) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
   function openEmail(contactId: string | null, parent?: FollowOn['reply']) {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    rememberOpener();
+    setChoosing(null);
     setReply(parent);
     setComposeTo(contactId);
     setComposerOpen(true);
   }
   function openText(contactId: string | null) {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    rememberOpener();
+    setChoosing(null);
     const reach = reachFor(contactId);
     const number = usNumber(reach?.phone);
     if (reach && number) setTextTarget({ id: reach.person?.id ?? null, number, who: reach.who });
@@ -417,7 +426,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
   // followOns then asks for no move to be drawn.
   const renderFollowOn = (next: FollowOn): ReactNode => {
     if (elsewhere) return null;
-    const LINK = 'inline-flex max-w-full min-h-11 items-center justify-center rounded-xl bg-blue-100 px-2.5 font-semibold text-blue-800 hover:bg-blue-200 disabled:opacity-50 dark:bg-blue-500/20 dark:text-blue-200 dark:hover:bg-blue-500/30 sm:px-3';
+    const LINK = 'inline-flex max-w-full min-h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-100 px-2 text-xs sm:text-[13px] font-semibold text-blue-800 hover:bg-blue-200 disabled:opacity-50 dark:bg-blue-500/20 dark:text-blue-200 dark:hover:bg-blue-500/30 sm:px-3';
     const reach = reachFor(next.contactId);
     if (!reach) return null;
     if (next.kind === 'text' && permission.data?.opted_out_at && usNumber(reach.phone) === textNumber) return null;
@@ -456,6 +465,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
           aria-haspopup="dialog"
           onClick={() => openEmail(next.contactId, next.reply)}
         >
+          <span aria-hidden="true" className="shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5"><MailIcon /></span>
           {next.label}
         </button>
       );
@@ -467,6 +477,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
         aria-haspopup="dialog"
         onClick={() => openText(next.contactId)}
       >
+        <span aria-hidden="true" className="shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5"><MessageIcon /></span>
         {next.label}
       </button>
     );
@@ -499,7 +510,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
 
   async function leaveTodaySponsor(button: HTMLButtonElement, next?: DayItem) {
     if (!visit || !page.current) return;
-    if (composerOpen || textOpen) {
+    if (choosing || composerOpen || textOpen) {
       navigate(`/contact/${id}`, { replace: true, state: { today: entry } });
       return;
     }
@@ -526,13 +537,39 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
       <NextStep to={sentTo} onClose={() => setSentTo(null)} />
     );
 
-  // Message shortcuts go straight to the existing recipient and draft checks.
+  // Only new messages ask who to contact. Replies keep their original
+  // recipient, and no other person silently replaces a missing primary.
+  type RecipientOption = { id: string | null; who: string; address: string };
+  const destinations: Record<'email' | 'text', RecipientOption[]> = {
+    email: allContacts.flatMap(person => person.email?.trim()
+      ? [{ id: person.id, who: personName(person), address: person.email.trim() }] : []),
+    text: allContacts.flatMap(person => {
+      const number = usNumber(person.phone);
+      return number ? [{ id: person.id, who: personName(person), address: number }] : [];
+    }),
+  };
+  // A general sponsor number must never be presented as a person's phone.
+  if (textNumber && !primaryPhone?.trim()) {
+    destinations.text.unshift({ id: primary?.id ?? null, who: name, address: textNumber });
+  }
   const switchFirst = elsewhere ? 'Switch to this sponsor’s charity before messaging.' : undefined;
-  const emailOff = !hasRecipient(null) ? 'Add an email address for the primary contact in People.' : switchFirst;
+  const emailOff = !destinations.email.length ? 'Add an email address in People.' : switchFirst;
+  const paused = (address: string) => address === textNumber && !!permission.data?.opted_out_at;
   const textOff = !textOffered ? 'Texts start when the phone company approves the charity’s number.'
-    : !textNumber ? 'Add a US phone number in People to send a text.'
-    : permission.data?.opted_out_at ? 'This number replied STOP. Texting is paused until they send START.'
+    : !destinations.text.length ? 'Add a US phone number in People to send a text.'
+    : destinations.text.every(d => paused(d.address)) ? 'This number replied STOP. Texting is paused until they send START.'
     : permission.isLoading ? 'Checking text permissions…' : switchFirst;
+  function startMessage(channel: 'email' | 'text') {
+    const options = destinations[channel];
+    if (options.length === 1 && options[0].id === (primary?.id ?? null)) {
+      if (channel === 'email') openEmail(options[0].id);
+      else openText(options[0].id);
+      return;
+    }
+    rememberOpener();
+    setChoosing(channel);
+  }
+  const choiceOff = choosing === 'text' ? textOff : emailOff;
   const composerBlock = !isArchived && (
     <Composer
       // At the foot of the screen it names the sponsor, whose header has
@@ -542,8 +579,8 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
       foldCount={noteDone}
       // A different sponsor starts the note form again, on its own people.
       key={c.id}
-      email={{ open: () => openEmail(null), off: emailOff }}
-      text={calling.line ? { open: () => openText(null), off: textOff } : undefined}
+      email={{ open: () => startMessage('email'), off: emailOff }}
+      text={calling.line ? { open: () => startMessage('text'), off: textOff } : undefined}
       panels={[
         {
           id: 'note',
@@ -1006,6 +1043,28 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
 
       </div>
       <MessageSurface.Provider value={hidden || (showDetails && narrow) ? 'hidden' : narrow ? 'page' : 'modal'}>
+      {choosing && !elsewhere && !isArchived && (
+        <MessageDialog title={choosing === 'email' ? 'Who would you like to email?' : 'Who would you like to text?'}
+          onClose={() => setChoosing(null)}>
+          <p className="mb-3 text-sm text-ink-600 dark:text-ink-300 [overflow-wrap:anywhere]">{name}</p>
+          {destinations[choosing].map(({ id, who, address }) => {
+            const stopped = choosing === 'text' && paused(address);
+            return (
+              <button type="button" key={id ?? 'sponsor'} disabled={stopped || !!choiceOff}
+                onClick={() => choosing === 'text' ? openText(id) : openEmail(id)}
+                className="flex w-full items-center gap-3 border-t border-ink-200 py-3 text-left hover:bg-ink-50 disabled:opacity-60 dark:border-ink-700 dark:hover:bg-ink-800">
+                <span aria-hidden="true" className="shrink-0 text-accent dark:text-blue-300">{choosing === 'email' ? <MailIcon /> : <MessageIcon />}</span>
+                <span className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                  <span className="block font-semibold">{who}</span>
+                  {choosing === 'text' ? prettyNumber(address) : address}
+                  {stopped && ' · Texting paused'}
+                </span>
+              </button>
+            );
+          })}
+          {choiceOff && <p role="status">{choiceOff}</p>}
+        </MessageDialog>
+      )}
       {composerOpen && !elsewhere && (
         <EmailComposer
           key={JSON.stringify([myId, c.charity_id, c.id, composeTo, reply?.messageId])}
