@@ -4,38 +4,22 @@ import { useAuth } from '@/auth/AuthProvider';
 import { prettyNumber, type CallIn } from '@/lib/phone';
 import { personName } from '@/lib/relationships';
 import { useActiveCharity } from '@/state/activeCharity';
+import { useMyCharities } from '@/state/charities';
 import { useContacts, useUpdateContact } from '@/state/contacts';
 import { displayName, useCustomers } from '@/state/customers';
 import { useCallsIn, useFileCall, useSetCallAside } from '@/state/phone';
 import { byNumber, keywordLine, type TextsFromNumber } from '@/lib/texts';
 import { useMyMailState } from '@/state/sponsorMail';
 import { useFileText, useSetTextAside, useTextsSetAside, useTextsToFile } from '@/state/texts';
+import { CoverageLine, useCoverage } from './calls/Coverage';
+import { SharedReview } from './calls/SharedReview';
+import { historyLink } from './calls/review';
 import { UnfiledMail } from './calls/UnfiledMail';
 import { CallDetails } from './contact/CallDetails';
 
-// Calls that came in to the charity's line and nobody took (card #7, step 2).
-//
-// Two lists. "Calls to return": a sponsor called, and nobody has been in
-// touch with them since. "Calls to file": the number matched no one sponsor,
-// so a member says whose it was, or that it was no sponsor's.
-//
-// A third list since step 5, "Texts to file": texts from a number no one
-// sponsor has, one entry for each number.
-//
-// At the foot, what a member set aside as "Not a sponsor", calls and then
-// texts, each with "Put it back": a wrong press can be taken back.
-//
-// Between the two, "My mail to file" (./calls/UnfiledMail): the signed-in
-// rep's own Google Mail with somebody at a sponsor who is not on file yet.
-// Unlike the lists around it, it is that rep's alone, read only when they
-// press Look, and drawn only for a rep whose mailbox can be read.
-//
-// Nothing is here until the phone_calls_in migration has run and a line
-// takes calls (for texts, the text_messages migration and a number pointed
-// at the app): before that the question behind this page is refused or
-// answers nothing, and the page says there is nothing to do.
-
-type Sponsor = { id: string; display_name: string | null; last_contacted_at?: string | null };
+// Only the existing phone queues feed the Calendar banner. The shared
+// review and private mailbox each load separately on the Calls page.
+type Sponsor = { id: string; display_name: string | null; last_contacted_at?: string | null; archived_at?: string | null };
 
 // The calls' lists, worked out from the calls and the charity's sponsors.
 // `setAside` is the calls a member said were no sponsor's: they are kept in
@@ -44,7 +28,9 @@ export function sortCallsIn(
   calls: CallIn[],
   sponsors: Sponsor[],
 ): { toReturn: CallIn[]; toFile: CallIn[]; setAside: CallIn[] } {
-  const byId = new Map(sponsors.map((s) => [s.id, s]));
+  const byId = new Map(sponsors.filter((s) => !s.archived_at).map((s) => [s.id, s]));
+  calls = calls.filter((c) => c.direction === 'inbound' && (c.status === 'missed' || c.status === 'voicemail'))
+    .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
   const toFile = calls.filter((c) => !c.customer_id && !c.set_aside_at);
   const setAside = calls.filter((c) => !c.customer_id && !!c.set_aside_at);
   // One line for each sponsor, its newest call, and only while nobody has
@@ -52,7 +38,7 @@ export function sortCallsIn(
   const seen = new Set<string>();
   const toReturn: CallIn[] = [];
   for (const c of calls) {
-    if (!c.customer_id || seen.has(c.customer_id)) continue;
+    if (!c.customer_id || c.set_aside_at || !byId.has(c.customer_id) || seen.has(c.customer_id)) continue;
     seen.add(c.customer_id);
     const last = byId.get(c.customer_id)?.last_contacted_at;
     if (!last || new Date(last).getTime() < new Date(c.started_at).getTime()) toReturn.push(c);
@@ -66,17 +52,21 @@ export function useCallsInLists(charityId: string | null | undefined) {
   const any = (calls.data ?? []).length > 0;
   const sponsors = useCustomers(any ? (charityId ?? null) : null);
   const lists = useMemo(
-    () => sortCallsIn(calls.data ?? [], (sponsors.data ?? []) as unknown as Sponsor[]),
+    () => sortCallsIn(calls.data ?? [], sponsors.data ?? []),
     [calls.data, sponsors.data],
   );
-  return { ...lists, loading: calls.isLoading || (any && sponsors.isLoading), sponsors: sponsors.data ?? [] };
+  return {
+    ...lists, loading: calls.isLoading || (any && sponsors.isLoading), sponsors: sponsors.data ?? [],
+    failed: calls.data === null || calls.isError || (any && sponsors.isError),
+    retry: () => { void calls.refetch(); if (any) void sponsors.refetch(); },
+  };
 }
 
 // The numbers whose texts are waiting to be filed.
-function useTextNumbersToFile(charityId: string | null | undefined): { groups: TextsFromNumber[]; loading: boolean } {
+function useTextNumbersToFile(charityId: string | null | undefined) {
   const texts = useTextsToFile(charityId);
   const groups = useMemo(() => byNumber(texts.data ?? []), [texts.data]);
-  return { groups, loading: texts.isLoading };
+  return { groups, loading: texts.isLoading, failed: texts.isError || texts.data === null, retry: texts.refetch };
 }
 
 function numbersWords(count: number): string {
@@ -125,13 +115,27 @@ export function CallsInBanner({ charityId }: { charityId: string | null | undefi
 export function CallsPage() {
   const { activeCharityId } = useActiveCharity();
   const { user } = useAuth();
-  const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = useCallsInLists(activeCharityId);
-  const { groups: textsToFile, loading: textsLoading } = useTextNumbersToFile(activeCharityId);
-  const textsSetAside = useTextNumbersSetAside(activeCharityId);
+  const charities = useMyCharities();
+  const charity = charities.data?.find((c) => c.id === activeCharityId);
+  if (charities.isLoading) return <p role="status">Loading…</p>;
+  if (charities.isError) return <button type="button" className="btn-ghost" onClick={() => charities.refetch()}>Retry loading charities</button>;
+  if (!charity || !user) return <p>Choose a charity to see the shared inbox.</p>;
+  return <InboxPage key={charity.id + ':' + user.id} activeCharityId={charity.id} zone={charity.default_tz} userId={user.id} />;
+}
+
+function InboxPage({ activeCharityId, zone, userId }: { activeCharityId: string; zone: string; userId: string }) {
+  const coverage = useCoverage(activeCharityId, userId, zone);
+  const calls = useCallsInLists(activeCharityId);
+  const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = calls;
+  const texts = useTextNumbersToFile(activeCharityId);
+  const { groups: textsToFile, loading: textsLoading } = texts;
+  const aside = useTextNumbersSetAside(activeCharityId);
+  const textsSetAside = aside.groups;
   // The sponsors are read for a text to file even when no call came in.
   const textSponsors = useCustomers(textsToFile.length > 0 ? (activeCharityId ?? null) : null);
   const sponsors = callSponsors.length > 0 ? callSponsors : (textSponsors.data ?? []);
-  const loading = callsLoading || textsLoading;
+  const loading = callsLoading || textsLoading || textSponsors.isLoading;
+  const failed = calls.failed || texts.failed || aside.failed || textSponsors.isError;
   const nameOf = (id: string | null) => {
     const s = sponsors.find((x) => x.id === id);
     return s ? displayName(s) : 'A sponsor';
@@ -140,44 +144,50 @@ export function CallsPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">
-          {textsToFile.length > 0 ? 'Calls and texts that came in' : 'Calls that came in'}
-        </h1>
-        <p className="text-sm text-ink-500 dark:text-ink-400">
-          Calls to the charity&rsquo;s number that nobody took
-          {textsToFile.length > 0 ? ', and texts to it from a number no one sponsor has' : ''}, from the last thirty
-          days.
-        </p>
+        <h1 className="text-xl font-semibold">Shared inbox</h1>
+        <p className="text-sm text-ink-500 dark:text-ink-400">Team activity from the last 30 days.</p>
       </div>
 
-      {loading ? (
+      <SharedReview charity={activeCharityId} coverage={coverage} />
+
+      {failed ? (
+        <p role="alert" className="text-sm">
+          Couldn’t load all calls and filing lists.{' '}
+          <button type="button" className="btn-ghost" onClick={() => {
+            calls.retry();
+            void texts.retry();
+            if (textSponsors.isError) void textSponsors.refetch();
+            if (aside.failed) void aside.retry();
+          }}>Retry</button>
+        </p>
+      ) : loading ? (
         <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>
       ) : toReturn.length === 0 && toFile.length === 0 && textsToFile.length === 0 ? (
-        <p className="text-sm text-ink-500 dark:text-ink-400">No calls to return and none to file.</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">No calls to return and nothing to file on the charity’s line.</p>
       ) : null}
 
       {toReturn.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-semibold">Calls to return ({toReturn.length})</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            A sponsor called and nobody has been in touch since. A call, an email or a meeting note takes it off
-            this list.
+            No later contact is logged for these calls. Check History before calling back.
           </p>
           <ul className="space-y-2">
             {toReturn.map((call) => (
               <li key={call.id} className="card">
                 <div className="flex items-center justify-between gap-2">
-                  <Link to={`/contact/${call.customer_id}`} className="font-medium text-accent hover:underline">
+                  <Link to={historyLink(call.customer_id!, 'calls:' + call.id)} className="font-medium text-accent hover:underline">
                     {nameOf(call.customer_id)}
                   </Link>
                   <span className="text-xs text-ink-500 dark:text-ink-400">
                     {whenWords(call.started_at)}
                   </span>
                 </div>
+                <CoverageLine coverage={coverage} customer={call.customer_id!} contact={call.contact_id} />
                 <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
                 <p className="mt-2 text-xs">
-                  <Link to={`/contact/${call.customer_id}`} className="text-accent hover:underline">
-                    Open the sponsor to call back
+                  <Link to={historyLink(call.customer_id!, 'calls:' + call.id)} className="text-accent hover:underline">
+                    Review call in History
                   </Link>
                 </p>
               </li>
@@ -195,7 +205,7 @@ export function CallsPage() {
           </p>
           <ul className="space-y-2">
             {toFile.map((call) => (
-              <ToFile key={call.id} call={call} sponsors={sponsors as unknown as Sponsor[]} />
+              <ToFile key={call.id} call={call} sponsors={sponsors} />
             ))}
           </ul>
         </section>
@@ -211,13 +221,11 @@ export function CallsPage() {
           </p>
           <ul className="space-y-2">
             {textsToFile.map((group) => (
-              <TextToFile key={group.key} group={group} sponsors={sponsors as unknown as Sponsor[]} />
+              <TextToFile key={group.key} group={group} sponsors={sponsors} />
             ))}
           </ul>
         </section>
       )}
-
-      <UnfiledMail charityId={activeCharityId} userId={user?.id} />
 
       {setAside.length > 0 && (
         <section className="space-y-2">
@@ -248,6 +256,8 @@ export function CallsPage() {
           </ul>
         </section>
       )}
+
+      <UnfiledMail charityId={activeCharityId} userId={userId} />
     </div>
   );
 }
@@ -289,10 +299,11 @@ const TEXTS_SHOWN = 3;
 // The numbers whose texts a member set aside. The question is asked only once
 // the texts to file have been answered: where the table does not exist that
 // one is refused, and this one is never sent.
-function useTextNumbersSetAside(charityId: string | null | undefined): TextsFromNumber[] {
+function useTextNumbersSetAside(charityId: string | null | undefined) {
   const toFile = useTextsToFile(charityId);
   const aside = useTextsSetAside(charityId, Array.isArray(toFile.data));
-  return useMemo(() => byNumber(aside.data ?? []), [aside.data]);
+  const groups = useMemo(() => byNumber(aside.data ?? []), [aside.data]);
+  return { groups, failed: aside.isError || aside.data === null, retry: aside.refetch };
 }
 
 // The top of a number's entry: the number, when its newest text came, and the

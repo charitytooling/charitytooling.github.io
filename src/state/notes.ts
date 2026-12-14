@@ -1,6 +1,8 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
+import { useFollowUpDay } from './followUpDay';
+import { daysBetweenYmd, isContactNote } from '@/lib/relationships';
 import type { Database } from '@/lib/database.types';
 
 // NoteRow includes the embedded author profile so History can render the
@@ -50,7 +52,7 @@ export function useCreateNote() {
       const { data, error } = await supabase.from('notes').insert(payload).select().single();
       if (error) throw error;
       // Stamp last_contacted_at on the customer for any "contact" kind.
-      if (['call', 'email', 'meeting'].includes(input.kind)) {
+      if (isContactNote(input.kind)) {
         await supabase
           .from('customers')
           .update({ last_contacted_at: new Date().toISOString() })
@@ -61,7 +63,7 @@ export function useCreateNote() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['notes', vars.customer_id] });
       qc.invalidateQueries({ queryKey: ['customer', vars.customer_id] });
-      if (['call', 'email', 'meeting'].includes(vars.kind)) {
+      if (isContactNote(vars.kind)) {
         // last_contacted_at moved, and the Ledger reads it from the list:
         // "Contacted, no next date" must not miss a sponsor first spoken to a
         // moment ago (card #4). The email composer does the same on a send.
@@ -317,11 +319,11 @@ export function useOpenFollowUpsByCustomer(charityId: string | null) {
 // follow-up is everyone's to notice until someone takes it. Without it, the
 // charity's next one, as before.
 export function useNextFollowUpDays(charityId: string | null, mineFor: string | null = null) {
+  const { todayYmd } = useFollowUpDay(charityId);
   return useQuery({
     queryKey: ['next_follow_up', charityId, mineFor],
     enabled: !!charityId,
-    queryFn: async (): Promise<{ dueYmd: string; daysUntil: number } | null> => {
-      const todayYmd = toLocalYmd(new Date());
+    queryFn: async (): Promise<string | null> => {
       let q = supabase
         .from('follow_ups')
         .select('id, due_date')
@@ -333,31 +335,37 @@ export function useNextFollowUpDays(charityId: string | null, mineFor: string | 
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      if (!data) return null;
-      return {
-        dueYmd: data.due_date,
-        daysUntil: daysBetweenYmd(todayYmd, data.due_date),
-      };
+      return data?.due_date ?? null;
     },
+    // Recompute on the charity's midnight even if the cached task is unchanged.
+    select: (dueYmd) => dueYmd ? { dueYmd, daysUntil: daysBetweenYmd(todayYmd, dueYmd) } : null,
     // Keep the badge fresh when the user reopens the tab the next morning.
     refetchOnWindowFocus: true,
     staleTime: 60_000,
   });
 }
 
-function toLocalYmd(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function refreshFollowUps(qc: QueryClient, sponsor: string) {
+  qc.invalidateQueries({ queryKey: ['follow_ups', sponsor] });
+  for (const key of ['follow_ups_calendar', 'next_follow_up', 'customer_ids_with_open_followups',
+    'follow_ups_due_by_customer', 'inbox_ownership']) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
 }
 
-function daysBetweenYmd(fromYmd: string, toYmd: string): number {
-  const [fy, fm, fd] = fromYmd.split('-').map(Number);
-  const [ty, tm, td] = toYmd.split('-').map(Number);
-  return Math.round(
-    (new Date(ty, tm - 1, td).getTime() - new Date(fy, fm - 1, fd).getTime()) / 86_400_000,
-  );
+// The optional next step coordinates all reps at the database. Never fall back
+// to an unguarded insert when a response is lost or a migration is missing.
+export function useSaveOutreachFollowUp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: Database['public']['Functions']['save_outreach_follow_up']['Args']) => {
+      const { data, error } = await supabase.rpc('save_outreach_follow_up', input);
+      if (error || !data) throw error ?? new Error('No follow-up result');
+      return data;
+    },
+    retry: false,
+    onSettled: (_, __, input) => refreshFollowUps(qc, input.p_sponsor),
+  });
 }
 
 export function useCreateFollowUp() {
@@ -369,11 +377,7 @@ export function useCreateFollowUp() {
       return data;
     },
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['follow_ups', vars.customer_id] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_calendar'] });
-      qc.invalidateQueries({ queryKey: ['next_follow_up'] });
-      qc.invalidateQueries({ queryKey: ['customer_ids_with_open_followups'] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_due_by_customer'] });
+      refreshFollowUps(qc, vars.customer_id);
     },
   });
 }
@@ -392,11 +396,7 @@ export function useUpdateFollowUp() {
       return data;
     },
     onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ['follow_ups', data.customer_id] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_calendar'] });
-      qc.invalidateQueries({ queryKey: ['next_follow_up'] });
-      qc.invalidateQueries({ queryKey: ['customer_ids_with_open_followups'] });
-      qc.invalidateQueries({ queryKey: ['follow_ups_due_by_customer'] });
+      refreshFollowUps(qc, data.customer_id);
     },
   });
 }

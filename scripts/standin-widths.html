@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Simulated widths · Local preview</title>
+<style>
+  body { display:flex; gap:20px; margin:12px; background:#e2e8f0; color:#0f172a; font:16px/1.5 system-ui }
+  iframe { background:white; border:0; flex:none; height:min(812px, 95vh) }
+  aside { max-width:240px }
+  select, button { font:inherit; margin:6px 0; padding:4px }
+  output { display:block; white-space:pre-line; overflow-wrap:anywhere }
+</style>
+<iframe src="/walkthrough" title="Fictional walkthrough" width="320"></iframe>
+<aside>
+  <strong>Simulated width</strong>
+  <p>Desktop browser only. No touch or phone keyboard simulation.</p>
+  <label>Width in px <select><option>320</option><option>375</option><option>402</option></select></label>
+  <br><button>Return to walkthrough</button>
+  <output aria-live="off"></output>
+</aside>
+<script>
+  const frame = document.querySelector('iframe');
+  const report = document.querySelector('output');
+  document.querySelector('select').onchange = e => frame.width = e.target.value;
+  document.querySelector('button').onclick = () => frame.src = '/walkthrough';
+  // Read layout only. Do not move focus or scroll the page under test.
+  setInterval(() => {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    const panel = doc.querySelector('[role="alertdialog"]') || doc.querySelector('[data-ct-modal]');
+    const active = doc.activeElement;
+    const overflow = el => el.scrollWidth - el.clientWidth;
+    const rows = [
+      'Page overflow ' + overflow(doc.documentElement) + ' px',
+      'Scroll ' + Math.round(frame.contentWindow.scrollY) + ' px',
+      'Focus ' + (active?.getAttribute('aria-label') || active?.labels?.[0]?.innerText ||
+        (active?.tagName === 'BUTTON' ? active.innerText : active?.tagName)),
+    ];
+    if (panel) rows.push('Dialog overflow ' + overflow(panel) + ' px');
+    const history = doc.querySelector('[data-block="history"]');
+    if (history?.getClientRects().length) {
+      const lines = history.querySelectorAll('li[data-side]');
+      const composer = doc.querySelector('[data-part="foot-composer"]');
+      if (lines.length && composer) {
+        rows.push('History rows ' + lines.length);
+        const gap = composer.getBoundingClientRect().top - lines[lines.length - 1].getBoundingClientRect().bottom;
+        rows.push('Last row to composer ' + Math.round(gap) + ' px');
+        // Track the same line before and after loading older notes.
+        const anchor = lines[lines.length - 100];
+        if (anchor) rows.push('100th newest row top ' + Math.round(anchor.getBoundingClientRect().top) + ' px');
+      }
+    }
+    const text = rows.join('\n');
+    if (text !== report.textContent) report.textContent = text;
+  }, 250);
+</script>
+</html>

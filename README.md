@@ -13,6 +13,16 @@ Phone-first PWA for charity reps to research, contact, and follow up with donors
 
 **What is open, and how to work on this repo without breaking the live site, is in [`to-dos/README.md`](to-dos/README.md).** Read "Notes for any session" there before a first change: a merge to `main` deploys, and the database is production.
 
+Run `npm test` for the offline suites, `npm run lint` for TypeScript and `npm run build` for the site.
+See [testing](docs/testing.md), [release review](docs/release-review.md) and [mailbox verification](docs/charity-mailboxes.md).
+Run `npm run punch-list` after changing a card.
+
+## Local sponsor walkthrough
+
+Run `npm run preview:meetings` after installing dependencies. Open
+[the local walkthrough](http://127.0.0.1:49325/walkthrough) to try meetings, messaging and
+receipts with fictional sponsors. See the [review guide](docs/meeting-preview.md) for setup and release checks.
+
 ## Tech stack
 
 - React 18 + Vite + TypeScript

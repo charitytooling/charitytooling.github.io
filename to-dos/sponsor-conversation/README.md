@@ -1,6 +1,9 @@
 ---
 name: "A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor"
 number: 23
+phase: 2
+title: Sponsor conversation
+stage: Live checks
 group: gated
 status: asked 2026-12-11 by the owner · designed with a mock-up the same day · the owner kept all eight marked picks the same day · carriages 1 to 4 and 6 of the train are live · carriage 5 passed its third iPhone look on the simulator on 2026-12-11 and was made the default for everyone the same day, at the owner's word ("Yes, turn it on") · the browser walker's look at it on the live site found the details panel behind the top bar at a computer's width, mended and seen mended the same day (pull request 337) · the thread stopped 2026-12-12 with nothing open · the browser walker saw the tighter lines of pull request 323, a saved note with "More", and an archived sponsor on the live site on 2026-12-12 · the phone walker looked at carriage 5 on the live site on an iOS 26.4 simulator the same day, in Safari and in the installed app, the note box with the keyboard up included: it holds · the three small mends those looks left (Details and back, the band under the composer, the new line after "Save note") are built in pull request 355 on 2026-12-13, measured on the stand-in, and want a walker's look each once it is live
 summary: >
@@ -10,18 +13,58 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Carriage 5 is the default. It was looked at on the live site on an iPhone simulator on 2026-12-12, in Safari and in the installed app, and holds; the note box with the keyboard up was seen there for the first time and holds too. Still to try: the text box with the keyboard up, once a text line is live. Three small things those looks found are mended in pull request 355 (2026-12-13): on a phone Details and then Conversation left the page at its top, at rest the composer sat about 30 points above the tab bar, and after "Save note" on a phone the new line was under the open composer. The pull request is merged and live, and all three passed in a browser at 375 and 1050 on 2026-12-13 ("Pick up here" has the numbers); on an iPhone simulator the same day mends 1 and 2 pass in Safari and the installed app, and mend 3 failed in Safari with kind Other (the page at its very end, the new line under the top bar); pull request 359 mends that, and on 2026-12-13 at 02:19 UTC it passed 3 of 3 on the iPhone simulator, with Call, the installed app, mends 1 and 2 and Safari's bars changing size all passing too ("Pick up here" has the numbers). Pull request 361 (2026-12-13) folds the composer after a save instead of jumping: in a browser at 375 and 1050 a rep scrolled up to an older line keeps their place, and at the foot the newest line stays 33 clear ("Pick up here" has the numbers); the one fault left is picking kind Call at the foot, seen by the Chrome walker. On an iPhone simulator on 2026-12-13, 02:30 to 02:37 UTC, opening and folding, Other at the foot with the keyboard up (3 of 3) and Call pass in Safari and the installed app; a page dragged up before the box is pressed does not keep its place after the save but lands past its foot, up to its very end (a fault for a mender, numbers under "Pick up here"), and the kind-change gap shows on the phone too. Pull request 368 (2026-12-13) mends that fault and the kind-change gap; on the iPhone simulator at 03:00 to 03:06 UTC the dragged-up save passed 3 of 3 in Safari and once in the installed app, and the foot, Other, Call, Other, and a drag right after a save all pass (numbers under "Pick up here"); a keyboard put away without a save, looked at on purpose on 2026-12-13 at 05:44 UTC, passes too. If the page misbehaves, `?foot=0` on a sponsor's address puts one device back, and `useFootFirst` in `src/lib/footFirst.ts` puts everyone back. Carriage 7 (the inbox) waits for texts to be live or route A. Carriage 8 is not to be built.
+next: Review the new message buttons and in-context replies, then verify typing and returning to History on a physical iPhone.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
-blocker: none. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
+blocker: A physical iPhone and a signed-in rep for the remaining keyboard checks. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
 
 # A sponsor's conversation (#23)
+
+## Messaging review · December 13, 2026
+
+Use the [local sponsor example](http://127.0.0.1:49582/preview?sponsor=1)
+with `PORT=49582 npm run preview:meetings`. This revision replaces the
+earlier email and text tabs. It is awaiting owner review.
+
+- **New email** and **New text** open the existing draft directly. **Add note**
+  and **Call** expand in place. An unfinished note stays mounted while writing.
+- **Email Alex** on the latest logged call opens a new email addressed to Alex.
+- **Reply to Alex** on a saved incoming Gmail message keeps its subject and
+  recipient and opens a separate draft for that message. The service rechecks
+  the selected contact, sponsor and charity, then sets In-Reply-To and References
+  from the saved Message-ID. It sends from the charity's usual address. If the
+  original is removed, sending stops. The latest message without threading
+  information can still offer **Email Alex** to start a separate conversation.
+  Check conversation grouping with a consenting test recipient before acceptance.
+- [Jo’s incoming text](http://127.0.0.1:49582/preview?case=gift) shows **Reply**
+  for the matching number. [Sam’s opt-out](http://127.0.0.1:49582/preview?stop=1)
+  keeps **New text** disabled and explains why. No message sends on opening.
+- The local browser check covered desktop and 320 and 390 pixel widths, focus
+  return, retained note text and fictional delivery in History. All 37 app
+  suites passed, including 620 timeline checks. Physical iPhone keyboard and
+  VoiceOver review remain open.
+
 
 **The mock-up is [mock-up.html](mock-up.html)**, beside this file. Open it in any browser. It has
 a Light and Dark switch, and a tick box that marks in dashed amber everything drawn that the app
 cannot show from what it keeps today. Every name, address, number and word in it is made up.
 
 ## Pick up here
+
+- **2026-12-13, local desktop Brave, dark, simulated 320 CSS px.** In the
+  [fictional walkthrough](../../docs/meeting-preview.md#check-a-narrow-conversation),
+  Jamie opened at note 130 with 100 rows drawn. With Email expanded, Details
+  took scroll from 16,349 to 0 and Conversation returned to 16,349. Show 30
+  earlier drew 130 rows and note 31 moved from 458 to 457 px below the top.
+  Saving a practice note at the foot drew row 131, its bottom 33 px above the
+  folded composer. Reset restored All 130 at 402 px.
+- **Heading corrected in #33.** The long sample name originally left the page
+  213, 158 and 131 px too wide at 320, 375 and 402 respectively. The heading
+  now wraps with zero horizontal overflow in Chromium and WebKit at all three
+  widths. The shared email dialog also fits at all three widths.
+  Repeat with the software keyboard up and down
+  on a physical iPhone in Safari and the installed app. Check typing, the tab
+  bar gap, Save note and returning from Details. This run used no live site.
 
 - **On the live site on an iPhone, 2026-12-13, 17:42 UTC,** by the phone walker, on an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, the run's own macOS account), in the installed app as the second test account, first sandbox charity, dark: after "Archive & leave note" on "Test sponsor, card 17" the next sponsor in the queue ("Test sponsor, card 17, no email") opened at its foot, its newest line whole above the folded composer: passes, once of once. The archived sponsor was restored at 17:43 UTC and the test note deleted.
 - **On an iPhone simulator, on the stand-in, 2026-12-13, 17:19 to 17:25 UTC,** by the phone walker:

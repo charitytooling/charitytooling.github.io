@@ -1,25 +1,38 @@
 ---
 name: "Owner's list: every step only the owner or an outside party can take"
 number: 24
+phase: 2
+title: Owner actions and approvals
+stage: Tracking
 group: gated
 status: asked 2026-12-11 by the owner, with the rule that closes a card · written the same day from the open cards · one line done, on 2026-12-13: card #15's sign-ins · on 2026-12-13 also: card #7's line moved to the first charity and the recording notice's answer (off), and card #20's move
 summary: >
   One list of what waits on the owner or on somebody outside (Twilio, Google, a lawyer),
-  grouped by card, each a line the owner can act on. Since 2026-12-11 a card closes once
-  everything a session can build and check is done, and the steps only the owner can take
-  move here. Cards #11 and #16 closed that way the same day; their last steps are here.
-next: The owner takes any line; each stands alone. A session ticks a line in a pull request when the owner says it is done, with the date.
+  grouped by card, each a line the owner can act on. Keep each working thread open until the fix is built,
+  tested and accepted by the owner. Record external steps here. Cards #11 and #16 closed that way the same day; their last steps are here.
+next: Review the offline mailbox demo. Keep live Google checks on hold.
 size: S
 blocker: Every line is the owner's or an outside party's. Nothing here is a session's to do alone.
 ---
 
 # Owner's list
 
+## Mailbox rollout · December 13
+
+The owner chose **90 days** for [mailbox verification](charity-mailboxes.md) on December 13.
+After expiry, keep the selected address visible and stop reading until the rep verifies again
+or resets the choice. This applies to the mailbox choice, not the short Google sign-in challenge.
+
+**Offline tests only for now.** Leave Google Workspace, accounts and live services unchanged.
+When the owner decides to start a pilot, check one rep in two charities using separate work
+addresses and verify the expected list on a fictional sponsor for [card 21](gmail-punchlist.md).
+Keep both existing accounts. No membership transfer or account merge is needed.
+
 ## How this card works
 
-- **The rule, by the owner's answer of 2026-12-11:** "Built and checked". A card closes once
-  everything a session can build and check is done. Steps only the owner or an outside party
-  can take move to this card.
+- **December 13 review rule.** The owner and coordinator close a fix together after
+  implementation, tests and explicit acceptance. Record owner or outside steps here.
+  See [review and acceptance](../docs/acceptance.md).
 - **A card that still owes a session something stays open**, even when that waits on a line
   here: a build, a mend, a walker's look, a check after the owner's sign-in. Its line here says
   what a session does next.

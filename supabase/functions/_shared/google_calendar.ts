@@ -2,7 +2,7 @@
 // made as an event on the rep's own calendar.
 //
 // The scope is the Calendar events scope alone (the card's call 8, taken on
-// 2026-12-13): events on the rep's calendars, and not the wider `calendar`
+// 2026-12-13): events on calendars owned by the rep, and not the wider `calendar`
 // scope that can change calendars and their sharing. The Workspace's admin
 // adds it to the service account's delegation entry, beside the Gmail one.
 // Until then Google refuses the token, and the function says "not granted".
@@ -10,13 +10,12 @@
 // Everything below is plain work on Google's answers, so it can be tried
 // against made-up ones (scripts/google-meeting-replay.mjs).
 
-import { GoogleRefusal, cleanAddress } from './sponsor_mail.ts';
+import { GoogleRefusal } from './sponsor_mail.ts';
 
-export const CALENDAR_EVENTS = 'https://www.googleapis.com/auth/calendar.events';
+export const CALENDAR_EVENTS = 'https://www.googleapis.com/auth/calendar.events.owned';
 export const CALENDAR = 'https://www.googleapis.com/calendar/v3';
 
-// One call to Calendar's API with the rep's token. Google's words stay in the
-// function's log; the page is told the kind.
+// Keep the account address and request body out of errors and logs.
 export async function calendarApi<T>(token: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`${CALENDAR}${path}`, {
     method: init.method ?? 'GET',
@@ -27,14 +26,21 @@ export async function calendarApi<T>(token: string, path: string, init: { method
   const body = res.status === 204 ? {} : await res.json().catch(() => ({}));
   if (!res.ok) {
     const kind = res.status === 404 || res.status === 410 ? 'not-found' : res.status >= 500 || res.status === 429 ? 'google-busy' : 'google-refused';
-    throw new GoogleRefusal(kind, res.status, `calendar ${init.method ?? 'GET'} ${path.split('?')[0].split('/').slice(0, 3).join('/')}: ${res.status}`);
+    throw new GoogleRefusal(kind, res.status, `calendar ${init.method ?? 'GET'}: ${res.status}`);
   }
   return body as T;
 }
 
-// Whose primary calendar the token opens, as Google says it: the calendar's
-// id is its owner's address. Null when Google names none.
-export async function primaryCalendarOwner(token: string): Promise<string | null> {
-  const cal = await calendarApi<{ id?: string }>(token, '/calendars/primary');
-  return cleanAddress(cal.id);
+// calendars.get needs a separate calendar metadata scope. Ask the events
+// endpoint for the access role alone, on the verified account's own calendar.
+// No event titles, ids or other appointment data come back.
+export function eventsPath(address: string) {
+  return '/calendars/' + encodeURIComponent(address) + '/events';
+}
+
+export async function ownsCalendar(token: string, address: string) {
+  const answer = await calendarApi<{ accessRole?: string }>(
+    token, eventsPath(address) + '?fields=accessRole&maxResults=1',
+  );
+  return answer.accessRole === 'owner';
 }

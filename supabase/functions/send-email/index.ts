@@ -3,7 +3,9 @@
 // Body: {
 //   customer_id: string,
 //   charity_id: string,
-//   subject: string,
+//   subject: string,  // for replies, omit this and supply both fields below
+//   reply_to_message_id?: string, // saved sponsor_mail_messages row, not a mail header
+//   reply_subject?: string,
 //   body_html: string,
 //   template_id?: string,
 //   contact_id?: string,  // when omitted, falls back to the primary contact
@@ -19,21 +21,31 @@
 // fill-in field that was never filled (to-do card #8): `{{charity.ein}}`, or
 // the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
 
+import { claimOutreach, definitiveRefusal } from '../_shared/outreach_guard.ts';
+import { meetingForMessage } from '../_shared/meeting_message.ts';
+import { meetingWhen } from '../_shared/meeting_time.ts';
+import { replyMessageId, replySubject } from '../_shared/emailReply.ts';
 import { insertEmailNote } from '../_shared/email_note.ts';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { CHARITYTOOLING_FOOTER_HTML } from '../_shared/footer.ts';
 import { charitySender } from '../_shared/sender.ts';
-import { requireCharityMember, userClient } from '../_shared/supabase.ts';
+import { requireCharityMember, serviceClient, userClient } from '../_shared/supabase.ts';
 import { unfilledFields } from '../_shared/unfilled_fields.ts';
 
 interface Body {
   customer_id: string;
   charity_id: string;
   subject: string;
+  reply_to_message_id?: string;
+  reply_subject?: string;
   body_html: string;
   template_id?: string;
   contact_id?: string;
   material_ids?: string[];
+  meeting_id?: string;
+  meeting_start?: string;
+  meeting_minutes?: number;
+  meeting_recipient?: string;
 }
 
 // One email carries at most this much in files, before encoding.
@@ -64,10 +76,20 @@ Deno.serve(async (req) => {
 
   try {
     const body = (await req.json()) as Partial<Body>;
-    if (!body.customer_id || !body.charity_id || !body.subject || !body.body_html) {
+    // A reply has its own subject field so an older deployment cannot silently
+    // send it as a new conversation. Never take header values from the caller.
+    const replying = 'reply_to_message_id' in body || 'reply_subject' in body;
+    const unavailable = () => json({ error: 'reply-unavailable' }, { status: 409 }, origin);
+    if (replying && (
+      'subject' in body || !body.contact_id || typeof body.reply_subject !== 'string' || !body.reply_subject ||
+      typeof body.reply_to_message_id !== 'string' ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.reply_to_message_id)
+    )) return unavailable();
+    const subject = replying ? body.reply_subject : body.subject;
+    if (!body.customer_id || !body.charity_id || typeof subject !== 'string' || !subject || !body.body_html) {
       return json({ error: 'missing-fields' }, { status: 400 }, origin);
     }
-    const unfilled = unfilledFields(body.subject, body.body_html);
+    const unfilled = unfilledFields(subject, body.body_html);
     if (unfilled.length > 0) {
       return json({ error: 'unfilled-field', fields: unfilled }, { status: 400 }, origin);
     }
@@ -116,9 +138,47 @@ Deno.serve(async (req) => {
       contact = r.data;
     }
     if (!contact?.email) {
+      if (replying) return unavailable();
       return json({ error: 'customer-missing-email' }, { status: 400 }, origin);
     }
     const toEmail = contact.email;
+    let headers: { 'In-Reply-To': string; References: string } | undefined;
+    if (replying) {
+      // Read the saved message and its current person in one query as the
+      // caller. A removed conversation or changed recipient stops the send.
+      const { data: parent, error } = await supabase
+        .from('sponsor_mail_messages')
+        .select('subject, from_email, rfc_message_id, thread:sponsor_mail_threads!inner(contact_id)')
+        .eq('id', body.reply_to_message_id)
+        .eq('charity_id', body.charity_id)
+        .eq('customer_id', body.customer_id)
+        .eq('direction', 'in')
+        .eq('from_sponsor', true)
+        .eq('thread.charity_id', body.charity_id)
+        .eq('thread.customer_id', body.customer_id)
+        .eq('thread.contact_id', contact.id)
+        .maybeSingle();
+      const messageId = replyMessageId(parent?.rfc_message_id);
+      if (error || !parent || !messageId || replySubject(parent.subject) !== subject ||
+        !parent.from_email || parent.from_email.trim().toLowerCase() !== toEmail.trim().toLowerCase()) {
+        return unavailable();
+      }
+      headers = { 'In-Reply-To': messageId, References: messageId };
+    }
+
+    // A meeting belongs to this sender and guest. Name the time from the
+    // confirmed row, never from free text in the message.
+    let meetingNote = '';
+    if (body.meeting_id) {
+      const meeting = await meetingForMessage(serviceClient(), body, {
+        charity: body.charity_id, sponsor: body.customer_id, contact: contact.id,
+        rep: caller.id, channel: 'email', recipient: toEmail, message: body.body_html,
+      });
+      if (!meeting) {
+        return json({ error: 'meeting-changed' }, { status: 409 }, origin);
+      }
+      meetingNote = '\nGoogle Meet scheduled for ' + meetingWhen(meeting.starts_at, meeting.time_zone);
+    }
 
     // An empty sender name counts as not set (card #17's tenth fault).
     const { from } = charitySender(charity);
@@ -166,6 +226,11 @@ Deno.serve(async (req) => {
       }
     }
 
+    const claim = body.meeting_id ? null : await claimOutreach(charity.id, {
+      channel: 'email', recipient: toEmail, subject, html: body.body_html, attachments,
+    }, origin);
+    if (claim instanceof Response) return claim;
+
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -175,7 +240,8 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from,
         to: toEmail,
-        subject: body.subject,
+        subject,
+        headers,
         html: body.body_html + CHARITYTOOLING_FOOTER_HTML,
         ...(attachments.length > 0 ? { attachments } : {}),
       }),
@@ -183,6 +249,7 @@ Deno.serve(async (req) => {
     const payload = await r.json();
 
     if (!r.ok) {
+      if (definitiveRefusal(r.status)) await claim?.release();
       return json({ error: 'resend-failed', detail: payload }, { status: 502 }, origin);
     }
 
@@ -190,7 +257,7 @@ Deno.serve(async (req) => {
       charity_id: body.charity_id,
       customer_id: body.customer_id,
       template_id: body.template_id ?? null,
-      subject: body.subject,
+      subject,
       body_html: body.body_html,
       to_email: toEmail,
       resend_id: payload.id ?? null,
@@ -204,8 +271,8 @@ Deno.serve(async (req) => {
       contact_id: contact.id,
       body:
         materialNames.length > 0
-          ? `Email sent: ${body.subject}\nMaterials: ${materialNames.join(', ')}`
-          : `Email sent: ${body.subject}`,
+          ? `Email sent: ${subject}${meetingNote}\nMaterials: ${materialNames.join(', ')}`
+          : `Email sent: ${subject}${meetingNote}`,
       created_by: caller.id,
     });
 

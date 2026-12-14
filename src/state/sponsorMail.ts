@@ -1,4 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { forgetConnect } from '@/lib/mailboxConnect';
 import { edgeFunctions, functionRefusal } from '@/lib/edgeFunctions';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -15,6 +17,68 @@ import {
   type SavedThread,
 } from '@/lib/sponsorMail';
 
+const LIVE_MAIL = ['sponsor_mail_list', 'sponsor_mail_open', 'unfiled_mail'];
+
+export function clearMailSession(qc: QueryClient) {
+  forgetConnect();
+  // Only in-memory copies, including History fetched under the previous login.
+  qc.removeQueries({ predicate: ({ queryKey: [key] }) =>
+    typeof key === 'string' && (key.startsWith('sponsor_mail_') ||
+      ['unfiled_mail', 'mailbox_setting', 'google_mailboxes'].includes(key)) });
+}
+
+export function useMailSession() {
+  const qc = useQueryClient();
+  const userId = useAuth().user?.id;
+  const previous = useRef(userId);
+  useLayoutEffect(() => {
+    if (previous.current && previous.current !== userId) clearMailSession(qc);
+    previous.current = userId;
+  }, [qc, userId]);
+}
+
+export async function refreshMail(qc: QueryClient) {
+  for (const key of LIVE_MAIL) qc.removeQueries({ queryKey: [key] });
+  await Promise.all(['mailbox_setting', 'sponsor_mail_status'].map(async (key) => {
+    await qc.cancelQueries({ queryKey: [key] });
+    await qc.invalidateQueries({ queryKey: [key] });
+  }));
+}
+
+// Both the component tree (open row, search text, confirmations) and the
+// query cache change identity together when the active mailbox changes.
+export const LiveMailbox = createContext<string | null>(null);
+export function useLiveMailbox() {
+  const scope = useContext(LiveMailbox);
+  if (!scope) throw new Error('Live mail needs a mailbox');
+  return scope;
+}
+
+// A tab left open must drop the live view at expiry. A 90-day timer exceeds
+// the browser limit, so wake in shorter intervals and on returning to the tab.
+export function useMailExpired(until?: string | null) {
+  const [, tick] = useReducer((i) => i + 1, 0);
+  const end = until ? Date.parse(until) : Infinity;
+  const expired = !(end > Date.now());
+  useEffect(() => {
+    if (!until || expired) return;
+    let timer: number;
+    function check() {
+      clearTimeout(timer);
+      const left = end - Date.now();
+      if (left <= 0) tick();
+      else timer = window.setTimeout(check, Math.min(left, 86_400_000));
+    }
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [until, end, expired]);
+  return expired;
+}
+
 // Whether the signed-in rep's own mailbox can be read: their organization's
 // Google Workspace has been set up for it. For everyone else this is 'no',
 // and stays 'no' however the question fails: the function not there yet, a
@@ -29,24 +93,26 @@ export type MyMailState = 'yes' | 'no' | 'sign-in';
 // of their mailboxes this charity reads. 'off': the person turned mail
 // reading off for themself in Settings, so nothing of theirs is read in any
 // charity, and no page offers it.
-export type MyMail = { state: MyMailState | 'connect' | 'off'; address: string | null; domains: string[] };
+export type MyMail = { until?: string; state: MyMailState | 'connect' | 'off'; address: string | null; domains: string[] };
 const NO_MAIL: MyMail = { state: 'no', address: null, domains: [] };
 
-export function useMyMail(userId: string | null | undefined, charityId: string): MyMail {
+export function useMyMail(userId: string | null | undefined, charityId: string, monitor = false): MyMail {
   const q = useQuery({
     // Asked for each charity: each has its own list of mail domains.
     queryKey: ['sponsor_mail_status', userId, charityId],
     enabled: !!userId && !!charityId,
-    // It changes only when someone sets the Workspace up, so ask rarely.
-    staleTime: 30 * 60_000,
-    gcTime: 60 * 60_000,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    // Recheck access while a rep is looking at live mail.
+    refetchInterval: (query) => monitor && query.state.data?.state === 'yes' ? 60_000 : false,
     retry: false,
     queryFn: async (): Promise<MyMail> => {
       try {
         const r = await edgeFunctions.sponsorMailStatus(charityId);
         if (r?.ok !== true) return NO_MAIL;
         if (r.reading_off === true) return { ...NO_MAIL, state: 'off' };
-        if (r.available === true) return { state: 'yes', address: typeof r.address === 'string' ? r.address : null, domains: [] };
+        if (r.available === true && r.address) return { state: 'yes', address: r.address, domains: [], until: r.until };
         if (r.sign_in_with_google === true) return { ...NO_MAIL, state: 'sign-in' };
         if (r.connect === true) return { state: 'connect', address: null, domains: Array.isArray(r.domains) ? r.domains.filter((d) => typeof d === 'string') : [] };
         return NO_MAIL;
@@ -55,7 +121,20 @@ export function useMyMail(userId: string | null | undefined, charityId: string):
       }
     },
   });
+  const expired = useMailExpired(q.data?.until);
+  if (expired) return { ...NO_MAIL, state: 'connect' };
   return q.data ?? NO_MAIL;
+}
+
+export function useMailFold(userId: string | null | undefined, charityId: string, customerId?: string) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const mail = useMyMail(userId, charityId, !!opened);
+  const scope = JSON.stringify([userId, charityId, mail.address, mail.until, customerId]);
+  const open = mail.state === 'yes' && opened === scope;
+  useEffect(() => {
+    if (!open) setOpened(null);
+  }, [open]);
+  return { ...mail, scope, open, toggle: () => setOpened(open ? null : scope) };
 }
 
 // The plain answer, for a screen that only shows or hides. Someone who could
@@ -72,6 +151,8 @@ export function useMyMailState(userId: string | null | undefined, charityId: str
 export function useMailReading(userId: string | null | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['sponsor_mail_reading', userId],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     enabled: enabled && !!userId,
     retry: false,
     queryFn: async (): Promise<{ off: boolean } | null> => {
@@ -93,14 +174,12 @@ export function useSetMailReading(userId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (off: boolean) => edgeFunctions.sponsorMailReading(off),
+    onError: async () => {
+      await Promise.all([refreshMail(qc), qc.invalidateQueries({ queryKey: ['sponsor_mail_reading', userId] })]);
+    },
     onSuccess: (r) => {
       qc.setQueryData(['sponsor_mail_reading', userId], r.ready ? { off: r.off === true } : null);
-      if (r.off) {
-        qc.removeQueries({ queryKey: ['sponsor_mail_list'] });
-        qc.removeQueries({ queryKey: ['sponsor_mail_open'] });
-        qc.removeQueries({ queryKey: ['unfiled_mail'] });
-      }
-      return qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
+      return refreshMail(qc);
     },
   });
 }
@@ -115,7 +194,7 @@ export async function refusalWord(err: unknown): Promise<string | null> {
 // never kept on the device.
 export function useMyMailList(charityId: string, customerId: string, enabled: boolean) {
   return useInfiniteQuery({
-    queryKey: ['sponsor_mail_list', customerId],
+    queryKey: ['sponsor_mail_list', customerId, charityId, useLiveMailbox()],
     enabled,
     staleTime: 60_000,
     gcTime: 0,
@@ -130,7 +209,7 @@ export function useMyMailList(charityId: string, customerId: string, enabled: bo
 // One conversation's words, read live and dropped when it is closed.
 export function useMyMailOpened(charityId: string, customerId: string, threadId: string | null) {
   return useQuery({
-    queryKey: ['sponsor_mail_open', customerId, threadId],
+    queryKey: ['sponsor_mail_open', customerId, threadId, charityId, useLiveMailbox()],
     enabled: !!threadId,
     staleTime: 60_000,
     gcTime: 0,
@@ -264,7 +343,7 @@ export function useChangeMailDomains(charityId: string) {
         : edgeFunctions.sponsorMailDomainRemove({ charity_id: charityId, domain_id: change.remove }),
     onSuccess: (r) => {
       qc.setQueryData(['sponsor_mail_domains', charityId], r.ready ? r : null);
-      qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
+      void refreshMail(qc);
       qc.invalidateQueries({ queryKey: ['charity_routing'] });
     },
   });
@@ -305,20 +384,29 @@ export function useDisconnectMailbox(userId: string | null | undefined) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['google_mailboxes', userId] });
-      qc.invalidateQueries({ queryKey: ['sponsor_mail_status'] });
+      void refreshMail(qc);
+    },
+  });
+}
+
+export function useMailboxSetting(userId?: string, charityId?: string | null) {
+  return useQuery({
+    queryKey: ['mailbox_setting', userId, charityId],
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    enabled: !!userId && !!charityId,
+    retry: false,
+    queryFn: async () => {
+      const result = await edgeFunctions.mailboxSetting(charityId!);
+      return result?.ok && Array.isArray(result.domains) ? result : null;
     },
   });
 }
 
 // For the charity menu: a line for each charity that has mail domains of its
-// own. "Mail: name@domain" when one of the person's Google mailboxes is on
-// one of them (the same choice the function makes: the account's own address
-// first, then the others in order), or which domain to connect a mailbox on.
-// A charity with no list has no line, so for most people the map is empty.
-// So it is for someone who turned mail reading off: none of their mailboxes
-// is read, and the menu says nothing about mail. (`activeCharityId`: the
-// charity in view, whose "can my mailbox be read" answer carries the switch.)
-// Never an error: no table yet, or a read that failed, is an empty map.
+// own. Only quote a mailbox the server actually selected. Other charities
+// may have independent choices, even when they share a Workspace domain.
 export function useCharityMail(charityIds: string[], activeCharityId: string | null): Map<string, string> {
   const { user } = useAuth();
   const ids = [...charityIds].sort();
@@ -333,19 +421,15 @@ export function useCharityMail(charityIds: string[], activeCharityId: string | n
     },
   });
   const rows = lists.data ?? [];
-  const boxes = useGoogleMailboxes(rows.length > 0 ? user?.id : null);
-  // Asked only when there is a line to show at all.
   const mine = useMyMail(rows.length > 0 ? user?.id : null, activeCharityId ?? '');
   const out = new Map<string, string>();
-  if (rows.length === 0 || boxes.isLoading || mine.state === 'off') return out;
-  const signIn = (user?.email ?? '').trim().toLowerCase();
-  const proved = (boxes.data?.mailboxes ?? []).map((m) => m.address);
-  const inOrder = [...proved.filter((a) => a === signIn), ...proved.filter((a) => a !== signIn).sort()];
+  if (rows.length === 0 || mine.state === 'off' || mine.state === 'no') return out;
   for (const id of ids) {
     const domains = rows.filter((r) => r.charity_id === id).map((r) => r.domain);
-    if (domains.length === 0) continue;
-    const address = inOrder.find((a) => domains.includes(a.slice(a.lastIndexOf('@') + 1)));
-    out.set(id, address ? `Mail: ${address}` : `Connect a mailbox on ${domains.join(' or ')}`);
+    if (!domains.length) continue;
+    if (id === activeCharityId && mine.address) out.set(id, 'Mail: ' + mine.address);
+    else if (id === activeCharityId && mine.state === 'connect') out.set(id, 'Choose a mailbox in Settings');
+    else out.set(id, 'Mail domains: ' + domains.join(', '));
   }
   return out;
 }

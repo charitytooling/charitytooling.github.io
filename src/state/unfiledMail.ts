@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLiveMailbox } from './sponsorMail';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import type { MailOpened } from '@/lib/sponsorMail';
 import type { AsideList, UnfiledList } from '@/lib/unfiledMail';
@@ -9,7 +10,7 @@ import type { AsideList, UnfiledList } from '@/lib/unfiledMail';
 // it is not asked again just because the window came back into view.
 export function useUnfiledMail(charityId: string, q: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['unfiled_mail', 'list', charityId, q],
+    queryKey: ['unfiled_mail', 'list', charityId, q, useLiveMailbox()],
     enabled,
     staleTime: 5 * 60_000,
     gcTime: 0,
@@ -22,7 +23,7 @@ export function useUnfiledMail(charityId: string, q: string, enabled: boolean) {
 // One conversation's words, read live and dropped when it is closed.
 export function useUnfiledOpened(charityId: string, threadId: string | null, other: string) {
   return useQuery({
-    queryKey: ['unfiled_mail', 'open', charityId, threadId, other],
+    queryKey: ['unfiled_mail', 'open', charityId, threadId, other, useLiveMailbox()],
     enabled: !!threadId,
     staleTime: 60_000,
     gcTime: 0,
@@ -34,7 +35,7 @@ export function useUnfiledOpened(charityId: string, threadId: string | null, oth
 // What the rep set aside as "Not a sponsor", for putting back.
 export function useUnfiledAside(charityId: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['unfiled_mail', 'aside', charityId],
+    queryKey: ['unfiled_mail', 'aside', charityId, useLiveMailbox()],
     enabled,
     staleTime: 60_000,
     gcTime: 0,

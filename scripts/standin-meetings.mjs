@@ -1,0 +1,286 @@
+// In-memory endpoints for the local UI preview. The edge function itself is
+// exercised by google-meeting-replay.mjs and the database by google-meeting-check.sql.
+import { practiceConversation } from './standin-mail.mjs';
+import { receiptPreview } from './standin-receipts.mjs';
+import { linkRows, pageRows, seedDay } from './standin-day.mjs';
+import { build } from 'esbuild';
+const js = await build({ entryPoints: ['supabase/functions/_shared/meeting_time.ts'], bundle: true, write: false, format: 'esm' });
+const { meetingStart, meetingWhen, localParts } = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'));
+
+export async function meetingPreview(tables, newId, user, charity, address, line, now, files) {
+  const [sample, stopped, ...sponsors] = tables.customers.filter((c) => c.customer_contacts.length);
+  if (sponsors.length < 4) throw new Error('The walkthrough needs six sponsors with contacts. Use LEDGER=20.');
+  const zone = tables.charities[0].default_tz;
+  Object.assign(tables.charities[0], {
+    fact_what_we_do: 'We run free neighborhood reading groups.',
+    fact_who_we_serve: 'children and their families', fact_where_we_serve: 'in Chicago',
+    receipt_logo_path: null,
+    name: 'Preview Charity', ein: '00-0000000', receipt_signatory_name: 'Jordan Taylor',
+    resend_from_email: 'receipts@example.test', address_line1: '25 Sample Lane', city: 'Chicago',
+    state: 'IL', zip: '60601', receipt_disclaimer: 'Sample only. This receipt represents a fictional donation.',
+  });
+  Object.assign(sample, { display_name: 'Birch Landing Community Fund', address_line1: '40 Birch Street',
+    city: 'Chicago', state: 'IL', zip: '60602', tags: ['Preview'] });
+  Object.assign(sample.customer_contacts[0], { first_name: 'Alex', last_name: 'Rivera', email: 'alex@birch.example', phone: '(202) 555-0180' });
+  sample.last_contacted_at = new Date(Date.parse(now()) - 3600000).toISOString();
+  stopped.display_name = 'Willow Creek Foundation';
+  Object.assign(stopped.customer_contacts[0], { first_name: 'Sam', last_name: 'Ellis', phone: '(202) 555-0181',
+    email: 'sam@willow.example' });
+  tables.customer_contacts = tables.customers.flatMap((c) => c.customer_contacts);
+  tables.email_log = [];
+  tables.sponsor_mail_threads = [];
+  tables.sponsor_mail_messages = [];
+  const conversation = practiceConversation({ tables, user, charity, sample, now, newId });
+  tables.meetings = [];
+  let receipt = receiptPreview(tables, files, newId, user, now);
+  tables.follow_ups = [];
+  tables.meeting_links = [{ user_id: user, url: 'https://example.test/my-room' }];
+  tables.phone_lines[0].texts_enabled = true;
+  tables.text_messages = [];
+  tables.text_numbers = [{ charity_id: charity, phone_number: '+12025550181', opted_out_at: now(), agreed_at: null }];
+  tables.text_messages.push({ id: newId(), charity_id: charity, line_id: line, rep_id: null, customer_id: stopped.id,
+    customer: stopped, contact_id: stopped.customer_contacts[0].id, direction: 'inbound', other_number: '+12025550181',
+    body: 'STOP', keyword: 'stop', media_count: 0, status: 'received', created_at: now() });
+  tables.notes = tables.notes.filter((n) => n.customer_id !== sample.id && n.customer_id !== stopped.id);
+  tables.notes.unshift({ id: newId(), customer_id: sample.id, contact_id: sample.customer_contacts[0].id,
+    charity_id: charity, customer: sample, created_by: user, author: tables.profiles[0], kind: 'call',
+    body: 'Alex asked for a short video call to discuss the spring fundraiser. Send a meeting link.',
+    created_at: sample.last_contacted_at });
+  const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
+  cases.set('today', '/today');
+  cases.set('rounds', '/today');
+  const roundTask = newId();
+  function rounds(enabled) {
+    tables.follow_ups = tables.follow_ups.filter(task => task.id !== roundTask);
+    if (!enabled || tables.follow_ups.some(task => task.customer_id === sample.id &&
+        ['open', 'snoozed'].includes(task.status))) return;
+    const task = { id: roundTask, charity_id: charity, customer_id: sample.id,
+      contact_id: sample.customer_contacts[0].id, reason: 'Thank Alex for the introduction',
+      assigned_to: user, created_by: user, created_at: now(), status: 'open',
+      due_date: localParts(new Date(now()), zone).day, due_time: '16:00:00' };
+    linkRows('follow_ups', [task], tables, user);
+    tables.follow_ups.push(task);
+  }
+  cases.set('inbox', '/calls');
+  cases.set('setup', '/settings?setup=1');
+  cases.set('rep-setup', '/settings?setup=1');
+  cases.set('mailbox', '/settings');
+  cases.set('mailbox-pair', '/settings');
+  cases.set('mailbox-expired', '/contact/' + sample.id + '?details=1');
+  // Like the rest of this preview, use one tab at a time. Give the pair its
+  // own choices and switch. Only this case adds a second charity to the menu.
+  let west;
+  const ordinary = { choices: new Map(), off: false };
+  let pair = null;
+  function mailboxDemo(selected) {
+    if (pair) {
+      tables.charities = tables.charities.filter((row) => row.id !== west);
+      tables.charity_members = tables.charity_members.filter((row) => row.charity_id !== west);
+      if (pair.previous) tables.sponsor_mail_domains = pair.previous;
+      else delete tables.sponsor_mail_domains;
+      pair = null;
+    }
+    if (selected !== 'mailbox-pair' && selected !== 'mailbox-expired') return;
+    west ??= newId();
+    tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true,
+      fact_what_we_do: 'We share groceries with neighborhood families.', receipt_logo_path: null });
+    tables.charity_members.push({ ...tables.charity_members[0], role: 'rep', charity_id: west });
+    const choices = new Map();
+    for (const [id, domain] of [[charity, 'preview.example'], [west, 'elsewhere.example']]) {
+      choices.set(id, { address: 'jordan@' + domain, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
+    }
+    if (selected === 'mailbox-expired') choices.get(charity).until = new Date(Date.parse(now()) - 60000).toISOString();
+    pair = { choices, off: false, previous: tables.sponsor_mail_domains };
+    tables.sponsor_mail_domains = [{ charity_id: charity, domain: 'preview.example' }, { charity_id: west, domain: 'elsewhere.example' }];
+  }
+  const baseline = structuredClone({ tables, files });
+  const sponsorPath = '/contact/' + sample.id;
+  let failSend = false;
+  let interrupted = false;
+  // Practice sends use fictional addresses and material IDs instead of file bytes.
+  const recent = new Map();
+  function duplicate(...parts) {
+    const at = Date.parse(now());
+    for (const [key, until] of recent) if (until <= at) recent.delete(key);
+    const key = JSON.stringify(parts);
+    if (recent.has(key)) return true;
+    recent.set(key, at + 60000);
+    return false;
+  }
+  function reset() {
+    recent.clear();
+    const fresh = structuredClone(baseline);
+    for (const key of Object.keys(tables)) delete tables[key];
+    Object.assign(tables, fresh.tables);
+    files.clear();
+    for (const [path, file] of fresh.files) files.set(path, { ...file, bytes: Buffer.from(file.bytes) });
+    receipt = receiptPreview(tables, files, newId, user, now);
+    pair = null;
+    ordinary.choices.clear();
+    ordinary.off = false;
+    failSend = interrupted = false;
+  }
+  function members() {
+    if (tables.charity_members[0].role !== 'admin') return [];
+    return tables.charity_members.map((m) => {
+      const profile = tables.profiles.find((p) => p.id === m.user_id);
+      return { ...m, full_name: profile?.full_name, email: profile?.email };
+    });
+  }
+  function route(req, res, url, send) {
+    if (url.pathname === '/preview') {
+      const selected = url.searchParams.get('case');
+      rounds(selected === 'rounds');
+      mailboxDemo(selected);
+      tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';
+      tables.profiles[0].is_super_admin = false;
+      failSend = !selected && url.searchParams.get('retry') === '1';
+      interrupted = !selected && url.searchParams.has('interrupt');
+      const to = cases.get(selected) ?? (url.searchParams.has('stop') ? '/contact/' + stopped.id
+        : url.searchParams.has('sponsor') ? sponsorPath : sponsorPath + '?compose=primary');
+      return send(res, 302, '', { location: '/standin?to=' + encodeURIComponent(to) });
+    }
+    return false;
+  }
+  async function handle(path, body, reply) {
+    if (path === 'sponsor-mail') {
+      const demo = pair ?? ordinary;
+      const { choices } = demo;
+      const domains = [pair && body.charity_id === west ? 'elsewhere.example' : 'preview.example'];
+      const choice = choices.get(body.charity_id);
+      const valid = choice && Date.parse(choice.until) > Date.parse(now());
+      switch (body.action) {
+        case 'mailbox_setting': return reply(200, { ok: true, enabled: true, domains, signed_in: true, selected: choice?.address ?? null,
+          until: choice?.until ?? null });
+        case 'mailbox_begin': return reply(200, { ok: true, client_id: 'preview', nonce: 'preview' });
+        case 'mailbox_cancel': return reply(200, { ok: true });
+        case 'mailbox_review':
+        case 'mailbox_verify':
+          if (body.credential !== 'jordan@' + domains[0]) return reply(400, { error: 'wrong-domain' });
+          if (body.action === 'mailbox_review') return reply(200, { ok: true, address: body.credential });
+          choices.set(body.charity_id, { address: body.credential, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
+          return reply(200, { ok: true, ...choices.get(body.charity_id) });
+        case 'mailbox_reset':
+          choices.delete(body.charity_id);
+          return reply(200, { ok: true });
+        case 'reading':
+          if (typeof body.off === 'boolean') demo.off = body.off;
+          return reply(200, { ok: true, ready: true, off: demo.off });
+        case 'status':
+          return reply(200, demo.off ? { ok: true, reading_off: true } : valid
+            ? { ok: true, available: true, ...choice } : { ok: true, connect: true, domains });
+        case 'list':
+        case 'open':
+        case 'save':
+          if (!valid || demo.off) return reply(403, { error: 'not-available' });
+          return conversation(body, reply);
+        case 'untag':
+          return conversation(body, reply);
+        default: return reply(200, {});
+      }
+    }
+    if (path === 'send-receipt') return receipt(body, reply);
+    const m = tables.meetings.find((row) => row.id === body.meeting_id);
+    const customer = tables.customers.find((c) => c.id === (m?.customer_id ?? body.customer_id));
+    const person = customer?.customer_contacts.find((c) => c.id === body.contact_id);
+    if (path === 'google-meeting') {
+      if (body.action === 'status') return reply(200, { ok: true, available: true, scheduling: true, address, preview: true });
+      if ((!m && (body.recover_only || body.action !== 'make')) || !customer) return reply(404, { error: 'meeting-not-found' });
+      if (m && body.previous && (m.starts_at !== body.previous || m.minutes !== body.previous_minutes)) {
+        return reply(409, { error: 'changed' });
+      }
+      if (body.action === 'cancel') {
+        tables.meetings = tables.meetings.filter((x) => x !== m);
+        tables.follow_ups = tables.follow_ups.filter((x) => x.google_meeting_id !== body.meeting_id);
+        return reply(200, { ok: true });
+      }
+      const starts_at = meetingStart(body.day, body.time, zone);
+      if (!starts_at || Date.parse(starts_at) <= Date.now()) return reply(400, { error: 'invalid-time' });
+      const meeting = m ?? {
+        id: body.meeting_id, charity_id: charity, customer_id: customer.id, contact_id: body.contact_id,
+        rep_id: user, channel: body.channel, time_zone: zone, meet_url: locationFor(body.meeting_id),
+      };
+      Object.assign(meeting, { starts_at, minutes: body.minutes });
+      if (!m) {
+        tables.meetings.push(meeting);
+        tables.follow_ups.push({
+          id: newId(), google_meeting_id: meeting.id, status: 'open', charity_id: charity,
+          customer_id: customer.id, customer, contact_id: meeting.contact_id, reason: 'Google Meet',
+          assigned_to: user, created_by: user, created_at: now(),
+        });
+      }
+      const follow = tables.follow_ups.find((x) => x.google_meeting_id === meeting.id);
+      Object.assign(follow, { due_date: body.day, due_time: body.time + ':00' });
+      if (interrupted && !m && customer.id === sample.id) {
+        interrupted = false;
+        return reply(503, { error: 'retry-meeting' });
+      }
+      return reply(200, { ok: true, meeting });
+    }
+    if (!customer) return reply(404, { error: 'customer-not-found' });
+    if (body.meeting_id && (!m || m.contact_id !== body.contact_id || m.customer_id !== body.customer_id ||
+        m.minutes !== body.meeting_minutes || m.starts_at !== body.meeting_start ||
+        !(body.body_html ?? body.body ?? '').includes(m.meet_url))) return reply(409, { error: 'meeting-changed' });
+    if (failSend && path === 'send-email' && customer.id === sample.id) {
+      failSend = false;
+      return reply(502, { error: 'resend-failed', detail: 'Practice retry. Nothing was sent.' });
+    }
+    if (path === 'send-email') {
+      if (body.reply_to_message_id) {
+        const parent = tables.sponsor_mail_messages.find(row => row.id === body.reply_to_message_id);
+        if (!parent?.from_sponsor || parent.customer_id !== customer.id || parent.from_email !== person?.email ||
+            body.reply_subject !== 'Re: ' + parent.subject) return reply(409, { error: 'reply-unavailable' });
+        body.subject = body.reply_subject;
+      }
+      if (!m && duplicate(path, person?.email, body.subject, body.body_html, [...(body.material_ids ?? [])].sort()))
+        return reply(409, { error: 'duplicate-outreach' });
+      customer.last_contacted_at = now();
+      const suffix = m ? '\nGoogle Meet scheduled for ' + meetingWhen(m.starts_at, zone) : '';
+      tables.email_log.unshift({ id: newId(), customer, customer_id: body.customer_id, charity_id: charity,
+        subject: body.subject, to_email: person?.email, sent_at: now(), sent_by: user, status: 'delivered', body_html: body.body_html });
+      tables.notes.unshift({ id: newId(), customer, customer_id: body.customer_id, contact_id: body.contact_id,
+        charity_id: charity, created_by: user, author: { email: address, id: user }, kind: 'email',
+        body: 'Email sent: ' + body.subject + suffix, created_at: now() });
+      return reply(200, { ok: true, attached: 0 });
+    }
+    const number = '+1' + (person?.phone ?? '').replace(/\D/g, '');
+    const known = tables.text_numbers.find((r) => r.phone_number === number);
+    if (known?.opted_out_at) return reply(409, { error: 'opted-out' });
+    if (!known?.agreed_at && !body.agreed) return reply(409, { error: 'need-agreement' });
+    if (!m && duplicate(path, number, body.body)) return reply(409, { error: 'duplicate-outreach' });
+    // Card 20 keeps texts in History without moving Last contacted.
+    const first = !tables.text_messages.some((t) => t.direction === 'outbound' && t.other_number === number);
+    const id = newId();
+    if (body.agreed && !known) tables.text_numbers.push({ charity_id: charity, phone_number: number, agreed_at: now(), opted_out_at: null });
+    tables.text_messages.unshift({ id, charity_id: charity, line_id: line, rep_id: user, customer_id: body.customer_id,
+      contact_id: body.contact_id, direction: 'outbound', customer, other_number: number,
+      body: body.body + (first ? '\nPreview Charity. Reply STOP to opt out.' : ''), media_count: 0,
+      status: 'delivered', created_at: now() });
+    return reply(200, { ok: true, text_id: id, status: 'delivered' });
+  }
+  function saveTask({ p_rep, p_charity, p_sponsor, p_person, p_finish, p_day, p_time, p_reason }) {
+    const sponsor = tables.customers.find(c => c.id === p_sponsor && c.charity_id === p_charity && !c.archived_at);
+    if (p_rep !== user || !sponsor || (p_person && !sponsor.customer_contacts.some(p => p.id === p_person))) return 'changed';
+    const open = tables.follow_ups.filter(row => row.charity_id === p_charity && row.customer_id === p_sponsor &&
+      (row.contact_id ?? null) === p_person && row.status !== 'done');
+    if (p_finish) {
+      const task = open.find(row => row.id === p_finish && row.assigned_to === user && !row.google_meeting_id);
+      if (!task) return 'changed';
+      task.status = 'done';
+      return 'completed';
+    }
+    if (open.length) return 'existing';
+    if (!p_day) return 'changed';
+    const task = { id: newId(), created_at: now(), charity_id: p_charity, customer_id: p_sponsor,
+      contact_id: p_person, due_date: p_day, due_time: p_time, reason: p_reason, assigned_to: user };
+    linkRows('follow_ups', [task], tables, user);
+    tables.follow_ups.push(task);
+    return 'created';
+  }
+  return { route, handle, reset, members, saveTask, pageRows, linkRows: (name, rows) => linkRows(name, rows, tables, user) };
+}
+
+// Preview links stay local and never open a real meeting room.
+function locationFor(id) {
+  return 'http://127.0.0.1:' + process.env.PORT + '/preview-room/' + id.slice(0, 8);
+}

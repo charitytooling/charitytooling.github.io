@@ -118,7 +118,9 @@ export function CalendarFeedSection() {
           </button>
           <p className="text-xs text-ink-500 dark:text-ink-400">
             "Add to my calendar" opens the calendar on an iPhone, iPad or Mac. For Google Calendar, copy the address,
-            then on a computer choose Other calendars, +, From URL. A change here shows there when the calendar next
+            then on a computer choose Other calendars, +, From URL. Paste the address and choose Add calendar.
+            Meetings scheduled here with Google Meet already appear on your own Google calendar.
+            Changes to other follow-ups show when the subscription next
             refreshes: Apple's asks how often, Google's can take a day.
           </p>
           <p className="text-xs text-ink-500 dark:text-ink-400">

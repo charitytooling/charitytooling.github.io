@@ -30,10 +30,11 @@ export function daysBetweenYmd(fromYmd: string, toYmdValue: string): number {
 // The choices offered wherever a follow-up gets a date. All count from today,
 // never from the follow-up's old date: "1 week" on something two months late
 // must not land in the past.
-export type WhenChoice = 'tomorrow' | 'week' | 'month' | 'quarter';
+export type WhenChoice = 'tomorrow' | 'threeDays' | 'week' | 'month' | 'quarter';
 
 export const WHEN_LABEL: Record<WhenChoice, string> = {
   tomorrow: 'Tomorrow',
+  threeDays: '3 days',
   week: '1 week',
   month: '1 month',
   quarter: '3 months',
@@ -46,6 +47,7 @@ export const WHEN_LATER: WhenChoice[] = ['tomorrow', 'week', 'month'];
 export function whenYmd(choice: WhenChoice, todayYmd: string): string {
   const d = parseYmd(todayYmd);
   if (choice === 'tomorrow') d.setDate(d.getDate() + 1);
+  else if (choice === 'threeDays') d.setDate(d.getDate() + 3);
   else if (choice === 'week') d.setDate(d.getDate() + 7);
   else addMonthsClamped(d, choice === 'month' ? 1 : 3);
   return toYmd(d);
@@ -188,11 +190,15 @@ export function splitByOwner<T extends { assigned_to: string | null; status: str
 
 type SpokenNote = { kind: string; contact_id: string | null; created_at: string };
 
-const SPOKEN_KINDS = ['call', 'email', 'meeting'];
+// Saving one of these notes updates the Ledger's Last contacted date.
+// A log entry alone does not mean the person answered.
+export function isContactNote(kind: string): boolean {
+  return kind === 'call' || kind === 'email' || kind === 'meeting';
+}
 
 // The newest call, email or meeting with a person. Notes arrive newest first.
 export function lastSpoke<T extends SpokenNote>(notes: T[], contactId: string): T | null {
-  return notes.find((n) => n.contact_id === contactId && SPOKEN_KINDS.includes(n.kind)) ?? null;
+  return notes.find((n) => n.contact_id === contactId && isContactNote(n.kind)) ?? null;
 }
 
 // The follow-up to show beside a person: their earliest one still open.
@@ -206,5 +212,5 @@ export function nextFollowUpFor<
 
 // Whether saving a note of this kind should ask "when next?".
 export function asksWhenNext(kind: string): boolean {
-  return SPOKEN_KINDS.includes(kind);
+  return isContactNote(kind);
 }

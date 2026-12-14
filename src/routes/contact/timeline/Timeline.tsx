@@ -1,8 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { replyMessageId, replySubject } from '../../../../supabase/functions/_shared/emailReply';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MeetingActions } from '@/components/MeetingActions';
 import { askConfirm } from '@/components/ConfirmDialog';
+import { releaseTopHold } from '@/lib/scrollToTop';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
 import {
+  ANSWERED_EXPLANATION,
   agoWords,
   byDay,
   chipsFor,
@@ -34,11 +38,14 @@ import {
 } from '@/lib/timeline';
 import type { Call } from '@/lib/phone';
 import { useDeleteNote, useUpdateNote, type FollowUpRow, type NoteRow } from '@/state/notes';
+import { useCustomer } from '@/state/customers';
 import { useCustomerEmails, useEmailBody } from '@/state/timeline';
 import { CallDetails } from '../CallDetails';
 import { MailIcon, MessageIcon, PhoneIcon } from '../ReachOut';
 import type { TimelineCtx } from './source';
+import type { SavedMailDetail } from './gmailSource';
 import { MORE_SOURCES } from './sources';
+import { SponsorBriefing } from './SponsorBriefing';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const PAGE = 100;
@@ -55,7 +62,7 @@ const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffe
 // A sponsor's lines from every source, newest first: what History lists and
 // what "Last tried" and "Last answered" are read from.
 type SponsorData = { customerId: string; charityId: string; notes: NoteRow[]; calls: Call[]; followUps: FollowUpRow[] };
-function useSponsorItems({ customerId, charityId, notes, calls, followUps }: SponsorData) {
+function useSponsorItems({ customerId, charityId, notes, calls, followUps }: SponsorData, people?: TimelineCtx['people']) {
   const emails = useCustomerEmails(customerId, notes[0]?.id ?? '');
   const scope = useMemo<TimelineScope>(() => ({ kind: 'sponsor', charityId, customerId }), [charityId, customerId]);
   // A fixed list, so the hooks run in the same order on every draw.
@@ -63,11 +70,17 @@ function useSponsorItems({ customerId, charityId, notes, calls, followUps }: Spo
   const moreItems = more.map((m) => m.items);
 
   const items = useMemo(
-    () => mergeTimeline(coreTimeline({ notes, calls, emails: emails.data ?? [], followUps }), ...moreItems),
+    () => {
+      // Activity embeds these contacts in the log read. Here People already
+      // has them, including edits since the last send.
+      const customer = people && { id: customerId, customer_contacts: people };
+      const sends = (emails.data ?? []).map((email) => ({ ...email, customer }));
+      return mergeTimeline(coreTimeline({ notes, calls, emails: sends, followUps }), ...moreItems);
+    },
     // MORE_SOURCES never changes length, so neither does this list.
-    [notes, calls, emails.data, followUps, ...moreItems],
+    [notes, calls, emails.data, customerId, people, followUps, ...moreItems],
   );
-  return { items, waiting: emails.isLoading };
+  return { items, waiting: emails.isLoading, loadingMore: more.some((s) => s.loading) };
 }
 
 // When anyone last tried the sponsor, and when the sponsor last answered.
@@ -81,7 +94,7 @@ function LastFacts({ items, stacked = false }: { items: TimelineItem[]; stacked?
     <dl className={`flex flex-col gap-x-6 gap-y-0.5 text-xs ${stacked ? '' : 'sm:flex-row sm:flex-wrap'}`}>
       <div className="flex gap-1.5">
         <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last tried</dt>
-        <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'never'}</dd>
+        <dd className="font-medium">{tried ? `${agoWords(tried.at)} (${inWords(tried)})` : 'nothing on record'}</dd>
       </div>
       <div className="flex gap-1.5">
         <dt className="shrink-0 whitespace-nowrap text-ink-500 dark:text-ink-400">Last answered</dt>
@@ -91,15 +104,65 @@ function LastFacts({ items, stacked = false }: { items: TimelineItem[]; stacked?
   );
 }
 
-// The same two facts on their own, for the details panel of a sponsor's page
-// (card #23). They read the lines History reads, so the two cannot disagree.
-export function LastReached({ loading, ...data }: SponsorData & { loading: boolean }) {
-  const { items, waiting } = useSponsorItems(data);
-  if (loading || waiting) return null;
-  return <LastFacts items={items} stacked />;
+// The Ledger keeps its own date. Keep it visible while History loads.
+export function LastReached({
+  loading,
+  lastContactedAt,
+  ...data
+}: SponsorData & { loading: boolean; lastContactedAt: string | null }) {
+  // Share the sponsor page's cached People list so Last tried uses exactly
+  // the same folded entries as History.
+  const customer = useCustomer(data.customerId);
+  const { items, waiting } = useSponsorItems(data, customer.data?.customer_contacts);
+  return (
+    <div className="space-y-0.5 text-xs">
+      {!loading && !waiting && <LastFacts items={items} stacked />}
+      <dl className="flex gap-1.5">
+        <dt className="shrink-0 text-ink-500 dark:text-ink-400">Last contacted</dt>
+        <dd className="font-medium">
+          {lastContactedAt ? (
+            <time dateTime={lastContactedAt} title={new Date(lastContactedAt).toLocaleString()}>
+              {agoWords(lastContactedAt)}
+            </time>
+          ) : 'no date recorded'}
+        </dd>
+      </dl>
+      <details>
+        <summary className="cursor-pointer py-3 text-accent hover:underline">How these dates work</summary>
+        <div className="space-y-2 pb-3 text-ink-600 dark:text-ink-300">
+          <p>Last tried shows the team’s latest outreach in History, including outgoing texts, receipt emails and logged meetings.</p>
+          <p>{ANSWERED_EXPLANATION}</p>
+          <p>Last contacted is the Ledger date. Calls, emails and logged meetings can update it even without a reply. Texts, receipts and saving Gmail leave it unchanged.</p>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+// Each saved incoming message can be answered even after newer activity.
+// Only a named call or a message without threading data offers a fresh email.
+function emailAfterConversation(item: TimelineItem, latest: boolean, ctx: TimelineCtx, customerId: string): FollowOn | undefined {
+  if (item.customerId !== customerId || !item.contactId) return;
+  const person = ctx.people.find(p => p.id === item.contactId);
+  const address = person?.email?.trim().toLowerCase();
+  if (!person || !address) return;
+  const name = person.first_name?.trim() || personName(person);
+  const target = { kind: 'email', contactId: person.id, number: null } as const;
+  if (item.source === 'sponsor_mail_messages' && item.direction === 'in') {
+    const { line, thread } = item.detail as SavedMailDetail;
+    if (thread?.charity_id !== ctx.charityId || thread.customer_id !== customerId ||
+        line.from_email?.trim().toLowerCase() !== address ||
+        ctx.people.filter(p => p.email?.trim().toLowerCase() === address).length !== 1) return;
+    const subject = replySubject(line.subject);
+    if (line.direction === 'in' && subject && replyMessageId(line.rfc_message_id)) {
+      return { ...target, label: 'Reply to ' + name, reply: { messageId: line.id, subject, email: address } };
+    }
+  } else if (item.channel !== 'call' || !(item.typed || item.attempt === 'answered')) return;
+  if (latest) return { ...target, label: 'Email ' + name };
 }
 
 export function SponsorTimeline({
+  eventKey,
   customerId,
   charityId,
   notes,
@@ -111,11 +174,13 @@ export function SponsorTimeline({
   people,
   teammates,
   renderFollowOn,
+  renderSummary,
   archived = false,
   startBy = 'all',
   facts = true,
   newestLast = false,
 }: {
+  eventKey?: string | null;
   customerId: string;
   charityId: string;
   notes: NoteRow[];
@@ -131,6 +196,8 @@ export function SponsorTimeline({
   // where the page cannot offer it. The page owns the call button and the
   // composers, so it draws them; which lines offer one is followOns' say.
   renderFollowOn?: (next: FollowOn) => ReactNode;
+  // Use all shared History, independent of the channel and rep filters.
+  renderSummary?: (answered: TimelineItem | null) => ReactNode;
   // Whether the sponsor is archived: followOns then offers no line a move.
   archived?: boolean;
   // Whose lines the list starts on: 'all', 'me', or a teammate's id.
@@ -142,6 +209,7 @@ export function SponsorTimeline({
   // the top (card #23, carriage 5). Off, the newest line is first.
   newestLast?: boolean;
 }) {
+  const linePrefix = useId();
   const [chip, setChip] = useState<TimelineChip>('all');
   // Whose lines are listed: 'all', 'me', or a teammate's id (admins only).
   const [by, setBy] = useState<string>(startBy);
@@ -157,7 +225,20 @@ export function SponsorTimeline({
     window.scrollBy(0, document.documentElement.scrollHeight - was);
   }, [shown]);
 
-  const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps });
+  const { items, waiting, loadingMore } = useSponsorItems({ customerId, charityId, notes, calls, followUps }, people);
+  // A shared inbox link can name a line beyond the first page. Focus
+  // only that line, once, after the other channels have settled.
+  const target = useRef<HTMLLIElement>(null);
+  const ready = !loading && !waiting && !loadingMore;
+  const found = !!eventKey && items.some((i) => i.key === eventKey);
+  useEffect(() => {
+    if (!ready || !found || !target.current) return;
+    releaseTopHold();
+    target.current.focus({ preventScroll: true });
+    target.current.scrollIntoView({ block: 'center' });
+  }, [eventKey, ready, found]);
+  const missing = eventKey && ready && !found ?
+    <p role="status" className="text-sm">That event is unavailable in this History.</p> : null;
 
   const next = useMemo(() => followOns(items, archived ? () => true : undefined), [items, archived]);
 
@@ -166,7 +247,14 @@ export function SponsorTimeline({
   // The emails are waited for the first time, so an email's note is not drawn
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
-  if (items.length === 0) return <p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>;
+  const latest = items.find(i => i.source !== 'follow_ups');
+  function actionFor(item: TimelineItem) {
+    if (archived || !renderFollowOn || editingKey === item.key) return null;
+    const action = next.get(item.key) ?? emailAfterConversation(item, item.key === latest?.key, ctx, customerId);
+    return action ? renderFollowOn(action) : null;
+  }
+  const summary = renderSummary?.(lastAnswered(items));
+  if (items.length === 0) return <>{missing}<p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>{summary}</>;
 
   // The "By" picker: everyone's lines, the reader's own, or, for an admin,
   // one teammate's, by the Activity page's own rule (pickedRep). It is
@@ -186,13 +274,26 @@ export function SponsorTimeline({
   // A chip that has gone (its last item was taken away) falls back to All.
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
   const filtered = theirs.filter((i) => inChip(i, active));
-  const visible = filtered.slice(0, shown);
+  const targetIndex = found ? filtered.findIndex((i) => i.key === eventKey) : -1;
+  const visible = filtered.slice(0, Math.max(shown, targetIndex + 1));
   // The newest `shown` lines either way; newest last, they are turned round.
   const drawn = newestLast ? [...visible].reverse() : visible;
   const earlier = filtered.length - visible.length;
+  const briefing = userId && visible.length > 0 && (
+    <SponsorBriefing
+      key={JSON.stringify([userId, charityId, customerId, active, picked])}
+      visible={visible.filter((item) => item.key !== editingKey)}
+      scope={{ charityId, customerId }}
+      prefix={linePrefix}
+      people={people}
+    />
+  );
 
   return (
     <div className="space-y-3">
+      {missing}
+      {!newestLast && summary}
+      {!newestLast && briefing}
       {/* Said of the sponsor, whoever is picked. */}
       {facts && <LastFacts items={items} />}
 
@@ -257,7 +358,7 @@ export function SponsorTimeline({
           className="text-accent text-sm hover:underline"
           onClick={() => {
             heightBefore.current = document.documentElement.scrollHeight;
-            setShown(shown + PAGE);
+            setShown(visible.length + PAGE);
           }}
         >
           Show {Math.min(PAGE, earlier)} earlier
@@ -277,14 +378,17 @@ export function SponsorTimeline({
             </h3>
             <ul>
               {group.items.map((item) => (
-                <li key={item.key} data-side={sideOf(item)} className="py-1">
+                <li key={item.key} data-side={sideOf(item)}
+                  className={item.key === eventKey ? 'py-1 rounded-lg ring-2 ring-accent' : 'py-1'}
+                  {...(item.key === eventKey ? { ref: target, tabIndex: -1, 'aria-current': true } : {})}>
                   <Line
+                    id={linePrefix + item.key}
                     item={item}
                     ctx={ctx}
                     customerId={customerId}
                     editing={editingKey === item.key}
                     onEdit={(on) => setEditingKey(on ? item.key : null)}
-                    followOn={renderFollowOn && next.has(item.key) ? renderFollowOn(next.get(item.key)!) : null}
+                    followOn={actionFor(item)}
                   />
                 </li>
               ))}
@@ -292,8 +396,10 @@ export function SponsorTimeline({
           </div>
         ))
       )}
+      {newestLast && briefing}
+      {newestLast && summary}
       {!newestLast && earlier > 0 && (
-        <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
+        <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(visible.length + PAGE)}>
           Show {Math.min(PAGE, earlier)} more
         </button>
       )}
@@ -394,6 +500,7 @@ const LONG = 220;
 // email's copy, a call's transcript and recording, a text's number and how it
 // went, the whole of a long note. A text is a bubble; the rest are cards.
 function Line({
+  id,
   item,
   ctx,
   customerId,
@@ -401,6 +508,7 @@ function Line({
   onEdit,
   followOn,
 }: {
+  id: string;
   item: TimelineItem;
   ctx: TimelineCtx;
   customerId: string;
@@ -495,7 +603,7 @@ function Line({
   const foot = (followOn || hasControls || hasMore || isEmail) && (
     <div data-part="line-foot" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
       {followOn && (
-        <span data-part="move" className="text-[13px]">
+        <span data-part="move" className="min-w-0 text-[13px] [overflow-wrap:anywhere]">
           {followOn}
         </span>
       )}
@@ -546,7 +654,8 @@ function Line({
         // The mail service said it did not arrive, or was marked as spam: say
         // where it was sent, since that is the thing to check.
         <p className="text-xs text-red-600 dark:text-red-400 break-words">
-          Sent to {(item.detail as EmailDetail).email.to_email}. Check the address before writing again.
+          {(item.detail as EmailDetail).email.status?.toLowerCase() === 'failed' ? 'Address' : 'Sent to'}{' '}
+          {(item.detail as EmailDetail).email.to_email}. Check the address before writing again.
         </p>
       )}
       {item.source === 'email_log' && <EmailFold item={item as TimelineItem<EmailDetail<NoteRow>>} open={emailOpen} />}
@@ -559,11 +668,13 @@ function Line({
     </>
   );
 
+  const target = { id, tabIndex: -1 };
   if (side === 'none') {
     return (
       // As wide as its words, and the full width while it is being changed.
       <div
-        className={`mx-auto max-w-[94%] rounded-xl bg-ink-100 px-3 py-1.5 dark:bg-ink-800/70 sm:max-w-[80%] ${
+        {...target}
+        className={`focus:ring-2 focus:ring-accent mx-auto max-w-[94%] rounded-xl bg-ink-100 px-3 py-1.5 dark:bg-ink-800/70 sm:max-w-[80%] ${
           editing ? 'w-full' : 'w-fit'
         }`}
       >
@@ -600,7 +711,7 @@ function Line({
   const needsALook = item.tone === 'bad' && (item.direction === 'in' || item.channel === 'email');
 
   return (
-    <div className={`flex items-start gap-2 ${ours ? 'justify-end' : ''}`}>
+    <div {...target} className={`focus:ring-2 focus:ring-accent flex items-start gap-2 ${ours ? 'justify-end' : ''}`}>
       {!ours && patch}
       {isText ? (
         // A text: its first row, then its words in a bubble as wide as they are.
@@ -701,11 +812,14 @@ function FollowUpFacts({ item, ctx }: { item: TimelineItem<FollowUpDetail>; ctx:
   const time = timeLabel(f.due_time);
   const owner = f.assigned_to !== undefined ? ownerLabel(f.assigned_to ?? null, ctx.userId, ctx.teammates) : null;
   return (
-    <p className="text-xs text-ink-500 dark:text-ink-400">
-      Due {shortDate(f.due_date, toYmd(new Date()))}
-      {time ? `, ${time}` : ''}
-      {owner ? ` · ${owner}` : ''}
-    </p>
+    <>
+      <p className="text-xs text-ink-500 dark:text-ink-400">
+        Due {shortDate(f.due_date, toYmd(new Date()))}
+        {time ? `, ${time}` : ''}
+        {owner ? ` · ${owner}` : ''}
+      </p>
+      {f.google_meeting_id && f.status !== 'done' && <MeetingActions id={f.google_meeting_id} charity={ctx.charityId} />}
+    </>
   );
 }
 

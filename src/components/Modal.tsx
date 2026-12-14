@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { holdDialogFocus } from '@/lib/dialogFocus';
 import { freezePage } from '@/lib/freezePage';
 
 type Props = {
@@ -21,17 +22,22 @@ type Props = {
 };
 
 export function Modal({ title, children, onClose, wide = false, tall = false }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  // React moves focus to an autoFocus field before effects run.
+  const [opener] = useState(() =>
+    typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
+  const close = useRef(onClose);
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    close.current = onClose;
   }, [onClose]);
 
   // Freeze the page behind the modal while it is open, and keep it where it
   // was (freezePage.ts says how).
   useEffect(() => freezePage(), []);
+  useEffect(() => {
+    if (panel.current) return holdDialogFocus(panel.current, opener, () => close.current());
+  }, [opener]);
 
   // Render to document.body so the modal escapes any ancestor with
   // `transform` (which would otherwise capture `position: fixed` and shrink
@@ -54,6 +60,9 @@ export function Modal({ title, children, onClose, wide = false, tall = false }: 
       onClick={onClose}
     >
       <div
+        ref={panel}
+        data-ct-modal=""
+        tabIndex={-1}
         className={[
           'w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom',
           wide ? 'sm:max-w-2xl' : '',
@@ -64,15 +73,12 @@ export function Modal({ title, children, onClose, wide = false, tall = false }: 
         aria-modal="true"
         aria-label={title}
       >
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold">{title}</h2>
+        <div className="flex items-center justify-between gap-4 mb-3">
+          <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            // The "×" is 12 by 20 px. It carries an unseen press area of 44
-            // (its own ::after, inside the panel's padding), and the app's
-            // ring, which follows the "×" and not the unseen area.
-            className="relative rounded text-ink-500 dark:text-ink-400 text-xl leading-none after:absolute after:-inset-x-4 after:-inset-y-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="-my-2 -mr-2 h-11 w-11 shrink-0 rounded-lg text-ink-600 dark:text-ink-300 text-xl leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent dark:focus-visible:outline-blue-300"
             aria-label="Close"
           >
             ×

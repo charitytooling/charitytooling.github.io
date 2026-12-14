@@ -8,6 +8,7 @@
 // try them with made-up rows and no database.
 
 import { isLive, spokenFor, usNumber, type Call } from '@/lib/phone';
+import { daysBetweenYmd, isContactNote, toYmd } from '@/lib/relationships';
 
 // --- The shape every channel answers in -----------------------------------------
 
@@ -84,6 +85,8 @@ export type TimelineNote = {
 };
 
 export type TimelineEmail = {
+  resend_id?: string | null;
+  customer?: { id: string; customer_contacts: { id: string; email: string | null }[] } | null;
   id: string;
   customer_id?: string | null;
   subject: string;
@@ -94,6 +97,7 @@ export type TimelineEmail = {
 };
 
 export type TimelineFollowUp = {
+  google_meeting_id?: string | null;
   id: string;
   customer_id?: string | null;
   due_date: string;
@@ -237,16 +241,6 @@ export function emailOutcome(status: string | null | undefined): { outcome: stri
   }
 }
 
-// The words the senders write into an email's note themselves
-// (send-email, send-payment-instructions, send-card-instructions).
-const MACHINE_EMAIL_NOTE = /^(Email sent: |Payment instructions sent: )/;
-
-export function isMachineEmailNote(body: string): boolean {
-  return MACHINE_EMAIL_NOTE.test(body);
-}
-
-const PAYMENT_NOTE = /^Payment instructions sent: (?:check|ACH\/wire|card \(invoice link\)|card \(recurring checkout\))$/;
-
 // What an email's note says that the email's own line does not. A first line
 // the sender wrote says nothing new, and what follows it is kept: the
 // "Materials: ..." line of an email that carried library materials. A note a
@@ -254,50 +248,84 @@ const PAYMENT_NOTE = /^Payment instructions sent: (?:check|ACH\/wire|card \(invo
 export function emailNoteWords(body: string, subject: string): string | null {
   const nl = body.indexOf('\n');
   const first = (nl < 0 ? body : body.slice(0, nl)).trim();
-  if (first !== `Email sent: ${subject}`.trim() && !PAYMENT_NOTE.test(first)) return body.trim() || null;
+  if (first !== `Email sent: ${subject}`.trim()) return body.trim() || null;
   return nl < 0 ? null : body.slice(nl + 1).trim() || null;
 }
 
-// A send writes its log row and then its History note, a moment apart and by
-// the same rep. There is no link between the two rows, so the note is found
-// by that: an email note by the same rep, written within this window of the
-// send. The nearest one wins, and a note is matched once.
-const NOTE_BEFORE_MS = 10_000;
+// Repeated reads of a log row and duplicate records of the same provider
+// message are one delivery. Separate provider IDs are separate attempts.
+// Never let a stale copy turn a failure back into a successful send.
+function distinctEmails(emails: TimelineEmail[]): TimelineEmail[] {
+  const rank = (email: TimelineEmail) => {
+    if (emailOutcome(email.status).tone === 'bad') return 3;
+    switch (email.status?.toLowerCase()) {
+      case 'delivered': return 2;
+      case 'delayed': return 1;
+      default: return 0;
+    }
+  };
+  const unique = new Map<string, TimelineEmail>();
+  for (const email of emails) {
+    const key = email.resend_id?.trim()
+      ? JSON.stringify([email.resend_id, email.customer_id, email.sent_by, email.to_email, email.subject])
+      : email.id;
+    const prior = unique.get(key);
+    if (!prior) {
+      unique.set(key, email);
+      continue;
+    }
+    // Keep the original send time and body link, even when a later copy
+    // carries the more advanced delivery status.
+    const gap = Date.parse(email.sent_at) - Date.parse(prior.sent_at);
+    const original = gap < 0 || (gap === 0 && email.id < prior.id) ? email : prior;
+    const status = rank(email) > rank(prior) ? email.status : rank(email) < rank(prior) ? prior.status : original.status;
+    unique.set(key, { ...original, status });
+  }
+  return [...unique.values()];
+}
+
+// No message ID is stored on the note. The sender writes the log first,
+// then an exact subject line, optionally followed by meeting or material
+// details. Payment notes omit the subject and even receipts can have a
+// custom subject. Never award a note to the closest send or the first read.
 const NOTE_AFTER_MS = 120_000;
 
 export function matchEmailNotes<N extends TimelineNote>(
   emails: TimelineEmail[],
   notes: N[],
 ): Map<string, N> {
-  const candidates = notes.filter((n) => n.kind === 'email');
-  const taken = new Set<string>();
-  const byEmail = new Map<string, N>();
-  // Oldest first, so two sends close together each take their own note.
-  const ordered = [...emails].sort((a, b) => a.sent_at.localeCompare(b.sent_at) || a.id.localeCompare(b.id));
-  for (const email of ordered) {
-    const sent = new Date(email.sent_at).getTime();
-    let best: N | null = null;
-    let bestGap = Infinity;
-    for (const n of candidates) {
-      if (taken.has(n.id)) continue;
-      if (n.customer_id != null && email.customer_id != null && n.customer_id !== email.customer_id) continue;
-      if (n.created_by !== email.sent_by) continue;
-      const gap = new Date(n.created_at).getTime() - sent;
-      if (gap < -NOTE_BEFORE_MS || gap > NOTE_AFTER_MS) continue;
-      // A note a person typed in the same minute is theirs, not the send's:
-      // only words a sender writes are matched, unless the subject is in them.
-      if (!isMachineEmailNote(n.body) && !n.body.includes(email.subject)) continue;
-      if (Math.abs(gap) < bestGap) {
-        best = n;
-        bestGap = Math.abs(gap);
-      }
-    }
-    if (best) {
-      taken.add(best.id);
-      byEmail.set(email.id, best);
+  const candidates = new Map<string, N | null>();
+  const sendCounts = new Map<string, number>();
+  for (const note of new Map(notes.map((n) => [n.id, n])).values()) {
+    if (note.kind !== 'email' || !note.customer_id || !note.created_by) continue;
+    const first = note.body.split('\n', 1)[0].trim();
+    if (!first.startsWith('Email sent: ')) continue;
+    const written = Date.parse(note.created_at);
+    for (const email of emails) {
+      if (email.customer_id !== note.customer_id || email.sent_by !== note.created_by) continue;
+      if (!email.subject.trim() || first !== `Email sent: ${email.subject}`.trim()) continue;
+      const gap = written - Date.parse(email.sent_at);
+      if (!(gap >= 0 && gap <= NOTE_AFTER_MS)) continue;
+      sendCounts.set(note.id, (sendCounts.get(note.id) ?? 0) + 1);
+      candidates.set(email.id, candidates.has(email.id) ? null : note);
     }
   }
+  // Both sides must be unique, even when removing one pair would appear
+  // to leave just one choice for another.
+  const byEmail = new Map<string, N>();
+  for (const [id, note] of candidates) {
+    if (note && sendCounts.get(note.id) === 1) byEmail.set(id, note);
+  }
   return byEmail;
+}
+
+// An address in the log is evidence even when there is no note (receipts).
+// A shared address, missing person or conflicting note is not a destination.
+function recipient(email: TimelineEmail): string | null {
+  const address = email.to_email.trim().toLowerCase();
+  if (!address || !email.customer || email.customer.id !== email.customer_id) return null;
+  const matches = email.customer.customer_contacts?.filter((p) => p.email?.trim().toLowerCase() === address);
+  return matches?.length === 1 ? matches[0].id : null;
 }
 
 export function emailItems<N extends TimelineNote>(
@@ -305,7 +333,10 @@ export function emailItems<N extends TimelineNote>(
   noteByEmail: Map<string, N>,
 ): TimelineItem<EmailDetail<N>>[] {
   return emails.map((email) => {
-    const note = noteByEmail.get(email.id) ?? null;
+    const candidate = noteByEmail.get(email.id);
+    const person = recipient(email);
+    const conflict = candidate && (!person || candidate.contact_id !== person);
+    const note = conflict ? null : candidate ?? null;
     const o = emailOutcome(email.status);
     return {
       key: `email_log:${email.id}`,
@@ -314,7 +345,7 @@ export function emailItems<N extends TimelineNote>(
       at: email.sent_at,
       direction: 'out',
       repId: email.sent_by,
-      contactId: note?.contact_id ?? null,
+      contactId: conflict ? null : person,
       customerId: email.customer_id ?? null,
       label: 'Email',
       outcome: o.outcome,
@@ -331,7 +362,7 @@ export function emailItems<N extends TimelineNote>(
 
 const NOTE_LABEL: Record<TimelineNote['kind'], string> = {
   call: 'Call',
-  email: 'Email',
+  email: 'Email note',
   meeting: 'Meeting',
   research: 'Research',
   other: 'Note',
@@ -357,7 +388,7 @@ export function noteItems<N extends TimelineNote>(notes: N[], spoken: Set<string
       tone: 'plain',
       // A typed call or email is a try whose answer the app cannot know. A
       // meeting takes two.
-      attempt: note.kind === 'meeting' ? 'answered' : note.kind === 'call' || note.kind === 'email' ? 'tried' : null,
+      attempt: note.kind === 'meeting' ? 'answered' : isContactNote(note.kind) ? 'tried' : null,
       typed: true,
       text: note.body,
       detail: { note },
@@ -417,12 +448,12 @@ export function coreTimeline<N extends TimelineNote>(rows: {
 }): TimelineItem[] {
   const notesById = new Map(rows.notes.map((n) => [n.id, n] as const));
   const calls = callItems(rows.calls, notesById, rows.now);
-  const noteByEmail = matchEmailNotes(rows.emails, rows.notes);
-  const emails = emailItems(rows.emails, noteByEmail);
+  const sends = distinctEmails(rows.emails);
+  const emails = emailItems(sends, matchEmailNotes(sends, rows.notes));
 
   const spoken = new Set<string>();
   for (const c of calls) if (c.detail.note) spoken.add(c.detail.note.id);
-  for (const n of noteByEmail.values()) spoken.add(n.id);
+  for (const e of emails) if (e.detail.note) spoken.add(e.detail.note.id);
 
   return mergeTimeline(calls, emails, noteItems(rows.notes, spoken), followUpItems(rows.followUps));
 }
@@ -474,15 +505,14 @@ export function lastAnswered(items: TimelineItem[]): TimelineItem | null {
 // "today", "yesterday", "5 days ago", then the date.
 export function agoWords(iso: string, now: Date = new Date()): string {
   const then = new Date(iso);
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((day(now) - day(then)) / 86_400_000);
+  const days = daysBetweenYmd(toYmd(then), toYmd(now));
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
   if (days < 30) return `${days} days ago`;
   return then.toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
-    year: days < 300 ? undefined : 'numeric',
+    year: then.getFullYear() === now.getFullYear() ? undefined : 'numeric',
   });
 }
 
@@ -496,6 +526,9 @@ export function inWords(item: TimelineItem): string {
 
 // What a manager asks of the list: who got through, who did not.
 export type ActivityOutcome = 'all' | 'answered' | 'unanswered' | 'undelivered';
+
+export const ANSWERED_EXPLANATION =
+  'Answered includes connected calls, logged meetings, incoming texts (even STOP) and incoming Gmail saved to History.';
 
 export const OUTCOME_LABEL: Record<ActivityOutcome, string> = {
   all: 'Any outcome',
@@ -514,7 +547,13 @@ export function hasOutcome(item: TimelineItem, outcome: ActivityOutcome): boolea
       // A call the app placed, or one that came in, that nobody picked up.
       return item.source === 'calls' && item.attempt !== 'answered';
     case 'undelivered':
-      return (item.channel === 'email' || item.channel === 'text') && !item.typed && item.tone === 'bad';
+      // An inbound opt-out also carries a warning, but it arrived.
+      return (
+        item.direction === 'out' &&
+        (item.channel === 'email' || item.channel === 'text') &&
+        !item.typed &&
+        item.tone === 'bad'
+      );
   }
 }
 
@@ -654,10 +693,11 @@ export type FollowOnKind = 'call' | 'email' | 'text';
 
 // One thing a rep can do from a line: ring again, write again, text back.
 // `contactId` is the person the line was with, or null for the sponsor's
-// primary person. `number` is the number a call or a text came IN from: the
+// primary person on calls and texts. Write again always names a contact.
+// `number` is the number a call or a text came IN from: the
 // page offers the move only where it would go back to that same number, so a
 // reply never lands on somebody else's phone.
-export type FollowOn = { kind: FollowOnKind; label: string; contactId: string | null; number: string | null };
+export type FollowOn = { reply?: { messageId: string; subject: string; email: string }; kind: FollowOnKind; label: string; contactId: string | null; number: string | null };
 
 // The number an item came in from, where its row has one (a call's and a
 // text's both call it other_number).
@@ -665,7 +705,7 @@ function cameFrom(item: TimelineItem): string | null {
   if (item.direction !== 'in') return null;
   const row = item.source === 'calls' ? (item.detail as CallDetail | null)?.call : item.detail;
   const n = (row as { other_number?: unknown } | null | undefined)?.other_number;
-  return typeof n === 'string' && n ? n : null;
+  return typeof n === 'string' ? n.trim() || null : null;
 }
 
 // Which lines offer a next move, by the line's key. `items` are newest first,
@@ -688,33 +728,41 @@ function cameFrom(item: TimelineItem): string | null {
 // so the two pages cannot come to differ.
 export function followOns(items: TimelineItem[], quiet?: (sponsorId: string) => boolean): Map<string, FollowOn> {
   const out = new Map<string, FollowOn>();
-  const seen = new Set<string>();
+  const newest = new Map<string, TimelineItem>();
   const reached = new Set<string>();
   for (const item of items) {
     const sponsor = item.customerId ?? '';
     if (quiet?.(sponsor)) continue;
     const first = (kind: FollowOnKind) => {
       const k = `${sponsor}:${kind}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
+      const prior = newest.get(k);
+      if (prior) {
+        // A display tie-breaker cannot decide which send or STOP came last.
+        if (item.key !== prior.key && Date.parse(item.at) === Date.parse(prior.at)) out.delete(prior.key);
+        return false;
+      }
+      newest.set(k, item);
       return true;
     };
     if (item.channel === 'call' && first('call')) {
-      if (item.source === 'calls' && item.attempt !== 'answered' && !reached.has(sponsor)) {
+      const number = cameFrom(item);
+      const canReturn = item.direction !== 'in' || !!number;
+      if (canReturn && item.source === 'calls' && item.attempt !== 'answered' && !reached.has(sponsor)) {
         out.set(item.key, {
           kind: 'call',
           label: item.direction === 'in' ? 'Call back' : 'Call again',
           contactId: item.contactId,
-          number: cameFrom(item),
+          number,
         });
       }
     } else if (item.channel === 'email' && first('email')) {
-      if (item.source === 'email_log' && item.tone !== 'bad') {
+      if (sponsor && item.source === 'email_log' && item.contactId && item.tone !== 'bad') {
         out.set(item.key, { kind: 'email', label: 'Write again', contactId: item.contactId, number: null });
       }
     } else if (item.channel === 'text' && first('text')) {
-      if (item.direction === 'in' && item.tone !== 'bad') {
-        out.set(item.key, { kind: 'text', label: 'Reply', contactId: item.contactId, number: cameFrom(item) });
+      const number = cameFrom(item);
+      if (number && item.tone !== 'bad') {
+        out.set(item.key, { kind: 'text', label: 'Reply', contactId: item.contactId, number });
       }
     }
     if (item.attempt === 'answered') reached.add(sponsor);
@@ -736,7 +784,7 @@ export function mayFollowOn(
   on: { phone: string | null | undefined; email: string | null | undefined; mayText: boolean },
 ): boolean {
   const phone = on.phone?.trim() || null;
-  if (next.kind === 'email') return !!on.email?.trim();
+  if (next.kind === 'email') return !!next.contactId && !!on.email?.trim();
   if (!phone) return false;
   if (next.number && usNumber(phone) !== next.number) return false;
   if (next.kind === 'text') return on.mayText && !!usNumber(phone);
@@ -746,17 +794,19 @@ export function mayFollowOn(
 // What a sponsor's page does with `?compose=` in its address: the word a
 // Calendar row's Email and the Activity page's "Write again" send it.
 // 'primary' stands for the sponsor's primary person; anything else is a
-// person's id. The email window opens only where the page would draw it: not
-// for an archived sponsor, and not for the primary person when they have no
-// address. In that last case the page says so, since the press that brought
-// the reader here promised a window. Opening it "in waiting" instead was the
-// fault: nothing showed, and it then showed itself on the next sponsor.
+// person's id. A link can outlive that person or their address. Never open
+// the composer on the primary person as a substitute.
 export function composeFromAddress(
   param: string | null,
-  on: { primaryEmail: string | null | undefined; archived: boolean },
+  on: {
+    primaryEmail: string | null | undefined;
+    contacts: readonly { id: string; email?: string | null }[];
+    archived: boolean;
+  },
 ): { open: true; to: string | null } | { open: false; noAddress: boolean } {
   if (!param) return { open: false, noAddress: false };
   if (on.archived) return { open: false, noAddress: false };
-  if (param !== 'primary') return { open: true, to: param };
-  return on.primaryEmail?.trim() ? { open: true, to: null } : { open: false, noAddress: true };
+  const to = param === 'primary' ? null : param;
+  const address = to ? on.contacts.find((person) => person.id === to)?.email : on.primaryEmail;
+  return address?.trim() ? { open: true, to } : { open: false, noAddress: true };
 }

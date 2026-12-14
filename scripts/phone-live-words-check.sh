@@ -17,30 +17,11 @@
 # PG_BIN=/usr/local/opt/postgresql@15/bin.
 set -u
 cd "$(dirname "$0")/.."
-if [ -z "${PG_BIN:-}" ]; then
-  for d in "$(dirname "$(command -v postgres 2>/dev/null || echo /none/postgres)")" \
-           /opt/homebrew/opt/postgresql@17/bin /opt/homebrew/opt/postgresql@16/bin /opt/homebrew/opt/postgresql@15/bin \
-           /usr/local/opt/postgresql@17/bin /usr/local/opt/postgresql@16/bin /usr/local/opt/postgresql@15/bin; do
-    if [ -x "$d/postgres" ] && [ -x "$d/initdb" ]; then PG_BIN=$d; break; fi
-  done
-fi
-BIN=${PG_BIN:+$PG_BIN/}
-export LC_ALL=${LC_ALL:-en_US.UTF-8}
-DIR=$(mktemp -d "${TMPDIR:-/tmp}/phone-live-words.XXXXXX")
-PORT=$(( 50000 + RANDOM % 10000 ))
-cleanup() { "${BIN}pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&1; rm -rf "$DIR"; }
-trap cleanup EXIT
-"${BIN}initdb" -D "$DIR/data" -U postgres -A trust >/dev/null 2>"$DIR/err" || { cat "$DIR/err"; echo "initdb failed: is a Postgres server installed? Set PG_BIN."; exit 2; }
-"${BIN}pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null || { cat "$DIR/log"; exit 2; }
-psql_() { "${BIN}psql" -h "$DIR" -p "$PORT" -U postgres "$@"; }
-psql_ -X -q -c "create database t7" postgres
-psql_ -X -q -v ON_ERROR_STOP=1 -d t7 -f scripts/phone-line-admin/stubs.sql >/dev/null || exit 2
+source scripts/database-fixture.sh || exit 2
 MIGRATIONS="20261207150000_phone_calls 20261210200000_phone_talk_here 20261211010000_phone_notice_switch
   20261211070000_phone_calls_in 20261211100000_text_messages 20261211170000_phone_line_admin
   20261211190000_phone_line_names 20261212030000_phone_live_words 20261212030000_phone_live_words"
-for m in $MIGRATIONS; do
-  psql_ -X -q -v ON_ERROR_STOP=1 -d t7 -f "supabase/migrations/$m.sql" >/dev/null 2>"$DIR/err" || { echo "the migration $m failed:"; cat "$DIR/err"; exit 1; }
-done
+start_fixture scripts/phone-line-admin/stubs.sql $MIGRATIONS
 echo "the phone migrations ran, then phone_live_words twice"
 
 SUPER=00000000-0000-0000-0000-0000000000a1; ADMIN_A=00000000-0000-0000-0000-0000000000a2
@@ -49,18 +30,6 @@ CA=00000000-0000-0000-0000-00000000c0a0; CB=00000000-0000-0000-0000-00000000c0b0
 SPONSOR=00000000-0000-0000-0000-0000000c0501
 NUM=+15552010100
 ACC=AC$(printf 'b%.0s' $(seq 32)); PN=PN$(printf 'd%.0s' $(seq 32))
-pass=0; fail=0
-# as <role> <uid or ''> <sql>: the statement's output, committed. Role "postgres" is the SQL editor.
-as() { psql_ -d t7 -X -q -t -A -v ON_ERROR_STOP=1 2>&1 <<SQL
-begin;
-select set_config('request.jwt.claim.sub', '$2', true) \g /dev/null
-set local role $1;
-$3;
-commit;
-SQL
-}
-# expect <label> <pattern> <role> <uid> <sql>
-expect() { out=$(as "$3" "$4" "$5"); if echo "$out" | grep -q -E "$2"; then pass=$((pass+1)); echo "ok   $1"; else fail=$((fail+1)); echo "FAIL $1"; echo "     got: $out"; fi; }
 
 echo "-- the migration's own read-back"
 expect "it reads back as its header says" "^1\|8\|1\|1\|0\|0$" postgres "" "

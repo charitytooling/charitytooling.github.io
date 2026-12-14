@@ -1,8 +1,11 @@
 ---
 name: "A new Google Meet for each meeting, made with a Google Calendar event from the app"
 number: 25
-group: gated
-status: asked 2026-12-13 by the owner, in the run's main session, about card #7's steps 3 and 4 · written the same day as a plan · the owner answered the ten calls the same day (2 and 4 to 10 as picked; 1 and 3 amended) and the five new calls A to E the same day (all as picked) · pull request 1 of the re-cut train merged 2026-12-13 (pull request 396) and not yet deployed · pull request 2 not started
+phase: 2
+title: Google Meet scheduling
+stage: Tested locally
+group: building
+status: Local branch codex/meetings covers steps 2 to 7 and the narrower scope as of 2026-12-13. Review pending. Only step 1 is merged. No live rollout.
 summary: >
   Today a rep saves one video call link in Settings and adds it to an email (card #7, step 4).
   The owner said a rep usually makes a new link for every meeting, through a Google Calendar
@@ -10,14 +13,24 @@ summary: >
   makes an event on the rep's own Google Calendar with a new Google Meet link, puts the link in
   the email or the text the rep chose, and leaves a follow-up at that time. It builds on the Google connection card #21
   already uses, and needs one more Google permission, granted once by the Workspace's admin.
-next: The first steps under "Pick up here": the narrower scope in one line, the deploy of `google-meeting`, then pull request 2.
+next: Review the local walkthrough and the coordinated release plan before live verification.
 size: M as a train of seven (S · S · M · S · S · S · S)
-blocker: None for pull requests 2 to 4. The Calendar permission on the Workspace's delegation entry, which only the Workspace's admin can add. Card #21's first real look at a mailbox (the owner's) proves the Google connection this card leans on; this card can be built before it, but not tried on real mail or a real calendar before it.
+blocker: Owner approval for release and real tests, Workspace admin delegation and the first Google mailbox check. Live texts also need an approved line.
 ---
 
 # A new Google Meet for each meeting (#25)
 
-## Pick up here (2026-12-13, 19:40 UTC, for a session with none of the run that wrote this)
+## Local review on 2026-12-13
+
+The [walkthrough and handoff](../docs/meeting-preview.md) cover the local branch `codex/meetings`.
+It includes the narrower permission, meeting table, scheduling, email and text drafts,
+History, Calendar, the subscription filter, moving and canceling. The branch adds
+overlap warnings limited to the charity’s own meetings and a way to share an existing
+link again. The owner’s Google step and live checks remain open. Nothing has been released.
+
+## Earlier handoff from 2026-12-13 at 19:40 UTC
+
+The following is the original plan at the branch point. See the local review above for current progress.
 
 Every call on this card is answered (all on 2026-12-13, in the owner's words below): the ten
 calls, with 1 and 3 amended, and the five new calls A to E, all as picked. Nothing waits on the

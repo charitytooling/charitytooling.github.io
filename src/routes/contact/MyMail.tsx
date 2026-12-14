@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { mailboxLink } from '@/lib/mailboxVisit';
+import { releaseTopHold } from '@/lib/scrollToTop';
 import { Link } from 'react-router-dom';
 import { askConfirm } from '@/components/ConfirmDialog';
-import { refusalWords, senderLabel, type MailThread } from '@/lib/sponsorMail';
-import { refusalWord, useMyMail, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
+import { refusalWords, senderLabel, sharingNotice, type MailThread } from '@/lib/sponsorMail';
+import { LiveMailbox, refusalWord, useMailFold, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
 import { MailMessages } from './MailMessages';
 
 // "My email with this sponsor": the signed-in rep's own Google Mail to and
@@ -13,24 +15,39 @@ import { MailMessages } from './MailMessages';
 //
 // Only the rep sees this list. Nothing is kept until they save a
 // conversation, which puts it in the sponsor's History for the whole charity.
-export function MyMail({ charityId, customerId, userId }: { charityId: string; customerId: string; userId: string | null }) {
-  const { state, address, domains } = useMyMail(userId, charityId);
-  const [open, setOpen] = useState(false);
+export function MyMail({ charityId, customerId, userId, active, reveal }: {
+  charityId: string; customerId: string; userId: string | null; active: boolean; reveal: boolean;
+}) {
+  const { state, address, domains, open, scope, toggle } = useMailFold(userId, charityId, customerId);
+  const card = useRef<HTMLElement>(null);
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!reveal || shown.current || !card.current) return;
+    // Show the card without opening or fetching private conversations.
+    shown.current = true;
+    releaseTopHold();
+    card.current.focus({ preventScroll: true });
+    card.current.scrollIntoView({ block: 'start' });
+  }, [reveal, state]);
   // 'off': they turned mail reading off for themself in Settings.
   if (state === 'no' || state === 'off') return null;
   if (state === 'connect') {
     // This charity reads mail on domains of its own, and none of this
     // person's Google mailboxes is on one. They can connect one in Settings.
     return (
-      <section className="card space-y-1">
+      <section ref={card} tabIndex={-1} aria-label="My email with this sponsor" className="card space-y-1 scroll-under-tall-top-bar">
         <h2 className="font-semibold">My email with this sponsor</h2>
         <p className="text-sm text-ink-500 dark:text-ink-400">
-          To see your own Google Mail with this sponsor here, connect your mailbox{domains.length > 0 ? ` on ${domains.join(' or ')}` : ''} in{' '}
-          <Link to="/settings" className="text-accent hover:underline">
-            Settings
-          </Link>
-          .
+          Choose or verify your mailbox{domains.length > 0 ? ` on ${domains.join(' or ')}` : ''} to see your Google Mail with this sponsor.
         </p>
+        {active && userId ? (
+          <Link {...mailboxLink({ userId, charityId, customerId }, 'settings')}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline dark:text-blue-300">
+            Open Google mailboxes in Settings
+          </Link>
+        ) : (
+          <p className="text-sm">Select this sponsor’s charity to manage its mailbox.</p>
+        )}
       </section>
     );
   }
@@ -38,7 +55,7 @@ export function MyMail({ charityId, customerId, userId }: { charityId: string; c
     // Their mailbox could be read, but not by this session: an admin's
     // sign-in link or a password does not prove whose mailbox it is.
     return (
-      <section className="card space-y-1">
+      <section ref={card} tabIndex={-1} aria-label="My email with this sponsor" className="card space-y-1 scroll-under-tall-top-bar">
         <h2 className="font-semibold">My email with this sponsor</h2>
         <p className="text-sm text-ink-500 dark:text-ink-400">
           To see your own Google Mail with this sponsor here, sign out and sign in again with the Google button.
@@ -47,18 +64,20 @@ export function MyMail({ charityId, customerId, userId }: { charityId: string; c
     );
   }
   return (
-    <section className="card space-y-3">
+    <section ref={card} tabIndex={-1} aria-label="My email with this sponsor" className="card space-y-3 scroll-under-tall-top-bar">
       <button
         type="button"
         className="flex w-full items-center justify-between gap-3 text-left min-h-[44px]"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       >
         <h2 className="font-semibold">My email with this sponsor</h2>
         <span className="text-accent text-sm shrink-0">{open ? 'Close' : 'Look'}</span>
       </button>
       {open && address && <p className="break-all text-xs text-ink-500 dark:text-ink-400">Reading {address}</p>}
-      {open && <Conversations charityId={charityId} customerId={customerId} />}
+      {open && <LiveMailbox.Provider key={scope} value={scope}>
+        <Conversations charityId={charityId} customerId={customerId} />
+      </LiveMailbox.Provider>}
     </section>
   );
 }
@@ -191,6 +210,7 @@ function Opened({ thread: t, charityId, customerId, canSave }: { thread: MailThr
       );
       if (!ok) return;
     }
+    untag.reset();
     save.mutate(t.thread_id);
   }
   async function onUntag() {
@@ -199,7 +219,10 @@ function Opened({ thread: t, charityId, customerId, canSave }: { thread: MailThr
       'Take this conversation off the sponsor? The saved copy is deleted for everyone. Your mailbox is not changed.',
       { confirmLabel: 'Take off', danger: true },
     );
-    if (ok) untag.mutate(t.saved_id);
+    if (ok) {
+      save.reset();
+      untag.mutate(t.saved_id);
+    }
   }
 
   if (opened.isLoading) return <p className="mt-2 text-sm text-ink-400 dark:text-ink-500">Reading...</p>;
@@ -225,11 +248,9 @@ function Opened({ thread: t, charityId, customerId, canSave }: { thread: MailThr
               {untag.isPending ? 'Taking off...' : 'Take off'}
             </button>
           )}
-          {save.isSuccess && !save.isPending && (
-            <span className="text-xs text-ink-500 dark:text-ink-400">
-              {save.data.added === 0 ? 'Nothing new to bring in.' : save.data.added === 1 ? 'Saved 1 mail.' : `Saved ${save.data.added} mails.`}
-            </span>
-          )}
+          <span role="status" className="text-xs text-ink-600 dark:text-ink-300">
+            {!busy && sharingNotice(t.saved_id, save.data, untag.data?.removed)}
+          </span>
         </div>
       )}
       {(save.isError || untag.isError) && <p className="text-sm text-red-600">{refused ?? 'That did not work.'}</p>}

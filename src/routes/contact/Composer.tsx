@@ -1,172 +1,86 @@
 import { useState, type ReactNode } from 'react';
+import { MailIcon, MessageIcon } from './ReachOut';
 
-// The one place on a sponsor's page to act from (card #23): a tab each for a
-// note, an email, a text and a call, in place of the separate Reach out,
-// For the call and Log a note blocks. What each tab holds is the page's own:
-// the note form, the button that opens the email window, the text button,
-// both call buttons with the call script and the FAQ. This only shows one at
-// a time, and remembers which.
-export type ComposerTabId = 'note' | 'email' | 'text' | 'call';
+type Panel = 'note' | 'call';
+type Message = { open: () => void; off?: string };
 
-export type ComposerTab = {
-  id: ComposerTabId;
-  label: string;
-  icon: ReactNode;
-  // What the tab holds. Every panel stays on the page while another is shown,
-  // so a note half typed is still there after a look at the Call tab.
-  panel: ReactNode;
-  // Set for a tab that is shown and cannot be used yet: why, in one line.
-  off?: string;
-};
-
-// The tab a rep used last on this device, so someone calling down a list
-// finds the call buttons already showing on the next sponsor.
-const KEY = 'ct.composer.tab';
-function lastTab(): string {
+// Only note and call have inline panels. Ignore old email/text tab preferences:
+// returning to a sponsor must never open a message without a deliberate press.
+function lastPanel(foldable: boolean): Panel | null {
   try {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || 'note';
+    const id = localStorage.getItem('ct.composer.tab');
+    if (foldable && (localStorage.getItem('ct.composer.open') !== '1' || (id !== 'note' && id !== 'call'))) return null;
+    return id === 'call' ? 'call' : 'note';
   } catch {
-    return 'note';
+    return foldable ? null : 'note';
   }
 }
 
-// Whether a composer that can fold starts open: as it was left on this
-// device; before that, open where there is room beside it (a computer's
-// width) and folded on a phone, where it rests over the conversation.
-const OPEN_KEY = 'ct.composer.open';
-function startsOpen(): boolean {
-  try {
-    const left = typeof localStorage !== 'undefined' ? localStorage.getItem(OPEN_KEY) : null;
-    if (left === '1' || left === '0') return left === '1';
-    return typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches;
-  } catch {
-    return true;
-  }
-}
-
-export function Composer({
-  tabs,
-  title,
-  foldable = false,
-  foldCount = 0,
-}: {
-  tabs: ComposerTab[];
-  // Who it writes to and calls, said over the tabs. For a composer that rests
-  // at the foot of the screen, where the sponsor's name has scrolled away.
+export function Composer({ email, text, panels, title, foldable = false, foldCount = 0 }: {
+  email: Message;
+  text?: Message;
+  panels: { id: Panel; label: string; icon: ReactNode; panel: ReactNode }[];
   title?: string;
-  // Whether it can fold down to its row of tabs (card #23, carriage 5).
   foldable?: boolean;
-  // Each time this counts, a composer that can fold folds: a note has been
-  // saved and there is nothing more to ask. Not kept on the device, which
-  // remembers only what the rep's own press left.
   foldCount?: number;
 }) {
-  const [picked, setPicked] = useState<string>(lastTab);
-  const [open, setOpen] = useState<boolean>(() => !foldable || startsOpen());
+  const [active, setActive] = useState<Panel | null>(() => lastPanel(foldable));
   const [folds, setFolds] = useState(foldCount);
   if (folds !== foldCount) {
-    // During the draw, so the page that counted sees it folded in that draw.
     setFolds(foldCount);
-    if (foldable) setOpen(false);
+    if (foldable) setActive(null);
   }
-  const showing = !foldable || open;
-  const fold = (next: boolean) => {
-    setOpen(next);
+
+  function toggle(id: Panel) {
+    const next = foldable && active === id ? null : id;
+    setActive(next);
     try {
-      localStorage.setItem(OPEN_KEY, next ? '1' : '0');
-    } catch {
-      // Nothing kept: it still folds.
-    }
-  };
-  const usable = tabs.filter((t) => !t.off);
-  // A tab that is not offered here (no text line on this charity) falls back
-  // to the first one.
-  const active = usable.some((t) => t.id === picked) ? picked : usable[0]?.id ?? 'note';
-  const pick = (id: ComposerTabId) => {
-    // Where it can fold, a press on the tab that is showing folds it away;
-    // any other press shows that tab.
-    if (foldable) {
-      if (open && id === active) return fold(false);
-      fold(true);
-    }
-    setPicked(id);
-    try {
-      localStorage.setItem(KEY, id);
-    } catch {
-      // A browser that keeps nothing still shows the tab that was pressed.
-    }
-  };
+      localStorage.setItem('ct.composer.tab', id);
+      if (foldable) localStorage.setItem('ct.composer.open', next ? '1' : '0');
+    } catch { /* This visit still works without storage. */ }
+  }
+
+  const button = 'inline-flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-xs font-semibold leading-tight transition-colors sm:flex-row sm:gap-2 sm:px-2 sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
+  const secondary = 'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50 dark:border-ink-600 dark:bg-ink-800 dark:text-ink-100 dark:hover:bg-ink-700';
+  const disabled = 'disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500 dark:disabled:bg-ink-800 dark:disabled:text-ink-400';
 
   return (
-    <section className="card space-y-3" data-block="composer">
-      {title && (
-        <p data-part="title" className="-mb-1 truncate text-xs font-medium text-ink-500 dark:text-ink-400">
-          {title}
-        </p>
-      )}
-      <div role="tablist" aria-label="Note, email, text or call" className="flex gap-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`composer-tab-${t.id}`}
-            data-tab={t.id}
-            aria-selected={showing && active === t.id}
-            aria-controls={t.off ? undefined : `composer-panel-${t.id}`}
-            disabled={!!t.off}
-            onClick={() => pick(t.id)}
-            className={[
-              // A thumb high on a phone, where the four share the row with
-              // the picture over the word; side by side from sm up.
-              'inline-flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-medium sm:min-h-[44px] sm:flex-none sm:flex-row sm:gap-1.5 sm:px-4 sm:text-sm',
-              // Folded, no tab is showing, so none is lit.
-              showing && active === t.id
-                ? 'bg-accent/10 text-accent dark:bg-accent/20 dark:text-blue-300'
-                : 'text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800',
-              t.off ? 'cursor-not-allowed opacity-50 hover:bg-transparent dark:hover:bg-transparent' : '',
-            ].join(' ')}
-          >
-            <span aria-hidden="true" className="shrink-0">
-              {t.icon}
-            </span>
-            {t.label}
-          </button>
-        ))}
-        {foldable && (
-          <button
-            type="button"
-            data-part="fold"
-            aria-expanded={open}
-            aria-label={open ? 'Fold the composer away' : 'Open the composer'}
-            onClick={() => fold(!open)}
-            className="ml-auto inline-flex min-h-[44px] w-10 shrink-0 items-center justify-center rounded-xl text-ink-500 hover:bg-ink-100 dark:text-ink-400 dark:hover:bg-ink-800"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={open ? '' : 'rotate-180'}>
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+    <section className="card space-y-2 !p-2 sm:!p-3" data-block="composer" aria-label="Contact sponsor or add a note">
+      {title && <p data-part="title" className="truncate px-1 text-xs font-medium text-ink-600 dark:text-ink-300">{title}</p>}
+      <div className={text ? 'grid grid-cols-[1.2fr_1.1fr_1.1fr_0.8fr] gap-1 sm:gap-2' : 'grid grid-cols-3 gap-2'}>
+        <button id="composer-email" type="button" aria-haspopup="dialog" disabled={!!email.off}
+          aria-describedby={email.off ? 'email-unavailable' : undefined} onClick={email.open}
+          className={`${button} ${disabled} bg-accent text-white hover:bg-accent-hover`}>
+          <span aria-hidden="true"><MailIcon /></span>New email
+        </button>
+        {text && (
+          <button id="composer-text" type="button" aria-haspopup="dialog" disabled={!!text.off}
+            aria-describedby={text.off ? (text.off === email.off ? 'email-unavailable' : 'text-unavailable') : undefined} onClick={text.open}
+            className={`${button} ${disabled} ${email.off ? 'bg-accent text-white hover:bg-accent-hover' : 'border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'}`}>
+            <span aria-hidden="true"><MessageIcon /></span>New text
           </button>
         )}
+        {panels.map(({ id, icon, label }) => (
+          <button key={id} type="button" id={`composer-${id}`} aria-expanded={active === id}
+            aria-controls={`composer-panel-${id}`} onClick={() => toggle(id)}
+            className={`${button} ${active === id ? 'bg-ink-200 text-ink-900 dark:bg-ink-600 dark:text-white' : secondary}`}>
+            <span aria-hidden="true">{icon}</span>{label}
+            {active === id && foldable && (
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="hidden h-4 w-4 sm:block" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="m4 6 4 4 4-4" />
+              </svg>
+            )}
+          </button>
+        ))}
       </div>
-      {usable.map((t) => (
-        <div
-          key={t.id}
-          role="tabpanel"
-          id={`composer-panel-${t.id}`}
-          aria-labelledby={`composer-tab-${t.id}`}
-          hidden={!showing || active !== t.id}
-        >
-          {t.panel}
+      {email.off && <p id="email-unavailable" className="text-xs text-ink-600 dark:text-ink-300">{email.off}</p>}
+      {text?.off && text.off !== email.off && <p id="text-unavailable" className="text-xs text-ink-600 dark:text-ink-300">{text.off}</p>}
+      {/* Keep both mounted so a note in progress survives opening a message or the call controls. */}
+      {panels.map(({ id, panel }) => (
+        <div key={id} id={`composer-panel-${id}`} role="region" aria-labelledby={`composer-${id}`} hidden={active !== id}>
+          {panel}
         </div>
       ))}
-      {showing &&
-        tabs
-        .filter((t) => t.off)
-        .map((t) => (
-          <p key={t.id} className="text-xs text-ink-500 dark:text-ink-400">
-            {t.off}
-          </p>
-        ))}
     </section>
   );
 }

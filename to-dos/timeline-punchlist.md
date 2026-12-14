@@ -1,6 +1,9 @@
 ---
 name: "The sponsor's timeline: the looks nobody has made yet, and what is left to build"
 number: 22
+phase: 2
+title: History and Activity
+stage: Live checks
 group: gated
 status: asked 2026-12-11 by the owner, as a punchlist · everything built is merged and live (pull requests 230, 234, 239, 242, 243, 253, 255, 268) · delivery status is switched on and has not handled a real message · the same day the thread for card #22 built the drawn check of the next moves (291), three tie-ins (292, 294, 295, 302) and mended the walker's six faults (297, 298, 300, 301), all merged and live, and `activity-digest` was deployed for the digest's links · of that day's work the browser walker saw the six mends and a member's Activity link on the live site the same day, and the digest's links are not yet seen · look 5's archived sponsor was seen on 2026-12-12, with one small fault on the Activity page, mended the same day in pull request 347 and seen mended on the live site at 04:43 UTC · the "By" picker was seen the same hour · wound down 2026-12-12 with nothing owed · look 9 passed the same day on an iOS 26.4 simulator, in Safari and in the installed app
 summary: >
@@ -12,12 +15,22 @@ summary: >
   picks (kept by the owner on 2026-12-11), and what is left of three pieces that were named and
   not built: one is built, one waits by the owner's choice, and a sponsor's email replies go by
   route A, chosen by the owner, and wait on card #21's first real look.
-next: Look 9 passed on an iPhone simulator on 2026-12-12. The rest of looks 3 to 8, each waiting on a row named under it; read again on 2026-12-13, no test row can stand in for any of them (a new receipt to an address that takes mail, a real call nobody answers, a voicemail or text from a number on file, a line's texts switch). Looks 1, 2 and 10 are real sends and wait on the owner (the Owner's list, card #24). A sponsor's email replies go by route A, chosen by the owner on 2026-12-11, and are not built until card #21's look 1 is made.
+next: Check live delivery outcomes with approval and review the local recipient fixes.
 size: S for the looks · a sponsor's email replies are an L by either route
 blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait on the owner's word. The email replies wait on the owner's first real look at real mail (card #21's look 1). Nothing else is blocked.
 ---
 
 # The sponsor's timeline: the punchlist (#22)
+
+## Local review with [#28](contact-rules.md) · December 13, 2026
+
+On `codex/ct-22-history` from `96ef720`, History and Activity now use the [same recipient and matching rules](../docs/contact-rules.md#matching-email-in-history-and-activity). Duplicate provider records keep one outcome. A retry with a different message ID has its own row. No note carries that ID, so competing same-subject notes and all payment instruction notes remain separate. A receipt can offer Write again only to one current person matching its logged address. Tied newest entries offer no shortcut.
+
+**Local evidence.** `node scripts/timeline-check.mjs` passed 598 checks, including rendered rep and admin views. `node scripts/email-webhook-replay.mjs` passed 19 simulated checks including repeated and out-of-order events. `npm run lint` and `npm run build` passed on Node 20. No real account, messages or database writes were used.
+
+**One-minute review.** Run the two scripts above. In [the timeline fixtures](../scripts/timeline-check.mjs), find “Overlapping mail” and check that both notes survive, only the first send bounced and a successful retry offers its own action. Find “Activity links to the exact” to see the non-primary receipt link and the missing-person case.
+
+**Still open.** Review the separate notes and suppressed shortcuts. The Activity contact join and the actual composer opening still need a connected walkthrough. With approval, verify provider delivery, bounce and the stored receipt in looks 1–3, then the digest links in look 10. Live call and text checks in looks 5–8 and the dependency on #21 remain. This local pass signs off none of those looks.
 
 ## Pick up here
 

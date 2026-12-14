@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { edgeFunctions } from '@/lib/edgeFunctions';
+import { edgeFunctions, type MeetingMessage } from '@/lib/edgeFunctions';
 import { supabase } from '@/lib/supabase';
 import { TEXT_COLUMNS, TEXT_NUMBER_COLUMNS, isOnItsWay, type TextMessage, type TextNumber } from '@/lib/texts';
 
@@ -157,6 +157,8 @@ export function useTextNumber(charityId: string | null | undefined, number: stri
     queryKey: ['texts', 'number', charityId, number],
     enabled: enabled && !!charityId && !!number,
     staleTime: 15_000,
+    // Let a visible STOP notice clear after the sponsor texts START.
+    refetchInterval: query => query.state.data?.opted_out_at ? 60_000 : false,
     retry: false,
     queryFn: async (): Promise<TextNumber | null> => {
       const { data, error } = await supabase
@@ -174,8 +176,9 @@ export function useTextNumber(charityId: string | null | undefined, number: stri
 export function useSendText() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { charityId: string; customerId: string; contactId?: string | null; body: string; agreed?: boolean }) =>
+    mutationFn: (vars: { meeting?: MeetingMessage; charityId: string; customerId: string; contactId?: string | null; body: string; agreed?: boolean }) =>
       edgeFunctions.textSend({
+        ...vars.meeting,
         charity_id: vars.charityId,
         customer_id: vars.customerId,
         ...(vars.contactId ? { contact_id: vars.contactId } : {}),

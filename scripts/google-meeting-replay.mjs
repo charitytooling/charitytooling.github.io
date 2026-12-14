@@ -34,6 +34,7 @@ const SECOND_MAIL = `rep.one@${OTHER_WORKSPACE}`;
 const OUTSIDE_MAIL = 'pat@mailbox.example';
 
 const CHARITY = randomUUID();
+const CUSTOMER = randomUUID(), PERSON = randomUUID();
 const LISTED_CHARITY = randomUUID();
 const REP = randomUUID();
 const OUTSIDE_REP = randomUUID();
@@ -41,7 +42,7 @@ const UNPROVED_REP = randomUUID();
 const NEVER_GOOGLE_REP = randomUUID();
 const TWO_MAILBOX_REP = randomUUID();
 
-const CALENDAR_EVENTS = 'https://www.googleapis.com/auth/calendar.events';
+const CALENDAR_EVENTS = 'https://www.googleapis.com/auth/calendar.events.owned';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SERVICE_ACCOUNT = 'reader@made-up-project.example';
@@ -68,20 +69,40 @@ class Query {
     this.max = null;
   }
   select() { return this; }
-  insert() { this.op = 'insert'; return this; }
-  update() { this.op = 'update'; return this; }
+  insert(data) { this.data = data; this.op = 'insert'; return this; }
+  update(data) { this.data = data; this.op = 'update'; return this; }
   delete() { this.op = 'delete'; return this; }
   eq(c, v) { this.filters.push((r) => r[c] != null && r[c] === v); return this; }
+  is(c, v) { this.filters.push((r) => r[c] === v); return this; }
+  async maybeSingle() {
+    const r = this.run();
+    return { ...r, data: r.data?.[0] ?? null };
+  }
   limit(n) { this.max = n; return this; }
   then(resolve, reject) { return Promise.resolve(this.run()).then(resolve, reject); }
   run() {
     db.asked.push(`${this.op} ${this.name} as ${this.key === env.SUPABASE_SERVICE_ROLE_KEY ? 'service' : 'caller'}`);
-    assert.equal(this.op, 'select', 'status writes nothing to the database');
+
     let out = table(this.name).filter((r) => this.filters.every((f) => f(r)));
     // The database's rule for a charity's list of domains: a signed-in person
     // reads it only for a charity they are a member of.
     if (this.name === 'sponsor_mail_domains' && this.key !== env.SUPABASE_SERVICE_ROLE_KEY) {
       out = out.filter((r) => table('charity_members').some((m) => m.charity_id === r.charity_id && m.user_id === this.caller));
+    }
+    if (this.op !== 'select') {
+      assert.equal(this.key, env.SUPABASE_SERVICE_ROLE_KEY);
+      assert.equal(this.name, 'meetings');
+      if (this.op === 'insert') {
+        if (table(this.name).some((r) => r.id === this.data.id)) return { error: {} };
+        const made = { ...this.data, meet_url: null, event_id: randomUUID().replaceAll('-', '') };
+        table(this.name).push(made);
+        out = [made];
+      }
+      if (this.op === 'update') {
+        if (db.failSave) return { error: {} };
+        for (const m of out) Object.assign(m, this.data);
+      }
+      if (this.op === 'delete') db.tables[this.name] = table(this.name).filter((r) => !out.includes(r));
     }
     if (this.max != null) out = out.slice(0, this.max);
     return { data: out.map((r) => ({ ...r })), error: null };
@@ -144,9 +165,36 @@ globalThis.fetch = async (input, init = {}) => {
     const owner = bearer.startsWith('Bearer tok:') ? bearer.slice('Bearer tok:'.length) : null;
     if (!owner || !google.calendars[owner]) return jsonAnswer(401, { error: { message: 'Invalid Credentials' } });
     const path = new URL(url).pathname.replace('/calendar/v3', '');
-    if (path === '/calendars/primary') {
-      assert.equal(method, 'GET', 'status only reads the calendar');
-      return jsonAnswer(200, { kind: 'calendar#calendar', id: google.calendarSays ?? owner, timeZone: 'America/Chicago' });
+    if (path === '/calendars/' + encodeURIComponent(owner) + '/events' && method === 'GET') {
+      assert.equal(new URL(url).searchParams.get('fields'), 'accessRole');
+      return jsonAnswer(200, { accessRole: google.calendarSays ? 'reader' : 'owner' });
+    }
+    const root = '/calendars/' + encodeURIComponent(owner) + '/events';
+    const params = new URL(url).searchParams;
+    const body = init.body ? JSON.parse(init.body) : {};
+    if (path === root && method === 'POST') {
+      if (google.deny) return jsonAnswer(403, {});
+      if (google.event) return jsonAnswer(409, {});
+      assert.equal(params.get('conferenceDataVersion'), '1');
+      assert.equal(params.get('sendUpdates'), body.attendees ? 'all' : 'none');
+      assert.equal(body.conferenceData.createRequest.conferenceSolutionKey.type, 'hangoutsMeet');
+      assert.equal(body.conferenceData.createRequest.requestId, body.id);
+      const made = { ...body, hangoutLink: 'https://meet.google.com/abc-defg-hij' };
+      google.event = made;
+      if (google.lost) throw new Error('Lost response');
+      if (google.pending || google.failed) return jsonAnswer(200, {
+        ...body, conferenceData: { createRequest: { status: { statusCode: google.failed ? 'failure' : 'pending' } } },
+      });
+      return jsonAnswer(200, made);
+    }
+    if (path.startsWith(root + '/')) {
+      if (!google.event || path !== root + '/' + google.event.id) return jsonAnswer(404, {});
+      if (method === 'DELETE') {
+        google.event = null;
+        return new Response(null, { status: 204 });
+      }
+      if (method === 'PATCH') Object.assign(google.event, body);
+      return jsonAnswer(200, google.event);
     }
     throw new Error(`status asked Calendar for more than its own calendar: ${method} ${path}`);
   }
@@ -183,6 +231,18 @@ await build({
   }],
 });
 await import(pathToFileURL(file).href);
+const helper = join(out, 'message.mjs');
+await build({
+  entryPoints: [join(root, 'supabase/functions/_shared/meeting_message.ts')],
+  bundle: true, format: 'esm', platform: 'node', outfile: helper,
+});
+const { meetingForMessage } = await import(pathToFileURL(helper).href);
+const clock = join(out, 'clock.mjs');
+await build({
+  entryPoints: [join(root, 'supabase/functions/_shared/meeting_time.ts')],
+  bundle: true, format: 'esm', platform: 'node', outfile: clock,
+});
+const { meetingOverlap } = await import(pathToFileURL(clock).href);
 rmSync(out, { recursive: true, force: true });
 
 // --- Helpers --------------------------------------------------------------------
@@ -204,7 +264,13 @@ const status = (opts, extraBody = {}) => fn({ action: 'status', charity_id: CHAR
 const googleAsked = () => google.requests.length;
 
 function reset({ setUp = true, granted = true } = {}) {
-  db.tables = {};
+  db.failSave = false;
+  db.tables = {
+    charities: [{ id: CHARITY, name: 'Fictional Fund', default_tz: 'America/Chicago' }],
+    customers: [{ id: CUSTOMER, display_name: 'Sample Sponsor', charity_id: CHARITY }],
+    customer_contacts: [{ id: PERSON, customer_id: CUSTOMER, charity_id: CHARITY, first_name: 'Kit', email: OUTSIDE_MAIL }],
+  };
+  Object.assign(google, { event: null, deny: false, pending: false, failed: false, lost: false });
   db.asked = [];
   logged.length = 0;
   google.requests = [];
@@ -255,7 +321,7 @@ async function check(name, run) {
 await check('a rep on the Workspace, signed in with Google: available, with their own address', async () => {
   const r = await status();
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { ok: true, available: true, address: REP_MAIL });
+  assert.deepEqual(r.body, { ok: true, available: true, scheduling: true, address: REP_MAIL });
   assert.equal(google.tokensFor.length, 1);
   const claims = google.tokensFor[0];
   assert.equal(claims.sub, REP_MAIL, 'the token is asked for as the rep');
@@ -263,8 +329,8 @@ await check('a rep on the Workspace, signed in with Google: available, with thei
   assert.equal(claims.iss, SERVICE_ACCOUNT);
   assert.equal(claims.aud, 'https://oauth2.googleapis.com/token', 'Google\'s own token address, not the key file\'s');
   assert.ok(google.requests.every((q) => !q.url.includes('elsewhere.example')));
-  // One token and one read of the calendar's id, nothing more.
-  assert.deepEqual(google.requests.map((q) => `${q.method} ${new URL(q.url).pathname}`), ['POST /token', 'GET /calendar/v3/calendars/primary']);
+  // One token and one read of the calendar's access role, nothing more.
+  assert.deepEqual(google.requests.map((q) => `${q.method} ${new URL(q.url).pathname}`), ['POST /token', 'GET /calendar/v3/calendars/' + encodeURIComponent(REP_MAIL) + '/events']);
 });
 
 await check('mail reading switched off: meetings are still available (call 6), and the switch is not read', async () => {
@@ -361,12 +427,12 @@ await check('a Google session kept going by a refresh: available', async () => {
 
 await check('a charity with its own list: its domain is used, and the connected mailbox there', async () => {
   const r = await status({ user: TWO_MAILBOX_REP }, { charity_id: LISTED_CHARITY });
-  assert.deepEqual(r.body, { ok: true, available: true, address: SECOND_MAIL });
+  assert.deepEqual(r.body, { ok: true, available: true, scheduling: true, address: SECOND_MAIL });
   assert.equal(google.tokensFor[0].sub, SECOND_MAIL);
   // In the other charity the same rep's sign-in address is used.
   google.tokensFor = [];
   const s = await status({ user: TWO_MAILBOX_REP });
-  assert.deepEqual(s.body, { ok: true, available: true, address: `two@${WORKSPACE}` });
+  assert.deepEqual(s.body, { ok: true, available: true, scheduling: true, address: `two@${WORKSPACE}` });
 });
 
 await check('a charity with its own list and no proved address on it: told to connect, with the list', async () => {
@@ -385,7 +451,7 @@ await check('a charity the rep is not in: its list is not read, the secret\'s li
 
 await check('a charity id that is not an id: the secret\'s list alone', async () => {
   const r = await status({}, { charity_id: 'x\' or 1=1' });
-  assert.deepEqual(r.body, { ok: true, available: true, address: REP_MAIL });
+  assert.deepEqual(r.body, { ok: true, available: true, scheduling: true, address: REP_MAIL });
   assert.ok(!db.asked.some((a) => a.includes('sponsor_mail_domains')));
 });
 
@@ -413,7 +479,7 @@ await check('nobody signed in: unauthorized', async () => {
 });
 
 await check('an action it does not have: refused, Google never asked', async () => {
-  for (const action of ['make', 'cancel', 'list', '', undefined]) {
+  for (const action of ['list', '', undefined]) {
     const r = await fn({ action, charity_id: CHARITY });
     assert.equal(r.status, 400, String(action));
     assert.deepEqual(r.body, { error: 'unknown-action' });
@@ -426,4 +492,156 @@ await check('only POST', async () => {
   assert.equal(r.status, 405);
 });
 
+const draft = () => ({
+  action: 'make', charity_id: CHARITY, customer_id: CUSTOMER, contact_id: PERSON, meeting_id: randomUUID(),
+  channel: 'email', guest_email: OUTSIDE_MAIL, day: '2040-01-10', time: '09:30', minutes: 30,
+});
+await check('email schedules a single guest and returns only public meeting details', async () => {
+  const d = draft();
+  const r = await fn(d);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.meeting.starts_at, '2040-01-10T15:30:00.000Z');
+  assert.equal(r.body.meeting.meet_url, google.event.hangoutLink);
+  assert.equal(google.event.summary, 'Call with Kit about Fictional Fund');
+  assert.deepEqual(google.event.attendees, [{ email: OUTSIDE_MAIL }]);
+  assert.equal(google.event.end.dateTime, '2040-01-10T16:00:00.000Z');
+  assert.equal(r.body.meeting.calendar_owner, undefined);
+  assert.equal(r.body.meeting.guest_email, undefined);
+  assert.deepEqual(await fn(d), r);
+  assert.equal(google.requests.filter(q => q.method === 'POST' && q.url.includes('events')).length, 1);
+});
+await check('text makes no guest and never emails, even with an address on file', async () => {
+  const d = { ...draft(), channel: 'text' };
+  assert.equal((await fn(d)).status, 400);
+  delete d.guest_email;
+  assert.equal((await fn(d)).status, 200);
+  assert.equal(google.event.attendees, undefined);
+});
+await check('pending conference is fetched from its event, then confirmed', async () => {
+  google.pending = true;
+  assert.ok((await fn(draft())).body.meeting.meet_url);
+});
+await check('failed conference removes the event and reservation', async () => {
+  google.failed = true;
+  assert.equal((await fn(draft())).body.error, 'conference-failed');
+  assert.equal(google.event, null);
+  assert.equal(table('meetings').length, 0);
+});
+await check('denied insert leaves no reservation', async () => {
+  google.deny = true;
+  assert.equal((await fn(draft())).body.error, 'google-refused');
+  assert.equal(table('meetings').length, 0);
+});
+for (const why of ['lost Google response', 'database save failed']) {
+  await check(why + ' recovers the original link on retry', async () => {
+    const d = draft();
+    google.lost = why.startsWith('lost');
+    db.failSave = !google.lost;
+    assert.equal((await fn(d)).body.error, 'retry-meeting');
+    const first = google.event.id;
+    db.failSave = false;
+    assert.equal((await fn(d)).status, 200);
+    assert.equal(google.event.id, first);
+    assert.equal(table('meetings').length, 1);
+  });
+}
+await check('move changes the time and duration, preserving the link, then cancel removes both', async () => {
+  const d = draft();
+  const { meeting } = (await fn(d)).body;
+  const move = { ...d, action: 'move', previous: meeting.starts_at, previous_minutes: meeting.minutes, day: '2040-07-10', time: '23:45', minutes: 45 };
+  const newTime = (await fn(move)).body.meeting;
+  assert.equal(newTime.meet_url, meeting.meet_url);
+  assert.equal(newTime.starts_at, '2040-07-11T04:45:00.000Z');
+  assert.equal(google.event.end.dateTime, '2040-07-11T05:30:00.000Z');
+  assert.equal((await fn({ ...move, time: '14:00' })).status, 409);
+  assert.equal((await fn({ ...d, action: 'cancel' })).status, 200);
+  assert.equal(google.event, null);
+  assert.equal(table('meetings').length, 0);
+});
+await check('move save failure restores the previous Google time', async () => {
+  const d = draft();
+  const { meeting } = (await fn(d)).body;
+  db.failSave = true;
+  assert.equal((await fn({ ...d, action: 'move', previous: meeting.starts_at, previous_minutes: meeting.minutes, time: '10:00' })).status, 409);
+  assert.equal(google.event.start.dateTime, meeting.starts_at);
+});
+await check('already absent event can still be cleared in the app', async () => {
+  const d = draft();
+  await fn(d);
+  google.event = null;
+  assert.equal((await fn({ ...d, action: 'cancel' })).status, 200);
+  assert.equal(table('meetings').length, 0);
+});
+await check('wrong charity, wrong person, changed address, archived sponsor, inactive rep', async () => {
+  for (const change of [{ charity_id: LISTED_CHARITY }, { customer_id: randomUUID() }, { contact_id: randomUUID() },
+    { guest_email: REP_MAIL }, { channel: 'other' }]) {
+    assert.ok((await fn({ ...draft(), ...change })).status >= 400);
+  }
+  table('customers')[0].archived_at = 'yesterday';
+  assert.equal((await fn(draft())).status, 400);
+  table('charity_members')[0].deactivated_at = 'yesterday';
+  assert.equal((await fn(draft())).status, 403);
+  assert.equal(google.event, null);
+});
+await check('reopening an interrupted draft never recreates a canceled meeting', async () => {
+  const d = draft();
+  const recovered = { ...d, recover_only: true };
+  assert.equal((await fn(recovered)).status, 404);
+  assert.deepEqual(await fn(d), await fn(recovered));
+  await fn({ ...d, action: 'cancel' });
+  assert.equal((await fn(recovered)).status, 404);
+  assert.equal(table('meetings').length, 0);
+});
+await check('a meeting can cross midnight or touch the next one without a false overlap', async () => {
+  const other = { starts_at: '2040-01-10T23:45Z', minutes: 45 };
+  assert.equal(meetingOverlap('2040-01-10T23:15Z', 30, other), false);
+  assert.equal(meetingOverlap('2040-01-10T23:15Z', 45, other), true);
+  assert.equal(meetingOverlap('2040-01-11T00:15Z', 15, other), true);
+  assert.equal(meetingOverlap('2040-01-11T00:30Z', 15, other), false);
+});
+await check('a stale duration cannot overwrite a newer decision', async () => {
+  const d = draft();
+  const { meeting } = (await fn(d)).body;
+  const move = { ...d, action: 'move', previous: meeting.starts_at, previous_minutes: 30 };
+  assert.equal((await fn({ ...move, minutes: 45 })).status, 200);
+  assert.equal((await fn({ ...move, minutes: 60 })).body.error, 'changed');
+  assert.equal((await fn({ ...move, action: 'cancel' })).body.error, 'changed');
+  assert.equal(google.event.end.dateTime, '2040-01-10T16:15:00.000Z');
+});
+for (const channel of ['email', 'text']) {
+  await check(channel + ' rechecks the rep, guest, link and time before sending', async () => {
+    const d = { ...draft(), channel, guest_email: channel === 'email' ? OUTSIDE_MAIL : undefined };
+    const { meeting } = (await fn(d)).body;
+    const db = fakeClient('', 'anon-key');
+    const recipient = channel === 'email' ? OUTSIDE_MAIL : '+13125550100';
+    const target = { charity: CHARITY, sponsor: CUSTOMER, contact: PERSON, rep: REP, channel, recipient, message: meeting.meet_url };
+    const args = { meeting_id: meeting.id, meeting_start: meeting.starts_at, meeting_minutes: 30, meeting_recipient: recipient };
+    assert.ok(await meetingForMessage(db, args, target));
+    if (channel === 'email') {
+      const changed = 'new.person@example.test';
+      assert.equal(await meetingForMessage(db, { ...args, meeting_recipient: changed }, { ...target, recipient: changed }), null);
+    }
+    for (const change of [{ recipient: 'changed' }, { contact: null }, { rep: randomUUID() },
+      { message: 'no link' }, { sponsor: randomUUID() }, { charity: randomUUID() }]) {
+      assert.equal(await meetingForMessage(db, args, { ...target, ...change }), null);
+    }
+    assert.equal(await meetingForMessage(db, { ...args, meeting_minutes: 45 }, target), null);
+    assert.equal(await meetingForMessage(db, { ...args, meeting_start: '2040-01-11T10:00Z' }, target), null);
+    await fn({ ...d, action: 'cancel' });
+    assert.equal(await meetingForMessage(db, args, target), null);
+  });
+}
+await check('a teammate cannot cancel even knowing the meeting id', async () => {
+  const d = draft();
+  await fn(d);
+  assert.equal((await fn({ ...d, action: 'cancel' }, { user: TWO_MAILBOX_REP })).status, 404);
+  assert.ok(google.event);
+});
+await check('bad dates, past dates, DST gaps and folds, and invalid lengths make nothing', async () => {
+  for (const change of [{ day: '2040-02-31' }, { day: '2000-05-01' }, { time: '24:00' },
+    { day: '2040-03-11', time: '02:30' }, { day: '2040-11-04', time: '01:30' }, { minutes: -1 }]) {
+    assert.equal((await fn({ ...draft(), ...change })).body.error, 'invalid-time', JSON.stringify(change));
+  }
+  assert.equal(google.event, null);
+});
 say(`\n${checks} checks passed.`);

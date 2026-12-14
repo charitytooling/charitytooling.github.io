@@ -1,6 +1,9 @@
 ---
 name: "MCP server: a person sees and takes back the agents they approved, and an agent gets verbs for a rep's daily work"
 number: 15
+phase: 2
+title: Approved agents
+stage: Live checks
 group: gated
 status: listed 2026-12-08 under "Seen and not built" on card #13 · asked for as a card 2026-12-10 by the owner · step 2, the reading verbs, is merged as pull request 122 · the Worker was deployed 2026-12-10 at version 0.3.0, so the reading verbs are live · step 1, Agents in Settings, is merged as pull request 127 and not yet seen with a real agent · step 3, the writing verbs, is merged as pull request 130 · the owner answered the open question with yes on 2026-12-10, and the writing verbs were switched on and deployed the same day · no verb has yet been called by an agent · step 4, card #11's two ways of adding a person, is merged as pull request 152 · the Worker was deployed at version 0.4.0 on 2026-12-10, at the owner's word, so all 28 verbs are live · every step of the card is built · checked again at the end of 2026-12-10, when that day's sessions wound down: still version 0.4.0, still waiting on card #13 · on 2026-12-13 an agent signed in as a test Rep and then as the owner, and every verb of the card but `add_user` was called in a sandbox charity: all answered rightly but for two faults in the reading verbs, mended in pull request 364 as version 0.4.1 · a session deployed it from `main` at about 04:24 UTC on 2026-12-13, and both mends were read back on the live site · left: a call note and the refusal of a teammate's follow-up, untried
 summary: >
@@ -10,12 +13,16 @@ summary: >
   donations) and for card #11's ways of adding a person. All of it is built, merged and
   deployed. All of it but `add_user` was tried on the live site on 2026-12-13, in a sandbox
   charity; two faults in the reading verbs were mended in version 0.4.1, deployed and read back the same day.
-next: A session with an agent signed in as a test account tries the two things left untried: a call note, and the refusal of a teammate's follow-up. Then the card can be retired. `add_user` waits for an address from the owner (card #24). "Pick up from here" has what passed on 2026-12-13 and what is left.
+next: Use a test account to verify a call note and the teammate task restriction.
 size: L as a train of four (M · M · M · S); all four are merged
 blocker: One more `/mcp` sign-in, as a test account, for the two things left untried.
 ---
 
 # MCP server: agents and verbs (#15)
+
+## 2026-12-13 · Two teammates in the offline test
+
+The Worker test in `mcp/test/e2e.test.mjs` now follows one sponsor across two accounts. Ada sees Rex’s agent-written call note, the new contact time and Rex’s lock. The Worker refuses Rex’s attempt to complete Ada’s follow-up. Ada can still complete it, and Rex sees the change. All 19 scenarios passed with fictional records. The live check stays open for both steps with a test Rep in a sandbox charity.
 
 ## Pick up from here
 

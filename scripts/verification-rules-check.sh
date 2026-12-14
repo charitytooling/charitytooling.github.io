@@ -12,21 +12,9 @@
 # set PG_BIN to their folder, e.g. PG_BIN=/opt/homebrew/opt/postgresql@17/bin.
 set -u
 cd "$(dirname "$0")/.."
-MIGRATION=supabase/migrations/20261210160000_charity_verifications.sql
-BIN=${PG_BIN:+$PG_BIN/}
-export LC_ALL=${LC_ALL:-en_US.UTF-8}
-DIR=$(mktemp -d "${TMPDIR:-/tmp}/verification-rules.XXXXXX")
-PORT=$(( 50000 + RANDOM % 10000 ))
-cleanup() { "${BIN}pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&1; rm -rf "$DIR"; }
-trap cleanup EXIT
-"${BIN}initdb" -D "$DIR/data" -U postgres -A trust >/dev/null || { echo "initdb failed: is Postgres installed? Set PG_BIN."; exit 2; }
-"${BIN}pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null || { cat "$DIR/log"; exit 2; }
-psql_() { "${BIN}psql" -h "$DIR" -p "$PORT" -U postgres "$@"; }
-psql_ -X -q -c "create database t16" postgres
-psql_ -X -q -v ON_ERROR_STOP=1 -d t16 -f scripts/verification-rules/stubs.sql >/dev/null || exit 2
-for run in 1 2; do
-  psql_ -X -q -v ON_ERROR_STOP=1 -d t16 -f "$MIGRATION" >/dev/null 2>"$DIR/err" || { echo "the migration failed on run $run:"; cat "$DIR/err"; exit 1; }
-done
+source scripts/database-fixture.sh || exit 2
+MIGRATION=20261210160000_charity_verifications
+start_fixture scripts/verification-rules/stubs.sql "$MIGRATION" "$MIGRATION"
 echo "the migration ran twice"
 
 SUPER=00000000-0000-0000-0000-0000000000a1; ADMIN_A=00000000-0000-0000-0000-0000000000a2
@@ -34,18 +22,6 @@ REP_A=00000000-0000-0000-0000-0000000000a3; ADMIN_B=00000000-0000-0000-0000-0000
 OFF_A=00000000-0000-0000-0000-0000000000a5; SUPER2=00000000-0000-0000-0000-0000000000a6
 CA=00000000-0000-0000-0000-00000000c0a0; CB=00000000-0000-0000-0000-00000000c0b0
 YEAR=$(date +%Y); NEXT_YEAR=$((YEAR + 1)); LAST_YEAR=$((YEAR - 1))
-pass=0; fail=0
-# as <role> <uid or ''> <sql>: the statement's output, committed. Role "postgres" is the SQL editor.
-as() { psql_ -d t16 -X -q -t -A -v ON_ERROR_STOP=1 2>&1 <<SQL
-begin;
-select set_config('request.jwt.claim.sub', '$2', true) \g /dev/null
-set local role $1;
-$3;
-commit;
-SQL
-}
-# expect <label> <pattern> <role> <uid> <sql>
-expect() { out=$(as "$3" "$4" "$5"); if echo "$out" | grep -q -E "$2"; then pass=$((pass+1)); echo "ok   $1"; else fail=$((fail+1)); echo "FAIL $1"; echo "     got: $out"; fi; }
 ROW="(charity_id, basis, filing_year, program_expenses, total_expenses, source_url, next_due_on)"
 OK990="insert into public.charity_verifications $ROW values ('$CA','form_990',$LAST_YEAR,950000,1000000,'https://example.org/filing', current_date + 365) returning meets_standard, round(program_ratio,4)"
 

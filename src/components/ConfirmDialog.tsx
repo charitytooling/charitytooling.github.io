@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { restoreDialogFocus } from '@/lib/dialogFocus';
 import { freezePage } from '@/lib/freezePage';
 
 // The app's own yes-or-no question, in place of the browser's `confirm()`.
@@ -74,11 +75,12 @@ export function ConfirmHost() {
     cancelRef.current?.focus();
 
     function onKey(e: KeyboardEvent) {
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
         // Capture phase and stopped here: a Modal underneath must not close too.
         e.stopPropagation();
         e.preventDefault();
-        answer(false);
+        if (!e.repeat) answer(false);
       } else if (e.key === 'Tab') {
         e.preventDefault();
         const onCancel = document.activeElement === cancelRef.current;
@@ -92,7 +94,7 @@ export function ConfirmHost() {
     return () => {
       document.removeEventListener('keydown', onKey, true);
       letGo();
-      if (before && document.contains(before)) before.focus();
+      restoreDialogFocus(document, before);
     };
     // `answer` closes over `current`, which is the one dependency.
   }, [current]);
@@ -115,16 +117,16 @@ export function ConfirmHost() {
       onClick={() => tapped(false)}
     >
       <div
-        className="w-full max-w-sm rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom mb-3 sm:mb-0"
+        className="w-full max-w-sm max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom mb-3 sm:mb-0"
         onClick={(e) => e.stopPropagation()}
         role="alertdialog"
         aria-modal="true"
-        aria-describedby="confirm-dialog-message"
+        aria-labelledby="confirm-dialog-message"
       >
         <p id="confirm-dialog-message" className="text-base whitespace-pre-line break-words">
           {current.message}
         </p>
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button ref={cancelRef} type="button" className="btn-ghost flex-1" onClick={(e) => (e.detail === 0 ? answer(false) : tapped(false))}>
             {current.cancelLabel ?? 'Cancel'}
           </button>

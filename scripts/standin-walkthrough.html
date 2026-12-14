@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkthrough · Charity Tooling</title>
+<link rel="icon" href="/icon.svg">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f1f5f9;color:#0f172a;font:16px/1.55 system-ui,sans-serif}
+  main{max-width:900px;margin:auto;padding:clamp(16px,4vw,40px) 20px}
+  header,section a,.primary{display:flex;align-items:center;gap:14px}
+  header{font-weight:700;letter-spacing:-.03em;margin-bottom:28px}
+  header span{margin-left:auto;border-radius:16px;padding:4px 11px;color:#155e51;background:#ccfbf1;font-size:13px;letter-spacing:0}
+  article{padding:clamp(22px,5vw,42px);border-radius:22px;background:#0f172a;color:white}
+  article p{max-width:565px;color:#cbd5e1;margin:12px 0 24px}
+  h1,h2{letter-spacing:-.035em;line-height:1.16}
+  h1{font-size:clamp(28px,5vw,40px);margin:0}
+  h2{font-size:20px;margin:30px 0 14px}
+  a{text-decoration:none;color:inherit}
+  .primary{display:inline-flex;background:#2563eb;color:white;padding:12px 18px;border-radius:12px;font-weight:650}
+  .primary:hover{background:#1d4ed8}
+  section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+  section a{padding:18px 20px;border:1px solid #e2e8f0;border-radius:16px;background:white;justify-content:space-between}
+  section a:hover{border-color:#2563eb}
+  section a:after{content:'→';color:#2563eb;font-size:20px}
+  a:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+  small,footer{display:block;color:#475569;font-size:14px}
+  footer{margin:20px 3px}
+  details{margin-top:12px}
+  summary,button{display:inline-block;cursor:pointer;color:inherit;min-height:44px;padding:10px 12px;border:1px solid #94a3b8;border-radius:10px;background:transparent;font:inherit}
+  summary:hover,button:hover{border-color:#2563eb}
+  button{font-weight:600}
+  #fresh{padding:12px 0;color:#0f766e}
+  @media(prefers-color-scheme:dark){
+    body{background:#020617;color:white}section a{background:#0f172a;border-color:#334155}
+    small,footer{color:#cbd5e1}section a:after,#fresh{color:#93c5fd}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/icon.svg" width="38" height="38" alt="">Charity Tooling<span>Local preview</span></header>
+  <div role="status" id="fresh" hidden>Sample activity restored. You can start again.</div>
+  <article>
+    <h1>What needs your attention today?</h1>
+    <p>You’re Jordan, covering for Casey. Find Maya’s follow-up, check the latest conversation and decide what to do next. Everything here uses fictional records.</p>
+    <a class="primary" href="/preview?case=today">Open Today <span aria-hidden="true">→</span></a>
+  </article>
+  <h2>Work through the day as a rep</h2>
+  <section>
+    <a href="/preview?case=rep-setup"><div><strong>Get started as a new rep</strong><small>Check what you can do now and where you need help from your admin.</small></div></a>
+    <a href="/preview?case=rounds"><div><strong>Visit two sponsors</strong><small>Start with Maya. Move to Alex, then return to Today and check your place. Reset sample activity first if you’ve already practiced.</small></div></a>
+    <a href="/preview?case=inbox"><div><strong>Review the team inbox</strong><small>Find the missed call and the failed delivery. Check what’s shared and what stays private.</small></div></a>
+    <a href="/preview?sponsor=1"><div><strong>Follow up with Alex</strong><small>Use Email Alex on the call, or choose New email or New text below History. Review the recipient before sending.</small></div></a>
+    <a href="/preview"><div><strong>Write to Alex</strong><small>Try a short email and decide whether to follow up. Or schedule a Google Meet and check that it creates just one reminder.</small></div></a>
+    <a href="/preview"><div><strong>Catch a duplicate</strong><small>Send Alex a practice email. Repeat it within one minute and check History for a single copy.</small></div></a>
+    <a href="/preview?sponsor=1"><div><strong>Pick up an unfinished draft</strong><small>Write a few words in Email, close it, then reopen it for the same person and restore your draft.</small></div></a>
+  </section>
+  <h2>Switch charities and check conversations</h2>
+  <section>
+    <a href="/preview?case=mailbox-expired"><div><strong>Renew Jordan’s mailbox</strong><small>Open My email with this sponsor in Details. Verify the Preview address and return to Alex. Find out when Alex can make an introduction.</small></div></a>
+    <a href="/preview?case=mailbox-pair"><div><strong>Switch between two charity mailboxes</strong><small>Check Jordan’s address in Settings. Switch to Westside Pantry, verify the Elsewhere address, then switch back. Both mailboxes are fictional.</small></div></a>
+    <a href="/preview?case=mailbox"><div><strong>Choose a charity mailbox</strong><small>In Your account, choose a mailbox. Try the wrong charity first, then use Jordan’s Preview address. Google is simulated.</small></div></a>
+    <a href="/preview?case=history"><div><strong>Read a long conversation</strong><small>Find Jamie’s newest note, switch to Details and back, then show 30 earlier notes. Try a practice note and reset below.</small></div></a>
+    <a href="/preview?case=handoff"><div><strong>Return Maya’s call</strong><small>Casey handed off a matching gift. Read the earlier call transcript and find the missed call in History.</small></div></a>
+    <a href="/preview?case=calendar"><div><strong>Plan your follow-ups</strong><small>Find Maya under Mine. Switch to Everyone to see Casey’s follow-up for Lee tomorrow.</small></div></a>
+    <a href="/preview?case=undelivered"><div><strong>Check an email bounce</strong><small>Lee’s email came back. Find the failed delivery in Activity and check the address on the sponsor’s page.</small></div></a>
+    <a href="/preview?case=gift"><div><strong>Follow up after a $250 gift</strong><small>Read Jo’s text about volunteering. Review the receipt under Donations and reply from History.</small></div></a>
+  </section>
+  <h2>Review work as a charity admin</h2>
+  <section>
+    <a href="/preview?case=setup"><div><strong>Check charity setup</strong><small>Look for the next setup step and compare it with the new rep’s view.</small></div></a>
+    <a href="/preview/pipeline"><div><strong>Try the fundraising prototype</strong><small>Compare a pledge with a gift. This separate exercise uses sample opportunities only.</small></div></a>
+    <a href="/preview?case=team"><div><strong>Review Casey’s outreach</strong><small>Activity opens on Casey’s calls and emails. Switch to Everyone to see the team’s conversations.</small></div></a>
+    <a href="/preview?case=admin"><div><strong>Review the charity</strong><small>Find Jordan and Casey under People. Check the sample charity’s settings and contact information.</small></div></a>
+  </section>
+  <h2>Practice with Alex and Sam as a rep</h2>
+  <section>
+    <a href="/preview?sponsor=1"><div><strong>Share a meeting by text</strong><small>Choose New text. Review the link and confirm permission.</small></div></a>
+    <a href="/preview?case=calendar"><div><strong>Change a scheduled call</strong><small>After scheduling, open Manage meeting. Change the duration or cancel the call.</small></div></a>
+    <a href="/preview?sponsor=1"><div><strong>Record a gift</strong><small>Open Details and choose Record a donation. Try a $50 check and review the receipt.</small></div></a>
+    <a href="/preview?stop=1"><div><strong>Respect an opt-out</strong><small>Sam replied STOP. Check why New text is unavailable and what you can do instead.</small></div></a>
+  </section>
+  <h2>Try an interruption</h2>
+  <section>
+    <a href="/preview?retry=1"><div><strong>Retry a failed email</strong><small>Schedule a call, then send twice. The first send fails. Check for just one new follow-up.</small></div></a>
+    <a href="/preview?interrupt=1"><div><strong>Recover a lost confirmation</strong><small>Schedule a call. The calendar response gets lost. Choose Retry this meeting to recover the link.</small></div></a>
+  </section>
+  <footer>
+    Use fictional details only. The preview simulates messages, calls, invitations and gifts. Each scenario opens with the indicated role. Use one tab at a time and return here with your browser’s Back button.
+    <details>
+      <summary>Reset sample activity</summary>
+      <form method="post" action="/preview/reset">
+        <p>This removes all practice changes from this preview, including those in other tabs. The original fictional sponsors and their conversations will return.</p>
+        <button type="submit">Restore sample records</button>
+      </form>
+    </details>
+  </footer>
+</main>
+<script>
+  if (new URLSearchParams(location.search).has('fresh')) {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('pendingMeet.') || key.startsWith('ct.outgoing.v1.')) sessionStorage.removeItem(key);
+    }
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('ct.startPage.')) localStorage.removeItem(key);
+    }
+    for (const key of ['ct.calendar.scope', 'ct.composer.tab', 'ct.composer.open', 'ct.conversation.foot']) {
+      localStorage.removeItem(key);
+    }
+    document.getElementById('fresh').hidden = false;
+    history.replaceState(null, '', '/walkthrough');
+  }
+</script>
+</body>
+</html>

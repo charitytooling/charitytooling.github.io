@@ -1,14 +1,17 @@
 ---
 name: "Texts: what is left to finish, mend and walk"
 number: 20
+phase: 2
+title: Text delivery and consent
+stage: Live checks
 group: gated
-status: asked 2026-12-11 by the owner, as a list to keep in case the building session ran out of room · nothing on it is started
+status: Phone and setup checks underway. SMS consent and delivery rehearsed locally. Live sending awaits approval.
 summary: >
   Texts on a charity's line (card #7, step 5) are built, merged, deployed and switched off.
   The registration at Twilio is filled in and waits on the owner to submit it. This card is the
   list of what is left: the owner's own steps, three small mends, and the looks nobody has
   taken yet because no text has been sent from the app.
-next: The owner's steps in "The owner's steps" first; then "Walk now"; "Walk after Twilio approves" waits on Twilio.
+next: Owner to include links in the campaign and submit for carrier review.
 size: S
 blocker: Twilio's approval of the texting campaign, which takes days to weeks after the owner submits it. Until then every text from the number is refused, so nothing about sending can be proved.
 ---

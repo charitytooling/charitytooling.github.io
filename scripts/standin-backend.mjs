@@ -450,7 +450,8 @@ const rpc = {
   search_bmf: (p) => searchBmf(p),
   charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
   approach_signals: () => [],
-  list_charity_members: () => [],
+  list_charity_members: () => preview?.members() ?? [],
+  save_outreach_follow_up: (p) => JSON.stringify(preview?.saveTask(p) ?? null),
   can_leave_charity: () => false,
   // Admin, Users: the made-up account and one made-up teammate. The real
   // function answers no rows to anyone but a super admin.
@@ -615,12 +616,38 @@ async function readBody(req) {
   }
 }
 
+let preview;
+if (process.env.MEETINGS === '1') {
+  setCalls(true);
+  const { meetingPreview } = await import('./standin-meetings.mjs');
+  preview = await meetingPreview(tables, newId, USER_ID, CHARITY_ID, EMAIL, LINE_ID, now, files);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const p = url.pathname;
   if (!QUIET && p !== '/standin/beat' && !/\.(js|css|png|svg|ico|map|webmanifest)$/.test(p)) console.log(new Date().toISOString().slice(11, 23), req.method, p + (p.endsWith('search_bmf') ? ` #${searchCalls + 1}` : ''));
   if (req.method === 'OPTIONS') return send(res, 204);
 
+  if (preview && p === '/preview/widths') {
+    return send(res, 200, fs.readFileSync(new URL('./standin-widths.html', import.meta.url)), { 'content-type': TYPES['.html'] });
+  }
+  if (preview && p === '/preview/pipeline') {
+    return send(res, 200, fs.readFileSync(new URL('./pipeline-preview.html', import.meta.url)), { 'content-type': TYPES['.html'] });
+  }
+  if (preview && p === '/walkthrough') {
+    return send(res, 200, fs.readFileSync(new URL('./standin-walkthrough.html', import.meta.url)), { 'content-type': TYPES['.html'] });
+  }
+  if (preview && p === '/preview') return preview.route(req, res, url, send);
+  if (preview && p === '/preview/reset' && req.method === 'POST') {
+    preview.reset();
+    liveStarted.clear();
+    return send(res, 303, '', { location: '/walkthrough?fresh=1' });
+  }
+  if (preview && p.startsWith('/preview-room/')) return send(res, 200, 'Preview room. No camera, microphone or live call.', { 'content-type': 'text/plain' });
+  if (preview && ['/functions/v1/sponsor-mail', '/functions/v1/google-meeting', '/functions/v1/send-email', '/functions/v1/phone-text', '/functions/v1/send-receipt'].includes(p)) {
+    return preview.handle(p.split('/').pop(), (await readBody(req)) ?? {}, (code, body) => send(res, code, body));
+  }
   if (p === '/standin' || p === '/standin/') {
     const faq = url.searchParams.get('faq');
     if (faq !== null && Number.isFinite(Number(faq))) setFaq(Number(faq));
@@ -693,9 +720,10 @@ const server = http.createServer(async (req, res) => {
     if (name === 'calls' || name === 'call_live_words') playLiveCalls();
     const rows = (tables[name] ??= []);
     const matched = applyFilters(rows, url.searchParams);
-    if (req.method === 'GET' || req.method === 'HEAD') return answer(matched);
+    if (req.method === 'GET' || req.method === 'HEAD') return answer(preview ? preview.pageRows(matched, url.searchParams) : matched);
     if (req.method === 'POST') {
       const made = (Array.isArray(body) ? body : [body ?? {}]).map((r) => ({ id: newId(), created_at: now(), ...r }));
+      preview?.linkRows(name, made);
       rows.push(...made);
       return (req.headers.prefer ?? '').includes('return=representation') ? (wantsObject ? send(res, 201, made[0]) : send(res, 201, made)) : send(res, 201);
     }
@@ -715,13 +743,17 @@ const server = http.createServer(async (req, res) => {
   if (!file.startsWith(DIST)) return send(res, 403, 'no');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'not found');
+    if (preview && file.endsWith('.html')) data = Buffer.from(data.toString('utf8')
+      .replace(/<script[^>]*src="[^"]*registerSW.js"[^>]*><\/script>/g, '')
+      .replace('<title>', '<title>PREVIEW · '));
     if (BEAT && file.endsWith('.html')) data = Buffer.from(data.toString('utf8').replace('</head>', `<script>setInterval(() => fetch('/standin/beat').catch(() => {}), 1000)</script>${ROBOT}</head>`));
     if (file.endsWith('.html')) data = Buffer.from(data.toString('utf8').replace('</head>', `${PROBE}</head>`));
     send(res, 200, data, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, preview ? '127.0.0.1' : undefined, () => {
+  if (preview) return console.log('Charity Tooling preview · http://127.0.0.1:' + PORT + '/walkthrough');
   console.log(`Stand-in backend with ${orgs.length.toLocaleString()} made-up organizations, serving ${DIST}`);
   console.log(`Open http://localhost:${PORT}/standin to be signed in as the made-up rep and land on Search.`);
   if (tables.customers[0]) console.log(`A sponsor's page: http://localhost:${PORT}/standin?to=/contact/${tables.customers[0].id}`);

@@ -17,6 +17,8 @@ import {
   type TalkStarting,
 } from '@/state/talk';
 import { useLineLive, useLiveWords } from '@/state/liveWords';
+import { NextStep } from '@/routes/contact/NextStep';
+import { callOutreach } from '@/routes/contact/outreach';
 import { CallScript } from '@/routes/contact/CallScriptModal';
 import { Faq } from '@/routes/contact/FaqModal';
 import { NotRingingHelp } from './CallNotRinging';
@@ -97,6 +99,7 @@ export function CallScreen({
   const connecting = live && !talking;
   // It connected at some point, so there was something to read from.
   const connected = !!call?.answered_at;
+  const outreach = call && callOutreach(call, customerId, charityId);
   const device = thisDevice();
   const them = who || 'the sponsor';
 
@@ -297,6 +300,7 @@ export function CallScreen({
             </div>
           ) : !live || noRing ? (
             <div className="pb-2">
+              {outreach && <NextStep key={callId} to={outreach} onClose={onClose} />}
               <button type="button" className="btn-primary w-full" onClick={onClose}>
                 Close
               </button>

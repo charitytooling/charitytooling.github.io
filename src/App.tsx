@@ -1,11 +1,9 @@
+import { deferredPage } from './deferredPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './auth/RequireAuth';
 import { SignIn } from './auth/SignIn';
 import { LandingPage } from './routes/Landing';
-import { PrivacyPage } from './routes/Privacy';
-import { TermsPage } from './routes/Terms';
-import { TextPrivacyPage, TextSignUpPage, TextTermsPage } from './routes/TextTerms';
 import { WelcomePage } from './routes/Welcome';
 import { ForgotPasswordPage } from './routes/ForgotPassword';
 import { ResetPasswordPage } from './routes/ResetPassword';
@@ -16,17 +14,26 @@ import { OAuthConsentPage } from './routes/OAuthConsent';
 import { UpdatePage } from './routes/Update';
 import { ContactPage } from './routes/Contact';
 import { LedgerPage } from './routes/Ledger';
-import { ImportDafPage } from './routes/ImportDaf';
 import { SearchPage } from './routes/Search';
-import { MetricsPage } from './routes/Metrics';
-import { CalendarPage } from './routes/Calendar';
-import { CallsPage } from './routes/Calls';
-import { AdminPage } from './routes/Admin';
-import { SettingsPage } from './routes/Settings';
-import { MePage } from './routes/Me';
-import { ActivityPage } from './routes/Activity';
 import { StripeCallback } from './routes/StripeCallback';
+import { useMailSession } from './state/sponsorMail';
 import { cameBackFromConnect } from './lib/mailboxConnect';
+
+// Keep the main rep tabs, sign-in and account redirects in the entry bundle.
+const PrivacyPage = deferredPage('the privacy policy', async () => (await import('./routes/Privacy')).PrivacyPage);
+const TermsPage = deferredPage('the terms', async () => (await import('./routes/Terms')).TermsPage);
+const TextPrivacyPage = deferredPage('the text privacy policy', async () => (await import('./routes/TextTerms')).TextPrivacyPage);
+const TextSignUpPage = deferredPage('text sign-up', async () => (await import('./routes/TextTerms')).TextSignUpPage);
+const TextTermsPage = deferredPage('the text terms', async () => (await import('./routes/TextTerms')).TextTermsPage);
+const ImportDafPage = deferredPage('the import', async () => (await import('./routes/ImportDaf')).ImportDafPage);
+const MetricsPage = deferredPage('Metrics', async () => (await import('./routes/Metrics')).MetricsPage);
+const TodayPage = deferredPage('Today', async () => (await import('./routes/Today')).default);
+const CalendarPage = deferredPage('Calendar', async () => (await import('./routes/Calendar')).CalendarPage);
+const CallsPage = deferredPage('Inbox', async () => (await import('./routes/Calls')).CallsPage);
+const AdminPage = deferredPage('Admin', async () => (await import('./routes/Admin')).AdminPage);
+const SettingsPage = deferredPage('Settings', async () => (await import('./routes/Settings')).SettingsPage);
+const MePage = deferredPage('My activity', async () => (await import('./routes/Me')).MePage);
+const ActivityPage = deferredPage('Activity', async () => (await import('./routes/Activity')).ActivityPage);
 
 // A failed or cancelled Google sign-in comes back with the error in the query
 // string and in the URL fragment, which this hash router reads as an unknown
@@ -43,6 +50,7 @@ function UnknownRoute() {
 }
 
 export default function App() {
+  useMailSession();
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
@@ -72,6 +80,7 @@ export default function App() {
         <Route path="/ledger/import-daf" element={<ImportDafPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/metrics" element={<MetricsPage />} />
+        <Route path="/today" element={<TodayPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/calls" element={<CallsPage />} />
         <Route path="/admin/*" element={<AdminPage />} />

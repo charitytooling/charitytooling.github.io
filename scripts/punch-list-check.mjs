@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { cardFrom, indexed, readCards } from './punch-list.mjs';
+
+const cards = readCards();
+const original = readFileSync('to-dos/README.md', 'utf8');
+const generated = indexed(original, cards);
+assert.ok(generated === original, 'Index drift. Run npm run punch-list and include the updated README.');
+assert.ok(indexed(generated, cards.slice().reverse()) === generated);
+const raw = readFileSync('to-dos/' + cards[0].path, 'utf8');
+const broken = (key, value) => () => cardFrom('test.md', raw.replace(new RegExp('^' + key + ': .*$', 'm'), key + ': ' + value));
+assert.throws(broken('phase', '0'), /phase/);
+assert.throws(broken('stage', 'Shipped-ish'), /stage/);
+assert.throws(broken('group', 'stale'), /group/);
+assert.throws(broken('next', ''), /Missing next/);
+assert.throws(broken('title', 'X\ntitle: Y'), /Duplicate field/);
+assert.throws(() => indexed(original, [...cards, cards[0]]), /Duplicate or retired/);
+assert.throws(() => indexed(original, [...cards, {number: '1'}]), /Duplicate or retired/);
+assert.throws(() => indexed(original, cards.filter((c) => +c.number !== Math.min(...cards.map((x) => +x.number)))), /Missing card/);
+assert.throws(() => indexed(original.replace('<!-- punch-list:end -->', ''), cards), /markers/);
+const updated = indexed(original, cards.map((c) => c === cards[0] ? { ...c, next: 'Try A | B' } : c));
+assert.ok(updated.includes('Try A \\| B'));
+const highest = Math.max(...cards.map(c => +c.number));
+const remaining = cards.filter(c => +c.number !== highest);
+assert.throws(() => indexed(original, remaining), /Missing card/);
+const retired = original.replace(/^Retired,/m, 'Retired, #' + highest + ', test retirement.');
+assert.ok(!indexed(retired, remaining).includes('| [#' + highest + ' '));
+console.log('14 checks passed.');

@@ -71,14 +71,15 @@ export function WhenPicker({
   value,
   onChange,
   choices = WHEN_NEW,
+  todayYmd = toYmd(new Date()),
   disabled,
 }: {
   value: string;
   onChange: (ymd: string) => void;
   choices?: WhenChoice[];
+  todayYmd?: string;
   disabled?: boolean;
 }) {
-  const todayYmd = toYmd(new Date());
   const chosen = whenChoiceFor(value, todayYmd, choices);
   const [picking, setPicking] = useState(false);
   const byHand = picking || (!!value && chosen === null);
@@ -265,6 +266,7 @@ export type FollowUpDraft = {
 // The new follow-up form: With, When, Why, Whose. Without the relationship
 // columns it is the old form with better dates: When and Why only.
 export function FollowUpForm({
+  todayYmd,
   people,
   initialContactId,
   myId,
@@ -273,6 +275,7 @@ export function FollowUpForm({
   onSubmit,
   onCancel,
 }: {
+  todayYmd: string;
   people: PersonChoice[];
   initialContactId: string | null;
   myId: string | null;
@@ -282,7 +285,6 @@ export function FollowUpForm({
   onSubmit: (draft: FollowUpDraft) => Promise<void>;
   onCancel: () => void;
 }) {
-  const todayYmd = toYmd(new Date());
   // An empty placeholder row is nobody, so it cannot be who this is with.
   const [contactId, setContactId] = useState<string | null>(() =>
     nameablePeople(people).some((p) => p.id === initialContactId) ? initialContactId : null,
@@ -328,7 +330,7 @@ export function FollowUpForm({
       )}
       <div className="space-y-1.5">
         <GroupLabel>When</GroupLabel>
-        <WhenPicker value={dueDate} onChange={setDueDate} />
+        <WhenPicker todayYmd={todayYmd} value={dueDate} onChange={setDueDate} />
         {withTime && <TimePicker value={dueTime} onChange={setDueTime} disabled={saving} />}
       </div>
       <div className="space-y-1.5">
@@ -373,6 +375,7 @@ export function FollowUpForm({
 // picking a person hands it over. A time is set with its own button, because
 // a phone's time wheel passes through other times on the way.
 export function LaterBox({
+  todayYmd,
   dueDate,
   dueTime,
   assignedTo,
@@ -384,6 +387,7 @@ export function LaterBox({
   onTime,
   onHandOver,
 }: {
+  todayYmd: string;
   dueDate: string;
   // As the database holds it, or null or missing for the day as a whole.
   dueTime: string | null | undefined;
@@ -397,7 +401,6 @@ export function LaterBox({
   onTime: (time: string | null) => void;
   onHandOver: (userId: string) => void;
 }) {
-  const todayYmd = toYmd(new Date());
   const withTime = useFollowUpTime();
   const savedTime = hhmm(dueTime);
   const [time, setTime] = useState(savedTime ?? '');
@@ -411,6 +414,7 @@ export function LaterBox({
       <div className="space-y-1.5">
         <GroupLabel>Move to</GroupLabel>
         <WhenPicker
+          todayYmd={todayYmd}
           value={dueDate >= todayYmd ? dueDate : ''}
           choices={WHEN_LATER}
           disabled={busy}

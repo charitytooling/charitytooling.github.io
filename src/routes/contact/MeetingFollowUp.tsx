@@ -3,7 +3,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { TimeBox } from '@/components/FollowUpParts';
 import { hhmm } from '@/lib/followUpTime';
 import { meetingReason, timeWords } from '@/lib/meetingLink';
-import { canOwn, personFirstName, shortDate, toYmd } from '@/lib/relationships';
+import { canOwn, personFirstName, shortDate } from '@/lib/relationships';
+import { useFollowUpDay } from '@/state/followUpDay';
 import { useCreateFollowUp } from '@/state/notes';
 import { useFollowUpTime, useRelationshipColumns, useTeammates } from '@/state/relationships';
 
@@ -34,7 +35,7 @@ export function MeetingFollowUp({
   const teammates = useTeammates(charityId);
   // Someone who is not a member of this charity cannot own a follow-up.
   const ownsFollowUps = !withPeople || canOwn(user?.id ?? null, teammates.data ?? []);
-  const todayYmd = toYmd(new Date());
+  const { todayYmd, zone } = useFollowUpDay(charityId);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const create = useCreateFollowUp();
@@ -48,7 +49,7 @@ export function MeetingFollowUp({
   const at = withTime && timeWords(time) ? ` at ${timeWords(time)}` : '';
 
   async function set() {
-    if (!date) return;
+    if (!date || date < todayYmd) return;
     setError(null);
     try {
       await create.mutateAsync({
@@ -79,7 +80,7 @@ export function MeetingFollowUp({
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
           <label className="label" htmlFor="meeting-date">
-            Day
+            Day · {zone ?? 'Device time'}
           </label>
           <input
             id="meeting-date"
@@ -108,7 +109,7 @@ export function MeetingFollowUp({
         <button type="button" className="btn-ghost flex-1 py-2 text-sm" onClick={onClose} disabled={create.isPending}>
           No day yet
         </button>
-        <button type="button" className="btn-primary flex-1 py-2 text-sm" onClick={set} disabled={create.isPending || !date}>
+        <button type="button" className="btn-primary flex-1 py-2 text-sm" onClick={set} disabled={create.isPending || !date || date < todayYmd}>
           {create.isPending ? 'Saving...' : date ? `Set for ${shortDate(date, todayYmd)}` : 'Set follow-up'}
         </button>
       </div>

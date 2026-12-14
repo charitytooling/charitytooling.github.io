@@ -4,6 +4,77 @@ The punch list for CharityTooling: work that was asked for, discussed or partly 
 
 Each to-do is one file here, `to-dos/<slug>.md`, or a folder `to-dos/<slug>/README.md` when it needs a mock-up or other files beside it. This folder is not part of the site build, so nothing here is published to charitytooling.com. The repo is public, so a card never carries a real person's details or live data.
 
+The table below comes from the numbered cards. Edit the card, then run `npm run punch-list`.
+A **gated** card names an outside dependency. **Live checks** means some steps still need
+a real account, device or provider. Refer to [owner actions](owners-list.md) and the
+[release checklist](../docs/release-review.md) for those steps.
+
+[Review and acceptance](../docs/acceptance.md) explains how work moves from its own thread
+to a joint decision. **Tested locally** still needs review. Owner acceptance, release approval
+and live verification are separate decisions.
+
+<!-- punch-list:start -->
+
+## Cards
+
+29 active cards · 0 open · 20 building · 9 gated · 0 parked
+
+### Phase 1 · Stabilize
+
+| Card | Group | Progress | Next action |
+|---|---|---|---|
+| [#26 Automated PR checks](pr-checks.md) | building | Tested locally | Check the database job in the first draft PR. |
+| [#27 A reusable demo charity](demo-charity.md) | building | Tested locally | Try the walkthrough on a physical phone and review reset behavior. |
+| [#28 Consistent contact and reply rules](contact-rules.md) | building | Tested locally | Review ambiguous email notes and Write again with #22. Live delivery checks need approval. |
+| [#29 Accessible forms and dialogs](shared-controls.md) | building | Tested locally | Verify screen reader and physical iPhone behavior with #23. |
+| [#30 Release inventory and verification](release-review.md) | building | Tested locally | Review the four migrations and five functions before release. |
+| [#31 One current punch list](punch-list-index.md) | building | Tested locally | Verify the generated index in the first draft PR. |
+| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | building | Tested locally | Review renewal from a sponsor and the two-charity demo. Decide how reinstatement affects verification before a pilot. |
+
+### Phase 2 · Complete existing work
+
+| Card | Group | Progress | Next action |
+|---|---|---|---|
+| [#7 Calls and live transcription](calls-texts-and-history/README.md) | gated | Live checks | Owner to confirm the notice and consent review before enabling live transcription. |
+| [#15 Approved agents](mcp-agents-and-verbs.md) | gated | Live checks | Use a test account to verify a call note and the teammate task restriction. |
+| [#17 Donations and receipts](first-donation-and-receipt.md) | gated | Live checks | Verify the saved-link follow-up prompt with one owner-approved email. |
+| [#19 Account merge](join-two-accounts.md) | gated | Planned | Owner to supply the schema-only copy and confirm table ownership before development. |
+| [#20 Text delivery and consent](texts-punch-list.md) | gated | Live checks | Owner to include links in the campaign and submit for carrier review. |
+| [#21 Sponsor Gmail](gmail-punchlist.md) | gated | Live checks | Verify the new mailbox choice on #39 before checking live conversations. |
+| [#22 History and Activity](timeline-punchlist.md) | gated | Live checks | Check live delivery outcomes with approval and review the local recipient fixes. |
+| [#23 Sponsor conversation](sponsor-conversation/README.md) | gated | Live checks | Review the new message buttons and in-context replies, then verify typing and returning to History on a physical iPhone. |
+| [#24 Owner actions and approvals](owners-list.md) | gated | Tracking | Review the offline mailbox demo. Keep live Google checks on hold. |
+| [#25 Google Meet scheduling](meetings-on-google-calendar.md) | building | Tested locally | Review the local walkthrough and the coordinated release plan before live verification. |
+
+### Phase 3 · Simplify the daily routine
+
+| Card | Group | Progress | Next action |
+|---|---|---|---|
+| [#32 Today for each rep](today.md) | building | Tested locally | Review the charity clock, shared calls and first-contact suggestions with a rep. |
+| [#33 Conversation summary and draft recovery](sponsor-summary.md) | building | Tested locally | Review same-tab draft recovery and check the keyboard on a physical iPhone. |
+| [#34 Shared inbox and unfiled replies](inbox.md) | building | Tested locally | Review coverage filters, History links and private mail separation with two reps. |
+| [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | building | Tested locally | Review dismissal, teammate tasks and call wrap-up on a phone. |
+| [#40 Duplicate sponsor outreach](40-outreach.md) | building | Tested locally | Review the one-minute rule, shared addresses and retry guidance with the owner. |
+| [#41 Resume Today after opening a sponsor](41-resume.md) | building | Tested locally | Review Back and Next on a busy day with a rep and check phone scrolling and focus. |
+| [#42 Ownership in the shared Inbox](42-ownership.md) | building | Tested locally | Review a handoff and a shared conversation with two reps. |
+| [#43 Keyboard and small-screen sponsor messages](43-mobile.md) | building | Tested locally | Review initial focus, draft recovery and spoken feedback on a phone. |
+| [#44 Smaller startup for reps](44-startup.md) | building | Tested locally | Review the phone walkthrough and time a first visit on an uncached phone. |
+
+### Phase 4 · Assist the rep
+
+| Card | Group | Progress | Next action |
+|---|---|---|---|
+| [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Review the excerpts and check source jumps on a phone. |
+
+### Phase 5 · Scale
+
+| Card | Group | Progress | Next action |
+|---|---|---|---|
+| [#37 Fundraising opportunities and forecasts](fundraising-pipeline.md) | building | Tested locally | Review stages, the 14-day stall rule and forecast with a rep and charity lead. |
+| [#38 Guided charity onboarding](charity-onboarding.md) | building | Tested locally | Observe a new charity admin and a first-time rep using fictional records. |
+
+<!-- punch-list:end -->
+
 ## What a card leaves behind
 
 Enough that the next session does not have to work the decision out again:
@@ -141,6 +212,9 @@ Every card opens with this block. Each key is written once.
 ---
 name: "One line saying what the work is"
 number: 1
+title: Short title for the index
+phase: 1
+stage: Planned
 group: open
 status: asked 2026-12-04 by the owner · not designed
 summary: >
@@ -151,6 +225,7 @@ blocker: What it waits on, or "none".
 ---
 ```
 
+- `stage` tracks Planned, Building, Tested locally, Merged, Deployed or Verified. Use Live checks for a card with mixed rollout and Tracking for the owner list. Use the existing phase numbers 1 to 5.
 - `number` is one past the highest number ever given out, and is never reused once a card is retired, so "#1" always means the same work.
 - `group` is one of `open` (ready to pick up), `gated` (waits on an answer or a look from a person), `building` (a branch is on it; put the branch name in `status`) or `parked` (set aside on purpose).
 - `size` is S, M or L for the whole card. A card built as several pull requests says so: `L as a train of three (S · M · M)`.
@@ -159,23 +234,10 @@ blocker: What it waits on, or "none".
 
 - **Add**: write the file with the next free number, in a pull request like any other.
 - **Change**: edit the front matter (`status`, `next`, `group`) and the prose under it as the work moves.
-- **Retire**: delete the file when the work has shipped. The pull requests carry the record from then on.
-- **When a card counts as shipped**, by the owner's answer of 2026-12-11 ("Built and checked"): once everything a session can build and check is done. Steps only the owner or an outside party can take move to the Owner's list, card #24 (`owners-list.md`). A card that still owes a session a build, a mend, a walker's look or a check stays open, even when that waits on the owner.
+- **Accept** after the fix has been built, tested and reviewed together. Record the accepted scope, revision and date on the card. Keep each working thread open until explicit acceptance.
+- **Retire** once all required work and checks are complete and the owner has accepted the result. Keep the record in Git and add the number to the retirement list. Move outstanding owner or outside steps to [#24](owners-list.md). Never treat an unfinished check as passed. See the [review process](../docs/acceptance.md).
 
-## Cards
-
-| # | Card | Group | Size |
-|---|------|-------|------|
-| 7 | [Calls, texts and meetings from the app](calls-texts-and-history/README.md) | gated | L |
-| 15 | [MCP server: see and take back approved agents, and verbs for a rep's daily work](mcp-agents-and-verbs.md) | gated | L |
-| 17 | [The first donation and receipt, end to end](first-donation-and-receipt.md) | gated | S |
-| 19 | [Join two accounts into one](join-two-accounts.md) | gated | L |
-| 20 | [Texts: what is left to finish, mend and walk](texts-punch-list.md) | gated | S |
-| 21 | [My email with a sponsor: the looks nobody has made yet, and what is left to build](gmail-punchlist.md) | gated | M |
-| 22 | [The sponsor's timeline: the looks nobody has made yet, and what is left to build](timeline-punchlist.md) | gated | S |
-| 23 | [A sponsor's conversation: the one place a rep sees every call, text, email and note with a sponsor](sponsor-conversation/README.md) | gated | L |
-| 24 | [Owner's list: every step only the owner or an outside party can take](owners-list.md) | gated | S |
-| 25 | [A new Google Meet for each meeting, made with a Google Calendar event from the app](meetings-on-google-calendar.md) | gated | M |
+## Retired cards
 
 Retired, so the numbers are not given out again: #3, fit on the sponsor record (pull requests 10 and 13); #9, facts for the three charities (pull requests 60, 76, 77, 78 and 80); #5, onboard the first rep (pull requests 17, 41 and 86; its FAQ, script and email came through cards #8 and #9); #10, switch on what is merged (pull requests 61, 83 and 90; what is left to switch on is card #7's phone calls, in that card); #8, charity facts (pull requests 48, 49, 50, 51, 53, 54, 67, 68 and 89; the live check passed on 2026-12-07, apart from the form as seen by a rep, which the owner chose to skip); #2, research backfill (pull requests 5, 11, 21, 85, 92 and 75; the website pass is loaded for every active sponsor, and bulk-accept saved the high-confidence websites and phones on 2026-12-07; people, fit and the lower-confidence website phones stay in the Suggested panel for reps); #4, relationships and my calendar (pull requests 18, 19, 20, 26, 27, 43, 71, 73 and 79); #6, locked in: one rep, one charity, one sponsor (pull requests 30, 31, 32, 42, 44, 55, 64, 70 and 87; the two-person live check passed on 2026-12-08, with two test accounts signed in through card #12 in the iPhone simulator, one in Safari and one in the installed app; the line on a Search result was read in a desktop browser, because the simulator's browser crashes on the Search page); #1, a tutorial for new users (pull requests 8, 9, 15, 26 and 95; both parts of its phone check passed, part 2 on 2026-12-08 as a test account that is a Rep, signed in through card #12 in the iPhone simulator, which the owner chose over waiting for a real new person's first sign-in; the top bar and the tabs answering a tap while the tutorial is up were seen on the live site the same day, on the phone and on a wide screen); #14, FAQ and call script (pull requests 121, 123, 126, 131 and 132; both migrations were run on 2026-12-10 and the live site was looked at the same day, signed in, in a sandbox charity, as the owner and as a test Rep signed in through card #12; the owner kept both recommended answers, so a rep still adds an FAQ entry and only an admin changes, deletes or reorders one, and the call script opens from a sponsor's page only; an admin who is not a super admin was not tried on the live site; a Rep adding an entry was, on 2026-12-13 at 02:28 UTC in Chrome at 1512 wide, as the second test account in the first sandbox charity, and passes: "+ Add FAQ" takes a question and an answer, the entry is saved first in the list and reads back after a reload, and a Rep is offered no change, delete or reorder on any entry, their own included, and the call script only ticks; the Question and Answer labels on the form were not tied to their boxes, so a click on a label did not reach its box, mended on 2026-12-13 in pull request 380, in both the add form and the edit form, and seen live the same day at 17:53 UTC by the browser walker, as the owner, in the first sandbox charity, on the build `index-BHfSWaVX.js`, at 1280 by 800, dark, reached by the composer's Call tab: in "+ Add FAQ" a press on "Answer" puts the cursor in the answer box and one on "Question" in the question box, each time, and the box reads by its label; in an entry's edit form the same; both forms cancelled, nothing saved, the entry reads as before); #12, test device (pull requests 98 and 169; switched on on 2026-12-08, and all seven steps of its live run passed, the last on 2026-12-10, when an invite of a test account to a real charity was refused by the database's guard; the owner kept the Test device link on the public sign-in screen; how to sign a test account in and how to drive the simulator are now under "Test accounts" in this file); #18, the Search page crash (pull requests 140, 149, 158, 176 and 181; Search loaded its whole list by itself, the Ledger drew every row, the search box scrolled away, and Back from a sponsor landed at the top of the Ledger in iPhone Safari: all four are mended and live; the crash was the iOS 26.2 simulator's, not the page's; the owner had the six steps run on an iOS 26.4 simulator on 2026-12-10, not on a real iPhone, on the live site in Safari and in the installed app, and nothing crashed; Back was seen right on the live site after pull request 176, 2 of 2; what the card learned is now under "The stand-in, and the simulator that crashes" in this file); #13, the MCP server's first sign-in and live check (pull requests 101, 106, 116 and the one that retired it; on 2026-12-11 an agent in Claude Code signed in as the owner, and in a sandbox charity the six reading verbs answered with the right shape, `update_charity_facts` and `update_charity_settings` each changed a value and changed it back, and an agent was refused a change to its own person's access; Take back in Settings, Agents ended the agent's sign-in on its next call, and a second sign-in was refused with Refuse; the owner said the sending address showing in `get_charity` is fine, and chose to skip the try of what a rep's agent is refused, which the Worker's test proves against a stand-in only; `invite_user` was not tried, for want of an address; what passed and what is still unproven are in `mcp/README.md`).; #11, users and their charities (pull requests 97, 100, 102, 109 and 170; retired 2026-12-11 under the owner's rule of that day, with everything built and the first add and take out proved in a sandbox charity; the first two invites and the clean-up of spare accounts are the owner's, on the Owner's list, card #24); #16, the verification record (pull requests 128, 129 and 133; retired 2026-12-11 under the same rule, with the table, the card and the marks live and seen; the first real record and a super admin as a digest recipient, which the owner said yes to that day, are on the Owner's list; `bash scripts/verification-rules-check.sh` and `node scripts/verification-digest-replay.mjs` still check it). The next new card is #26.
 
@@ -183,14 +245,16 @@ Retired, so the numbers are not given out again: #3, fit on the sponsor record (
 
 ### Where every card stands
 
-This table was card #5's until that card was retired on 2026-12-07. Each open card's session keeps its own row and takes it out when the card is retired. Where a row and its card differ, the card's own front matter is right.
+Use [the current board](#cards) for priority and next steps. The tables below preserve the earlier release notes.
+
+This table was card #5's until that card was retired on 2026-12-07. The generated board above supersedes these historical rows. Where a row and its card differ, the card's own front matter is right.
 
 **What is left for a session on each open card**, as of 2026-12-11, when the owner's rule closed cards #11 and #16. What only the owner or an outside party can do is on the Owner's list, card #24.
 
 | Card | Left for a session |
 |---|---|
 | #7 calls and texts | Live transcription behind a switch on each line is being built since 2026-12-12, to twelve picks the owner took. The server (pull request 344) and the page (pull request 345) are merged and `phone-webhook` is deployed. Its migration ran on 2026-12-12 and read back as expected, with every line's switch off, so a super admin now sees the switch on a line's Phone line card and nothing else changes. The foot mend was seen on the stand-in and on an iPhone simulator, and the live site twice with every switch off, the last time on 2026-12-13 at 17:10 UTC: all pass, and only the call screen is unseen there, because it needs a call. On an iPhone simulator, on the stand-in on 2026-12-13, the foot mend also passes under a finger's drag, and the Phone line card's live words part reads right at a phone's width. On the live site on a phone, signed in as a test account, History on the test sponsor with 18 calls shows no "Read the live words" (17:45 UTC). The card's "Live words: start here" says where each stands and what it owes. On 2026-12-13 the line was moved to the first charity (18:43 UTC) and its recording notice turned off (18:44 UTC), each on the owner's typed line, and both charities' Phone line cards were read back; Twilio's AI/ML addendum reads ticked in the line's sub-account: "The line moved: start here, 2026-12-13". Then, each after the owner's step: one call from the first charity, step 2 switched on and one call in, and steps 3 and 4 walked once the owner names a link, a file and an address. |
-| #25 a new Meet for each meeting | Every call answered 2026-12-13 (the ten, and the new A to E, all as picked; Zoom beside Meet is a long-term direction, not planned). Pull request 396 (the function `google-meeting`, `status` alone) is merged and not deployed. Next, in the card's "Pick up here": the narrower scope `calendar.events.owned` in one line, the first deploy, then pull request 2 (`make`, `cancel` and the `meetings` table, with its migration). |
+| #25 a new Meet for each meeting | The [local walkthrough and handoff](../docs/meeting-preview.md) on `codex/meetings` cover the narrower scope and steps 2 through 7. Step 1 is merged. Review, owner approval, Workspace setup and live verification are still open. |
 | #15 MCP agents and verbs | After one more `/mcp` sign-in as a test account: try a call note and the refusal of a teammate's follow-up, then retire. Every verb of the card but `add_user` was called in a sandbox charity on 2026-12-13, and version 0.4.1, with both mends, was deployed and read back the same day. |
 | #17 first donation and receipt | The one send for "When is the video call?" again, on the owner's new typed yes, and a look at its question's two boxes if it goes. The tenth fault (an empty sender name refused by the mail service, nothing sent) is mended in pull request 373, merged, and its three functions deployed and read back on 2026-12-13. The verification card's date boxes passed the same day on an iOS 26.4.1 simulator with the owner signed in. The composer's new words for a refused send were seen the same day at 17:21 UTC, on a test send to an example.com address, which the mail service turns away by its domain. The install card is not drawn in Safari signed out (seen 2026-12-13, 17:08 UTC). The first press that failed twice was tried again on a phone as a test account the same day, on a test check that was never saved: "Review receipt" drew the receipt at the first press two times of two (17:40 and 17:41 UTC), so it is not brought up again. |
 | #19 join two accounts | Build the copy of the database from the owner's dump and check it with the card's query. Design starts only after that. |
@@ -285,7 +349,7 @@ Easy to lose, and not on any card:
 
 Learned on cards that are now retired, and true of this repo in general:
 
-- **The app cannot run against a backend locally.** There is no `.env.local` and no test database. `npm ci`, then `npm run build`, is the check before a merge; the live site is the check after.
+- **Local verification** uses the [offline preview](../docs/meeting-preview.md) and [disposable database checks](../docs/testing.md). Provider-specific behavior still needs a separate live check.
 - **`npm run build` rewrites `tsconfig.app.tsbuildinfo` and `tsconfig.node.tsbuildinfo`**, which are tracked. Put them back with `git checkout --` before committing.
 - **A session cannot sign in to a real account.** The owner signs in to charitytooling.com in the session's browser pane; the session then works as the owner. The pane's sign-in can be gone the next time it is looked at; the owner then signs in again. A test account, which lives only in a sandbox charity, is signed in on the simulator from Admin, Test sign-ins, with nothing typed: "Test accounts", near the top of this file, says how. A session approves only a label it has just put on a screen itself.
 - **The site uses a hash router.** A page's address is `https://charitytooling.com/#/ledger`; without the `#` it is a GitHub Pages 404.

@@ -20,6 +20,15 @@ export type MailThread = {
   snippet: string | null;
 };
 
+// A saved thread can also be removed from History while this panel is open.
+// Never announce a previous save after its shared copy has disappeared.
+export function sharingNotice(savedId: string | null, saved?: { saved_id: string; added: number }, removed?: number) {
+  if (!savedId) return removed === undefined ? '' : 'No longer shared in History. Your mailbox is unchanged.';
+  if (!saved || saved.saved_id !== savedId) return '';
+  if (!saved.added) return 'No new messages to share.';
+  return saved.added === 1 ? 'Shared 1 message in History.' : `Shared ${saved.added} messages in History.`;
+}
+
 // A charity's own list of mail domains, as the admin page reads it.
 export type MailDomain = { id: string; domain: string };
 export type MailDomains = {
@@ -95,6 +104,7 @@ export type SavedThread = {
 // One saved mail as History lists it: who, when and the subject, without its
 // words. The words are read when the mail is opened.
 export type SavedLine = {
+  rfc_message_id: string | null;
   id: string;
   thread_id: string;
   customer_id: string;
@@ -110,7 +120,7 @@ export type SavedLine = {
 };
 
 export const SAVED_LINE_COLUMNS =
-  'id, thread_id, customer_id, sent_at, direction, from_sponsor, from_name, from_email, subject, snippet, created_at';
+  'id, rfc_message_id, thread_id, customer_id, sent_at, direction, from_sponsor, from_name, from_email, subject, snippet, created_at';
 export const SAVED_THREAD_COLUMNS =
   'id, charity_id, customer_id, contact_id, user_id, subject, mail_count, in_count, first_mail_at, last_mail_at, last_direction, saved_at';
 export const SAVED_MESSAGE_COLUMNS =

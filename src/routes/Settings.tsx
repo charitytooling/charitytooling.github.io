@@ -21,6 +21,7 @@ import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
 import { AgentsSection } from './settings/AgentsSection';
 import { CalendarFeedSection } from './settings/CalendarFeedSection';
+import { GettingStarted } from './settings/GettingStarted';
 import { LeaveCharitySection } from './settings/LeaveCharitySection';
 import { MailboxesSection } from './settings/MailboxesSection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
@@ -129,6 +130,8 @@ export function SettingsPage() {
           { id: 'settings-app', label: 'The app' },
         ]}
       />
+
+      <GettingStarted />
 
       <PageGroup id="settings-account" title="Your account" about="Who you are here, how you sign in, and which Google mailboxes are yours.">
         <section className="card space-y-3">

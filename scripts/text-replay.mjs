@@ -71,6 +71,7 @@ class Query {
     this.conflict = (opts?.onConflict ?? 'id').split(',');
     return this;
   }
+  delete() { this.op = 'delete'; return this; }
   update(patch) {
     this.op = 'update';
     this.patch = patch;
@@ -129,6 +130,8 @@ class Query {
       if (had) Object.assign(had, r);
       else rows.push({ agreed_at: null, agreed_by: null, opted_out_at: null, opted_in_at: null, ...r });
       out = [had ?? r];
+    } else if (this.op === 'delete') {
+      db.tables[this.name] = rows.filter((r) => !match(r));
     } else if (this.op === 'update') {
       out = rows.filter(match);
       for (const r of out) Object.assign(r, this.patch);
@@ -156,6 +159,15 @@ function fakeClient(_url, _key, opts) {
   const bearer = opts?.global?.headers?.Authorization ?? '';
   return {
     from: (name) => new Query(name),
+    // The real RPC and its expiry are exercised in outreach-guard-check.
+    async rpc(name, { p_charity_id: charity_id, p_fingerprint: fingerprint, p_attempt_id: attempt_id }) {
+      assert.equal(name, 'claim_outreach');
+      assert.equal(_key, 'service-key');
+      const claims = table('outreach_claims');
+      if (claims.some(c => c.charity_id === charity_id && c.fingerprint === fingerprint)) return { data: false };
+      claims.push({ charity_id, fingerprint, attempt_id });
+      return { data: true };
+    },
     auth: {
       getUser: async () => {
         const id = bearer.startsWith('Bearer user:') ? bearer.slice('Bearer user:'.length) : null;

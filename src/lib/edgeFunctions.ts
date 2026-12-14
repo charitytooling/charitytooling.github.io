@@ -2,6 +2,13 @@ import { supabase } from './supabase';
 import type { MailDomains, MailList, MailOpened } from './sponsorMail';
 import type { AsideList, UnfiledList } from './unfiledMail';
 
+export type MeetingMessage = {
+  meeting_id: string;
+  meeting_minutes: number;
+  meeting_start: string;
+  meeting_recipient: string;
+};
+
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>(name, { body });
   if (error) throw error;
@@ -130,10 +137,13 @@ export const edgeFunctions = {
   adminReset(args: { user_id: string; charity_id?: string; method: 'magic_link' | 'temp_password' | 'suspend' | 'unsuspend' }) {
     return invoke<{ ok: true; link?: string | null; expires_minutes?: number; password?: string } | { error: string }>('admin-reset', args);
   },
-  sendEmail(args: {
+  // A legacy service requires subject, so it cannot send a reply as a new email.
+  sendEmail(args: Partial<MeetingMessage> & (
+    | { subject: string; reply_to_message_id?: never; reply_subject?: never }
+    | { subject?: never; reply_to_message_id: string; reply_subject: string; contact_id: string }
+  ) & {
     customer_id: string;
     charity_id: string;
-    subject: string;
     body_html: string;
     template_id?: string;
     contact_id?: string;
@@ -152,7 +162,7 @@ export const edgeFunctions = {
   // A text from the charity's number to a sponsor (card #7, step 5).
   // `agreed` is the rep's tick that this person agreed to be texted, needed
   // the first time a number is texted.
-  textSend(args: { charity_id: string; customer_id: string; contact_id?: string; body: string; agreed?: boolean }) {
+  textSend(args: Partial<MeetingMessage> & { charity_id: string; customer_id: string; contact_id?: string; body: string; agreed?: boolean }) {
     return invoke<{ ok: true; text_id: string; status: string }>('phone-text', { action: 'send', ...args });
   },
   // Calls from the app (card #7). `phoneStart` rings the rep's own proved
@@ -278,6 +288,26 @@ export const edgeFunctions = {
   // The rep's own Google Mail with a sponsor. `sponsorMailStatus` says whether
   // their mailbox can be read at all; nothing is shown while it cannot. The
   // function reads only the caller's own mailbox: none of these names one.
+  mailboxSetting(charityId: string) {
+    return invoke<{
+      ok: true; enabled: boolean; domains: string[]; signed_in: boolean; selected: string | null; until: string | null;
+    }>('sponsor-mail', { action: 'mailbox_setting', charity_id: charityId });
+  },
+  beginMailbox(charityId: string) {
+    return invoke<{ ok: true; client_id: string; nonce: string }>('sponsor-mail', { action: 'mailbox_begin', charity_id: charityId });
+  },
+  cancelMailbox(charityId: string, nonce: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_cancel', charity_id: charityId, nonce });
+  },
+  reviewMailbox(charityId: string, credential: string) {
+    return invoke<{ ok: true; address: string }>('sponsor-mail', { action: 'mailbox_review', charity_id: charityId, credential });
+  },
+  verifyMailbox(charityId: string, credential: string) {
+    return invoke<{ ok: true; address: string }>('sponsor-mail', { action: 'mailbox_verify', charity_id: charityId, credential });
+  },
+  resetMailbox(charityId: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_reset', charity_id: charityId });
+  },
   sponsorMailStatus(charityId: string) {
     // `sign_in_with_google`: the mailbox could be read, but this session was
     // not made by signing in with Google, so it is not. The charity is named
@@ -291,6 +321,7 @@ export const edgeFunctions = {
       available: boolean;
       sign_in_with_google?: boolean;
       reading_off?: boolean;
+      until?: string;
       connect?: boolean;
       domains?: string[];
       address?: string;

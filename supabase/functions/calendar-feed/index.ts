@@ -89,8 +89,8 @@ async function openFollowUps(
 ): Promise<FeedFollowUp[] | null> {
   const columns =
     'id, due_date, reason, customer_id, customer:customers(display_name), contact:customer_contacts(first_name, last_name)';
-  const read = (select: string) =>
-    service
+  const read = (select: string, omitMeetings = false) => {
+    const query = service
       .from('follow_ups')
       .select(select)
       .eq('charity_id', charityId)
@@ -98,11 +98,15 @@ async function openFollowUps(
       .in('status', ['open', 'snoozed'])
       .order('due_date', { ascending: true })
       .limit(MAX_ROWS);
+    return omitMeetings ? query.is('google_meeting_id', null) : query;
+  };
 
   // With the time of day when the database has that column, without it when
   // it does not: asking for a column that is not there is refused.
-  let res = await read(`${columns}, due_time`);
-  if (res.error) res = await read(columns);
+  // A Google meeting is already an event. Filter before the row limit.
+  let res = await read(`${columns}, due_time`, true);
+  if (res.error?.code === '42703') res = await read(`${columns}, due_time`);
+  if (res.error?.code === '42703') res = await read(columns);
   if (res.error || !res.data) {
     console.error('calendar-feed: follow-ups unavailable', res.error?.message);
     return null;

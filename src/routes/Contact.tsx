@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import {
   displayName,
   hasAnyInfo,
@@ -21,25 +21,35 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
 import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
-import { timeLabel } from '@/lib/followUpTime';
+import { commitmentDate, type DayItem } from '@/lib/today';
+import { advanceToday, nextToday, resumeToday, sponsorPath, type Visit } from '@/lib/todayResume';
+import { useCharityDate } from '@/state/followUpDay';
+import { useToday } from '@/state/today';
+import { VisitStopwatch } from '@/components/VisitStopwatch';
+import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@/state/approaches';
 import { useMyCharities } from '@/state/charities';
-import { approachView, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
+import { approachView, openApproach, holderGone, holderLabel, normEin, type ApproachView } from '@/lib/approaches';
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
-import { MailIcon, MessageIcon, MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { Composer } from '@/routes/contact/Composer';
 import { TextComposer } from '@/routes/contact/TextComposer';
-import { useCustomerTexts, useLineTexts } from '@/state/texts';
+import { useCustomerTexts, useLineTexts, useTextNumber } from '@/state/texts';
 import { MicTestModal } from '@/components/MicTest';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
+import { NextStep } from './contact/NextStep';
+import type { Outreach } from './contact/outreach';
 import { NoteForm } from './contact/NoteForm';
 import { LastReached, SponsorTimeline } from './contact/timeline/Timeline';
-import { composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
+import { FIT_LABEL, NOT_JUDGED_LABEL } from '@/lib/fit';
+import { formatCents, useDonations } from '@/state/donations';
+import { agoWords, inWords, composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
+import { mailboxVisit, matchesMailboxSponsor } from '@/lib/mailboxVisit';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
@@ -53,11 +63,11 @@ import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
 import { useFootFirst } from '@/lib/footFirst';
 import { useAtFoot, useStartAtFoot, useStartAtTop } from '@/lib/scrollToTop';
 import {
-  canOwn,
   dueLabel,
   lastSpoke,
   nextFollowUpFor,
   ownerLabel,
+  personName,
   shortDate,
   teammateLabel,
   toYmd,
@@ -67,9 +77,18 @@ import { askConfirm } from '@/components/ConfirmDialog';
 
 export function ContactPage() {
   const { id } = useParams<{ id?: string }>();
+  const entry = useLocation().state?.today;
+  // Next on Today replaces the sponsor entry. Start each such sponsor on
+  // its own requested side, with fresh editors even on a cache hit.
+  return <SponsorPage key={entry ? id : undefined} id={id} entry={entry} />;
+}
+
+function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
+  const page = useRef<HTMLDivElement>(null);
   const customer = useCustomer(id);
   const notes = useNotes(id);
   const followUps = useFollowUps(id);
+  const giving = useDonations(id);
   const createNote = useCreateNote();
   const isSuper = useIsSuperAdmin();
   const { user } = useAuth();
@@ -80,16 +99,18 @@ export function ContactPage() {
   const isCharityAdmin = useIsCharityAdmin(customer.data?.charity_id ?? null);
   const navigate = useNavigate();
   const setSticky = useSetStickyCustomer();
+  const [sentTo, setSentTo] = useState<Outreach | null>(null);
+  const [reply, setReply] = useState<FollowOn['reply']>();
   const [composerOpen, setComposerOpen] = useState(false);
   // Who the composer starts on when it was opened from a Calendar row
   // (/contact/<id>?compose=<person id>); null means the primary person.
   const [composeTo, setComposeTo] = useState<string | null>(null);
-  // The address asked for the email window and the sponsor has no address to
-  // write to: said on the page, where the window would have been.
-  const [noAddress, setNoAddress] = useState(false);
+  // Remember which address a stale Calendar or Activity link asked for.
+  const [missingRecipient, setMissingRecipient] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   // Carriage 5 of card #23, for the devices that have asked for it.
   const footFirst = useFootFirst(searchParams.get('foot'));
+  const historyEvent = searchParams.get('event');
   const footRef = useRef<HTMLDivElement>(null);
   // Counts the times the page is sent to its foot again while the same
   // sponsor is open, and kept there a few seconds while lines arrive: the
@@ -107,7 +128,10 @@ export function ContactPage() {
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
   // Which sponsor's Details side is showing on a narrow screen. Kept by id, so
   // the next sponsor opens on its conversation.
-  const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // Today links directly to the side with follow-ups and donations.
+  const [detailsFor, setDetailsFor] = useState<string | null>(() =>
+    searchParams.get('details') === '1' ? id ?? null : null,
+  );
   // Who a new follow-up starts on: a person's id, or null for nobody yet.
   const [newFollowUpWith, setNewFollowUpWith] = useState<string | null>(null);
   // Card #4: a follow-up's person and owner, once the database can hold them.
@@ -117,7 +141,7 @@ export function ContactPage() {
   const hasApproaches = useApproachesTable();
   const approaches = useCustomerApproaches(id, hasApproaches);
   const signals = useApproachSignals(customer.data?.charity_id ?? null, hasApproaches);
-  const { data: myCharities } = useMyCharities();
+  const { data: myCharities, isError: charityError } = useMyCharities();
   // Card #7: calls through the charity's own line, once the database can
   // hold them, the charity has a line and this rep has proved a phone.
   const calling = useAppCalling(customer.data?.charity_id ?? null, user?.id ?? null);
@@ -127,6 +151,14 @@ export function ContactPage() {
   // is on. A sponsor's texts show in History wherever there are any.
   const textsOn = useLineTexts(calling.line?.id);
   const texts = useCustomerTexts(id, calling.hasTables, textsOn);
+  const primary = primaryContact(customer.data);
+  const primaryPhone = primary?.phone ?? null;
+  const callPhone = primaryPhone?.trim() || customer.data?.website_phone?.trim() || customer.data?.filing_phone?.trim() || null;
+  const textNumber = usNumber(callPhone);
+  // Check the charity's current permission for the exact number. An old STOP
+  // can be superseded by START, including on another sponsor sharing that number.
+  const checkStop = textsOn && !!texts.data?.some(t => t.other_number === textNumber && t.keyword === 'stop');
+  const permission = useTextNumber(customer.data?.charity_id, textNumber, checkStop);
   const [textOpen, setTextOpen] = useState(false);
   // Who the text window is for when it was opened from a line in History;
   // null means the primary person, as the Text button.
@@ -147,6 +179,15 @@ export function ContactPage() {
   const hardDelete = useDeleteCustomer(id ?? '');
 
   const loadedId = customer.data?.id ?? null;
+  const { activeCharityId } = useActiveCharity();
+  const mailbox = mailboxVisit(useLocation().state, useNavigationType(), user?.id, activeCharityId);
+  const activeSponsor = !charityError && customer.data?.charity_id === activeCharityId &&
+    !!myCharities?.some((c) => c.id === activeCharityId);
+  const fromMailboxes = mailbox?.customerId === id && matchesMailboxSponsor(mailbox, customer.data);
+  const revealMail = activeSponsor && fromMailboxes;
+  useEffect(() => {
+    if (revealMail && id) setDetailsFor(id);
+  }, [revealMail, id]);
   useEffect(() => {
     if (loadedId) setSticky(loadedId);
   }, [loadedId, setSticky]);
@@ -162,7 +203,7 @@ export function ContactPage() {
   // And again each time `footAgain` counts: on a phone, Details and then
   // Conversation left the page at its top; and a composer that opens, folds
   // or saves a note with the page at its foot would leave it off its foot.
-  useStartAtFoot(footFirst && loadedId ? `${loadedId}:${footAgain}` : null, footRef);
+  useStartAtFoot(footFirst && loadedId && ((!historyEvent && !fromMailboxes) || footAgain > 0) ? `${loadedId}:${footAgain}` : null, footRef);
   // And kept there as the composer changes height or an iPhone's keyboard
   // goes, where the page was at its foot.
   const atFoot = useAtFoot(footRef, footFirst ? loadedId : null);
@@ -194,10 +235,11 @@ export function ContactPage() {
   // sponsor with no address used to wait, unseen, and open on the next one.
   useEffect(() => {
     setComposerOpen(false);
+    setReply(undefined);
     setComposeTo(null);
     setTextOpen(false);
     setTextTo(null);
-    setNoAddress(false);
+    setMissingRecipient(null);
   }, [id]);
   const composeParam = searchParams.get('compose');
   const loaded = customer.data ?? null;
@@ -205,13 +247,17 @@ export function ContactPage() {
     if (!loaded || loaded.id !== id || !composeParam) return;
     const asked = composeFromAddress(composeParam, {
       primaryEmail: primaryContact(loaded)?.email,
+      contacts: sortedContacts(loaded),
       archived: loaded.archived_at != null,
     });
     if (asked.open) {
+      setMissingRecipient(null);
+      setReply(undefined);
       setComposeTo(asked.to);
       setComposerOpen(true);
     } else {
-      setNoAddress(asked.noAddress);
+      setComposerOpen(false);
+      setMissingRecipient(asked.noAddress ? composeParam : null);
     }
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
@@ -225,9 +271,18 @@ export function ContactPage() {
   // So make the top bar follow the sponsor: remember their charity and start
   // the app again on it, as picking it in the top bar does. Not while a call
   // is going, which a fresh start would cut; the page says so instead.
-  const { activeCharityId } = useActiveCharity();
+  useEffect(() => {
+    setSentTo(null);
+  }, [id, activeCharityId, user?.id]);
+  useEffect(() => {
+    if (composerOpen || textOpen) setSentTo(null);
+  }, [composerOpen, textOpen]);
   const activeCall = useActiveCall();
   const theirCharityId = customer.data?.charity_id ?? null;
+  const zone = entry && !charityError ? myCharities?.find(c => c.id === activeCharityId)?.default_tz : null;
+  const day = useCharityDate(zone);
+  const visit = id && user && activeCharityId && zone && day && (!theirCharityId || theirCharityId === activeCharityId)
+    ? resumeToday({ rep: user.id, charity: activeCharityId, zone, day }, entry, id) : null;
   const elsewhere =
     !!theirCharityId &&
     !!activeCharityId &&
@@ -235,9 +290,9 @@ export function ContactPage() {
     !!myCharities?.some((x) => x.id === theirCharityId);
   const callGoing = !!activeCall && !activeCall.over;
   useEffect(() => {
-    if (!elsewhere || callGoing || !theirCharityId) return;
+    if (!elsewhere || callGoing || !theirCharityId || mailbox?.customerId === id) return;
     if (rememberCharity(theirCharityId)) window.location.reload();
-  }, [elsewhere, callGoing, theirCharityId]);
+  }, [elsewhere, callGoing, theirCharityId, mailbox?.customerId, id]);
 
   // If the customer in the URL no longer exists (e.g. sticky points at a
   // deleted row), drop the sticky so the next landing falls back to the queue
@@ -269,6 +324,7 @@ export function ContactPage() {
             : 'This sponsor did not load. Check your connection, then try again.'}
         </p>
         <div className="flex flex-wrap gap-2">
+          {visit && <button type="button" className="btn-ghost" onClick={() => navigate(-1)}>Back to Today</button>}
           {!notThere && (
             <button type="button" className="btn-ghost" onClick={() => customer.refetch()}>
               Try again
@@ -285,23 +341,19 @@ export function ContactPage() {
   const c = customer.data;
   const name = displayName(c);
   const isArchived = c.archived_at != null;
-  const primary = primaryContact(c);
   const primaryEmail = primary?.email ?? null;
-  const primaryPhone = primary?.phone ?? null;
-  // The number Call rings: the primary person's own line when there is one,
-  // else the sponsor's front door, as the Calendar row and phone-call do.
-  const callPhone = primaryPhone?.trim() || c.website_phone?.trim() || c.filing_phone?.trim() || null;
   // Talk here is a second button beside Call, where it can work (card #7).
   const talkOffered = talkHere && !!usNumber(callPhone);
   // Text is a button of its own where the line may text (card #7, step 5).
   // It texts the number Call would ring.
   const textOffered = textsOn && !!calling.line;
-  const textNumber = usNumber(callPhone);
   // Hide fully-empty placeholder contacts (no name, email, phone, or note) so
   // the People card doesn't surface '(1)' / '(unnamed)' for nothing. The DB
   // rows are untouched -- this is display-only, so primaryContact() and the
   // donation-flow contact picker still see the full set.
   const allContacts = sortedContacts(c).filter(hasAnyInfo);
+  const hasRecipient = (recipient: string | null) =>
+    composeFromAddress(recipient ?? 'primary', { primaryEmail, contacts: allContacts, archived: isArchived }).open;
   const followUpList = followUps.data ?? [];
   // Hide the Follow-ups card when there is nothing to show, unless the user
   // is actively opening a brand-new follow-up via the shortcut next to the
@@ -324,7 +376,11 @@ export function ContactPage() {
     view.kind === 'teammate' && !holderGone(view.approach.rep_id, team)
       ? holderLabel(view.approach.rep_id, myId, team)
       : null;
-  const charityName = myCharities?.find((x) => x.id === c.charity_id)?.name ?? 'this charity';
+  const approach = openApproach(approaches.data ?? []);
+  const next = followUpList.filter((f) => f.status !== 'done').sort(byDayThenTime)[0];
+  const withPerson = next?.contact_id ? allContacts.find((p) => p.id === next.contact_id) : null;
+  const sponsorCharity = myCharities?.find((x) => x.id === c.charity_id);
+  const charityName = sponsorCharity?.name ?? 'this charity';
   // Who the Call button rings: the primary person by name when the number is
   // their own, else the sponsor.
   const callWho =
@@ -342,8 +398,18 @@ export function ContactPage() {
     const who = (own ? `${person?.first_name ?? ''} ${person?.last_name ?? ''}`.trim() : '') || name;
     return { person, phone, who };
   };
-  const textReach = reachFor(textTo) ?? reachFor(null);
+  const textReach = reachFor(textTo);
   const textToNumber = usNumber(textReach?.phone);
+
+  function openEmail(contactId: string | null, parent?: FollowOn['reply']) {
+    setReply(parent);
+    setComposeTo(contactId);
+    setComposerOpen(true);
+  }
+  function openText(contactId: string | null) {
+    setTextTo(contactId);
+    setTextOpen(true);
+  }
 
   // A line's next move in History (Call again, Call back, Write again,
   // Reply), drawn with the same call button and the same two windows as the
@@ -351,9 +417,11 @@ export function ContactPage() {
   // An archived sponsor is offered none: History is told so below, and
   // followOns then asks for no move to be drawn.
   const renderFollowOn = (next: FollowOn): ReactNode => {
-    const LINK = 'text-accent hover:underline disabled:opacity-50';
+    if (elsewhere) return null;
+    const LINK = 'inline-flex max-w-full min-h-11 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-3 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900';
     const reach = reachFor(next.contactId);
     if (!reach) return null;
+    if (next.kind === 'text' && permission.data?.opted_out_at && usNumber(reach.phone) === textNumber) return null;
     // mayFollowOn says what must be on file, and that a call or a text that
     // came in is answered only at the number it came from.
     if (!mayFollowOn(next, { phone: reach.phone, email: reach.person?.email, mayText: textOffered })) return null;
@@ -386,10 +454,8 @@ export function ContactPage() {
         <button
           type="button"
           className={LINK}
-          onClick={() => {
-            setComposeTo(next.contactId);
-            setComposerOpen(true);
-          }}
+          aria-haspopup="dialog"
+          onClick={() => openEmail(next.contactId, next.reply)}
         >
           {next.label}
         </button>
@@ -399,10 +465,8 @@ export function ContactPage() {
       <button
         type="button"
         className={LINK}
-        onClick={() => {
-          setTextTo(next.contactId);
-          setTextOpen(true);
-        }}
+        aria-haspopup="dialog"
+        onClick={() => openText(next.contactId)}
       >
         {next.label}
       </button>
@@ -434,22 +498,53 @@ export function ContactPage() {
     }
   }
 
-  // One place to act from (card #23, carriage 3): what were the Reach out,
-  // For the call and Log a note blocks, a tab each. The buttons and the note
-  // form are the same ones; only where they sit has changed.
+  async function leaveTodaySponsor(button: HTMLButtonElement, next?: DayItem) {
+    if (!visit || !page.current || composerOpen || textOpen) return;
+    // Inline note and follow-up editors don't have outgoing draft recovery.
+    // Hidden composer tabs and the other side of the phone still count.
+    const fields = page.current.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      '[data-region="conversation"] textarea, [data-region="conversation"] input:not([type])',
+    );
+    if (newFollowUpOpen || Array.from(fields).some(field => field.value.trim())) {
+      const discard = await askConfirm('Leave this sponsor and discard unsaved edits?', {
+        confirmLabel: 'Discard edits', cancelLabel: 'Keep editing', danger: true,
+      });
+      // A refresh or switch while the question was open can withdraw
+      // the button or change its destination.
+      if (!discard || !button.isConnected) return;
+    }
+    if (!next) return navigate(-1);
+    advanceToday(visit, next);
+    navigate(sponsorPath(next), { replace: true, state: { today: visit.entry } });
+  }
+
+  const nextStep = sentTo && !isArchived && sentTo.sponsor === c.id && sentTo.charity === c.charity_id &&
+    sentTo.user === myId && activeCharityId === c.charity_id && (
+      <NextStep to={sentTo} onClose={() => setSentTo(null)} />
+    );
+
+  // Message shortcuts go straight to the existing recipient and draft checks.
+  const switchFirst = elsewhere ? 'Switch to this sponsor’s charity before messaging.' : undefined;
+  const emailOff = !hasRecipient(null) ? 'Add an email address for the primary contact in People.' : switchFirst;
+  const textOff = !textOffered ? 'Texts start when the phone company approves the charity’s number.'
+    : !textNumber ? 'Add a US phone number in People to send a text.'
+    : permission.data?.opted_out_at ? 'This number replied STOP. Texting is paused until they send START.'
+    : permission.isLoading ? 'Checking text permissions…' : switchFirst;
   const composerBlock = !isArchived && (
     <Composer
       // At the foot of the screen it names the sponsor, whose header has
-      // scrolled away, and folds down to its tabs.
+      // scrolled away, and keeps message actions visible when folded.
       title={footFirst ? name : undefined}
       foldable={footFirst}
       foldCount={noteDone}
       // A different sponsor starts the note form again, on its own people.
       key={c.id}
-      tabs={[
+      email={{ open: () => openEmail(null), off: emailOff }}
+      text={calling.line ? { open: () => openText(null), off: textOff } : undefined}
+      panels={[
         {
           id: 'note',
-          label: 'Note',
+          label: 'Add note',
           icon: <NoteIcon />,
           panel: (
             <div className="space-y-3">
@@ -468,14 +563,13 @@ export function ContactPage() {
               )}
               <NoteForm
                 // A different sponsor starts the form again, on its own people.
-                key={c.id}
+                key={JSON.stringify([myId, c.charity_id, c.id])}
                 customerId={c.id}
                 charityId={c.charity_id}
                 people={allContacts}
                 primaryId={primary?.id ?? null}
-                followUps={followUpList}
                 withPeople={withPeople}
-                ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
+                myId={myId}
                 lockedFor={lockedFor}
                 heldBy={heldBy}
                 // The new line comes at History's foot.
@@ -487,74 +581,6 @@ export function ContactPage() {
             </div>
           ),
         },
-        {
-          id: 'email',
-          label: 'Email',
-          icon: <MailIcon />,
-          panel: (
-            <div className="grid">
-              <button
-                type="button"
-                className={REACH_BUTTON}
-                onClick={() => {
-                  setComposeTo(null);
-                  setComposerOpen(true);
-                }}
-                disabled={!primaryEmail}
-              >
-                <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
-              </button>
-            </div>
-          ),
-        },
-        // Text: a tab where the line may text; a greyed tab with the reason
-        // where the charity has a line that may not text yet; no tab at
-        // all where it has no line.
-        ...(textOffered
-          ? [
-              {
-                id: 'text' as const,
-                label: 'Text',
-                icon: <MessageIcon />,
-                panel: (
-                  <div className="grid">
-                    <button
-                      type="button"
-                      className={REACH_BUTTON}
-                      onClick={() => {
-                        setTextTo(null);
-                        setTextOpen(true);
-                      }}
-                      disabled={!textNumber}
-                      title={
-                        !callPhone
-                          ? undefined
-                          : !textNumber
-                            ? 'This number is not one the charity\u2019s line can text'
-                            : 'Sends a text from the charity\u2019s number'
-                      }
-                    >
-                      <ReachLabel
-                        icon={<MessageIcon />}
-                        label="Text"
-                        sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
-                      />
-                    </button>
-                  </div>
-                ),
-              },
-            ]
-          : calling.line
-            ? [
-                {
-                  id: 'text' as const,
-                  label: 'Text',
-                  icon: <MessageIcon />,
-                  panel: null,
-                  off: 'Texts start when the phone company approves the charity’s number.',
-                },
-              ]
-            : []),
         {
           id: 'call',
           label: 'Call',
@@ -676,6 +702,7 @@ export function ContactPage() {
         <SponsorTimeline
           // A different sponsor starts on All, with nothing being edited.
           key={c.id}
+          eventKey={historyEvent}
           customerId={c.id}
           charityId={c.charity_id}
           notes={notes.data ?? []}
@@ -687,6 +714,29 @@ export function ContactPage() {
           people={allContacts}
           teammates={team}
           renderFollowOn={renderFollowOn}
+          renderSummary={isArchived ? undefined : (answered) => (
+            <details className="rounded-xl bg-ink-100 px-3 text-sm dark:bg-ink-800 [overflow-wrap:anywhere]">
+              <summary className="cursor-pointer py-3 font-medium">
+                {next ? (
+                  <>
+                    Next · {commitmentDate(next.due_date, new Date(), sponsorCharity?.default_tz)} {timeLabel(next.due_time)}
+                    {next.contact_id && <> · {withPerson ? personName(withPerson) : 'Contact unavailable'}</>}
+                    <span className="line-clamp-2 text-xs font-normal">
+                      {ownerLabel(next.assigned_to ?? null, myId, team)} · {next.reason || 'Follow up'}
+                    </span>
+                  </>
+                ) : followUps.isError ? 'Follow-ups unavailable' : followUps.isLoading ? 'Checking follow-ups…' : 'Sponsor summary · No open follow-up'}
+              </summary>
+              <div className="space-y-1 pb-3 text-xs">
+                {primary && <p>Primary contact · {personName(primary)}</p>}
+                <p>Last response · {answered ? agoWords(answered.at) + ' (' + inWords(answered) + ')' : 'None in History'}</p>
+                {approach && <p>Approach · {holderLabel(approach.rep_id, myId, team)}</p>}
+                <p>{c.fit ? FIT_LABEL[c.fit] : 'Fit · ' + NOT_JUDGED_LABEL}
+                  {giving.data && <> · {formatCents(giving.data.reduce((total, gift) => total + gift.amount_cents, 0))} given here</>}
+                </p>
+              </div>
+            </details>
+          )}
           archived={isArchived}
           // The details panel says when the sponsor was last tried.
           facts={false}
@@ -697,11 +747,21 @@ export function ContactPage() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-4 space-y-4 lg:max-w-6xl">
+    <div ref={page} className="mx-auto max-w-3xl px-4 py-4 space-y-4 lg:max-w-6xl">
+      {visit && (
+        <nav aria-label="Today navigation"
+          className="sticky-under-top-bar z-10 flex flex-wrap items-center justify-between gap-x-2 bg-ink-50 text-sm font-medium text-accent dark:bg-ink-950 dark:text-blue-300">
+          <button type="button" className="min-h-11" onClick={e => leaveTodaySponsor(e.currentTarget)}>
+            <span aria-hidden="true">← </span>Back to Today
+          </button>
+          {!teammates.isError && team.some(m => m.user_id === myId) &&
+            <TodayNext visit={visit} onNext={leaveTodaySponsor} />}
+        </nav>
+      )}
       <header className="card">
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-2xl font-semibold break-words">
+            <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">
               <a
                 href={`https://www.google.com/search?q=${encodeURIComponent(name)}`}
                 target="_blank"
@@ -781,10 +841,11 @@ export function ContactPage() {
           {/* Three groups (card #7): the ways to reach the sponsor, what to
               read from during a call, and what to record. A donation is not
               a way to reach anyone, so it sits apart and looks different. */}
-          {noAddress && !primaryEmail && (
+          {missingRecipient && !hasRecipient(missingRecipient) && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" role="status">
-              There is no email address on file for {name}, so there is nobody to write to. Add one under People, then
-              press Email.
+              {missingRecipient === 'primary'
+                ? 'The primary contact has no email address. Add one under People, then press Email.'
+                : 'The person in this link is missing or has no email address. Check People before starting a new email.'}
             </p>
           )}
           {elsewhere && (
@@ -848,6 +909,7 @@ export function ContactPage() {
                   data-part="foot-composer"
                   className={`rounded-2xl ${callGoing ? '' : 'sticky above-tabs z-20 shadow-[0_-8px_24px_-10px_rgba(0,0,0,0.35)]'}`}
                 >
+                  {nextStep}
                   {composerBlock}
                 </div>
               )}
@@ -858,6 +920,7 @@ export function ContactPage() {
             </>
           ) : (
             <>
+              {nextStep}
               {composerBlock}
               {historyBlock}
             </>
@@ -873,7 +936,9 @@ export function ContactPage() {
           // bar, and ends clear of the tab bar.
           className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}${
             footFirst
-              ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)] lg:overflow-y-auto'
+              ? visit
+                ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_3.25rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_8.25rem)] lg:overflow-y-auto'
+                : ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)] lg:overflow-y-auto'
               : ''
           }`}
         >
@@ -885,19 +950,15 @@ export function ContactPage() {
             <LastReached
               customerId={c.id}
               charityId={c.charity_id}
+              lastContactedAt={c.last_contacted_at}
               notes={notes.data ?? []}
               loading={notes.isLoading || (calling.hasTables && calls.isLoading)}
               calls={calls.data ?? []}
               followUps={followUps.data ?? []}
             />
             <CompanyOverview customer={c} />
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <div className="text-xs text-ink-400 dark:text-ink-500 min-w-0 truncate">
-                {c.last_contacted_at
-                  ? `Last contacted ${new Date(c.last_contacted_at).toLocaleDateString()} (${relativeDays(c.last_contacted_at)})`
-                  : 'Never contacted'}
-              </div>
-              {!isArchived && (
+            {!isArchived && (
+              <div className="mt-3 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setArchiveNoteOpen(true)}
@@ -905,8 +966,8 @@ export function ContactPage() {
                 >
                   Archive & leave note
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </section>
 
           {!isArchived && (
@@ -963,22 +1024,29 @@ export function ContactPage() {
 
           {/* The rep's own Google Mail with this sponsor. Draws nothing unless
               their organization's Workspace has been set up for it. */}
-          {!isArchived && <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null} />}
+          {!isArchived && (
+            <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null}
+              active={activeSponsor} reveal={revealMail && showDetails} />
+          )}
         </div>
       </div>
 
-      <ContactNav currentId={c.id} charityId={c.charity_id} />
+      {visit ? <div className="flex justify-center"><VisitStopwatch /></div>
+        : <ContactNav currentId={c.id} charityId={c.charity_id} />}
 
-      {composerOpen && (primaryEmail || composeTo) && !isArchived && (
+      {composerOpen && !elsewhere && hasRecipient(composeTo) && (
         <EmailComposer
+          key={JSON.stringify([myId, c.charity_id, c.id, composeTo, reply?.messageId])}
+          reply={reply}
           customer={c}
           initialContactId={composeTo}
           lockedFor={lockedFor}
+          onSent={setSentTo}
           onClose={() => setComposerOpen(false)}
         />
       )}
 
-      {textOpen && textOffered && textToNumber && calling.line && !isArchived && (
+      {textOpen && !elsewhere && textOffered && textToNumber && calling.line && !isArchived && (
         <TextComposer
           // A different person starts with an empty box.
           key={textToNumber}
@@ -993,6 +1061,7 @@ export function ContactPage() {
           hasEarlierTexts={(texts.data ?? []).some(
             (t) => t.direction === 'outbound' && t.other_number === textToNumber && t.status !== 'refused' && t.status !== 'failed',
           )}
+          onSent={setSentTo}
           onClose={() => setTextOpen(false)}
         />
       )}
@@ -1040,6 +1109,19 @@ export function ContactPage() {
         />
       )}
     </div>
+  );
+}
+
+function TodayNext({ visit, onNext }: { visit: Visit; onNext: (button: HTMLButtonElement, row: DayItem) => void }) {
+  const { rep, charity, day, zone } = visit;
+  const query = useToday(charity, rep, day, zone);
+  if (!query.data || query.isError || query.isFetching || query.isPaused || query.data.unavailable.length || query.data.cut) return null;
+  const next = nextToday(visit, query.data.rows);
+  if (!next) return null;
+  return (
+    <button key={next.key + ':' + next.customerId} type="button" className="min-h-11" onClick={e => onNext(e.currentTarget, next)}>
+      Next sponsor <span aria-hidden="true">→</span>
+    </button>
   );
 }
 
@@ -1210,8 +1292,8 @@ function PersonRow({
           <>
             <div className="text-xs text-ink-500 dark:text-ink-400 mt-1">
               {spoke
-                ? `Last spoke ${shortDate(toYmd(new Date(spoke.created_at)), todayYmd)}, ${spoke.kind}, ${authorLabel(spoke, myId, teammates)}`
-                : 'Never spoken to'}
+                ? `Last logged ${spoke.kind} · ${shortDate(toYmd(new Date(spoke.created_at)), todayYmd)} · ${authorLabel(spoke, myId, teammates)}`
+                : 'No call, email or meeting logged'}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               {next && nextDue ? (
@@ -1267,7 +1349,7 @@ function PersonRow({
   );
 }
 
-// Who wrote a note, for "Last spoke ... , Morgan": "you", a teammate's name,
+// Who logged the last call, email or meeting: "you", a teammate's name,
 // or the part of the author's email before the @.
 function authorLabel(note: NoteRow, myId: string | null, teammates: Teammate[]): string {
   if (note.created_by && note.created_by === myId) return 'you';
@@ -1275,20 +1357,4 @@ function authorLabel(note: NoteRow, myId: string | null, teammates: Teammate[]):
   if (t) return teammateLabel(t);
   if (note.author?.email) return note.author.email.split('@')[0];
   return 'a teammate';
-}
-
-function relativeDays(iso: string): string {
-  const then = new Date(iso);
-  const now = new Date();
-  // Zero out local time-of-day on both sides so "today" matches the calendar
-  // day the user sees, not a strict 24-hour ms window.
-  then.setHours(0, 0, 0, 0);
-  now.setHours(0, 0, 0, 0);
-  // Math.round (not floor) absorbs the +/- 1 hour DST jump near boundaries.
-  const diff = Math.round((now.getTime() - then.getTime()) / 86_400_000);
-  if (diff === 0) return 'today';
-  if (diff === 1) return 'yesterday';
-  if (diff > 1) return `${diff} days ago`;
-  if (diff === -1) return 'tomorrow';
-  return `in ${Math.abs(diff)} days`;
 }
