@@ -1,0 +1,108 @@
+import { coreTimeline, hasOutcome, mergeTimeline, type EmailDetail, type TimelineItem } from '@/lib/timeline';
+import type { TextMessage } from '@/lib/texts';
+import type { InboxEmail, InboxMail, InboxText, useInbox } from '@/state/inbox';
+import { savedMailItem } from '../contact/timeline/gmailSource';
+import { textItems } from '../contact/timeline/textSource';
+
+export type Review = {
+  key: string;
+  customerId: string;
+  sponsor: string;
+  at: string;
+  repId: string | null;
+  label: string;
+  text: string | null;
+  source: 'texts' | 'emails' | 'mail';
+  outcome: 'answered' | 'undelivered';
+};
+
+type Ownership = { accounts: Set<string>; due: Set<string> };
+
+// History identifies the event, never its subject or the person who filed it.
+export function historyLink(customerId: string, event: string) {
+  return `/contact/${customerId}?${new URLSearchParams({ event })}`;
+}
+
+// Use History's keys, outcomes and provider deduplication. Newer team
+// activity wins even when a filter would hide the rep who responded.
+export function reviewList(
+  { texts = [], emails = [], mail = [] }: { texts?: InboxText[]; emails?: InboxEmail[]; mail?: InboxMail[] },
+  rep: string | null, ownership?: Ownership,
+): Review[] {
+  const names = new Map<string, string>();
+  for (const row of [...texts, ...emails, ...mail]) {
+    if (row.customer) names.set(row.customer.id, row.customer.display_name?.trim() || 'Unnamed sponsor');
+  }
+  // A message can be saved from two mailboxes. A later message in
+  // either saved conversation supersedes both copies of the same reply.
+  const superseded = new Set<string>();
+  const saved = new Map<string, { thread: string; message: string }>();
+  const messages: TimelineItem[] = [];
+  for (const m of mail) {
+    const thread = m.thread;
+    if (!m.sent_at || !thread || thread.id !== m.thread_id || thread.customer_id !== m.customer_id ||
+      thread.charity_id !== m.charity_id) continue;
+    const message = m.customer_id + ':' + (m.rfc_message_id?.trim() || m.id);
+    const last = Date.parse(thread.last_mail_at ?? '');
+    if (Date.parse(m.sent_at) < last) superseded.add(message);
+    if (Date.parse(m.sent_at) !== last) continue;
+    const item = savedMailItem(m, thread);
+    saved.set(item.key, { thread: thread.id, message });
+    messages.push(item);
+  }
+  const items = mergeTimeline(
+    textItems(texts.filter((t) => !t.set_aside_at)),
+    coreTimeline({ emails: emails.map(({ customer: _customer, ...e }) => e), notes: [], calls: [], followUps: [] }),
+    messages,
+  );
+  const newest = new Map<string, TimelineItem>();
+  const ambiguous = new Set<string>();
+  const reviews = new Map<string, Review>();
+  for (const item of items) {
+    const id = item.customerId;
+    if (!id || !names.has(id)) continue;
+    const text = item.source === 'text_messages' ? item.detail as TextMessage : null;
+    const email = item.source === 'email_log' ? (item.detail as EmailDetail).email : null;
+    const savedMail = saved.get(item.key);
+    const destination = text?.other_number || email?.to_email.trim().toLowerCase() || savedMail?.thread;
+    if (!destination) continue;
+    const conversation = [item.source, id, destination].join(':');
+    const prior = newest.get(conversation);
+    if (prior) {
+      // A display tie-break cannot decide whether STOP or a send came last.
+      if (Date.parse(prior.at) === Date.parse(item.at)) ambiguous.add(prior.key);
+      continue;
+    }
+    newest.set(conversation, item);
+    if (text && (text.keyword || (item.direction === 'in' && text.status !== 'received'))) continue;
+    if (savedMail && superseded.has(savedMail.message)) continue;
+    const failed = hasOutcome(item, 'undelivered');
+    if (!failed && !(item.direction === 'in' && hasOutcome(item, 'answered'))) continue;
+    if (rep && item.repId !== rep) {
+      const owned = ownership?.accounts.has(id) || ownership?.due.has(id + ':') ||
+        ownership?.due.has(id + ':' + item.contactId);
+      if (!text || failed || item.repId || !owned) continue;
+    }
+    const key = savedMail?.message ?? item.key;
+    if (reviews.has(key)) continue;
+    reviews.set(key, {
+      key: item.key, customerId: id, sponsor: names.get(id)!, at: item.at, repId: item.repId, text: item.text,
+      label: failed ? item.label + ' · ' + item.outcome : text ? 'Incoming text' : 'Saved email reply',
+      source: text ? 'texts' : email ? 'emails' : 'mail',
+      outcome: failed ? 'undelivered' : 'answered',
+    });
+  }
+  return [...reviews.values()].filter((r) => !ambiguous.has(r.key));
+}
+
+// Only open a current event. A file, reply, opt-out, removal or archive
+// by a teammate while the list was open may have changed the result.
+export async function stillCurrent(
+  row: Review, inbox: ReturnType<typeof useInbox>, rep: string | null, ownership?: Ownership,
+) {
+  // A cancelled refetch can otherwise resolve with the previous data.
+  const result = await inbox[row.source].refetch({ throwOnError: true }).catch(() => null);
+  if (!result?.isSuccess || result.isPaused) return false;
+  return reviewList({ [row.source]: result.data.rows }, rep, ownership)
+    .some((r) => r.key === row.key && r.customerId === row.customerId);
+}

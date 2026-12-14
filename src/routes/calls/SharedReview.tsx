@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { teammateLabel, teammatePickerName } from '@/lib/relationships';
+import { activityFilters, activityQuery, pickedRep, standingChoice } from '@/lib/timeline';
+import { charityDay } from '@/lib/today';
+import { useInbox, useInboxOwnership } from '@/state/inbox';
+import { useIsCharityAdmin } from '@/state/profile';
+import { useTeammates } from '@/state/relationships';
+import { historyLink, reviewList, stillCurrent, type Review } from './review';
+
+const PAGE = 10;
+const muted = 'text-sm text-ink-600 dark:text-ink-300';
+
+export function SharedReview({ charity, user, zone }: { charity: string; user: string; zone: string }) {
+  const isAdmin = useIsCharityAdmin(charity);
+  const team = useTeammates(charity);
+  const mates = team.data ?? [];
+  const [params, setParams] = useSearchParams();
+  const asked = activityFilters(params);
+  const who = { userId: user, isAdmin, mates: mates.map((m) => m.user_id) };
+  const rep = standingChoice(asked.rep === user ? 'me' : asked.rep, who);
+  const repId = pickedRep(rep, who);
+  const outcome = asked.outcome === 'unanswered' ? 'all' : asked.outcome;
+  const [shown, setShown] = useState(PAGE);
+  const inbox = useInbox(charity, user);
+  const ownership = useInboxOwnership(charity, repId, charityDay(new Date(), zone));
+  const { texts, emails, mail } = inbox;
+  const sources = [
+    { name: 'texts', query: texts }, { name: 'email delivery', query: emails }, { name: 'saved mail', query: mail },
+    ...(repId ? [{ name: 'assignments', query: ownership }] : []),
+  ];
+  const unavailable = sources.filter(({ query }) => query.isError || query.isPaused);
+  const loading = sources.some(({ query }) => query.isLoading);
+  const cut = sources.some(({ query }) => query.data?.cut);
+  const rows = useMemo(() => reviewList({
+    texts: texts.isSuccess ? texts.data.rows : [],
+    emails: emails.isSuccess ? emails.data.rows : [],
+    mail: mail.isSuccess ? mail.data.rows : [],
+  }, repId, ownership.isError ? undefined : ownership.data).filter((r) => outcome === 'all' || r.outcome === outcome),
+  [texts.isSuccess, texts.data, emails.isSuccess, emails.data, mail.isSuccess, mail.data,
+    repId, ownership.isError, ownership.data, outcome]);
+  const navigate = useNavigate();
+  const cache = useQueryClient();
+  const [checking, setChecking] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  // A late response cannot open a sponsor after leaving or changing scope.
+  const request = useRef(0);
+  useEffect(() => {
+    setChecking(null);
+    setNotice('');
+    setShown(PAGE);
+    return () => { request.current++; };
+  }, [repId, outcome]);
+
+  function filter(change: { rep?: string; outcome?: Review['outcome'] | 'all' }) {
+    setParams(new URLSearchParams(activityQuery({ rep, outcome, ...change }, params)), { replace: true });
+  }
+
+  async function review(row: Review) {
+    if (inbox[row.source].isPaused) {
+      setNotice('Reconnect and refresh before reviewing this conversation.');
+      return;
+    }
+    const token = ++request.current;
+    setChecking(row.key);
+    setNotice('');
+    const latest = await stillCurrent(row, inbox, repId, ownership.data);
+    if (request.current !== token) return;
+    setChecking(null);
+    if (!latest) {
+      setNotice('Couldn’t confirm this event is still current. Check the updated list before responding.');
+      return;
+    }
+    // A previous visit may have left older History in the cache.
+    const key = row.source === 'mail' ? ['sponsor_mail_saved', 'lines'] :
+      [row.source === 'texts' ? 'texts' : 'email_log', 'customer'];
+    void cache.invalidateQueries({ queryKey: [...key, row.customerId] });
+    if (row.source === 'mail') void cache.invalidateQueries({ queryKey: ['sponsor_mail_saved', 'sponsor', row.customerId] });
+    navigate(historyLink(row.customerId, row.key));
+  }
+
+  return (
+    <section className="card space-y-3 [overflow-wrap:anywhere]" aria-labelledby="review-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold" id="review-title">Conversations to review</h2>
+        <button type="button" className="btn-ghost" disabled={sources.some(({ query }) => query.isFetching)}
+          onClick={() => {
+            setNotice('');
+            for (const { query } of sources) void query.refetch();
+          }}>{unavailable.length ? 'Retry' : 'Refresh'}</button>
+      </div>
+      <p className={muted}>Latest texts, saved email replies and delivery problems. Check History to see who has responded.</p>
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Whose conversations" className="field min-w-0 flex-1 basis-44" value={rep}
+          onChange={(e) => filter({ rep: e.target.value })}>
+          <option value="all">Everyone</option>
+          <option value="me">Me</option>
+          {isAdmin && mates.filter((m) => m.user_id !== user).map((m) =>
+            <option key={m.user_id} value={m.user_id}>{teammatePickerName(m)}</option>)}
+        </select>
+        <select aria-label="Review outcome" className="field min-w-0 flex-1 basis-44" value={outcome}
+          onChange={(e) => filter({ outcome: e.target.value as typeof outcome })}>
+          <option value="all">All conversations</option>
+          <option value="answered">Replies</option>
+          <option value="undelivered">Delivery problems</option>
+        </select>
+      </div>
+      {repId && <p className={muted}>Includes shared texts for this rep’s accounts and due follow-ups. The filters apply only to this list.</p>}
+      {unavailable.length > 0 && <p role="alert">Couldn’t load {unavailable.map((s) => s.name).join(', ')}. This list may be incomplete.</p>}
+      {cut && <p role="status">A source reached its limit of 1,000 records. Some conversations may be missing.</p>}
+      {notice && <p role="status">{notice}</p>}
+      {loading ? <p role="status">Loading conversations…</p> : !rows.length && !unavailable.length && !cut ?
+        <p className={muted}>No conversations to review in this view.</p> : null}
+      <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+        {rows.slice(0, shown).map((row) => {
+          const mate = mates.find((m) => m.user_id === row.repId);
+          const name = row.repId === user ? 'You' : mate ? teammateLabel(mate) : row.repId ? 'Teammate' : 'Shared';
+          return (
+            <li key={row.key}>
+              <Link className="block space-y-1 py-3 hover:underline" to={historyLink(row.customerId, row.key)}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  if (!checking) void review(row);
+                }}>
+                <div className="flex flex-wrap justify-between gap-x-2">
+                  <span className="font-medium text-accent">{row.sponsor}</span>
+                  <time className="text-xs" dateTime={row.at}>{new Date(row.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
+                </div>
+                <div className={muted}>
+                  <span className={row.outcome === 'undelivered' ? 'font-medium text-red-700 dark:text-red-400' : 'font-medium'}>{row.label}</span>
+                  {' · '}{name}
+                </div>
+                {row.text && <p className="line-clamp-2 text-sm">{row.text}</p>}
+                <span className="text-sm text-accent">{checking === row.key ? 'Checking…' : 'Review in History'}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > shown && <button type="button" className="btn-ghost" onClick={() => setShown(shown + PAGE)}>
+        Show {Math.min(PAGE, rows.length - shown)} more
+      </button>}
+    </section>
+  );
+}

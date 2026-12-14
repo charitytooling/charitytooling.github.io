@@ -96,6 +96,7 @@ export function ContactPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   // Carriage 5 of card #23, for the devices that have asked for it.
   const footFirst = useFootFirst(searchParams.get('foot'));
+  const historyEvent = searchParams.get('event');
   const footRef = useRef<HTMLDivElement>(null);
   // Counts the times the page is sent to its foot again while the same
   // sponsor is open, and kept there a few seconds while lines arrive: the
@@ -171,7 +172,7 @@ export function ContactPage() {
   // And again each time `footAgain` counts: on a phone, Details and then
   // Conversation left the page at its top; and a composer that opens, folds
   // or saves a note with the page at its foot would leave it off its foot.
-  useStartAtFoot(footFirst && loadedId ? `${loadedId}:${footAgain}` : null, footRef);
+  useStartAtFoot(footFirst && loadedId && (!historyEvent || footAgain > 0) ? `${loadedId}:${footAgain}` : null, footRef);
   // And kept there as the composer changes height or an iPhone's keyboard
   // goes, where the page was at its foot.
   const atFoot = useAtFoot(footRef, footFirst ? loadedId : null);
@@ -704,6 +705,7 @@ export function ContactPage() {
         <SponsorTimeline
           // A different sponsor starts on All, with nothing being edited.
           key={c.id}
+          eventKey={historyEvent}
           customerId={c.id}
           charityId={c.charity_id}
           notes={notes.data ?? []}

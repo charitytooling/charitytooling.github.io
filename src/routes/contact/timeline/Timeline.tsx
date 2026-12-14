@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MeetingActions } from '@/components/MeetingActions';
 import { askConfirm } from '@/components/ConfirmDialog';
+import { releaseTopHold } from '@/lib/scrollToTop';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, teammatePickerName, toYmd, type Teammate } from '@/lib/relationships';
 import {
@@ -77,7 +78,7 @@ function useSponsorItems({ customerId, charityId, notes, calls, followUps }: Spo
     // MORE_SOURCES never changes length, so neither does this list.
     [notes, calls, emails.data, customerId, people, followUps, ...moreItems],
   );
-  return { items, waiting: emails.isLoading };
+  return { items, waiting: emails.isLoading, loadingMore: more.some((s) => s.loading) };
 }
 
 // When anyone last tried the sponsor, and when the sponsor last answered.
@@ -137,6 +138,7 @@ export function LastReached({
 }
 
 export function SponsorTimeline({
+  eventKey,
   customerId,
   charityId,
   notes,
@@ -154,6 +156,7 @@ export function SponsorTimeline({
   facts = true,
   newestLast = false,
 }: {
+  eventKey?: string | null;
   customerId: string;
   charityId: string;
   notes: NoteRow[];
@@ -198,7 +201,20 @@ export function SponsorTimeline({
     window.scrollBy(0, document.documentElement.scrollHeight - was);
   }, [shown]);
 
-  const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps }, people);
+  const { items, waiting, loadingMore } = useSponsorItems({ customerId, charityId, notes, calls, followUps }, people);
+  // A shared inbox link can name a line beyond the first page. Focus
+  // only that line, once, after the other channels have settled.
+  const target = useRef<HTMLLIElement>(null);
+  const ready = !loading && !waiting && !loadingMore;
+  const found = !!eventKey && items.some((i) => i.key === eventKey);
+  useEffect(() => {
+    if (!ready || !found || !target.current) return;
+    releaseTopHold();
+    target.current.focus({ preventScroll: true });
+    target.current.scrollIntoView({ block: 'center' });
+  }, [eventKey, ready, found]);
+  const missing = eventKey && ready && !found ?
+    <p role="status" className="text-sm">That event is unavailable in this History.</p> : null;
 
   const next = useMemo(() => followOns(items, archived ? () => true : undefined), [items, archived]);
 
@@ -208,7 +224,7 @@ export function SponsorTimeline({
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
   const summary = renderSummary?.(lastAnswered(items));
-  if (items.length === 0) return <><p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>{summary}</>;
+  if (items.length === 0) return <>{missing}<p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>{summary}</>;
 
   // The "By" picker: everyone's lines, the reader's own, or, for an admin,
   // one teammate's, by the Activity page's own rule (pickedRep). It is
@@ -228,7 +244,8 @@ export function SponsorTimeline({
   // A chip that has gone (its last item was taken away) falls back to All.
   const active = chips.some((c) => c.chip === chip) ? chip : 'all';
   const filtered = theirs.filter((i) => inChip(i, active));
-  const visible = filtered.slice(0, shown);
+  const targetIndex = found ? filtered.findIndex((i) => i.key === eventKey) : -1;
+  const visible = filtered.slice(0, Math.max(shown, targetIndex + 1));
   // The newest `shown` lines either way; newest last, they are turned round.
   const drawn = newestLast ? [...visible].reverse() : visible;
   const earlier = filtered.length - visible.length;
@@ -244,6 +261,7 @@ export function SponsorTimeline({
 
   return (
     <div className="space-y-3">
+      {missing}
       {!newestLast && summary}
       {!newestLast && briefing}
       {/* Said of the sponsor, whoever is picked. */}
@@ -310,7 +328,7 @@ export function SponsorTimeline({
           className="text-accent text-sm hover:underline"
           onClick={() => {
             heightBefore.current = document.documentElement.scrollHeight;
-            setShown(shown + PAGE);
+            setShown(visible.length + PAGE);
           }}
         >
           Show {Math.min(PAGE, earlier)} earlier
@@ -330,7 +348,9 @@ export function SponsorTimeline({
             </h3>
             <ul>
               {group.items.map((item) => (
-                <li key={item.key} data-side={sideOf(item)} className="py-1">
+                <li key={item.key} data-side={sideOf(item)}
+                  className={item.key === eventKey ? 'py-1 rounded-lg ring-2 ring-accent' : 'py-1'}
+                  {...(item.key === eventKey ? { ref: target, tabIndex: -1, 'aria-current': true } : {})}>
                   <Line
                     id={linePrefix + item.key}
                     item={item}
@@ -349,7 +369,7 @@ export function SponsorTimeline({
       {newestLast && briefing}
       {newestLast && summary}
       {!newestLast && earlier > 0 && (
-        <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(shown + PAGE)}>
+        <button type="button" className="text-accent text-sm hover:underline" onClick={() => setShown(visible.length + PAGE)}>
           Show {Math.min(PAGE, earlier)} more
         </button>
       )}
