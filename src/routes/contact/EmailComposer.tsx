@@ -294,32 +294,32 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         </p>
       )}
       <div>
-        <label className="label" htmlFor={emailContacts.length > 1 ? 'outgoing-to' : undefined}>To</label>
         {emailContacts.length > 1 ? (
-          <select
-            id="outgoing-to"
-            className="field min-w-0 max-w-full truncate"
-            value={chosen.id}
-            disabled={draft.locked || recovery.busy}
-            onChange={(e) => {
-              const id = e.target.value;
-              void recovery.leave(() => select(id));
-            }}
-          >
-            {emailContacts.map((c) => {
-              const name = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
-              return (
-                <option key={c.id} value={c.id}>
-                  {name ? `${name} <${c.email}>` : c.email}
-                  {c.is_primary ? ' (primary)' : ''}
-                </option>
-              );
-            })}
-          </select>
-        ) : (
-          <p id="outgoing-to" className="break-all text-sm">{chosen.email}</p>
-        )}
-        {emailContacts.length > 1 && <p className="mt-1 break-all text-xs">{chosen.email}</p>}
+          <>
+            <label className="label" htmlFor="outgoing-to">To</label>
+            <select
+              id="outgoing-to"
+              className="field min-w-0 max-w-full truncate"
+              value={chosen.id}
+              disabled={draft.locked || recovery.busy}
+              onChange={(e) => {
+                const id = e.target.value;
+                void recovery.leave(() => select(id));
+              }}
+            >
+              {emailContacts.map((c) => {
+                const name = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
+                return (
+                  <option key={c.id} value={c.id}>
+                    {name ? `${name} <${c.email}>` : c.email}
+                    {c.is_primary ? ' (primary)' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </>
+        ) : <span className="label">To</span>}
+        <p id="outgoing-address" className="mt-1 break-all text-sm">{chosen.email}</p>
       </div>
     </>
   );
@@ -337,6 +337,15 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
       </Modal>
     );
   }
+
+  const feedback = recovery.busy ? 'Sending email…'
+    : recovery.review ? ''
+    : gaps.length ? 'Fill in the marked details before sending.'
+    : draft.missing ? 'Restore the meeting link before sending.'
+    : draft.blockSend ? 'Review the meeting above before sending.'
+    : !subject.trim() && !body.trim() ? 'Add a subject and message to send.'
+    : !subject.trim() ? 'Add a subject to send.'
+    : !body.trim() ? 'Add a message to send.' : '';
 
   return (
     <Modal title={`Email ${displayName(customer)}`} onClose={closeDraft}>
@@ -362,11 +371,12 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         <div>
           <label className="label" htmlFor="outgoing-subject">Subject</label>
           <input id="outgoing-subject" className="field" value={subject} onChange={(e) => setSubject(e.target.value)}
-            aria-required="true" aria-invalid={subjectGap} aria-describedby={subjectGap ? 'outgoing-gaps' : undefined} />
+            autoFocus={recovery.focusAfterChoice} aria-required="true" aria-invalid={subjectGap}
+            aria-describedby={subjectGap ? 'outgoing-address outgoing-gaps' : 'outgoing-address'} />
         </div>
         {gaps.length > 0 && (
-          <div id="outgoing-gaps" role="status" className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-xs text-ink-700 dark:text-ink-200">
-            <div className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+          <div id="outgoing-gaps" role="status" className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2.5 text-sm text-ink-700 dark:text-ink-200">
+            <div className="font-semibold text-amber-700 dark:text-amber-400">
               This email is not ready to send
             </div>
             <p>
@@ -416,7 +426,8 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
           <div className="flex flex-wrap items-center justify-between gap-x-2">
             {preview ? <span className="label">Email preview</span> : <label className="label" htmlFor="outgoing-body">Message</label>}
             <button type="button" className="min-h-11 text-sm font-medium text-accent dark:text-blue-300"
-              disabled={!preview && !body.trim()} aria-expanded={preview} onClick={() => setPreview(!preview)}>
+              disabled={!preview && !body.trim()} aria-expanded={preview}
+              aria-controls={preview ? 'outgoing-preview' : 'outgoing-body'} onClick={() => setPreview(!preview)}>
               {preview ? 'Edit message' : 'Preview email'}
             </button>
           </div>
@@ -426,7 +437,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
               {stripeReady && includeDonate && <p className="text-xs">The donation link is created when you send.</p>}
             </>
           ) : (
-            <textarea id="outgoing-body" className="field text-base sm:text-sm" rows={7} value={body}
+            <textarea id="outgoing-body" className="field text-base" rows={7} value={body}
               aria-required="true" aria-invalid={bodyGap || draft.missing} aria-describedby={bodyGap ? 'outgoing-gaps' : undefined}
               placeholder="Write a message. You can use Markdown." onChange={(e) => setBody(e.target.value)} />
           )}
@@ -589,7 +600,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
         {send.error && <p role="alert" className="text-red-700 dark:text-red-300 text-sm">{(send.error as Error).message}
           {draft.meeting && !draft.existing && ' This email and the calendar invitation are separate. Check your calendar before retrying or cancel the meeting above.'}</p>}
         {recovery.notice}
-        <span role="status" className="sr-only">{recovery.busy ? 'Sending email…' : ''}</span>
+        <p id="email-feedback" role="status" className="text-sm text-ink-700 dark:text-ink-200 empty:sr-only">{feedback}</p>
         <div className="grid grid-cols-2 gap-2 pt-2">
           <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft} disabled={recovery.busy}>
             {draft.locked ? 'Close draft' : dirty && !recovery.failed ? 'Save & close' : 'Cancel'}
@@ -597,6 +608,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to
           <button
             type="button"
             className="btn-primary min-w-0 px-2"
+            aria-describedby="email-feedback"
             disabled={!subject.trim() || !body.trim() || gaps.length > 0 || recovery.busy || recovery.review || draft.blockSend}
             onClick={() => void recovery.send(async () => { await send.mutateAsync(); })}
           >
@@ -630,7 +642,7 @@ function MessagePreview({ body, donate }: { body: string; donate: boolean }) {
     }
   }
   return (
-    <div role="region" aria-label="Email preview" className="space-y-4 rounded-lg border border-ink-200 bg-white p-3 text-base text-ink-900 [overflow-wrap:anywhere] dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100">
+    <div id="outgoing-preview" role="region" aria-label="Email preview" tabIndex={0} className="space-y-4 rounded-lg border border-ink-200 bg-white p-3 text-base text-ink-900 [overflow-wrap:anywhere] dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100">
       {Array.from(doc.body.childNodes, render)}
     </div>
   );

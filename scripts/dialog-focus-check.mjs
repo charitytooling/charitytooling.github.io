@@ -40,7 +40,7 @@ class Control {
   querySelectorAll() { return this.controls; }
   getClientRects() { return this.hidden ? [] : [{}]; }
   matches(selector) { return selector === ':disabled' ? this.disabled : this.checked; }
-  closest() { return this.inert ? this : null; }
+  closest(selector) { return selector === '[data-ct-modal]' ? this.panel ?? null : this.inert ? this : null; }
   focus(options) {
     if (this.disabled || !this.isConnected) return;
     this.options = options;
@@ -52,6 +52,7 @@ globalThis.HTMLInputElement = class extends Control {};
 globalThis.getComputedStyle = (el) => el;
 function mount(...controls) {
   const panel = new Control({ controls, tabIndex: -1 });
+  for (const el of controls) el.panel = panel;
   panels.push(panel);
   return panel;
 }
@@ -135,6 +136,29 @@ key('Escape');
 check(dismissed, 1, 'the parent now handles Escape');
 unmount(outer, release);
 check(doc.activeElement, opener, 'return to the page opener');
+
+// React renders each new Modal while the old one still has focus. Then it
+// removes the previous portal, mounts the new DOM and runs passive effects.
+function replace(previous, cleanup, next, autofocus = false) {
+  const from = doc.activeElement;
+  const panel = mount(new Control(), next);
+  if (autofocus) next.focus();
+  unmount(previous, cleanup);
+  return [panel, holdDialogFocus(panel, from, () => {})];
+}
+for (const autofocus of [false, true]) {
+  const verification = mount(new Control());
+  const stop = holdDialogFocus(verification, opener, () => {});
+  const field = new Control();
+  const [editor, dismiss] = replace(verification, stop, field, autofocus);
+  check(doc.activeElement, autofocus ? field : editor.controls[0], 'verification yields to the editor');
+  field.focus();
+  // Switching people mounts another verification dialog and editor.
+  const [checking, cancel] = replace(editor, dismiss, new Control());
+  const [second, exit] = replace(checking, cancel, new Control(), autofocus);
+  unmount(second, exit);
+  check(doc.activeElement, opener, 'return through recipient checks and editor replacements to the sponsor action');
+}
 
 const empty = mount();
 const done = holdDialogFocus(empty, opener, () => {});

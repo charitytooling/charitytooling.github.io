@@ -17,7 +17,7 @@ and live verification are separate decisions.
 
 ## Cards
 
-24 active cards · 0 open · 15 building · 9 gated · 0 parked
+29 active cards · 0 open · 20 building · 9 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -54,6 +54,11 @@ and live verification are separate decisions.
 | [#33 Conversation summary and draft recovery](sponsor-summary.md) | building | Tested locally | Review same-tab draft recovery and check the keyboard on a physical iPhone. |
 | [#34 Shared inbox and unfiled replies](inbox.md) | building | Tested locally | Review coverage filters, History links and private mail separation with two reps. |
 | [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | building | Tested locally | Review dismissal, teammate tasks and call wrap-up on a phone. |
+| [#40 Duplicate sponsor outreach](40-outreach.md) | building | Tested locally | Review the one-minute rule, shared addresses and retry guidance with the owner. |
+| [#41 Resume Today after opening a sponsor](41-resume.md) | building | Tested locally | Review Back and Next on a busy day with a rep and check phone scrolling and focus. |
+| [#42 Ownership in the shared Inbox](42-ownership.md) | building | Tested locally | Review a handoff and a shared conversation with two reps. |
+| [#43 Keyboard and small-screen sponsor messages](43-mobile.md) | building | Tested locally | Review initial focus, draft recovery and spoken feedback on a phone. |
+| [#44 Smaller startup for reps](44-startup.md) | building | Tested locally | Review the phone walkthrough and time a first visit on an uncached phone. |
 
 ### Phase 4 · Assist the rep
 

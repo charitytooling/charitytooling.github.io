@@ -1,4 +1,4 @@
-// Offline #34. Exercise the actual query builders, cache, Calls page and
+// Offline #34 and #42. Exercise the actual query builders, cache, Calls page and
 // sponsor timeline. The only transport is this fictional in-memory reader.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -66,7 +66,8 @@ const text = { ...base, id: 't', direction: 'inbound', status: 'received', keywo
   body: 'Could we volunteer?', other_number: '+12025550111', created_at: now, set_aside_at: null };
 const sent = { ...text, id: 's', direction: 'outbound', status: 'sent', rep_id: other, created_at: after };
 const stop = { ...text, id: 'z', keyword: 'stop', body: 'STOP', created_at: after };
-const email = { ...base, id: 'e', subject: 'Spring plans', sent_at: before, to_email: 'maya@example.test',
+const person = { id: 'maya', email: ' MAYA@EXAMPLE.TEST ' };
+const email = { ...base, customer: { ...customer, customer_contacts: [person] }, id: 'e', subject: 'Spring plans', sent_at: before, to_email: 'maya@example.test',
   status: 'bounced', resend_id: 'delivery', sent_by: other };
 const thread = { ...base, id: 'thread', user_id: user, last_mail_at: after };
 const mail = { ...base, id: 'm', thread_id: thread.id, thread, sent_at: after, from_sponsor: true,
@@ -74,13 +75,17 @@ const mail = { ...base, id: 'm', thread_id: thread.id, thread, sent_at: after, f
 const call = { ...base, id: 'c', direction: 'inbound', started_at: now, status: 'voicemail', rep_id: null };
 const keys = (sources, rep = null, ownership) => reviewList(sources, rep, ownership).map((r) => r.key);
 const all = { texts: [text], emails: [email], mail: [mail] };
-const own = { accounts: new Set(['maple']), due: new Set() };
+const own = { accounts: new Map([['maple', [user]]]), tasks: new Map(), day: '2026-12-13' };
 same(keys(all), ['sponsor_mail_messages:m', 'text_messages:t', 'email_log:e']);
 same(keys(all, user), ['sponsor_mail_messages:m']);
 same(keys(all, other), ['email_log:e']);
 same(keys(all, user, own), ['sponsor_mail_messages:m', 'text_messages:t']);
 for (const [person, count] of [['maya', 1], ['', 1], ['lee', 0]]) {
-  same(keys({ texts: [text] }, user, { accounts: new Set(), due: new Set(['maple:' + person]) }).length, count);
+  const task = { assigned_to: user, due_date: own.day, contact_id: person || null };
+  const assigned = { day: own.day, accounts: new Map(), tasks: new Map([['maple', [task]]]) };
+  same(keys({ texts: [text] }, user, assigned).length, count);
+  same(keys({ texts: [text] }, other, assigned).length, 0);
+  same(keys({ texts: [text] }, user, { ...assigned, day: null }).length, 0);
 }
 same(keys({ texts: [text, text, { ...text, id: 'old', created_at: before }] }), ['text_messages:t']);
 same(keys({ texts: [text, sent] }, user, own), []);
@@ -92,6 +97,11 @@ for (const message of [stop, { ...stop, created_at: now }, { ...stop, keyword: '
 for (const status of ['refused', 'undelivered', 'failed']) {
   same(keys({ texts: [text, { ...sent, status }] }), ['text_messages:s']);
 }
+for (const update of [{ status: 'refused' }, { status: 'failed', error_code: 21610 }]) {
+  const [blocked] = reviewList({ texts: [{ ...sent, ...update }] }, null);
+  same(blocked.guidance, 'Opt-out recorded. Do not text this number.');
+}
+same(reviewList({ emails: [{ ...email, status: 'complained' }] }, null)[0].guidance.includes('Do not resend'), true);
 same(keys({ texts: [{ ...text, other_number: null }, { ...text, set_aside_at: after }] }), []);
 same(keys({ emails: [email, { ...email, id: 'copy', sent_at: now, status: 'delivered' }] }), ['email_log:e']);
 same(keys({ emails: [email, { ...email, id: 'new', resend_id: 'new', sent_by: user,
@@ -101,6 +111,10 @@ same(keys({ emails: [email, { ...email, id: 'new', resend_id: 'new', sent_at: no
 for (const status of ['delivered', 'delayed', 'sent']) same(keys({ emails: [{ ...email, status }] }), []);
 const copy = { ...mail, id: 'n', thread_id: 'also', thread: { ...thread, id: 'also', user_id: other } };
 same(keys({ mail: [mail, copy] }), ['sponsor_mail_messages:m']);
+const differentPerson = { ...copy, thread: { ...copy.thread, contact_id: 'lee' } };
+for (const rep of [null, user, other]) {
+  same(reviewList({ mail: [mail, differentPerson] }, rep)[0].contactId, null);
+}
 same(keys({ mail: [mail, copy] }, other), ['sponsor_mail_messages:n']);
 same(keys({ mail: [mail, { ...copy, thread: { ...copy.thread, last_mail_at: ago(0) } }] }), []);
 for (const change of [{ thread: null }, { thread: { ...thread, charity_id: 'hill' } },
@@ -155,12 +169,24 @@ try {
     const when = params.get('created_at') ?? params.get('sent_at');
     same(Math.round((Date.now() - Date.parse(when.slice(4))) / 86400000), 30);
   }
+  same(state.requests[1].params.get('select').includes('customer_contacts(id,email)'), true);
   const html = draw();
   for (const words of ['Shared inbox', 'My mail to file', 'Calls to return (1)', 'Calls to file (1)',
     'Texts to file (from 1 number)', 'Put it back', 'Could we volunteer?', 'Spring plans', 'Saved invitation',
     '?event=text_messages%3At', '?event=email_log%3Ae', '?event=sponsor_mail_messages%3Am', '?event=calls%3Ac']) {
     same(html.includes(words), true);
   }
+  const row = (markup, event) => {
+    const line = markup.split('<li').find((part) => part.includes('?event=' + encodeURIComponent(event) + '"'));
+    assert.ok(line, 'Missing row for ' + event);
+    return line.split('</li>')[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  };
+  const bounce = (markup) => row(markup, 'email_log:e');
+  const incomingText = (markup) => row(markup, 'text_messages:t');
+  same(bounce(html).includes('Sender · Casey Sample'), true);
+  same(bounce(html).includes('Check the address'), true);
+  same(row(html, 'sponsor_mail_messages:m').includes('From sponsor · Saved by you'), true);
+  same(incomingText(html).includes('From sponsor · Shared line'), true);
   same(/unread|Private subject|private@example|compose=|Write again|>Reply<|>Send</i.test(html), false);
   same(draw('?rep=casey').includes('Saved invitation'), true);
   same(draw('?rep=casey').includes('value="casey"'), false);
@@ -172,16 +198,108 @@ try {
   same(draw('?outcome=undelivered').includes('Could we volunteer?'), false);
   same(draw('?outcome=answered').includes('Spring plans'), false);
   same(draw('?rep=me').includes('Could we volunteer?'), false);
-  state.tables.approaches = [];
-  state.tables.follow_ups = [{ customer_id: 'maple', contact_id: 'maya' }];
+  // Everyone gets the same scoped assignment evidence as the rep picker.
   const assignment = qc.getQueryCache().findAll({ queryKey: ['inbox_ownership', charity, user] })[0];
+  const day = assignment.queryKey[3];
+  const shift = (days) => new Date(Date.parse(day) + days * 86400000).toISOString().slice(0, 10);
+  const task = { ...base, assigned_to: user, due_date: day, status: 'open', google_meeting_id: null };
+  const account = { charity_id: charity, customer_id: 'maple', closed_at: null, rep_id: other };
+  state.tables.approaches = [{ ...account, charity_id: 'hill' }, { ...account, closed_at: now }];
+  state.tables.follow_ups = [
+    { ...task, contact_id: 'lee' }, { ...task, customer_id: 'another' }, { ...task, status: 'done' },
+    { ...task, charity_id: 'hill' }, { ...task, google_meeting_id: 'meeting' },
+  ];
   await assignment.fetch();
+  const [approachQuery, taskQuery] = state.requests.slice(-2).map((r) => r.params);
+  for (const params of [approachQuery, taskQuery]) {
+    same(params.get('charity_id'), 'eq.river');
+    same(params.get('limit'), '1000');
+    same(/reason|created_by|opened_by|\*/.test(params.get('select')), false);
+  }
+  same(approachQuery.get('closed_at'), 'is.null');
+  same(taskQuery.get('google_meeting_id'), 'is.null');
+  same(taskQuery.get('status'), 'in.(open,snoozed)');
+  same(taskQuery.has('due_date') || taskQuery.has('assigned_to') || approachQuery.has('rep_id'), false);
+  same(draw('?rep=me').includes('Could we volunteer?'), false);
+  same(draw('?rep=casey').includes('Could we volunteer?'), false);
+  same(incomingText(draw()).includes('Shared · Confirm who will take this.'), true);
+  same(/Follow-up ·|Open approach ·/.test(draw()), false);
+
+  state.tables.follow_ups = [{ ...task, due_date: shift(1) }];
+  await assignment.fetch();
+  same(draw('?rep=me').includes('Could we volunteer?'), false);
+  same(bounce(draw()).includes('Follow-up · You · due tomorrow'), true);
+  same(draw('?rep=me').includes('Spring plans'), false);
+  // A shared email address cannot establish a contact-specific assignment.
+  state.tables.email_log = [{ ...email, customer: { ...customer, customer_contacts: [person, { ...person, id: 'lee' }] } }];
+  await read(reviewKeys[1]);
+  same(bounce(draw()).includes('Follow-up ·'), false);
+  state.tables.email_log = [email];
+  await read(reviewKeys[1]);
+
+  state.tables.approaches = [account];
+  state.tables.follow_ups = [{ ...task, status: 'snoozed' }];
+  await assignment.fetch();
+  for (const event of ['text_messages:t', 'email_log:e', 'sponsor_mail_messages:m', 'calls:c']) {
+    const detail = row(draw(), event);
+    same(detail.includes('Open approach · Casey Sample'), true);
+    same(detail.includes('Follow-up · You · due today'), true);
+    same(detail.includes('Different owners · Coordinate before acting.'), true);
+  }
   same(draw('?rep=me').includes('Could we volunteer?'), true);
-  const scope = state.requests.at(-1).params;
-  same(scope.get('assigned_to'), 'eq.jordan');
-  same(scope.get('google_meeting_id'), 'is.null');
-  same(scope.get('due_date').startsWith('lte.'), true);
-  same(scope.get('status'), 'in.(open,snoozed)');
+  same(draw('?rep=casey').includes('Could we volunteer?'), true);
+  same(draw('?rep=casey').includes('Saved invitation'), false);
+  same(/unread|awaiting|owed|promise|needs a reply|pending reply|reply now|resend now/i.test(draw()), false);
+
+  // Reassignment, sponsor-wide work and unknown users must never fall back to the author.
+  state.tables.approaches = [];
+  state.tables.follow_ups = [{ ...task, contact_id: null, due_date: shift(-1), assigned_to: other },
+    { ...task, assigned_to: null }];
+  await assignment.fetch();
+  same(draw('?rep=me').includes('Could we volunteer?'), false);
+  same(draw('?rep=casey').includes('Could we volunteer?'), true);
+  same(incomingText(draw()).includes('Follow-up · Casey Sample · 1 day late'), true);
+  same(incomingText(draw()).includes('Follow-up · Unassigned'), true);
+  same(incomingText(draw()).includes('Confirm ownership'), true);
+  state.tables.follow_ups = [task, { ...task, due_date: shift(1) }, { ...task, assigned_to: other, due_date: shift(1) }];
+  await assignment.fetch();
+  const multiple = incomingText(draw());
+  same(multiple.includes('Follow-up · You · due today'), true);
+  same(multiple.includes('Follow-up · Casey Sample · due tomorrow'), true);
+  same(multiple.includes('Different owners'), true);
+  same(multiple.includes('+1 more follow-up in Details'), true);
+  state.tables.approaches = [{ ...account, rep_id: 'former-id' }];
+  state.tables.follow_ups = [];
+  await assignment.fetch();
+  same(bounce(draw()).includes('Open approach · Name unavailable'), true);
+  same(draw().includes('former-id'), false);
+
+  state.tables.approaches = null;
+  state.tables.follow_ups = [task];
+  await assignment.fetch();
+  same(draw().includes('Couldn’t load approaches'), true);
+  same(draw().includes('Retry'), true);
+  same(incomingText(draw()).includes('Follow-up · You'), true);
+  same(incomingText(draw()).includes('Ownership may be incomplete'), true);
+  state.tables.approaches = [];
+  state.tables.follow_ups = null;
+  await assignment.fetch();
+  same(draw('?rep=me').includes('Could we volunteer?'), false);
+  same(incomingText(draw()).includes('Shared · Confirm'), false);
+  state.tables.follow_ups = Array(1000).fill({ ...task, contact_id: 'lee' });
+  await assignment.fetch();
+  same(draw().includes('1,000 records'), true);
+  same(incomingText(draw()).includes('Ownership may be incomplete'), true);
+  state.tables.follow_ups = [task];
+  await assignment.fetch();
+  same(draw().includes('Ownership may be incomplete'), false);
+  seed(['charities', user], [{ id: charity, default_tz: 'Invalid/Zone' }]);
+  draw();
+  await read(['inbox_ownership', charity, user, null]);
+  same(incomingText(draw()).includes('due ' + day), true);
+  same(draw('?rep=me').includes('Could we volunteer?'), false);
+  same(draw().includes('Charity date unavailable'), true);
+  seed(['charities', user], [{ id: charity, default_tz: 'America/Chicago' }, { id: 'hill', default_tz: 'UTC' }]);
 
   // Refetch the clicked source through the real observer. A changed
   // conversation or a refused read cannot proceed on the cached result.
@@ -226,10 +344,14 @@ try {
   same(state.requests.every((r) => r.method === 'GET'), true);
   state.charity = 'hill';
   same(/Spring plans|My mail to file|Could we volunteer/.test(draw()), false);
+  same(qc.getQueryCache().findAll({ queryKey: ['inbox_ownership', 'hill', user] }).length, 1);
   state.charity = charity;
   state.user = other;
   seed(['charities', other], [{ id: charity, default_tz: 'UTC' }]);
   same(/Spring plans|My mail to file|Could we volunteer/.test(draw()), false);
+  same(qc.getQueryCache().findAll({ queryKey: ['inbox_ownership', charity, other] }).length, 1);
+  seed(['texts', 'inbox', charity, other], { rows: [text], cut: false });
+  same(incomingText(draw()).includes('Follow-up ·'), false);
   state.user = null;
   same(draw().includes('Conversations to review'), false);
   state.user = user;

@@ -82,6 +82,9 @@ export function Recipient({
 
 export function useOutgoingDraft(key: string, to: Destination, words: Words, enabled: boolean, dirty: boolean) {
   const [offer, setOffer] = useState(() => (enabled ? readDraft(key) : null));
+  // Only focus a writing field when a draft choice gives way to the editor.
+  // On first open, let the rep review the recipient before opening the keyboard.
+  const focusAfterChoice = useRef(!!offer).current;
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState(false);
@@ -188,7 +191,7 @@ export function useOutgoingDraft(key: string, to: Destination, words: Words, ena
         </div>
       )}
       {enabled && dirty && (
-        <p className="text-xs text-ink-600 dark:text-ink-300" role="status">
+        <p className="text-sm text-ink-600 dark:text-ink-300" role="status">
           {failed
             ? 'Couldn’t save this draft. Keep this window open.'
             : 'Draft saved in this tab for up to 24 hours. Signing out clears it.'}
@@ -200,6 +203,7 @@ export function useOutgoingDraft(key: string, to: Destination, words: Words, ena
 
   return {
     offer,
+    focusAfterChoice,
     choose,
     busy,
     send,
@@ -226,6 +230,12 @@ export function DraftChoice({
 }) {
   const saved = draft.offer!;
   const [checked, setChecked] = useState(false);
+  const warning = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    // Verification disabled the action that had focus. Make the refusal
+    // visible even when the two buttons are below the fold.
+    if (!draft.busy && draft.warning && document.activeElement === document.body) warning.current?.focus();
+  }, [draft.busy, draft.warning]);
   return (
     <section aria-label="Unfinished message" className="space-y-2 text-sm">
       <p className="font-semibold">Resume your draft for this recipient?</p>
@@ -239,14 +249,14 @@ export function DraftChoice({
         </>
       )}
       <p>Review the message before sending.{email && ' Add any files or donation options again.'}</p>
-      {draft.warning && <p role="alert">{draft.warning}</p>}
+      {draft.warning && <p ref={warning} tabIndex={-1} role="alert" className="text-red-700 dark:text-red-300">{draft.warning}</p>}
       <button
         type="button"
         className="btn-primary w-full"
         disabled={draft.busy || (saved.checking && !checked)}
         onClick={() => void draft.choose(restore)}
       >
-        Restore draft
+        {draft.busy ? 'Checking recipient…' : 'Restore draft'}
       </button>
       <button type="button" className="btn-ghost w-full" disabled={draft.busy} onClick={() => void draft.choose()}>
         Discard draft

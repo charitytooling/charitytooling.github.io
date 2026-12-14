@@ -78,10 +78,7 @@ export function Modal({ title, children, onClose, wide = false, tall = false }: 
           <button
             type="button"
             onClick={onClose}
-            // The "×" is 12 by 20 px. It carries an unseen press area of 44
-            // (its own ::after, inside the panel's padding), and the app's
-            // ring, which follows the "×" and not the unseen area.
-            className="relative shrink-0 rounded text-ink-500 dark:text-ink-400 text-xl leading-none after:absolute after:-inset-x-4 after:-inset-y-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="-my-2 -mr-2 h-11 w-11 shrink-0 rounded-lg text-ink-600 dark:text-ink-300 text-xl leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent dark:focus-visible:outline-blue-300"
             aria-label="Close"
           >
             ×

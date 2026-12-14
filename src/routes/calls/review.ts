@@ -1,6 +1,6 @@
 import { coreTimeline, hasOutcome, mergeTimeline, type EmailDetail, type TimelineItem } from '@/lib/timeline';
 import type { TextMessage } from '@/lib/texts';
-import type { InboxEmail, InboxMail, InboxText, useInbox } from '@/state/inbox';
+import type { InboxEmail, InboxMail, InboxText, Ownership, useInbox } from '@/state/inbox';
 import { savedMailItem } from '../contact/timeline/gmailSource';
 import { textItems } from '../contact/timeline/textSource';
 
@@ -9,14 +9,31 @@ export type Review = {
   customerId: string;
   sponsor: string;
   at: string;
+  contactId: string | null;
   repId: string | null;
+  guidance: string;
   label: string;
   text: string | null;
   source: 'texts' | 'emails' | 'mail';
   outcome: 'answered' | 'undelivered';
 };
 
-type Ownership = { accounts: Set<string>; due: Set<string> };
+// A task for another person at the same sponsor is never evidence here.
+export function matchingTasks(ownership: Ownership, customer: string, contact: string | null) {
+  return (ownership.tasks.get(customer) ?? []).filter((t) => t.contact_id === null || t.contact_id === contact);
+}
+
+function guidance(failed: boolean, text: TextMessage | null, email?: string | null) {
+  if (!failed) return 'Check for a later response.';
+  if (text?.status === 'refused' || text?.error_code === 21610 || text?.refused_for === 'opted-out') {
+    return 'Opt-out recorded. Do not text this number.';
+  }
+  switch (email?.toLowerCase()) {
+    case 'bounced': return 'Check the address before any further email.';
+    case 'complained': return 'Review the complaint. Do not resend.';
+    default: return 'Check delivery details and consent.';
+  }
+}
 
 // History identifies the event, never its subject or the person who filed it.
 export function historyLink(customerId: string, event: string) {
@@ -37,6 +54,7 @@ export function reviewList(
   // either saved conversation supersedes both copies of the same reply.
   const superseded = new Set<string>();
   const saved = new Map<string, { thread: string; message: string }>();
+  const contacts = new Map<string, string | null>();
   const messages: TimelineItem[] = [];
   for (const m of mail) {
     const thread = m.thread;
@@ -47,12 +65,15 @@ export function reviewList(
     if (Date.parse(m.sent_at) < last) superseded.add(message);
     if (Date.parse(m.sent_at) !== last) continue;
     const item = savedMailItem(m, thread);
+    // Copies saved against different people only support sponsor-wide tasks.
+    if (!contacts.has(message)) contacts.set(message, item.contactId);
+    else if (contacts.get(message) !== item.contactId) contacts.set(message, null);
     saved.set(item.key, { thread: thread.id, message });
     messages.push(item);
   }
   const items = mergeTimeline(
     textItems(texts.filter((t) => !t.set_aside_at)),
-    coreTimeline({ emails: emails.map(({ customer: _customer, ...e }) => e), notes: [], calls: [], followUps: [] }),
+    coreTimeline({ emails, notes: [], calls: [], followUps: [] }),
     messages,
   );
   const newest = new Map<string, TimelineItem>();
@@ -79,14 +100,19 @@ export function reviewList(
     const failed = hasOutcome(item, 'undelivered');
     if (!failed && !(item.direction === 'in' && hasOutcome(item, 'answered'))) continue;
     if (rep && item.repId !== rep) {
-      const owned = ownership?.accounts.has(id) || ownership?.due.has(id + ':') ||
-        ownership?.due.has(id + ':' + item.contactId);
-      if (!text || failed || item.repId || !owned) continue;
+      // Future tasks provide context but do not expand Today's shared-line rule.
+      if (!text || failed || item.repId || !ownership) continue;
+      const { day } = ownership;
+      const due = day && matchingTasks(ownership, id, item.contactId)
+        .some((t) => t.assigned_to === rep && t.due_date <= day);
+      if (!ownership.accounts.get(id)?.includes(rep) && !due) continue;
     }
     const key = savedMail?.message ?? item.key;
     if (reviews.has(key)) continue;
     reviews.set(key, {
       key: item.key, customerId: id, sponsor: names.get(id)!, at: item.at, repId: item.repId, text: item.text,
+      contactId: savedMail ? contacts.get(savedMail.message) ?? null : item.contactId,
+      guidance: guidance(failed, text, email?.status),
       label: failed ? item.label + ' · ' + item.outcome : text ? 'Incoming text' : 'Saved email reply',
       source: text ? 'texts' : email ? 'emails' : 'mail',
       outcome: failed ? 'undelivered' : 'answered',

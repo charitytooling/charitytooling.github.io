@@ -91,6 +91,14 @@ function TextEditor({
   const missingLink = updatedMeeting && !words.includes(updatedMeeting.meet_url);
   const canSend = !optedOut && !recovery.review && !missingLink && !draft.blockSend && length > 0 && !tooLong && (!needsTick || agreed) && !recovery.busy && !known.isLoading;
 
+  const feedback = recovery.busy ? 'Sending text…'
+    : recovery.review ? ''
+    : tooLong ? `Shorten your text to ${TEXT_MAX_CHARS} characters.`
+    : missingLink || draft.missing ? 'Restore the meeting link before sending.'
+    : draft.blockSend ? 'Review the meeting above before sending.'
+    : !length ? 'Write a message to send.'
+    : needsTick && !agreed ? 'Confirm permission to send this text.' : '';
+
   async function onSend() {
     if (!canSend) return;
     setError(null);
@@ -161,24 +169,18 @@ function TextEditor({
                 value={words}
                 onChange={(e) => setWords(e.target.value)}
                 placeholder="Write as you would from your own phone."
-                autoFocus
+                autoFocus={recovery.focusAfterChoice}
               />
               <p
                 id="text-limit"
                 className={
                   tooLong
-                    ? 'mt-1 text-xs text-red-700 dark:text-red-300'
-                    : 'mt-1 text-xs text-ink-500 dark:text-ink-400'
+                    ? 'mt-1 text-sm text-red-700 dark:text-red-300'
+                    : 'mt-1 text-sm text-ink-600 dark:text-ink-300'
                 }
               >
                 {length} of {TEXT_MAX_CHARS} characters.{tooLong ? ' That is too long for a text.' : ' No pictures or files.'}
               </p>
-              {/* Announce changes in validity without speaking the count after every keystroke. */}
-              <span id="text-feedback" role="status" className="sr-only">
-                {tooLong ? `Shorten your text to ${TEXT_MAX_CHARS} characters.`
-                  : missingLink || draft.missing ? 'Restore the meeting link before sending.'
-                  : recovery.busy ? 'Sending text…' : ''}
-              </span>
             </div>
             {missingLink && (
               <button type="button" className="btn-ghost w-full" onClick={() => setWords((s) => s.trim() + '\n' + updatedMeeting.meet_url)}>
@@ -186,7 +188,7 @@ function TextEditor({
               </button>
             )}
             {!hasEarlierTexts && (
-              <p className="text-xs text-ink-500 dark:text-ink-400">
+              <p className="text-sm text-ink-600 dark:text-ink-300">
                 The first text to a number ends with a line the app adds: &ldquo;
                 {firstTextTail(charityName === 'this charity' ? 'The charity\u2019s name' : charityName)}&rdquo;
               </p>
@@ -213,11 +215,13 @@ function TextEditor({
               </p>
             )}
             {recovery.notice}
+            {/* Announce changes in validity without reading the count on each keystroke. */}
+            <p id="text-feedback" role="status" className="text-sm text-ink-700 dark:text-ink-200 empty:sr-only">{feedback}</p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="btn-ghost min-w-0 px-2" onClick={closeDraft}>
                 {draft.locked ? 'Close draft' : recoverable && length > 0 && !recovery.failed ? 'Save & close' : 'Cancel'}
               </button>
-              <button type="button" className="btn-primary min-w-0 px-2" onClick={() => void recovery.send(onSend)} disabled={!canSend}>
+              <button type="button" className="btn-primary min-w-0 px-2" aria-describedby="text-feedback" onClick={() => void recovery.send(onSend)} disabled={!canSend}>
                 {recovery.busy ? 'Sending...' : 'Send text'}
               </button>
             </div>

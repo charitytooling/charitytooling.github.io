@@ -11,6 +11,7 @@ import { useCallsIn, useFileCall, useSetCallAside } from '@/state/phone';
 import { byNumber, keywordLine, type TextsFromNumber } from '@/lib/texts';
 import { useMyMailState } from '@/state/sponsorMail';
 import { useFileText, useSetTextAside, useTextsSetAside, useTextsToFile } from '@/state/texts';
+import { CoverageLine, useCoverage } from './calls/Coverage';
 import { SharedReview } from './calls/SharedReview';
 import { historyLink } from './calls/review';
 import { UnfiledMail } from './calls/UnfiledMail';
@@ -123,6 +124,7 @@ export function CallsPage() {
 }
 
 function InboxPage({ activeCharityId, zone, userId }: { activeCharityId: string; zone: string; userId: string }) {
+  const coverage = useCoverage(activeCharityId, userId, zone);
   const calls = useCallsInLists(activeCharityId);
   const { toReturn, toFile, setAside, loading: callsLoading, sponsors: callSponsors } = calls;
   const texts = useTextNumbersToFile(activeCharityId);
@@ -146,7 +148,7 @@ function InboxPage({ activeCharityId, zone, userId }: { activeCharityId: string;
         <p className="text-sm text-ink-500 dark:text-ink-400">Team activity from the last 30 days.</p>
       </div>
 
-      <SharedReview charity={activeCharityId} user={userId} zone={zone} />
+      <SharedReview charity={activeCharityId} coverage={coverage} />
 
       {failed ? (
         <p role="alert" className="text-sm">
@@ -168,8 +170,7 @@ function InboxPage({ activeCharityId, zone, userId }: { activeCharityId: string;
         <section className="space-y-2">
           <h2 className="font-semibold">Calls to return ({toReturn.length})</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            A sponsor called and nobody has been in touch since. A call, an email or a meeting note takes it off
-            this list.
+            No later contact is logged for these calls. Check History before calling back.
           </p>
           <ul className="space-y-2">
             {toReturn.map((call) => (
@@ -182,10 +183,11 @@ function InboxPage({ activeCharityId, zone, userId }: { activeCharityId: string;
                     {whenWords(call.started_at)}
                   </span>
                 </div>
+                <CoverageLine coverage={coverage} customer={call.customer_id!} contact={call.contact_id} />
                 <CallDetails call={call} repLabel="The rep" otherLabel="the caller" />
                 <p className="mt-2 text-xs">
                   <Link to={historyLink(call.customer_id!, 'calls:' + call.id)} className="text-accent hover:underline">
-                    Open the sponsor to call back
+                    Review call in History
                   </Link>
                 </p>
               </li>

@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { teammateLabel, teammatePickerName } from '@/lib/relationships';
+import { teammatePickerName } from '@/lib/relationships';
 import { activityFilters, activityQuery, pickedRep, standingChoice } from '@/lib/timeline';
-import { useCharityDate } from '@/state/followUpDay';
-import { useInbox, useInboxOwnership } from '@/state/inbox';
+import { useInbox } from '@/state/inbox';
 import { useIsCharityAdmin } from '@/state/profile';
-import { useTeammates } from '@/state/relationships';
+import { CoverageLine, type Coverage } from './Coverage';
 import { historyLink, reviewList, stillCurrent, type Review } from './review';
 
 const PAGE = 10;
 const muted = 'text-sm text-ink-600 dark:text-ink-300';
 
-export function SharedReview({ charity, user, zone }: { charity: string; user: string; zone: string }) {
+export function SharedReview({ charity, coverage }: { charity: string; coverage: Coverage }) {
   const isAdmin = useIsCharityAdmin(charity);
-  const team = useTeammates(charity);
-  const mates = team.data ?? [];
+  const { user, team, mates, name, ownership, data } = coverage;
   const [params, setParams] = useSearchParams();
   const asked = activityFilters(params);
   const who = { userId: user, isAdmin, mates: mates.map((m) => m.user_id) };
@@ -24,23 +22,23 @@ export function SharedReview({ charity, user, zone }: { charity: string; user: s
   const outcome = asked.outcome === 'unanswered' ? 'all' : asked.outcome;
   const [shown, setShown] = useState(PAGE);
   const inbox = useInbox(charity, user);
-  const today = useCharityDate(zone);
-  const ownership = useInboxOwnership(charity, repId, today);
   const { texts, emails, mail } = inbox;
   const sources = [
     { name: 'texts', query: texts }, { name: 'email delivery', query: emails }, { name: 'saved mail', query: mail },
-    ...(repId ? [{ name: 'assignments', query: ownership }] : []),
+    { name: 'assignments', query: ownership },
   ];
-  const unavailable = sources.filter(({ query }) => query.isError || query.isPaused);
+  const unavailable = sources.filter(({ query }) => query.isError || query.isPaused).map((s) => s.name);
+  if (data) unavailable.push(...data.missing);
+  if (team.isError || team.isPaused) unavailable.push('teammate names');
   const loading = sources.some(({ query }) => query.isLoading);
   const cut = sources.some(({ query }) => query.data?.cut);
   const rows = useMemo(() => reviewList({
     texts: texts.isSuccess ? texts.data.rows : [],
     emails: emails.isSuccess ? emails.data.rows : [],
     mail: mail.isSuccess ? mail.data.rows : [],
-  }, repId, ownership.isError ? undefined : ownership.data).filter((r) => outcome === 'all' || r.outcome === outcome),
+  }, repId, data).filter((r) => outcome === 'all' || r.outcome === outcome),
   [texts.isSuccess, texts.data, emails.isSuccess, emails.data, mail.isSuccess, mail.data,
-    repId, ownership.isError, ownership.data, outcome]);
+    repId, data, outcome]);
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [checking, setChecking] = useState<string | null>(null);
@@ -66,7 +64,7 @@ export function SharedReview({ charity, user, zone }: { charity: string; user: s
     const token = ++request.current;
     setChecking(row.key);
     setNotice('');
-    const latest = await stillCurrent(row, inbox, repId, ownership.data);
+    const latest = await stillCurrent(row, inbox, repId, data);
     if (request.current !== token) return;
     setChecking(null);
     if (!latest) {
@@ -89,9 +87,10 @@ export function SharedReview({ charity, user, zone }: { charity: string; user: s
           onClick={() => {
             setNotice('');
             for (const { query } of sources) void query.refetch();
+            void team.refetch();
           }}>{unavailable.length ? 'Retry' : 'Refresh'}</button>
       </div>
-      <p className={muted}>Latest texts, saved email replies and delivery problems. Check History to see who has responded.</p>
+      <p className={muted}>These are recent events. Check History and agree who will respond, if needed.</p>
       <div className="flex flex-wrap gap-2">
         <select aria-label="Whose conversations" className="field min-w-0 flex-1 basis-44" value={rep}
           onChange={(e) => filter({ rep: e.target.value })}>
@@ -108,15 +107,17 @@ export function SharedReview({ charity, user, zone }: { charity: string; user: s
         </select>
       </div>
       {repId && <p className={muted}>Includes shared texts for this rep’s accounts and due follow-ups. The filters apply only to this list.</p>}
-      {unavailable.length > 0 && <p role="alert">Couldn’t load {unavailable.map((s) => s.name).join(', ')}. This list may be incomplete.</p>}
+      {unavailable.length > 0 && <p role="alert">Couldn’t load {unavailable.join(', ')}. This list may be incomplete.</p>}
+      {data?.day === null && <p role="status">Charity date unavailable. Due follow-ups can’t be used for the rep filter.</p>}
       {cut && <p role="status">A source reached its limit of 1,000 records. Some conversations may be missing.</p>}
       {notice && <p role="status">{notice}</p>}
       {loading ? <p role="status">Loading conversations…</p> : !rows.length && !unavailable.length && !cut ?
         <p className={muted}>No conversations to review in this view.</p> : null}
       <ul className="divide-y divide-ink-100 dark:divide-ink-800">
         {rows.slice(0, shown).map((row) => {
-          const mate = mates.find((m) => m.user_id === row.repId);
-          const name = row.repId === user ? 'You' : mate ? teammateLabel(mate) : row.repId ? 'Teammate' : 'Shared';
+          const savedBy = row.repId === user ? 'you' : (row.repId && coverage.names.get(row.repId)) || 'a teammate';
+          const credit = row.outcome === 'undelivered' ? 'Sender · ' + name(row.repId) :
+            row.source === 'mail' ? 'From sponsor · Saved by ' + savedBy : 'From sponsor · Shared line';
           return (
             <li key={row.key}>
               <Link className="block space-y-1 py-3 hover:underline" to={historyLink(row.customerId, row.key)}
@@ -131,9 +132,11 @@ export function SharedReview({ charity, user, zone }: { charity: string; user: s
                 </div>
                 <div className={muted}>
                   <span className={row.outcome === 'undelivered' ? 'font-medium text-red-700 dark:text-red-400' : 'font-medium'}>{row.label}</span>
-                  {' · '}{name}
                 </div>
+                <p className={muted}>{credit}</p>
                 {row.text && <p className="line-clamp-2 text-sm">{row.text}</p>}
+                <CoverageLine coverage={coverage} customer={row.customerId} contact={row.contactId} />
+                <p className={muted}>{row.guidance}</p>
                 <span className="text-sm text-accent">{checking === row.key ? 'Checking…' : 'Review in History'}</span>
               </Link>
             </li>

@@ -19,6 +19,7 @@
 // fill-in field that was never filled (to-do card #8): `{{charity.ein}}`, or
 // the `[[EIN: not filled in yet]]` the app leaves where a fact is empty.
 
+import { claimOutreach, definitiveRefusal } from '../_shared/outreach_guard.ts';
 import { meetingForMessage } from '../_shared/meeting_message.ts';
 import { meetingWhen } from '../_shared/meeting_time.ts';
 import { insertEmailNote } from '../_shared/email_note.ts';
@@ -186,6 +187,11 @@ Deno.serve(async (req) => {
       }
     }
 
+    const claim = body.meeting_id ? null : await claimOutreach(charity.id, {
+      channel: 'email', recipient: toEmail, subject: body.subject, html: body.body_html, attachments,
+    }, origin);
+    if (claim instanceof Response) return claim;
+
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -203,6 +209,7 @@ Deno.serve(async (req) => {
     const payload = await r.json();
 
     if (!r.ok) {
+      if (definitiveRefusal(r.status)) await claim?.release();
       return json({ error: 'resend-failed', detail: payload }, { status: 502 }, origin);
     }
 

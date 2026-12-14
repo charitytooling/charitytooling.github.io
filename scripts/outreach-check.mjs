@@ -71,6 +71,7 @@ const mocks = {
     export class Refused extends Error {}
     export const Recipient = ({children}) => children("draft"), DraftChoice = () => null;
     export const useOutgoingDraft = () => ({
+      focusAfterChoice: state.restored,
       isCurrent: () => state.live, leave: done => done(), send: dispatch => { state.sent = dispatch().catch(() => state.failed = true); }
     });
   `,
@@ -102,7 +103,7 @@ const task = { id: 'one', customer_id: 'fund', charity_id: 'lake', contact_id: '
   assigned_to: 'other', due_date: '2031-01-03', due_time: '09:00:00', reason: 'Ask about the dinner' };
 function reset() {
   Object.assign(state, {
-    slots: [], race:null, user: 'rep', charity: 'lake', team: [{user_id:'rep'}, {user_id:'other', full_name:'Casey Lake'}],
+    slots: [], race:null, restored: false, user: 'rep', charity: 'lake', team: [{user_id:'rep'}, {user_id:'other', full_name:'Casey Lake'}],
     sponsor, live: true, closed: 0, updates: [], inserts: [], withTime: true, offered: [], failed: false,
     tasks: { data: [], refetch: async () => state.tasks }, insert: row => state.inserts.push(row),
     result: {ok:true, status:'queued'}, meeting: null, consent: null,
@@ -119,19 +120,61 @@ function draw(render = prompt()) {
   state.index = 0;
   state.cleanups = [];
   const controls = [];
+  const byId = new Map();
   function visit(el) {
     if (Array.isArray(el)) return el.map(visit).join('');
     if (typeof el !== 'object' || !el) return typeof el === 'string' ? el : '';
     if (typeof el.type === 'function') return visit(el.type(el.props));
     const label = visit(el.props.children);
+    if (el.props.id) byId.set(el.props.id, {label, ...el.props});
     if (el.props.onClick || el.props.onChange) controls.push({label, ...el.props});
     return label;
   }
   const text = visit(render());
   const find = name => controls.find(c => c.label === name || c.id === name || c.type === name || c['aria-label'] === name);
-  return { text, find, save: controls.find(c => c.label.startsWith('Set for ')) };
+  return { text, find, byId, save: controls.find(c => c.label.startsWith('Set for ')) };
 }
 const change = (control, value) => control.onChange({target:{value, checked:value}});
+
+// #43. Inspect the actual rendered fields and the description of each
+// disabled action. The count itself must stay out of the live region.
+function feedback(render, action) {
+  const { find, byId } = draw(render);
+  const button = find(action);
+  const status = byId.get(button['aria-describedby']);
+  check(status.role, 'status');
+  check(status.label.length > 0, button.disabled);
+  return status.label;
+}
+reset();
+check(draw(email).find('outgoing-subject').autoFocus, false);
+check(feedback(email, 'Send'), 'Add a subject and message to send.');
+change(draw(email).find('outgoing-to'), 'alex');
+const recipient = draw(email).find('outgoing-subject')['aria-describedby'];
+check(draw(email).byId.get(recipient).label, alex.email);
+change(draw(email).find('outgoing-body'), 'Thank you');
+check(draw(email).find('Preview email')['aria-controls'], 'outgoing-body');
+check(feedback(email, 'Send'), 'Add a subject to send.');
+change(draw(email).find('outgoing-subject'), '{{charity.name}}');
+check(draw(email).find('outgoing-subject')['aria-invalid'], true);
+check(feedback(email, 'Send'), 'Fill in the marked details before sending.');
+change(draw(email).find('outgoing-subject'), 'Book fair');
+check(feedback(email, 'Send'), '');
+state.restored = true;
+check(draw(email).find('outgoing-subject').autoFocus, true);
+
+reset();
+check(draw(sms).find('text-words').autoFocus, false);
+check(draw(sms).byId.get('text-limit').role, undefined);
+change(draw(sms).find('text-words'), 'a'.repeat(481));
+check(feedback(sms, 'Send text'), 'Shorten your text to 480 characters.');
+check(draw(sms).find('text-words')['aria-invalid'], true);
+change(draw(sms).find('text-words'), 'a'.repeat(480));
+check(feedback(sms, 'Send text'), 'Confirm permission to send this text.');
+change(draw(sms).find('checkbox'), true);
+check(feedback(sms, 'Send text'), '');
+state.restored = true;
+check(draw(sms).find('text-words').autoFocus, true);
 
 for (const editor of [email, sms]) {
   for (const scenario of ['success', 'no confirmation', 'switched', 'meeting', 'pasted', 'saved link', 'failed text']) {

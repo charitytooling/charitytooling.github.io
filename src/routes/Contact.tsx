@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   displayName,
   hasAnyInfo,
@@ -21,7 +21,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useContactQueue } from '@/state/queue';
 import { rememberCharity, useActiveCharity } from '@/state/activeCharity';
 import { useSetStickyCustomer, useStickyCustomer } from '@/state/stickyCustomer';
-import { commitmentDate } from '@/lib/today';
+import { commitmentDate, type DayItem } from '@/lib/today';
+import { advanceToday, nextToday, resumeToday, sponsorPath, type Visit } from '@/lib/todayResume';
+import { useCharityDate } from '@/state/followUpDay';
+import { useToday } from '@/state/today';
+import { VisitStopwatch } from '@/components/VisitStopwatch';
 import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useApproachSignals, useApproachesTable, useCustomerApproaches } from '@/state/approaches';
@@ -72,6 +76,14 @@ import { askConfirm } from '@/components/ConfirmDialog';
 
 export function ContactPage() {
   const { id } = useParams<{ id?: string }>();
+  const entry = useLocation().state?.today;
+  // Next on Today replaces the sponsor entry. Start each such sponsor on
+  // its own requested side, with fresh editors even on a cache hit.
+  return <SponsorPage key={entry ? id : undefined} id={id} entry={entry} />;
+}
+
+function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
+  const page = useRef<HTMLDivElement>(null);
   const customer = useCustomer(id);
   const notes = useNotes(id);
   const followUps = useFollowUps(id);
@@ -127,7 +139,7 @@ export function ContactPage() {
   const hasApproaches = useApproachesTable();
   const approaches = useCustomerApproaches(id, hasApproaches);
   const signals = useApproachSignals(customer.data?.charity_id ?? null, hasApproaches);
-  const { data: myCharities } = useMyCharities();
+  const { data: myCharities, isError: charityError } = useMyCharities();
   // Card #7: calls through the charity's own line, once the database can
   // hold them, the charity has a line and this rep has proved a phone.
   const calling = useAppCalling(customer.data?.charity_id ?? null, user?.id ?? null);
@@ -247,6 +259,10 @@ export function ContactPage() {
   }, [composerOpen, textOpen]);
   const activeCall = useActiveCall();
   const theirCharityId = customer.data?.charity_id ?? null;
+  const zone = entry && !charityError ? myCharities?.find(c => c.id === activeCharityId)?.default_tz : null;
+  const day = useCharityDate(zone);
+  const visit = id && user && activeCharityId && zone && day && (!theirCharityId || theirCharityId === activeCharityId)
+    ? resumeToday({ rep: user.id, charity: activeCharityId, zone, day }, entry, id) : null;
   const elsewhere =
     !!theirCharityId &&
     !!activeCharityId &&
@@ -288,6 +304,7 @@ export function ContactPage() {
             : 'This sponsor did not load. Check your connection, then try again.'}
         </p>
         <div className="flex flex-wrap gap-2">
+          {visit && <button type="button" className="btn-ghost" onClick={() => navigate(-1)}>Back to Today</button>}
           {!notThere && (
             <button type="button" className="btn-ghost" onClick={() => customer.refetch()}>
               Try again
@@ -457,6 +474,26 @@ export function ContactPage() {
     } catch (e) {
       alert((e as Error).message);
     }
+  }
+
+  async function leaveTodaySponsor(button: HTMLButtonElement, next?: DayItem) {
+    if (!visit || !page.current || composerOpen || textOpen) return;
+    // Inline note and follow-up editors don't have outgoing draft recovery.
+    // Hidden composer tabs and the other side of the phone still count.
+    const fields = page.current.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      '[data-region="conversation"] textarea, [data-region="conversation"] input:not([type])',
+    );
+    if (newFollowUpOpen || Array.from(fields).some(field => field.value.trim())) {
+      const discard = await askConfirm('Leave this sponsor and discard unsaved edits?', {
+        confirmLabel: 'Discard edits', cancelLabel: 'Keep editing', danger: true,
+      });
+      // A refresh or switch while the question was open can withdraw
+      // the button or change its destination.
+      if (!discard || !button.isConnected) return;
+    }
+    if (!next) return navigate(-1);
+    advanceToday(visit, next);
+    navigate(sponsorPath(next), { replace: true, state: { today: visit.entry } });
   }
 
   const nextStep = sentTo && !isArchived && sentTo.sponsor === c.id && sentTo.charity === c.charity_id &&
@@ -750,7 +787,17 @@ export function ContactPage() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-4 space-y-4 lg:max-w-6xl">
+    <div ref={page} className="mx-auto max-w-3xl px-4 py-4 space-y-4 lg:max-w-6xl">
+      {visit && (
+        <nav aria-label="Today navigation"
+          className="sticky-under-top-bar z-10 flex flex-wrap items-center justify-between gap-x-2 bg-ink-50 text-sm font-medium text-accent dark:bg-ink-950 dark:text-blue-300">
+          <button type="button" className="min-h-11" onClick={e => leaveTodaySponsor(e.currentTarget)}>
+            <span aria-hidden="true">← </span>Back to Today
+          </button>
+          {!teammates.isError && team.some(m => m.user_id === myId) &&
+            <TodayNext visit={visit} onNext={leaveTodaySponsor} />}
+        </nav>
+      )}
       <header className="card">
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -929,7 +976,9 @@ export function ContactPage() {
           // bar, and ends clear of the tab bar.
           className={`min-w-0 space-y-4 ${showDetails ? '' : 'hidden lg:block'}${
             footFirst
-              ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)] lg:overflow-y-auto'
+              ? visit
+                ? ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_3.25rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_8.25rem)] lg:overflow-y-auto'
+                : ' lg:sticky lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)] lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)] lg:overflow-y-auto'
               : ''
           }`}
         >
@@ -1019,7 +1068,8 @@ export function ContactPage() {
         </div>
       </div>
 
-      <ContactNav currentId={c.id} charityId={c.charity_id} />
+      {visit ? <div className="flex justify-center"><VisitStopwatch /></div>
+        : <ContactNav currentId={c.id} charityId={c.charity_id} />}
 
       {composerOpen && !elsewhere && hasRecipient(composeTo) && (
         <EmailComposer
@@ -1095,6 +1145,19 @@ export function ContactPage() {
         />
       )}
     </div>
+  );
+}
+
+function TodayNext({ visit, onNext }: { visit: Visit; onNext: (button: HTMLButtonElement, row: DayItem) => void }) {
+  const { rep, charity, day, zone } = visit;
+  const query = useToday(charity, rep, day, zone);
+  if (!query.data || query.isError || query.isFetching || query.isPaused || query.data.unavailable.length || query.data.cut) return null;
+  const next = nextToday(visit, query.data.rows);
+  if (!next) return null;
+  return (
+    <button key={next.key + ':' + next.customerId} type="button" className="min-h-11" onClick={e => onNext(e.currentTarget, next)}>
+      Next sponsor <span aria-hidden="true">→</span>
+    </button>
   );
 }
 

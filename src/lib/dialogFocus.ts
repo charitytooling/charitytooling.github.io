@@ -35,8 +35,16 @@ export function restoreDialogFocus(doc: Document, opener: HTMLElement | null) {
   }
 }
 
+// A replacement portal (e.g. recipient check → editor) captures focus from
+// the previous panel before React removes it. Inherit that panel's opener.
+// A nested dialog still has a connected parent and returns inside it.
+const openers = new WeakMap<HTMLElement, HTMLElement | null>();
+
 export function holdDialogFocus(panel: HTMLElement, opener: HTMLElement | null, close: () => void): () => void {
   const doc = panel.ownerDocument;
+  const previous = opener?.closest<HTMLElement>('[data-ct-modal]');
+  const returnTo = previous && !previous.isConnected ? openers.get(previous) ?? null : opener;
+  openers.set(panel, returnTo);
   function keepInside() {
     if (panel.contains(doc.activeElement) || topDialog(doc) !== panel) return;
     // Close is first. Avoid opening the phone keyboard unless the form already
@@ -69,6 +77,6 @@ export function holdDialogFocus(panel: HTMLElement, opener: HTMLElement | null, 
     doc.removeEventListener('keydown', onKey);
     // Passive cleanup runs after removal. A still-mounted panel is React
     // replaying effects in development. Do not undo the form's autofocus.
-    if (!panel.isConnected) restoreDialogFocus(doc, opener);
+    if (!panel.isConnected) restoreDialogFocus(doc, returnTo);
   };
 }

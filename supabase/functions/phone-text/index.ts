@@ -28,6 +28,7 @@
 // Until the text_messages migration has run, every send is refused with
 // `texts-not-ready` and nothing is written.
 
+import { claimOutreach, definitiveRefusal } from '../_shared/outreach_guard.ts';
 import { meetingForMessage } from '../_shared/meeting_message.ts';
 import { handleOptions, json, refusal } from '../_shared/cors.ts';
 import { isOAuthClientToken, requireCharityMember, serviceClient, userClient } from '../_shared/supabase.ts';
@@ -146,7 +147,7 @@ Deno.serve(async (req) => {
 
     // Texts this charity has sent to this number, newest first: whether one
     // went seconds ago, and whether this is the first Twilio ever took.
-    const { data: before } = await service
+    const { data: before, error: beforeErr } = await service
       .from('text_messages')
       .select('id, status, created_at, twilio_message_sid')
       .eq('charity_id', charityId)
@@ -154,6 +155,7 @@ Deno.serve(async (req) => {
       .eq('direction', 'outbound')
       .order('created_at', { ascending: false })
       .limit(50);
+    if (beforeErr) return json({ error: 'texts-not-ready' }, { status: 503 }, origin);
     const earlier = (before ?? []) as Array<{ status: string; created_at: string; twilio_message_sid: string | null }>;
     const justNow = earlier.find(
       (t) => t.status !== 'refused' && t.status !== 'failed' && Date.now() - new Date(t.created_at).getTime() < TEXT_GAP_MS,
@@ -161,7 +163,7 @@ Deno.serve(async (req) => {
     if (justNow) return json({ error: 'too-soon' }, { status: 429 }, origin);
 
     const dayAgo = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-    const { data: today } = await service
+    const { data: today, error: todayErr } = await service
       .from('text_messages')
       .select('id')
       .eq('line_id', line.id)
@@ -169,6 +171,7 @@ Deno.serve(async (req) => {
       .not('twilio_message_sid', 'is', null)
       .gte('created_at', dayAgo)
       .limit(TEXTS_A_DAY);
+    if (todayErr) return json({ error: 'texts-not-ready' }, { status: 503 }, origin);
     if ((today ?? []).length >= TEXTS_A_DAY) return json({ error: 'too-many' }, { status: 429 }, origin);
 
     let text = words;
@@ -177,12 +180,20 @@ Deno.serve(async (req) => {
       text += firstTextTail(String(charity?.name ?? ''));
     }
 
+    const claim = body.meeting_id ? null : await claimOutreach(charityId, {
+      channel: 'text', recipient: other, words,
+    }, origin);
+    if (claim instanceof Response) return claim;
+
     const { data: made, error: insErr } = await service
       .from('text_messages')
       .insert({ ...row, status: 'starting', body: text, status_at: nowIso() })
       .select('id')
       .single();
-    if (insErr || !made) return json({ error: insErr?.message ?? 'text-not-saved' }, { status: 500 }, origin);
+    if (insErr || !made) {
+      await claim?.release();
+      return json({ error: insErr?.message ?? 'text-not-saved' }, { status: 500 }, origin);
+    }
 
     const sent = await twilioPost(main, line.twilio_account_sid, '/Messages.json', [
       ['To', other],
@@ -204,6 +215,7 @@ Deno.serve(async (req) => {
           .eq('charity_id', charityId)
           .eq('phone_number', other);
       }
+      if (definitiveRefusal(sent.status)) await claim?.release();
       return json({ error: 'twilio-failed', text_id: made.id, code }, { status: 502 }, origin);
     }
 

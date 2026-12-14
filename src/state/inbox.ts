@@ -11,10 +11,11 @@ type Matched = {
   customer: { id: string; charity_id: string; display_name: string | null; archived_at: string | null } | null;
 };
 export type InboxText = TextMessage & Matched;
-export type InboxEmail = Omit<TimelineEmail, 'customer'> & Matched;
+export type InboxEmail = TimelineEmail & Matched;
 export type InboxMail = SavedLine & Matched & { thread: SavedThread | null; rfc_message_id: string | null };
 
-const sponsor = 'customer:customers!inner(id,charity_id,display_name,archived_at)';
+const sponsorFields = 'id,charity_id,display_name,archived_at';
+const sponsor = `customer:customers!inner(${sponsorFields})`;
 const since = () => new Date(Date.now() - 30 * 86400000).toISOString();
 
 // Read both directions before picking a rep. Keep each channel in its usual
@@ -43,7 +44,7 @@ export function useInbox(charity: string, user: string) {
     ...refresh,
     queryKey: ['email_log', 'inbox', charity, user],
     queryFn: async () => read(charity, await supabase.from('email_log')
-      .select(`id,charity_id,customer_id,sent_at,sent_by,to_email,subject,status,resend_id,${sponsor}`)
+      .select(`id,charity_id,customer_id,sent_at,sent_by,to_email,subject,status,resend_id,customer:customers!inner(${sponsorFields},customer_contacts(id,email))`)
       .eq('charity_id', charity).not('customer_id', 'is', null)
       .gte('sent_at', since()).order('sent_at', { ascending: false }).limit(ACTIVITY_LIMIT)
       .returns<InboxEmail[]>()),
@@ -60,27 +61,51 @@ export function useInbox(charity: string, user: string) {
   return { texts, emails, mail };
 }
 
-// Today gives unassigned incoming texts context on an open account or a
-// due follow-up for this person (or for the sponsor as a whole).
-export function useInboxOwnership(charity: string, rep: string | null, day: string | null) {
+type Task = { contact_id: string | null; assigned_to: string | null; due_date: string };
+export type Ownership = {
+  day: string | null;
+  accounts: Map<string, (string | null)[]>;
+  tasks: Map<string, Task[]>;
+  missing: string[];
+  cut: boolean;
+};
+
+// Everyone and the rep filters need the same evidence, including handoffs.
+// Scope the cache to the signed-in viewer, never the teammate in the picker.
+export function useInboxOwnership(charity: string, user: string, day: string | null) {
   return useQuery({
     ...refresh,
-    queryKey: ['inbox_ownership', charity, rep, day],
-    enabled: !!rep,
-    queryFn: async () => {
-      if (!day || !rep) throw new Error('Missing charity day or rep');
-      const [accounts, tasks] = await Promise.all([
-        supabase.from('approaches').select('customer_id')
-          .eq('charity_id', charity).eq('rep_id', rep).is('closed_at', null).limit(ACTIVITY_LIMIT),
-        supabase.from('follow_ups').select('customer_id,contact_id')
-          .eq('charity_id', charity).eq('assigned_to', rep).in('status', ['open', 'snoozed'])
-          .is('google_meeting_id', null).lte('due_date', day).limit(ACTIVITY_LIMIT),
+    queryKey: ['inbox_ownership', charity, user, day],
+    enabled: !!charity && !!user,
+    queryFn: async (): Promise<Ownership> => {
+      const [approaches, followUps] = await Promise.all([
+        supabase.from('approaches').select('charity_id,customer_id,rep_id,closed_at')
+          .eq('charity_id', charity).is('closed_at', null).order('customer_id').limit(ACTIVITY_LIMIT),
+        supabase.from('follow_ups').select('charity_id,customer_id,contact_id,assigned_to,status,due_date,google_meeting_id')
+          .eq('charity_id', charity).in('status', ['open', 'snoozed']).is('google_meeting_id', null)
+          .order('due_date').order('id').limit(ACTIVITY_LIMIT),
       ]);
-      if (accounts.error || tasks.error) throw accounts.error ?? tasks.error;
+      // A refused source must not erase the other one or imply unassigned work.
+      const missing: string[] = [];
+      const accounts: Ownership['accounts'] = new Map();
+      const tasks: Ownership['tasks'] = new Map();
+      if (approaches.error || !approaches.data) missing.push('approaches');
+      for (const a of approaches.data ?? []) {
+        if (a.charity_id !== charity || a.closed_at !== null) continue;
+        const ids = accounts.get(a.customer_id) ?? [];
+        ids.push(a.rep_id);
+        accounts.set(a.customer_id, ids);
+      }
+      if (followUps.error || !followUps.data) missing.push('follow-ups');
+      for (const t of followUps.data ?? []) {
+        if (t.charity_id !== charity || t.google_meeting_id || !['open', 'snoozed'].includes(t.status)) continue;
+        const rows = tasks.get(t.customer_id) ?? [];
+        rows.push(t);
+        tasks.set(t.customer_id, rows);
+      }
       return {
-        accounts: new Set(accounts.data.map((a) => a.customer_id)),
-        due: new Set(tasks.data.map((t) => t.customer_id + ':' + (t.contact_id ?? ''))),
-        cut: accounts.data.length >= ACTIVITY_LIMIT || tasks.data.length >= ACTIVITY_LIMIT,
+        accounts, tasks, day, missing,
+        cut: (approaches.data?.length ?? 0) >= ACTIVITY_LIMIT || (followUps.data?.length ?? 0) >= ACTIVITY_LIMIT,
       };
     },
   });
