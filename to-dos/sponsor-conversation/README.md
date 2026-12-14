@@ -20,6 +20,18 @@ blocker: A physical iPhone and a signed-in rep for the remaining keyboard checks
 
 # A sponsor's conversation (#23)
 
+## History cards · December 14, 2026
+
+On `codex/ct-history-polish`, check the volunteer schedule in the fictional
+two-inbox walkthrough. The saved subject sits above the preview. **View email**
+loads the message in place and reveals who saved it. **Remove from History**
+applies to the entire shared conversation and requires confirmation. Cancel it
+and try **Reply to Alex** to check that the subject stays attached.
+
+The [mailbox walkthrough](../../scripts/mailbox-walkthrough.mjs) covers
+these steps, right alignment and touch targets at 320, 390 and 1280 pixels.
+It uses fictional data and sends no email.
+
 ## Mobile footer · December 13, 2026
 
 Update, Messages and Details stay on the same sponsor. Messages contains

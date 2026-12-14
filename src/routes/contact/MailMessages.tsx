@@ -20,7 +20,7 @@ export function MailMessages({ mail, kept, repLabel }: { mail: MailMessage[]; ke
   );
 }
 
-function OneMail({ m, kept, repLabel }: { m: MailMessage; kept: boolean; repLabel: string }) {
+export function OneMail({ m, kept, repLabel, showTime = true }: { m: MailMessage; kept: boolean; repLabel: string; showTime?: boolean }) {
   const [all, setAll] = useState(false);
   const words = m.body_text ?? '';
   const long = words.length > SHORT;
@@ -33,7 +33,7 @@ function OneMail({ m, kept, repLabel }: { m: MailMessage; kept: boolean; repLabe
           {m.to_emails.length > 0 && <> to {m.to_emails.join(', ')}</>}
           {m.cc_emails.length > 0 && <>, cc {m.cc_emails.join(', ')}</>}
         </span>
-        <span className="shrink-0">{m.sent_at ? new Date(m.sent_at).toLocaleString() : ''}</span>
+        {showTime && m.sent_at && <span className="shrink-0">{new Date(m.sent_at).toLocaleString()}</span>}
       </div>
       {words ? (
         <p className="mt-1 text-sm whitespace-pre-wrap break-words">{long && !all ? `${words.slice(0, SHORT)}…` : words}</p>

@@ -684,7 +684,7 @@ same(edited.map((i) => i.text), ['Email sent: Thank you for meeting. She wrote b
     'Last tried', 'Last answered', 'All', 'Calls', 'Emails', 'Notes',
     'Answered, 14 min', 'recorded', 'No answer', 'Busy', 'Did not go through',
     'The rep did not pick up, so nobody was called', 'Missed: nobody took it', 'Voicemail, 23 sec',
-    'Delivered', 'Bounced: it did not arrive', 'View the email', 'To Dana Example', 'To receipt@example.com',
+    'Delivered', 'Bounced: it did not arrive', 'View email', 'To Dana Example', 'To receipt@example.com',
     'Materials: Gala one-pager, Sponsor levels', 'Left word with the front desk, try Tuesday.',
     'Initiated call', 'Coffee with Dana.', 'With Dana Example', 'From Dana Example', 'Follow-up', 'Call back about the gala', 'Due ',
     'rep.one', 'rep.two', 'Just now.',
@@ -998,7 +998,7 @@ same(
     for (const said of ['Tuesday works.', 'See you Tuesday.', 'Delivered', 'Gala tables', 'Yes, two tables.', 'Received']) ok(words.includes(said), `Activity says "${said}"`);
     ok(drawn.includes(`href="/contact/${OTHER_SPONSOR}"`) && words.includes('Brightside Example Fund'), 'a text on a sponsor no other line names links to that sponsor, by name');
     same((drawn.match(/<li class="py-2\.5">/g) ?? []).length, (drawn.match(/<a class="text-sm font-medium text-accent[^"]*" href="\/contact\//g) ?? []).length, 'every line links to its sponsor');
-    ok(!drawn.includes('<iframe') && !/Read the mail|Take off/.test(words), 'a saved mail is a line here: its words are read on the sponsor’s page');
+    ok(!drawn.includes('<iframe') && !/View email|Remove from History/.test(words), 'a saved mail is a line here: its words are read on the sponsor’s page');
     // Whose lines: a text a rep sent and a mail a rep saved are theirs; what the sponsor sent is everyone's.
     const mine = drawActivity('ch', every(), '/activity?rep=me');
     same([chipOf(mine, 'Texts'), chipOf(mine, 'Gmail')], [1, 0], 'under Me: the text this rep sent, and none of a teammate’s saved mail');
@@ -1280,9 +1280,10 @@ same(
   const attr = (attrs, name) => attrs.match(new RegExp(`(?:^| )${name}="([^"]*)"`))?.[1] ?? null;
   const lines = (html) =>
     [...history(html).matchAll(/<li data-side="(?:us|them|none)" class="py-1">(.*?)<\/li>/gs)].map(([, body]) => {
-      // The move has a place of its own, first in the line's last row, and
+      // The move sits in the last row, after any email disclosure, and
       // holds one link or one button and nothing else.
-      const m = body.match(/<div data-part="line-foot"[^>]*><span data-part="move" class="[^"]*"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/span>/);
+      const footer = body.match(/<div data-part="line-foot"[^>]*>(.*?)<\/div>/s)?.[1] ?? '';
+      const m = footer.match(/<span data-part="move" class="[^"]*"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/span>/);
       return {
         label: body.match(/<span data-part="label"[^>]*>([^<]*)<\/span>/)?.[1] ?? null,
         rows: body.split(ROW).length - 1,

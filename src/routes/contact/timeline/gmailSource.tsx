@@ -22,7 +22,7 @@ import {
   useSavedMailThreads,
   useUntagMail,
 } from '@/state/sponsorMail';
-import { MailMessages } from '../MailMessages';
+import { OneMail } from '../MailMessages';
 import type { TimelineCtx, TimelineSource } from './source';
 
 const SOURCE = 'sponsor_mail_messages';
@@ -71,25 +71,24 @@ function useItems(scope: TimelineScope) {
   return { items, loading: !!customerId && (lines.isLoading || threads.isLoading) };
 }
 
-// The mail's words, read when asked for, and Take off (the whole saved
-// conversation) for the rep who saved it or an admin of the charity.
-function Fold({ item, ctx }: { item: TimelineItem<SavedMailDetail>; ctx: TimelineCtx }) {
+// Read the body only on demand. Only the rep who saved the conversation
+// or an admin can remove it from the sponsor’s shared History.
+function Fold({ item, ctx, open }: { item: TimelineItem<SavedMailDetail>; ctx: TimelineCtx; open: boolean }) {
   const { line, thread } = item.detail;
-  const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const mail = useSavedMailOne(open ? line.id : null);
   const untag = useUntagMail(line.customer_id);
   const mine = !!ctx.userId && thread?.user_id === ctx.userId;
   const rep = ctx.teammates.find((m) => m.user_id === thread?.user_id);
   const repLabel = mine ? 'You' : rep ? teammateLabel(rep) : 'The rep';
-  const others = (thread?.mail_count ?? 1) - 1;
+  const count = thread?.mail_count;
 
   async function onUntag() {
     const ok = await askConfirm(
-      others > 0
-        ? `Take this conversation off the sponsor? This mail and the ${others === 1 ? 'one other' : `${others} others`} saved with it are deleted here for everyone. Nobody’s mailbox is changed.`
-        : 'Take this mail off the sponsor? The saved copy is deleted for everyone. Nobody’s mailbox is changed.',
-      { confirmLabel: 'Take off', danger: true },
+      count && count > 1
+        ? `Remove all ${count} emails in this conversation from History for everyone? The originals stay in Gmail.`
+        : 'Remove this conversation from History for everyone? The original stays in Gmail.',
+      { confirmLabel: 'Remove', danger: true },
     );
     if (!ok) return;
     setFailed(null);
@@ -97,22 +96,28 @@ function Fold({ item, ctx }: { item: TimelineItem<SavedMailDetail>; ctx: Timelin
   }
 
   return (
-    <div className="mt-1 space-y-2">
-      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
-        <span className="mr-auto text-xs text-ink-500 dark:text-ink-400">Saved from {mine ? 'your' : `${repLabel}’s`} Google Mail</span>
-        <button type="button" className="text-accent" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? 'Hide the mail' : 'Read the mail'}
-        </button>
-        {(mine || ctx.isAdmin) && (
-          <button type="button" className="text-accent" disabled={untag.isPending} onClick={onUntag}>
-            {untag.isPending ? 'Taking off...' : 'Take off this sponsor'}
-          </button>
-        )}
-      </div>
-      {failed && <p className="text-sm text-red-600">{failed}</p>}
-      {open && mail.isLoading && <p className="text-sm text-ink-400 dark:text-ink-500">Loading...</p>}
-      {open && (mail.isError || mail.data === null) && <p className="text-sm text-red-600">Could not load the mail.</p>}
-      {open && mail.data && <MailMessages mail={[mail.data]} kept repLabel={repLabel} />}
+    <div className="mt-2 text-sm [overflow-wrap:anywhere]">
+      <p className={`font-semibold ${open ? '' : 'line-clamp-2'}`}>{line.subject?.trim() || '(no subject)'}</p>
+      {(!open || !mail.data) && line.snippet?.trim() && (
+        <p className={`mt-0.5 leading-relaxed text-ink-700 dark:text-ink-200 ${open ? '' : 'line-clamp-3'}`}>{line.snippet.trim()}</p>
+      )}
+      {open && (
+        <div className="mt-1.5 space-y-2">
+          {mail.isLoading ? <p role="status" className="text-xs">Loading email…</p>
+            : mail.isError || !mail.data ? <p role="alert" className="text-red-700 dark:text-red-300">Couldn’t load this email.</p>
+            : <OneMail m={mail.data} kept repLabel={repLabel} showTime={false} />}
+          <div className="flex flex-wrap items-center justify-end gap-x-3 border-t border-ink-200 text-xs dark:border-ink-700">
+            <span className="mr-auto py-2 text-ink-600 dark:text-ink-400">Saved by {mine ? 'you' : rep ? repLabel : 'a teammate'}</span>
+            {(mine || ctx.isAdmin) && (
+              <button type="button" className="min-h-11 font-medium text-red-700 hover:underline dark:text-red-300"
+                disabled={untag.isPending} onClick={onUntag}>
+                {untag.isPending ? 'Removing…' : 'Remove from History'}
+              </button>
+            )}
+          </div>
+          {failed && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{failed}</p>}
+        </div>
+      )}
     </div>
   );
 }

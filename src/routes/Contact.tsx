@@ -417,7 +417,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
   // followOns then asks for no move to be drawn.
   const renderFollowOn = (next: FollowOn): ReactNode => {
     if (elsewhere) return null;
-    const LINK = 'inline-flex max-w-full min-h-11 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-3 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900';
+    const LINK = 'inline-flex max-w-full min-h-11 items-center justify-center rounded-xl bg-blue-100 px-2.5 font-semibold text-blue-800 hover:bg-blue-200 disabled:opacity-50 dark:bg-blue-500/20 dark:text-blue-200 dark:hover:bg-blue-500/30 sm:px-3';
     const reach = reachFor(next.contactId);
     if (!reach) return null;
     if (next.kind === 'text' && permission.data?.opted_out_at && usNumber(reach.phone) === textNumber) return null;

@@ -6,15 +6,17 @@ const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).lau
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(6500);
-  const errors = [], saves = [];
+  const errors = [], saves = [], reads = [], removals = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname.endsWith('/sponsor_mail_messages') && url.searchParams.has('id')) reads.push(url.searchParams.get('id'));
     if (url.pathname.endsWith('/sponsor-mail') && request.method() === 'POST') {
       const body = request.postDataJSON();
       if (body.action === 'inbox_save') saves.push(body);
+      if (body.action === 'untag') removals.push(body.saved_id);
     }
     return route.continue();
   });
@@ -66,8 +68,19 @@ try {
   await reply.waitFor();
   await edit.waitFor();
   await remove.waitFor();
+  const incoming = page.locator('li[data-side="them"]').filter({ hasText: 'Volunteer reading schedule' });
+  const view = incoming.getByRole('button', { name: 'View email', exact: true });
+  const unshare = incoming.getByRole('button', { name: 'Remove from History' });
+  await view.waitFor();
+  assert.equal(await unshare.count(), 0);
+  assert.equal(reads.length, 0, 'a collapsed preview does not fetch the full message');
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 740 });
+    const [viewBox, replyBox] = await Promise.all([view.boundingBox(), reply.boundingBox()]);
+    assert.ok(Math.abs(viewBox.y - replyBox.y) <= 1, 'one action row at ' + width);
+    for (const button of [view, reply, edit, remove]) {
+      assert.ok((await button.boundingBox()).height >= 44, 'full touch target at ' + width);
+    }
     for (const action of [reply, remove]) {
       const gap = await action.evaluate(button => {
         const card = button.closest('[data-part="line-foot"]').parentElement;
@@ -83,6 +96,22 @@ try {
   console.log('Reply and note actions align right at 320, 390 and 1280px');
   const shared = await (await page.request.get(origin + '/rest/v1/sponsor_mail_threads')).json();
   assert.deepEqual(shared.map(thread => thread.subject), ['Volunteer reading schedule']);
+  await view.press('Enter');
+  await incoming.getByText(/outreach@preview.example/).waitFor();
+  assert.equal(reads.length, 1);
+  assert.equal(await incoming.getByText(/Six readers can join/).count(), 1, 'the full email replaces its preview');
+  assert.ok(await incoming.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await unshare.tap();
+  await dialog.getByText(/Remove all 2 emails.*everyone.*Gmail/).waitFor();
+  await confirm('Cancel');
+  assert.ok(!removals.includes(shared[0].id));
+  await incoming.getByRole('button', { name: 'Hide email' }).tap();
+  assert.equal(await unshare.count(), 0);
+  await reply.tap();
+  const subject = page.locator('#outgoing-subject');
+  assert.equal(await subject.inputValue(), 'Re: Volunteer reading schedule');
+  assert.equal(await subject.isEditable(), false);
+  console.log('Saved email loads on demand, removal can be canceled and Reply preserves the subject');
   await page.request.post(origin + '/preview/reset');
   await page.goto(origin + '/preview?case=handoff');
   await page.getByText('Sponsor briefing', { exact: true }).tap();
