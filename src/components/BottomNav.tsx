@@ -43,7 +43,7 @@ export function BottomNav() {
     { to: id ? `/update?id=${id}` : '/update', tab: 'update', label: 'Update', icon: UpdateIcon },
     { to: sponsor, tab: 'contact', label: 'Messages', icon: ContactIcon },
     { to: sponsor + '?details=1', tab: 'details', label: 'Details', icon: DetailsIcon, badge: due },
-    { to: '/ledger', tab: 'ledger', label: 'Ledger', icon: LedgerIcon },
+    { to: '/ledger', tab: 'ledger', label: 'Saved', icon: SavedIcon },
     { to: '/search', tab: 'search', label: 'Search', icon: SearchIcon },
   ];
 
@@ -66,6 +66,9 @@ export function BottomNav() {
           const look = 'relative flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium';
           const inside = (
             <>
+              {tab === 'ledger' && (
+                <span aria-hidden="true" className="pointer-events-none absolute left-0 top-1/2 h-8 w-px -translate-y-1/2 bg-ink-300 dark:bg-ink-600" />
+              )}
               {active && !card && <span aria-hidden="true" className="absolute top-0 h-0.5 w-8 rounded-full bg-current" />}
               <span className="relative">
                 {lit && (
@@ -161,12 +164,10 @@ export function DetailsIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-export function LedgerIcon(props: React.SVGProps<SVGSVGElement>) {
+export function SavedIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2Z" />
-      <path d="M4 4v14" />
-      <path d="M8 8h6M8 12h6M8 16h4" />
+      <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4Z" />
     </svg>
   );
 }

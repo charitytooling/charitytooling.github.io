@@ -33,7 +33,7 @@ import {
   type TutorialCard,
   type TutorialTab,
 } from '@/state/tutorial';
-import { ContactIcon, DetailsIcon, LedgerIcon, SearchIcon, UpdateIcon } from './BottomNav';
+import { ContactIcon, DetailsIcon, SavedIcon, SearchIcon, UpdateIcon } from './BottomNav';
 import { CalendarIcon, SettingsIcon } from './TopBar';
 
 // How long an example runs before it plays again from the top.
@@ -352,7 +352,7 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
       return (
         <div className="flex h-full flex-col justify-center gap-2">
           <Point icon={SearchIcon} title="Find organizations" sub="Search" d={0.4} n={1} />
-          <Point icon={LedgerIcon} title="Keep them on your list" sub="Ledger" d={1.3} n={2} />
+          <Point icon={SavedIcon} title="Keep them on your list" sub="Saved" d={1.3} n={2} />
           <Point icon={UpdateIcon} title="Fill in the details" sub="Update" d={2.2} n={3} />
           <Point icon={ContactIcon} title="Start a conversation" sub="Messages" d={3.1} n={4} />
           <Point icon={DetailsIcon} title="Check follow-ups" sub="Details" d={4} n={5} />
@@ -390,7 +390,7 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
           </div>
           <Row name="Brightwater Family Fund" sub="Springfield · $4.2M revenue" className="mb-2" />
           <div className="relative mb-2 overflow-hidden rounded-2xl bg-accent">
-            <div className="absolute inset-0 flex items-center pl-3 text-xs font-semibold text-white">＋ Add to ledger</div>
+            <div className="absolute inset-0 flex items-center pl-3 text-xs font-semibold text-white">Save</div>
             {/* As on the Search page itself: no badge, the row takes the
                 ledger's soft green as it is let go. The words are `relative`
                 to stay above the green. */}
@@ -515,7 +515,7 @@ function Scene({ id }: { id: TutorialCard['id'] }) {
     case 'finish':
       return (
         <div className="flex h-full flex-col justify-center gap-2">
-          <Point icon={LedgerIcon} title="Start in the Ledger" sub="Tap any row to open it" d={0.4} />
+          <Point icon={SavedIcon} title="Start in Saved" sub="Tap any row to open it" d={0.4} />
           <Point icon={CalendarIcon} title="Calendar, at the top" sub="Your follow-ups that are due" d={1.4} />
           <Point icon={SettingsIcon} title="Settings, at the top" sub="Show this tutorial again" d={2.4} />
         </div>

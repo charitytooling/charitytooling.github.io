@@ -108,7 +108,7 @@ export function UpdatePage({ hiddenFor }: { hiddenFor?: string } = {}) {
         <h1 className="text-xl font-semibold">All caught up</h1>
         <p className="text-ink-500 dark:text-ink-400 text-sm">Every sponsor has a 100% completeness score.</p>
         <button type="button" className="btn-primary w-full" onClick={() => navigate('/ledger')}>
-          Go to Ledger
+          Go to Saved
         </button>
       </div>
     );
@@ -142,7 +142,7 @@ export function UpdatePage({ hiddenFor }: { hiddenFor?: string } = {}) {
             </button>
           )}
           <Link to="/ledger" className="btn-ghost">
-            Go to the Ledger
+            Go to Saved
           </Link>
         </div>
       </div>
@@ -423,7 +423,7 @@ function UpdateForm({
   const [params, setParams] = useSearchParams();
 
   async function onArchive() {
-    if (!(await askConfirm(`Archive ${displayName(customer)}? Hidden from the ledger but kept for audit; restore from Ledger later.`, { confirmLabel: 'Archive' }))) return;
+    if (!(await askConfirm(`Archive ${displayName(customer)}? This hides the sponsor from Saved and keeps their history. You can restore them from Show archived.`, { confirmLabel: 'Archive' }))) return;
     try {
       await archive.mutateAsync();
       onNext();

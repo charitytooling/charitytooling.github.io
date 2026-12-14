@@ -17,8 +17,8 @@ export interface TutorialCard {
 // In the order the work is done, not the order of the tab bar.
 const CARDS: TutorialCard[] = [
   { id: 'welcome', tab: null, title: 'Welcome to CharityTooling', body: 'Use the tabs below to find a sponsor and stay in touch.' },
-  { id: 'ledger', tab: 'ledger', title: 'Your sponsor ledger', body: 'Search your list, then tap a sponsor to open their record.' },
-  { id: 'search', tab: 'search', title: 'Search for new sponsors', body: 'Look up any US nonprofit. Swipe right to add it.' },
+  { id: 'ledger', tab: 'ledger', title: 'Saved Sponsors', body: 'Search the list your charity shares. Tap a sponsor to open their record.' },
+  { id: 'search', tab: 'search', title: 'Search for new sponsors', body: 'Look up any US nonprofit. Swipe right to save it.' },
   { id: 'update', tab: 'update', title: 'Update a contact', body: 'Fill in missing information. Tap Next only when you want to change sponsors.' },
   { id: 'contact', tab: 'contact', title: 'Messages and calls', body: 'Call, email, text or log a note. You can check Details and return to your draft.' },
   { id: 'details', tab: 'details', title: 'Sponsor details', body: 'Check people and follow-ups. Update, Messages and Details keep the same sponsor open.' },

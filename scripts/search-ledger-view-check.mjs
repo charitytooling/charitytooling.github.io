@@ -116,8 +116,8 @@ try {
 
   check('the count line: as before with nothing hidden, and the hidden ones counted when there are some', () => {
     assert.equal(shownLine(50, 812, 0), '50 of 812 shown');
-    assert.equal(shownLine(47, 812, 3), '47 of 812 shown · 3 in ledger hidden');
-    assert.equal(shownLine(0, 2, 2), '0 of 2 shown · 2 in ledger hidden');
+    assert.equal(shownLine(47, 812, 3), '47 of 812 shown · 3 hidden (saved)');
+    assert.equal(shownLine(0, 2, 2), '0 of 2 shown · 2 hidden (saved)');
     const big = shownLine(1200, 569594, 0);
     assert.equal(big, `${(1200).toLocaleString()} of ${(569594).toLocaleString()} shown`);
   });

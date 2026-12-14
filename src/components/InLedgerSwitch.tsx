@@ -1,5 +1,5 @@
 // The one green that says "in your ledger": washed across a row, and filling
-// the In ledger switch above the list, so the switch is also the key to the
+// the Saved switch above the list, so the switch is also the key to the
 // rows. See-through, so the page shows under it in both themes, and strong
 // enough to be seen at a glance (the person asked for it much stronger than
 // the first 10% and 15%). At this strength a row's usual greys and coloured
@@ -32,17 +32,16 @@ export function InLedgerSwitch({
   // only part of the list has come from the server.
   countNote?: string;
 }) {
-  const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-pressed={on}
-      aria-label={`Show ${noun} in ledger${count != null ? `, ${count.toLocaleString()} ${countNote}` : ''}`}
+      aria-label={`Show saved ${noun}${count != null ? `, ${count.toLocaleString()} ${countNote}` : ''}`}
       title={
         on
-          ? `${Noun} already in your ledger are shown in this green. Press to hide them.`
-          : `${Noun} already in your ledger are hidden. Press to show them.`
+          ? `Saved ${noun} are green. Press to hide them.`
+          : `Saved ${noun} are hidden. Press to show them.`
       }
       className={[
         'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors sm:ml-auto',
@@ -51,10 +50,10 @@ export function InLedgerSwitch({
           : 'border-ink-300 text-ink-700 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-200 dark:hover:bg-ink-800',
       ].join(' ')}
     >
-      {/* Pressed, it reads "✓ In ledger", the words the pill on each row used
+      {/* Pressed, it reads "✓ Saved", the words the pill on each row used
           to carry. Not pressed, the tick goes with the green. */}
       {on && <span aria-hidden="true">✓</span>}
-      In ledger
+      Saved
       {count != null && <span className="tabular-nums opacity-70">{count.toLocaleString()}</span>}
     </button>
   );
