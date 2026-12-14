@@ -44,6 +44,19 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     created_at: sample.last_contacted_at });
   const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
   cases.set('today', '/today');
+  cases.set('rounds', '/today');
+  const roundTask = newId();
+  function rounds(enabled) {
+    tables.follow_ups = tables.follow_ups.filter(task => task.id !== roundTask);
+    if (!enabled || tables.follow_ups.some(task => task.customer_id === sample.id &&
+        ['open', 'snoozed'].includes(task.status))) return;
+    const task = { id: roundTask, charity_id: charity, customer_id: sample.id,
+      contact_id: sample.customer_contacts[0].id, reason: 'Thank Alex for the introduction',
+      assigned_to: user, created_by: user, created_at: now(), status: 'open',
+      due_date: localParts(new Date(now()), zone).day, due_time: '16:00:00' };
+    linkRows('follow_ups', [task], tables, user);
+    tables.follow_ups.push(task);
+  }
   cases.set('inbox', '/calls');
   cases.set('setup', '/settings?setup=1');
   cases.set('rep-setup', '/settings?setup=1');
@@ -78,7 +91,18 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   const sponsorPath = '/contact/' + sample.id;
   let failSend = false;
   let interrupted = false;
+  // Practice sends use fictional addresses and material IDs instead of file bytes.
+  const recent = new Map();
+  function duplicate(...parts) {
+    const at = Date.parse(now());
+    for (const [key, until] of recent) if (until <= at) recent.delete(key);
+    const key = JSON.stringify(parts);
+    if (recent.has(key)) return true;
+    recent.set(key, at + 60000);
+    return false;
+  }
   function reset() {
+    recent.clear();
     const fresh = structuredClone(baseline);
     for (const key of Object.keys(tables)) delete tables[key];
     Object.assign(tables, fresh.tables);
@@ -100,6 +124,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   function route(req, res, url, send) {
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
+      rounds(selected === 'rounds');
       mailboxDemo(selected === 'mailbox-pair');
       tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
@@ -189,6 +214,8 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       return reply(502, { error: 'resend-failed', detail: 'Practice retry. Nothing was sent.' });
     }
     if (path === 'send-email') {
+      if (!m && duplicate(path, person?.email, body.subject, body.body_html, [...(body.material_ids ?? [])].sort()))
+        return reply(409, { error: 'duplicate-outreach' });
       customer.last_contacted_at = now();
       const suffix = m ? '\nGoogle Meet scheduled for ' + meetingWhen(m.starts_at, zone) : '';
       tables.email_log.unshift({ id: newId(), customer, customer_id: body.customer_id, charity_id: charity,
@@ -202,6 +229,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     const known = tables.text_numbers.find((r) => r.phone_number === number);
     if (known?.opted_out_at) return reply(409, { error: 'opted-out' });
     if (!known?.agreed_at && !body.agreed) return reply(409, { error: 'need-agreement' });
+    if (!m && duplicate(path, number, body.body)) return reply(409, { error: 'duplicate-outreach' });
     // Card 20 keeps texts in History without moving Last contacted.
     const first = !tables.text_messages.some((t) => t.direction === 'outbound' && t.other_number === number);
     const id = newId();

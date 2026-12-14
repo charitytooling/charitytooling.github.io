@@ -28,6 +28,9 @@ cards may share a thread if one walkthrough tests the same behavior.
 6. **Close together.** After the work is complete, tested and explicitly accepted,
    record the scope, date and reviewed revision on the card. Preserve the change
    on an integration branch or in a PR before archiving the working thread.
+   When every card in a thread is accepted and no work remains there, archive
+   the thread and report it in the coordination chat. Keep the coordination chat open.
+   Retain branches and review evidence. Archiving never deletes the work.
    Record outstanding owner or provider steps on [#24](../to-dos/owners-list.md).
    Keep a card open while implementation or a required check is outstanding.
    Review [release steps](release-review.md) separately. Acceptance alone does
