@@ -188,6 +188,12 @@ async function exercise(width) {
     assert.equal(await nav.locator('[data-side-button=details]:visible').count(), 1);
     await nav.locator('[data-side-button=details]').click();
     await page.waitForURL(url => url.hash === '#' + routes.Details);
+    // Wait for React to finish switching sides. The shell holds the page
+    // at the top until a user scrolls. WebKit can otherwise undo Playwright's
+    // implicit scroll between the mouse down and up on the composer.
+    await nav.locator('[data-side-button=details][aria-current=page]').waitFor();
+    await conversation.getByText('Thank Alex for the introduction', { exact: false }).first().waitFor();
+    await page.keyboard.press('PageDown');
     await conversation.getByRole('button', { name: 'New email' }).click();
     await get('#outgoing-subject').waitFor();
     await page.keyboard.press('Escape');

@@ -68,3 +68,16 @@ and check that it opens the named charity. The preview normally skips worker reg
   a missing version. The page advises saving work before reopening and never
   forces a reload. Physical phone timing, installed iOS behavior across an update,
   real provider returns and owner acceptance remain open.
+
+## December 14 local browser check
+
+Five fresh contexts per engine opened the fictional Today preview at 390 × 844
+with touch enabled, caching disabled by request interception and no service
+worker. A document-start observer timed the first animation frame after Maya’s
+follow-up appeared. Median time from document navigation was 1,063 ms in
+Chromium and 1,090 ms in WebKit. Only the main script and Today loaded before
+that point. Calendar and browser Back returned to the same list in both engines.
+
+The local sample server and Playwright routing affect these times. They do not
+predict performance over a phone network. An installed app update and a cold
+visit on a real device still need review.
