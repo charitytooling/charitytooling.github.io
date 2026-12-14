@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { DraftChoice, Recipient, Refused, useOutgoingDraft } from './DraftRecovery';
 import type { Destination } from './outgoingDraft';
+import { messageOutreach, type Outreach } from './outreach';
 import { Modal } from '@/components/Modal';
 import { functionRefusal } from '@/lib/edgeFunctions';
 import { prettyNumber } from '@/lib/phone';
@@ -34,6 +35,7 @@ type TextProps = {
   hasEarlierTexts: boolean;
   initialMessage?: string;
   updatedMeeting?: Meeting;
+  onSent?: (to: Outreach) => void;
   onClose: () => void;
 };
 
@@ -62,6 +64,7 @@ function TextEditor({
   hasEarlierTexts,
   initialMessage,
   updatedMeeting,
+  onSent,
   onClose,
 }: TextProps & { draftId: string; to: Destination }) {
   const known = useTextNumber(charityId, number, true);
@@ -97,7 +100,10 @@ function TextEditor({
         meeting: meeting ? meetingMessage(meeting, number) : undefined });
       if (!result?.ok) throw new Error('No confirmation received.');
       draft.sent();
-      if (recovery.isCurrent()) onClose();
+      if (!recovery.isCurrent()) return;
+      onClose();
+      const outreach = messageOutreach(to, words, !!meeting, result.status);
+      if (outreach) onSent?.(outreach);
     } catch (err) {
       const refusal = await functionRefusal(err);
       setError(refusal ? textRefusalWords(refusal.error, typeof refusal.code === 'number' ? refusal.code : null) : null);

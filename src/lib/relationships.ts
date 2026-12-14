@@ -30,10 +30,11 @@ export function daysBetweenYmd(fromYmd: string, toYmdValue: string): number {
 // The choices offered wherever a follow-up gets a date. All count from today,
 // never from the follow-up's old date: "1 week" on something two months late
 // must not land in the past.
-export type WhenChoice = 'tomorrow' | 'week' | 'month' | 'quarter';
+export type WhenChoice = 'tomorrow' | 'threeDays' | 'week' | 'month' | 'quarter';
 
 export const WHEN_LABEL: Record<WhenChoice, string> = {
   tomorrow: 'Tomorrow',
+  threeDays: '3 days',
   week: '1 week',
   month: '1 month',
   quarter: '3 months',
@@ -46,6 +47,7 @@ export const WHEN_LATER: WhenChoice[] = ['tomorrow', 'week', 'month'];
 export function whenYmd(choice: WhenChoice, todayYmd: string): string {
   const d = parseYmd(todayYmd);
   if (choice === 'tomorrow') d.setDate(d.getDate() + 1);
+  else if (choice === 'threeDays') d.setDate(d.getDate() + 3);
   else if (choice === 'week') d.setDate(d.getDate() + 7);
   else addMonthsClamped(d, choice === 'month' ? 1 : 3);
   return toYmd(d);

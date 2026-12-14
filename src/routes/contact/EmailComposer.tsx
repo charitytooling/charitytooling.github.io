@@ -28,6 +28,7 @@ import { renderTemplate, useTemplates } from '@/state/templates';
 import { useAuth } from '@/auth/AuthProvider';
 import { DraftChoice, Recipient, Refused, useOutgoingDraft } from './DraftRecovery';
 import type { Destination } from './outgoingDraft';
+import { messageOutreach, type Outreach } from './outreach';
 import type { CustomerRow, CustomerContactRow } from '@/state/customers';
 import { displayName, primaryContact, sortedContacts } from '@/state/customers';
 import { MeetingFollowUp } from './MeetingFollowUp';
@@ -41,6 +42,7 @@ type EmailProps = {
   // Card #6. The other charity this rep is locked in for at this sponsor: the
   // email still goes, under a warning. Null when they are free.
   lockedFor?: string | null;
+  onSent?: (to: Outreach) => void;
   onClose: () => void;
 };
 
@@ -62,7 +64,7 @@ export function EmailComposer(props: EmailProps) {
   );
 }
 
-function EmailEditor({ customer, existingMeeting, lockedFor, onClose, to, draftId, chosen, emailContacts, select }: EmailProps & {
+function EmailEditor({ customer, existingMeeting, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select }: EmailProps & {
   to: Destination; draftId: string; chosen: CustomerContactRow; emailContacts: CustomerContactRow[]; select: (id: string) => void;
 }) {
   const templates = useTemplates(customer.charity_id);
@@ -218,7 +220,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onClose, to, draftI
           ...(materialIds.length > 0 ? { material_ids: materialIds } : {}),
         });
         if (!res?.ok) throw new Error('No confirmation received.');
-        return { ...res, hadMeeting };
+        return { ...res, hadMeeting, outreach: messageOutreach(to, body, !!draft.meeting) };
       } catch (e) {
         const words = sendRefusalWords(await functionRefusal(e));
         if (words) throw new Refused(words);
@@ -246,6 +248,7 @@ function EmailEditor({ customer, existingMeeting, lockedFor, onClose, to, draftI
         return;
       }
       onClose();
+      if (res.outreach) onSent?.(res.outreach);
     },
   });
 

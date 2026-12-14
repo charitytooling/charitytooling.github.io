@@ -38,6 +38,8 @@ import { MicTestModal } from '@/components/MicTest';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
 import { useTalkHere } from '@/state/talk';
+import { NextStep } from './contact/NextStep';
+import type { Outreach } from './contact/outreach';
 import { NoteForm } from './contact/NoteForm';
 import { LastReached, SponsorTimeline } from './contact/timeline/Timeline';
 import { FIT_LABEL, NOT_JUDGED_LABEL } from '@/lib/fit';
@@ -56,7 +58,6 @@ import { ArchiveWithNoteModal } from './contact/ArchiveWithNoteModal';
 import { useFootFirst } from '@/lib/footFirst';
 import { useAtFoot, useStartAtFoot, useStartAtTop } from '@/lib/scrollToTop';
 import {
-  canOwn,
   dueLabel,
   lastSpoke,
   nextFollowUpFor,
@@ -85,6 +86,7 @@ export function ContactPage() {
   const isCharityAdmin = useIsCharityAdmin(customer.data?.charity_id ?? null);
   const navigate = useNavigate();
   const setSticky = useSetStickyCustomer();
+  const [sentTo, setSentTo] = useState<Outreach | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   // Who the composer starts on when it was opened from a Calendar row
   // (/contact/<id>?compose=<person id>); null means the primary person.
@@ -236,6 +238,12 @@ export function ContactPage() {
   // the app again on it, as picking it in the top bar does. Not while a call
   // is going, which a fresh start would cut; the page says so instead.
   const { activeCharityId } = useActiveCharity();
+  useEffect(() => {
+    setSentTo(null);
+  }, [id, activeCharityId, user?.id]);
+  useEffect(() => {
+    if (composerOpen || textOpen) setSentTo(null);
+  }, [composerOpen, textOpen]);
   const activeCall = useActiveCall();
   const theirCharityId = customer.data?.charity_id ?? null;
   const elsewhere =
@@ -450,6 +458,11 @@ export function ContactPage() {
     }
   }
 
+  const nextStep = sentTo && !isArchived && sentTo.sponsor === c.id && sentTo.charity === c.charity_id &&
+    sentTo.user === myId && activeCharityId === c.charity_id && (
+      <NextStep to={sentTo} onClose={() => setSentTo(null)} />
+    );
+
   // One place to act from (card #23, carriage 3): what were the Reach out,
   // For the call and Log a note blocks, a tab each. The buttons and the note
   // form are the same ones; only where they sit has changed.
@@ -484,14 +497,13 @@ export function ContactPage() {
               )}
               <NoteForm
                 // A different sponsor starts the form again, on its own people.
-                key={c.id}
+                key={JSON.stringify([myId, c.charity_id, c.id])}
                 customerId={c.id}
                 charityId={c.charity_id}
                 people={allContacts}
                 primaryId={primary?.id ?? null}
-                followUps={followUpList}
                 withPeople={withPeople}
-                ownsFollowUps={!withPeople || canOwn(user?.id ?? null, teammates.data ?? [])}
+                myId={myId}
                 lockedFor={lockedFor}
                 heldBy={heldBy}
                 // The new line comes at History's foot.
@@ -888,6 +900,7 @@ export function ContactPage() {
                   data-part="foot-composer"
                   className={`rounded-2xl ${callGoing ? '' : 'sticky above-tabs z-20 shadow-[0_-8px_24px_-10px_rgba(0,0,0,0.35)]'}`}
                 >
+                  {nextStep}
                   {composerBlock}
                 </div>
               )}
@@ -898,6 +911,7 @@ export function ContactPage() {
             </>
           ) : (
             <>
+              {nextStep}
               {composerBlock}
               {historyBlock}
             </>
@@ -1011,6 +1025,7 @@ export function ContactPage() {
           customer={c}
           initialContactId={composeTo}
           lockedFor={lockedFor}
+          onSent={setSentTo}
           onClose={() => setComposerOpen(false)}
         />
       )}
@@ -1030,6 +1045,7 @@ export function ContactPage() {
           hasEarlierTexts={(texts.data ?? []).some(
             (t) => t.direction === 'outbound' && t.other_number === textToNumber && t.status !== 'refused' && t.status !== 'failed',
           )}
+          onSent={setSentTo}
           onClose={() => setTextOpen(false)}
         />
       )}
