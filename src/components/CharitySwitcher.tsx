@@ -74,7 +74,7 @@ export function CharitySwitcher() {
   // bar had a third icon, it ran 17 px under the first of them.
   return (
     <select
-      className="bg-transparent text-base sm:text-sm font-semibold focus:outline-none truncate min-w-0 max-w-[200px]"
+      className="min-h-11 bg-transparent text-base sm:text-sm font-semibold truncate min-w-0 max-w-[200px]"
       value={activeCharityId ?? ''}
       onChange={(e) => switchTo(e.target.value || null)}
       aria-label="Active charity"

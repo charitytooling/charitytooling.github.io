@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { SettingsGroup, SettingsLink } from '@/components/SettingsMenu';
 import { useMyMemberships, useProfile } from '@/state/profile';
-import { useMyCharities } from '@/state/charities';
+import { useFactsEmptyCounts } from '@/state/fields';
+import { FactsCountBadge } from '../admin/FactsCountBadge';
+import { useMyCharities, type CharitySummary } from '@/state/charities';
 import { useActiveCharity } from '@/state/activeCharity';
 import { usePendingAccessCount } from '@/state/accessRequests';
 
@@ -85,12 +87,18 @@ export function SettingsHeader() {
             hint={waiting + (waiting === 1 ? ' request waiting' : ' requests waiting')} />}
         </SettingsGroup>
       )}
-      {teams.length > 0 && (
-        <SettingsGroup title="Charity settings">
-          {teams.map(c => <SettingsLink key={c.id} to={'/admin/charities/' + c.id} label={c.name}
-            icon={icon('team')} hint={teams.length === 1 ? "Team, sender and templates" : undefined} />)}
-        </SettingsGroup>
-      )}
+      {teams.length > 0 && <ManagedCharities teams={teams} />}
     </>
+  );
+}
+
+function ManagedCharities({ teams }: { teams: CharitySummary[] }) {
+  const counts = useFactsEmptyCounts();
+  return (
+    <SettingsGroup title="Charity settings">
+      {teams.map(c => <SettingsLink key={c.id} to={'/admin/charities/' + c.id} label={c.name}
+        icon={icon('team')} hint={teams.length === 1 ? "Team, sender and templates" : undefined}
+        badge={<FactsCountBadge empty={counts?.get(c.id)} />} />)}
+    </SettingsGroup>
   );
 }

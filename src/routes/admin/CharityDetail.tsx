@@ -189,6 +189,7 @@ function CharitySettings({ charityId }: { charityId: string }) {
             <SettingsCard charity={charity.data} section="sender" />
           </SettingsTask>
           <SettingsTask active={task?.id === 'templates'}>
+            <JumpRow jumps={[{ id: 'charity-templates', label: 'Email templates' }, { id: 'charity-materials', label: 'Materials' }]} />
             <StarterSetCard charityId={charityId} />
             <TemplatesSection charityId={charityId} />
             <MaterialsSection charityId={charityId} />
@@ -481,6 +482,7 @@ function SettingsCard({ charity, section }: { charity: CharityRow; section: Sett
       reset({ ...input, ...Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])) });
       qc.invalidateQueries({ queryKey: ['charity', charity.id] });
       if (section === 'facts') qc.invalidateQueries({ queryKey: ['charities'] });
+      if (section !== 'sender') qc.invalidateQueries({ queryKey: ['charities_facts'] });
     },
   });
 

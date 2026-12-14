@@ -43,7 +43,7 @@ export function MyMail({ charityId, customerId, userId, active, reveal }: {
         {active && userId ? (
           <Link {...mailboxLink({ userId, charityId, customerId }, 'settings')}
             className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline dark:text-blue-300">
-            Open Google mailboxes in Settings
+            Open My Google inboxes
           </Link>
         ) : (
           <p className="text-sm">Select this sponsor’s charity to manage its mailbox.</p>

@@ -90,8 +90,13 @@ async function exercise(role) {
       await target.waitFor();
       if (section === 'email') await signature.fill('Unsent practice signature');
       await fits();
+      // Let the section's lookups finish before navigating back, including
+      // the first load of a previously unvisited settings task.
+      await page.waitForLoadState('networkidle');
       await page.goBack();
+      await page.waitForURL(url => url.hash === '#/settings');
       await settings.waitFor();
+      await main.locator('a[href="#/settings?section=' + section + '"]:focus').waitFor();
       assert.equal(await link(label).evaluate(el => el === document.activeElement), true);
     }
     await link(/^Email signature & privacy/).tap();
@@ -142,6 +147,19 @@ async function exercise(role) {
     await main.getByRole('heading', { name: 'Platform tools' }).waitFor();
     await link(/^Sign-in requests/).waitFor();
     await link(/^Phone lines/).waitFor();
+    await link(/^Users & access/).click();
+    await main.getByRole('heading', { name: 'Users & access' }).waitFor();
+    await fits();
+    await link(/^Platform tools/).click();
+    await link(/^\+ Add a user/).click();
+    const add = page.getByRole('dialog', { name: 'Add a user' });
+    await add.getByRole('button', { name: 'Close' }).click();
+    await link(/^Platform tools/).click();
+    await link(/^All charities/).click();
+    await link(/^Preview Charity/).getByText(/preview\.example/).waitFor();
+    await link(/^Westside Pantry/).getByText(/elsewhere\.example/).waitFor();
+    await fits();
+    await link(/^Platform tools/).click();
     await fits();
     await link(/^Settings$/).click();
     await settings.waitFor();

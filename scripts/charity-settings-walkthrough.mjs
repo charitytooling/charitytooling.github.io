@@ -107,6 +107,7 @@ try {
   await link(/^Settings$/).tap();
   await main.getByRole('heading', { name: 'My settings', exact: true }).waitFor();
   // Phone routing and verification are separate platform-only tasks.
+  await page.waitForLoadState('networkidle');
   await page.goto(origin + '/standin?role=rep&super=1&to=' + base);
   for (const name of [/^Phone line & mail domains/, /^Charity verification/]) {
     await link(name).tap();
@@ -115,6 +116,35 @@ try {
     await fits();
     await back();
   }
+  // Use the actual mixed-role fixture and its in-memory member list. A
+  // change to our own role should close the editor without a page reload.
+  await page.waitForLoadState('networkidle');
+  await page.goto('about:blank');
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await page.request.post(origin + '/preview/reset');
+  await page.goto(origin + '/preview?case=mixed-settings');
+  await link(/^Preview Charity/).waitFor();
+  // Switching triggers a full reload. Let the inbox lookups finish first.
+  await page.waitForLoadState('networkidle');
+  await selector.selectOption({ label: 'Westside Pantry' });
+  await main.getByRole('heading', { name: 'My work at Westside Pantry' }).waitFor();
+  await link(/^Preview Charity/).tap();
+  await link(/^Email templates & materials/).tap();
+  await main.getByRole('button', { name: 'Materials', exact: true }).tap();
+  await main.locator('#charity-materials').waitFor();
+  await link(/^Preview Charity$/).tap();
+  await link(/^Team & invitations/).tap();
+  const myRole = main.getByLabel('Role of Jordan Taylor');
+  await main.getByLabel('Role of Casey Brooks').waitFor();
+  assert.equal(await myRole.count(), 1);
+  assert.equal(await myRole.inputValue(), 'admin');
+  await myRole.selectOption('rep');
+  await main.getByText('Only charity admins can manage shared settings.').waitFor();
+  assert.equal(await myRole.count(), 0);
+  await link(/^Settings$/).tap();
+  await main.getByRole('heading', { name: 'My work at Westside Pantry' }).waitFor();
+  assert.equal(await main.locator('a[href^="#/admin"]').count(), 0);
   assert.deepEqual(errors, []);
   console.log('Charity settings kept the active charity, drafts, access and writes separate.');
 } finally {

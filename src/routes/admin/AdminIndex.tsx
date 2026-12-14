@@ -1,203 +1,50 @@
-import { AdminBack } from './AdminBack';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useMyCharities } from '@/state/charities';
+import { Link, useSearchParams } from 'react-router-dom';
+import { SettingsGroup, SettingsLink } from '@/components/SettingsMenu';
 import { usePendingAccessCount } from '@/state/accessRequests';
-import { useFactsEmptyCounts } from '@/state/fields';
-import { FactsCountBadge } from './FactsCountBadge';
-import { useVerificationMarks } from '@/state/verifications';
-import { VerificationMark } from './VerificationMark';
-import { UsersOverview } from './UsersOverview';
-import { useAllMemberships } from '@/state/usersOverview';
-import { JumpAction, JumpRow } from './JumpRow';
-import { TestSignInsCard } from './TestSignInsCard';
 import { usePhoneTables } from '@/state/phone';
 import { useAllLines } from '@/state/phoneLines';
-import { useCharityRouting } from '@/state/charityRouting';
-import { prettyNumber } from '@/lib/phone';
+import { AdminBack } from './AdminBack';
+import { TestSignInsCard } from './TestSignInsCard';
+import { UsersOverview } from './UsersOverview';
 
-// Mounted only for platform admins. Charity admins use CharitiesList, even on a legacy /admin link.
+// Only platform admins reach these pages. Keep the full account and charity
+// lists on their own routes so opening the menu doesn't load both.
 export function AdminIndex() {
-  const { data: charities, isLoading, isError } = useMyCharities();
   const waiting = usePendingAccessCount();
-  // Each charity's count of facts still empty (to-do card #8). This is the
-  // list an admin lands on, so it is where an unfinished charity has to show.
-  const factsEmpty = useFactsEmptyCounts();
-  // Where each charity's verification stands (to-do card #16), for a super
-  // admin. Nothing until the table of checks exists.
-  const marks = useVerificationMarks();
-  // "Add a user" lives in the Users section, the last thing on this page. The
-  // row under the heading opens the same dialog from the first screen. It is
-  // offered when the Users section offers it: once the memberships and the
-  // charities have loaded (both are asked for a super admin alone).
-  const [addingUser, setAddingUser] = useState(false);
-  const { data: memberships } = useAllMemberships();
-  const canAddUser = !!memberships && !!charities;
-  // Every phone line and its charity (to-do card #7). The row shows only
-  // where the list answers: a super admin, on a database that has it.
   const hasPhone = usePhoneTables();
-  const lines = useAllLines(hasPhone).data ?? null;
-  const linesInUse = (lines ?? []).filter((l) => l.active).length;
-  // How each charity is reached: its number and its mail domains. These are
-  // what send a call, a text or a rep's mail to the right charity, so a
-  // super admin sees them, and what is missing, on each row.
-  const routing = useCharityRouting(true);
-
+  const lines = useAllLines(hasPhone).data;
+  const count = lines?.filter(line => line.active).length ?? 0;
   return (
-    <div className="mx-auto max-w-3xl px-4 py-4 space-y-5 [overflow-wrap:anywhere]">
+    <div className="mx-auto max-w-2xl space-y-5 px-4 pb-6 [overflow-wrap:anywhere]">
       <header>
         <AdminBack />
         <h1 className="text-2xl font-semibold">Platform tools</h1>
-        <p className="text-ink-600 dark:text-ink-300 text-sm">
-          Manage accounts and access across all charities.
-        </p>
       </header>
-
-      <JumpRow
-        action={
-          <JumpAction disabled={!canAddUser} onClick={() => setAddingUser(true)}>
-            + Add a user
-          </JumpAction>
-        }
-        jumps={[
-          { id: 'admin-users', label: 'Users & access' },
-          { id: 'admin-charities', label: 'All charities' },
-        ]}
-      />
-
-      <div className="space-y-2">
-        <Link to="/admin/requests" className="card flex items-center justify-between gap-2 hover:border-accent/40 transition">
-          <div>
-            <div className="font-semibold">Sign-in requests</div>
-            <div className="text-xs text-ink-500 dark:text-ink-400">
-              {waiting > 0
-                ? `${waiting} ${waiting === 1 ? 'person is' : 'people are'} waiting for your approval`
-                : 'Review people who signed in with Google'}
-            </div>
-          </div>
-          <span className="flex items-center gap-2">
-            {waiting > 0 && (
-              <span className="inline-flex min-w-[1.5rem] justify-center rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">
-                {waiting}
-              </span>
-            )}
-            <span aria-hidden="true" className="text-ink-400 dark:text-ink-500">›</span>
-          </span>
-        </Link>
-        {lines && (
-          <Link to="/admin/lines" className="card flex items-center justify-between gap-2 hover:border-accent/40 transition">
-            <div>
-              <div className="font-semibold">Phone lines</div>
-              <div className="text-xs text-ink-500 dark:text-ink-400">
-                {linesInUse === 0
-                  ? 'No charity has a line yet'
-                  : `${linesInUse} ${linesInUse === 1 ? 'number' : 'numbers'} in use · See which charity uses each number`}
-              </div>
-            </div>
-            <span aria-hidden="true" className="text-ink-400 dark:text-ink-500">›</span>
-          </Link>
-        )}
-        <Link id="admin-reports" to="/admin/digests"
-          className="card flex items-center justify-between gap-2 scroll-under-tall-top-bar hover:border-accent/40 transition">
-          <div>
-            <div className="font-semibold">Activity digests</div>
-            <div className="text-xs text-ink-500 dark:text-ink-400">
-              Choose who receives team activity reports
-            </div>
-          </div>
-          <span aria-hidden="true" className="text-ink-400 dark:text-ink-500">›</span>
-        </Link>
-        <TestSignInsCard />
+      <div className="flex flex-wrap gap-2">
+        <Link className="btn-primary" to="/admin/users?add=1">+ Add a user</Link>
+        <Link className="btn-ghost" to="/admin/charities/new">+ New charity</Link>
       </div>
-
-      <section id="admin-charities" className="space-y-3 scroll-under-tall-top-bar">
-        <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">All charities</h2>
-          <Link to="/admin/charities/new" className="inline-flex min-h-11 items-center text-accent dark:text-blue-300 text-sm font-medium">
-            + New charity
-          </Link>
-        </div>
-        {isLoading ? (
-          <p role="status" className="text-ink-500 dark:text-ink-400 text-sm">Loading charities…</p>
-        ) : isError ? (
-          <p role="alert" className="text-sm">Couldn’t load charities. Reopen Platform tools to try again.</p>
-        ) : !charities || charities.length === 0 ? (
-          <div className="card">
-            <p className="text-ink-500 dark:text-ink-400 text-sm">No charities yet. Create one to get started.</p>
-            <Link to="/admin/charities/new" className="btn-primary mt-4 w-full">
-              Create charity
-            </Link>
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {charities.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to={`/admin/charities/${c.id}`}
-                  className="card flex items-center justify-between gap-2 hover:border-accent/40 transition"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold">{c.name}</div>
-                    <div className="text-xs text-ink-500 dark:text-ink-400 capitalize">{c.role.replace('_', ' ')}</div>
-                    <Routing number={routing.numbers?.get(c.id)} hasNumbers={!!routing.numbers} domains={routing.domains?.get(c.id)} hasDomains={!!routing.domains} sandbox={c.is_sandbox === true} />
-                    {marks?.get(c.id) && (
-                      <div className="mt-2">
-                        <VerificationMark status={marks.get(c.id)} />
-                      </div>
-                    )}
-                  </div>
-                  <span className="flex items-center gap-2">
-                    <FactsCountBadge empty={factsEmpty?.get(c.id)} />
-                    <span className="text-ink-400 dark:text-ink-500">›</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <UsersOverview adding={addingUser} setAdding={setAddingUser} />
+      <SettingsGroup title="Across charities">
+        <SettingsLink to="/admin/requests" label="Sign-in requests"
+          hint={waiting ? `${waiting} waiting for approval` : 'Review requests for access'} />
+        <SettingsLink to="/admin/users" label="Users & access" hint="Accounts, activity and memberships" />
+        <SettingsLink to="/admin/charities" label="All charities" hint="Setup, verification and mail domains" />
+        {lines && <SettingsLink to="/admin/lines" label="Phone lines"
+          hint={count ? `${count} ${count === 1 ? 'number' : 'numbers'} in use` : 'View number assignments'} />}
+        <SettingsLink to="/admin/digests" label="Activity digests" hint="Email reports and recipients" />
+      </SettingsGroup>
+      <TestSignInsCard />
     </div>
   );
 }
 
-// One charity's routing, on its row: the number its calls and texts go
-// through, and the mail domains its reps' own mail is read on. What is
-// missing is said in amber, so an unfinished charity shows on the list. A
-// sandbox charity stands for no legal body and is not asked for either: it
-// shows only what it has. A half whose table cannot be read says nothing.
-function Routing({
-  number,
-  hasNumbers,
-  domains,
-  hasDomains,
-  sandbox,
-}: {
-  number: string | undefined;
-  hasNumbers: boolean;
-  domains: string[] | undefined;
-  hasDomains: boolean;
-  sandbox: boolean;
-}) {
-  const missing = 'text-amber-700 dark:text-amber-400';
-  const parts: { key: string; text: string; missing: boolean }[] = [];
-  if (hasNumbers) {
-    if (number) parts.push({ key: 'n', text: `Calls and texts: ${prettyNumber(number)}`, missing: false });
-    else if (!sandbox) parts.push({ key: 'n', text: 'No number', missing: true });
-  }
-  if (hasDomains) {
-    if (domains && domains.length > 0) parts.push({ key: 'd', text: `Mail: ${domains.join(', ')}`, missing: false });
-    else if (!sandbox) parts.push({ key: 'd', text: 'No mail domain', missing: true });
-  }
-  if (parts.length === 0) return null;
+export function PlatformUsers() {
+  const [params, setParams] = useSearchParams();
   return (
-    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
-      {parts.map((p) => (
-        <span key={p.key} className={['break-all', p.missing ? missing : ''].join(' ')}>
-          {p.text}
-        </span>
-      ))}
+    <div className="mx-auto max-w-3xl px-4 pb-6 space-y-3 [overflow-wrap:anywhere]">
+      <AdminBack platform />
+      <UsersOverview adding={params.get('add') === '1'}
+        setAdding={open => setParams(open ? { add: '1' } : {}, { replace: true })} />
     </div>
   );
 }

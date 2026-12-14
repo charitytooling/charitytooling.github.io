@@ -33,7 +33,7 @@ export function MaterialsSection({ charityId }: { charityId: string }) {
   const rows = materials.data ?? [];
 
   return (
-    <section className="card space-y-3">
+    <section id="charity-materials" className="card space-y-3 scroll-under-tall-top-bar">
       <div>
         <h2 className="font-semibold">Materials ({rows.length})</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">

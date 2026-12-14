@@ -24,10 +24,15 @@ No real invitation or email is needed for review.
 - Open the named charity to find Team & invitations. Check the name above
   the form before making a change. Open Sending name & address and compare
   it with My Google inboxes.
-- As a rep at one charity who manages another, open the second team.
-  The charity in the top bar should stay the same. A rep with no admin
-  role should see only personal settings and their work at the active charity.
+- Choose **Manage one charity while working at another** in the preview.
+  Switch to Westside Pantry, then open Preview Charity under Charity settings.
+  Check its missing facts count and open Team & invitations. Jordan and Casey
+  should appear once each. The top bar should still say Westside Pantry.
+- In that fictional scenario, change Jordan’s role to Rep. Shared controls
+  should disappear immediately. Reset the walkthrough to restore the role.
 - Check that only platform admins see Platform tools and sign-in requests.
+  Users & access opens the account list. All charities shows each charity’s
+  phone line and mail domains. Open Add a user and close it without saving.
 
 [Mobile tests](../docs/testing.md) exercise role visibility, returning to a
 sponsor, keyboard focus, drafts within Settings and saving changes for the

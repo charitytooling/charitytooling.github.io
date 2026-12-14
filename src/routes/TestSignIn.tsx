@@ -148,7 +148,7 @@ export function TestSignInPage() {
                 {stage.label}
               </p>
               <p className="text-sm">
-                A super admin opens Admin, finds this label under Test sign-ins, and picks the test account. This page
+                A super admin opens Settings → Platform tools, finds this label under Test sign-ins, and picks the test account. This page
                 signs in by itself.
               </p>
               <p className="text-xs text-ink-500 dark:text-ink-400">
