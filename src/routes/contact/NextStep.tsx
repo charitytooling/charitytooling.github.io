@@ -3,7 +3,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { TimePicker, WhenPicker } from '@/components/FollowUpParts';
 import { timeLabel } from '@/lib/followUpTime';
 import { ownerLabel, personName, shortDate, type Teammate } from '@/lib/relationships';
-import { charityDay } from '@/lib/today';
+import { useCharityDate } from '@/state/followUpDay';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useMyCharities, type CharitySummary } from '@/state/charities';
 import { displayName, useCustomer } from '@/state/customers';
@@ -24,7 +24,7 @@ export function NextStep({ to, onClose }: Props) {
   const person = customer.data?.customer_contacts.find((p) => p.id === to.person);
   const team = useTeammates(to.charity);
   const withPeople = useRelationshipColumns();
-  const today = charity && charityDay(new Date(), charity.default_tz);
+  const today = useCharityDate(charity?.default_tz);
   if (
     !to.user || user?.id !== to.user || activeCharityId !== to.charity || !charity || !today ||
     !withPeople || team.error || !team.data?.some((member) => member.user_id === to.user) ||

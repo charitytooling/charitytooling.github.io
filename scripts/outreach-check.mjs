@@ -15,6 +15,7 @@ const mocks = {
       return [state.slots[i], next => state.slots[i] = typeof next === 'function' ? next(state.slots[i]) : next];
     }
     export const useRef = current => useState({current})[0];
+    export const useSyncExternalStore = (_, snapshot) => snapshot();
     export const useLayoutEffect = effect => state.cleanups.push(effect());
     export const useMemo = read => read(), useEffect = () => {};
   `,

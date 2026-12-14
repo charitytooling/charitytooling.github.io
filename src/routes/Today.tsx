@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { setStartToday, startPage } from '@/lib/startPage';
 import { useAuth } from '@/auth/AuthProvider';
 import { byDayThenTime, timeLabel } from '@/lib/followUpTime';
 import { dueLabel, parseYmd, shortDate } from '@/lib/relationships';
-import { charityDay, type DayItem } from '@/lib/today';
+import { useCharityDate } from '@/state/followUpDay';
+import { type DayItem } from '@/lib/today';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useMyCharities } from '@/state/charities';
 import { formatCents } from '@/state/donations';
@@ -29,18 +30,8 @@ export default function TodayPage() {
   const charities = useMyCharities();
   const charity = charities.data?.find((c) => c.id === activeCharityId);
   const team = useTeammates(charity?.id);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    const timer = window.setInterval(tick, 30000);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, []);
   const zone = charity?.default_tz;
-  const day = zone && charityDay(now, zone);
+  const day = useCharityDate(zone);
   const member = user && team.data?.some((m) => m.user_id === user.id);
 
   return (

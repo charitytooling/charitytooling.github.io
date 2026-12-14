@@ -16,6 +16,12 @@ function subscribe(refresh: () => void) {
   };
 }
 
+// A missing or invalid zone should block actions that require a charity date.
+export function useCharityDate(zone?: string | null) {
+  const read = () => zone ? charityDay(new Date(), zone) : null;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
 export function workDate(now: Date, zone?: string | null) {
   return (zone && charityDay(now, zone)) || toYmd(now);
 }

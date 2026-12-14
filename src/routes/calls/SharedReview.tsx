@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { teammateLabel, teammatePickerName } from '@/lib/relationships';
 import { activityFilters, activityQuery, pickedRep, standingChoice } from '@/lib/timeline';
-import { charityDay } from '@/lib/today';
+import { useCharityDate } from '@/state/followUpDay';
 import { useInbox, useInboxOwnership } from '@/state/inbox';
 import { useIsCharityAdmin } from '@/state/profile';
 import { useTeammates } from '@/state/relationships';
@@ -24,7 +24,8 @@ export function SharedReview({ charity, user, zone }: { charity: string; user: s
   const outcome = asked.outcome === 'unanswered' ? 'all' : asked.outcome;
   const [shown, setShown] = useState(PAGE);
   const inbox = useInbox(charity, user);
-  const ownership = useInboxOwnership(charity, repId, charityDay(new Date(), zone));
+  const today = useCharityDate(zone);
+  const ownership = useInboxOwnership(charity, repId, today);
   const { texts, emails, mail } = inbox;
   const sources = [
     { name: 'texts', query: texts }, { name: 'email delivery', query: emails }, { name: 'saved mail', query: mail },
