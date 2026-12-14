@@ -1,14 +1,18 @@
+import { AdminBack } from './AdminBack';
 import { Link } from 'react-router-dom';
 import { useMyCharities } from '@/state/charities';
 import { useFactsEmptyCounts } from '@/state/fields';
-import { useIsSuperAdmin } from '@/state/profile';
+import { useIsSuperAdmin, useMyMemberships } from '@/state/profile';
 import { FactsCountBadge } from './FactsCountBadge';
 import { useVerificationMarks } from '@/state/verifications';
 import { VerificationMark } from './VerificationMark';
 
 export function CharitiesList() {
-  const { data: charities, isLoading } = useMyCharities();
+  const { data, isLoading, isError } = useMyCharities();
+  const memberships = useMyMemberships();
   const isSuper = useIsSuperAdmin();
+  const managed = new Set(memberships.data?.filter(m => m.role === 'admin').map(m => m.charity_id));
+  const charities = (data ?? []).filter(c => isSuper || managed.has(c.id));
 
   // How many of each charity's facts are still empty (to-do card #8), so an
   // admin of several sees which one is unfinished. Shown once the fact
@@ -22,21 +26,26 @@ export function CharitiesList() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Charities</h1>
+      <AdminBack platform={isSuper} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{isSuper ? 'All charities' : 'Charity settings'}</h1>
         {isSuper && (
           <Link to="/admin/charities/new" className="btn-primary">
-            + New
+            + New charity
           </Link>
         )}
       </div>
       {isLoading ? (
         <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>
+      ) : isError ? (
+        <p role="alert">Couldn’t load charities. Reopen Settings to try again.</p>
+      ) : charities.length === 0 ? (
+        <p>No charities to manage.</p>
       ) : (
         <ul className="space-y-2">
-          {(charities ?? []).map((c) => (
+          {charities.map((c) => (
             <li key={c.id}>
-              <Link to={`/admin/charities/${c.id}`} className="card block">
+              <Link to={`/admin/charities/${c.id}`} className="card block [overflow-wrap:anywhere]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-semibold">{c.name}</div>
                   <FactsCountBadge empty={factsEmpty?.get(c.id)} />

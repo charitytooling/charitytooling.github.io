@@ -84,7 +84,7 @@ export function MePage() {
       <div className="mx-auto max-w-3xl px-4 py-6">
         <h1 className="text-xl font-semibold">My activity</h1>
         <p className="mt-2 text-sm text-ink-500 dark:text-ink-400">
-          No charity selected. {isSuper ? 'Create one in Settings → Admin.' : 'Ask an admin to invite you.'}
+          No charity selected. {isSuper ? 'Create one in Settings → Platform tools.' : 'Ask an admin to invite you.'}
         </p>
       </div>
     );

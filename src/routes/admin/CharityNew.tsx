@@ -1,3 +1,4 @@
+import { AdminBack } from './AdminBack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -101,7 +102,10 @@ export function CharityNew() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-4">
-      <h1 className="text-xl font-semibold">New charity</h1>
+      <header>
+        <AdminBack platform />
+        <h1 className="text-xl font-semibold">New charity</h1>
+      </header>
       <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4">
         <Field label="Name" error={errors.name?.message}>
           <input className="field" {...register('name')} autoFocus />
@@ -122,10 +126,10 @@ export function CharityNew() {
             {TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
           </select>
         </Field>
-        <Field label="Resend 'from' email" error={errors.resend_from_email?.message}>
+        <Field label="Sending email address" error={errors.resend_from_email?.message}>
           <input className="field" type="email" {...register('resend_from_email')} placeholder="receipts@yourcharity.org" />
         </Field>
-        <Field label="Resend 'from' name">
+        <Field label="Sending name">
           <input className="field" {...register('resend_from_name')} placeholder="Your Charity Name" />
         </Field>
         <Field label="Signatory (on receipts)">

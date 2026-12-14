@@ -17,7 +17,7 @@ and live verification are separate decisions.
 
 ## Cards
 
-29 active cards · 0 open · 13 building · 5 review · 11 gated · 0 parked
+30 active cards · 0 open · 14 building · 5 review · 11 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -59,6 +59,7 @@ and live verification are separate decisions.
 | [#42 Ownership in the shared Inbox](42-ownership.md) | building | Tested locally | Review a handoff and a shared conversation with two reps. |
 | [#43 Keyboard and small-screen sponsor messages](43-mobile.md) | building | Tested locally | Review initial focus, draft recovery and spoken feedback on a phone. |
 | [#44 Smaller startup for reps](44-startup.md) | building | Tested locally | Review the phone walkthrough and time a first visit on an uncached phone. |
+| [#45 One Settings menu](45-settings.md) | building | Tested locally | Find an inbox and invite a teammate on a phone, then check which charity each task affects. |
 
 ### Phase 4 · Assist the rep
 

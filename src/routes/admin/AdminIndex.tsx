@@ -1,6 +1,6 @@
+import { AdminBack } from './AdminBack';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useIsSuperAdmin } from '@/state/profile';
 import { useMyCharities } from '@/state/charities';
 import { usePendingAccessCount } from '@/state/accessRequests';
 import { useFactsEmptyCounts } from '@/state/fields';
@@ -16,9 +16,9 @@ import { useAllLines } from '@/state/phoneLines';
 import { useCharityRouting } from '@/state/charityRouting';
 import { prettyNumber } from '@/lib/phone';
 
+// Mounted only for platform admins. Charity admins use CharitiesList, even on a legacy /admin link.
 export function AdminIndex() {
-  const isSuper = useIsSuperAdmin();
-  const { data: charities, isLoading } = useMyCharities();
+  const { data: charities, isLoading, isError } = useMyCharities();
   const waiting = usePendingAccessCount();
   // Each charity's count of facts still empty (to-do card #8). This is the
   // list an admin lands on, so it is where an unfinished charity has to show.
@@ -32,51 +32,47 @@ export function AdminIndex() {
   // charities have loaded (both are asked for a super admin alone).
   const [addingUser, setAddingUser] = useState(false);
   const { data: memberships } = useAllMemberships();
-  const canAddUser = isSuper && !!memberships && !!charities;
+  const canAddUser = !!memberships && !!charities;
   // Every phone line and its charity (to-do card #7). The row shows only
   // where the list answers: a super admin, on a database that has it.
   const hasPhone = usePhoneTables();
-  const lines = useAllLines(isSuper && hasPhone).data ?? null;
+  const lines = useAllLines(hasPhone).data ?? null;
   const linesInUse = (lines ?? []).filter((l) => l.active).length;
   // How each charity is reached: its number and its mail domains. These are
   // what send a call, a text or a rep's mail to the right charity, so a
   // super admin sees them, and what is missing, on each row.
-  const routing = useCharityRouting(isSuper);
+  const routing = useCharityRouting(true);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
+    <div className="mx-auto max-w-3xl px-4 py-4 space-y-5 [overflow-wrap:anywhere]">
       <header>
-        <h1 className="text-2xl font-semibold">Admin</h1>
-        <p className="text-ink-500 dark:text-ink-400 text-sm">
-          {isSuper ? 'Super-admin: manage all charities and members.' : 'Manage charities you administer.'}
+        <AdminBack />
+        <h1 className="text-2xl font-semibold">Platform tools</h1>
+        <p className="text-ink-600 dark:text-ink-300 text-sm">
+          Manage accounts and access across all charities.
         </p>
       </header>
 
-      {isSuper && (
-        <JumpRow
-          action={
-            <JumpAction disabled={!canAddUser} onClick={() => setAddingUser(true)}>
-              + Add a user
-            </JumpAction>
-          }
-          jumps={[
-            { id: 'admin-reports', label: 'Reports' },
-            { id: 'admin-users', label: 'Users' },
-          ]}
-        />
-      )}
+      <JumpRow
+        action={
+          <JumpAction disabled={!canAddUser} onClick={() => setAddingUser(true)}>
+            + Add a user
+          </JumpAction>
+        }
+        jumps={[
+          { id: 'admin-users', label: 'Users & access' },
+          { id: 'admin-charities', label: 'All charities' },
+        ]}
+      />
 
-      {isSuper && (
-        <Link
-          to="/admin/requests"
-          className="card flex items-center justify-between hover:border-accent/40 transition"
-        >
+      <div className="space-y-2">
+        <Link to="/admin/requests" className="card flex items-center justify-between gap-2 hover:border-accent/40 transition">
           <div>
             <div className="font-semibold">Sign-in requests</div>
             <div className="text-xs text-ink-500 dark:text-ink-400">
               {waiting > 0
                 ? `${waiting} ${waiting === 1 ? 'person is' : 'people are'} waiting for your approval`
-                : 'Approve or reject people who signed in with Google'}
+                : 'Review people who signed in with Google'}
             </div>
           </div>
           <span className="flex items-center gap-2">
@@ -85,51 +81,52 @@ export function AdminIndex() {
                 {waiting}
               </span>
             )}
-            <span className="text-ink-400 dark:text-ink-500">›</span>
+            <span aria-hidden="true" className="text-ink-400 dark:text-ink-500">›</span>
           </span>
         </Link>
-      )}
-
-      {isSuper && lines && (
-        <Link to="/admin/lines" className="card flex items-center justify-between hover:border-accent/40 transition">
+        {lines && (
+          <Link to="/admin/lines" className="card flex items-center justify-between gap-2 hover:border-accent/40 transition">
+            <div>
+              <div className="font-semibold">Phone lines</div>
+              <div className="text-xs text-ink-500 dark:text-ink-400">
+                {linesInUse === 0
+                  ? 'No charity has a line yet'
+                  : `${linesInUse} ${linesInUse === 1 ? 'number' : 'numbers'} in use · See which charity uses each number`}
+              </div>
+            </div>
+            <span aria-hidden="true" className="text-ink-400 dark:text-ink-500">›</span>
+          </Link>
+        )}
+        <Link id="admin-reports" to="/admin/digests"
+          className="card flex items-center justify-between gap-2 scroll-under-tall-top-bar hover:border-accent/40 transition">
           <div>
-            <div className="font-semibold">Phone lines</div>
+            <div className="font-semibold">Activity digests</div>
             <div className="text-xs text-ink-500 dark:text-ink-400">
-              {linesInUse === 0
-                ? 'No charity has a line yet'
-                : `${linesInUse} ${linesInUse === 1 ? 'number' : 'numbers'} in use: see which charity each belongs to`}
+              Choose who receives team activity reports
             </div>
           </div>
-          <span className="text-ink-400 dark:text-ink-500">›</span>
+          <span aria-hidden="true" className="text-ink-400 dark:text-ink-500">›</span>
         </Link>
-      )}
+        <TestSignInsCard />
+      </div>
 
-      {/* Hidden until the function is deployed and an account is marked. */}
-      {isSuper && <TestSignInsCard />}
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">Charities</h2>
-          {isSuper && (
-            <Link to="/admin/charities/new" className="text-accent text-sm font-medium">
-              + New
-            </Link>
-          )}
+      <section id="admin-charities" className="space-y-3 scroll-under-tall-top-bar">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">All charities</h2>
+          <Link to="/admin/charities/new" className="inline-flex min-h-11 items-center text-accent dark:text-blue-300 text-sm font-medium">
+            + New charity
+          </Link>
         </div>
         {isLoading ? (
-          <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>
+          <p role="status" className="text-ink-500 dark:text-ink-400 text-sm">Loading charities…</p>
+        ) : isError ? (
+          <p role="alert" className="text-sm">Couldn’t load charities. Reopen Platform tools to try again.</p>
         ) : !charities || charities.length === 0 ? (
           <div className="card">
-            <p className="text-ink-500 dark:text-ink-400 text-sm">
-              {isSuper
-                ? 'No charities yet. Create one to get started.'
-                : 'You have not been added to any charity yet.'}
-            </p>
-            {isSuper && (
-              <Link to="/admin/charities/new" className="btn-primary mt-4 w-full">
-                Create charity
-              </Link>
-            )}
+            <p className="text-ink-500 dark:text-ink-400 text-sm">No charities yet. Create one to get started.</p>
+            <Link to="/admin/charities/new" className="btn-primary mt-4 w-full">
+              Create charity
+            </Link>
           </div>
         ) : (
           <ul className="space-y-2">
@@ -142,7 +139,7 @@ export function AdminIndex() {
                   <div className="min-w-0">
                     <div className="font-semibold">{c.name}</div>
                     <div className="text-xs text-ink-500 dark:text-ink-400 capitalize">{c.role.replace('_', ' ')}</div>
-                    {isSuper && <Routing number={routing.numbers?.get(c.id)} hasNumbers={!!routing.numbers} domains={routing.domains?.get(c.id)} hasDomains={!!routing.domains} sandbox={c.is_sandbox === true} />}
+                    <Routing number={routing.numbers?.get(c.id)} hasNumbers={!!routing.numbers} domains={routing.domains?.get(c.id)} hasDomains={!!routing.domains} sandbox={c.is_sandbox === true} />
                     {marks?.get(c.id) && (
                       <div className="mt-2">
                         <VerificationMark status={marks.get(c.id)} />
@@ -160,27 +157,7 @@ export function AdminIndex() {
         )}
       </section>
 
-      {isSuper && (
-        <section id="admin-reports" className="space-y-3 scroll-under-tall-top-bar">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-            Reports
-          </h2>
-          <Link
-            to="/admin/digests"
-            className="card flex items-center justify-between hover:border-accent/40 transition"
-          >
-            <div>
-              <div className="font-semibold">Activity digests</div>
-              <div className="text-xs text-ink-500 dark:text-ink-400">
-                Email summaries of team activity to chosen recipients
-              </div>
-            </div>
-            <span className="text-ink-400 dark:text-ink-500">›</span>
-          </Link>
-        </section>
-      )}
-
-      {isSuper && <UsersOverview adding={addingUser} setAdding={setAddingUser} />}
+      <UsersOverview adding={addingUser} setAdding={setAddingUser} />
     </div>
   );
 }

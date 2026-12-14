@@ -116,7 +116,7 @@ export function CharityFactsCard({ charity, canEdit }: { charity: CharityRow; ca
               label="Name and EIN"
               value={[charity.name, charity.ein?.trim()].filter(Boolean).join(' · ')}
               warn={charity.ein?.trim() ? undefined : 'No EIN yet'}
-              where="Settings, above"
+              where="Charity details"
             />
             {canEdit && <EinLookup charity={charity} onUse={(column, value) => setValue(column, value, { shouldDirty: true })} />}
           </div>
@@ -160,18 +160,18 @@ export function CharityFactsCard({ charity, canEdit }: { charity: CharityRow; ca
               label="Checks payable to"
               value={charity.check_payable_to?.trim() ?? ''}
               warn={charity.check_payable_to?.trim() ? undefined : 'Not filled in yet'}
-              where="Donation instructions, below"
+              where="Receipts & donations"
             />
             <Kept
               label="Mailing address for grants"
               value={address}
               warn={address ? undefined : 'Not filled in yet'}
-              where="Donation instructions, below"
+              where="Receipts & donations"
             />
             <Kept
               label="ACH"
               value={isGateOpen('ach', charity) ? 'Yes: bank details are saved' : 'No: no bank details saved'}
-              where="Donation instructions, below"
+              where="Receipts & donations"
             />
           </div>
 
@@ -253,7 +253,7 @@ function EinLookup({ charity, onUse }: { charity: CharityRow; onUse: (column: Fa
           <Offer label="Registered name" value={row.name} note={sameName ? 'Same as the name above.' : undefined} onUse={sameName ? undefined : () => onUse('fact_legal_name', row.name)} />
           <Offer label="Latest filing year" value={year} onUse={year ? () => onUse('fact_form_990_year', year) : undefined} />
           <Offer label="Revenue" value={revenue} note={revenue ? undefined : 'Not in the IRS list for this organization.'} onUse={revenue ? () => onUse('fact_revenue', revenue) : undefined} />
-          <Offer label="Address" value={irsAddress} note="For reference. The address is changed under Settings or Donation instructions." />
+          <Offer label="Address" value={irsAddress} note="For reference. The address is changed in Charity details or Receipts & donations." />
         </div>
       )}
     </div>

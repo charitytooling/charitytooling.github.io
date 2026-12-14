@@ -57,7 +57,7 @@ export function ContactNav({
       <p className="text-xs text-ink-500 dark:text-ink-400 text-center">
         Order: {contactSortShortLabel(sort)}.
         {queue.some((c) => c.fit === 'not_fit') ? ' Not a fit comes last.' : ''}{' '}
-        <Link to="/settings" className="underline hover:text-accent">
+        <Link to="/settings?section=app" className="underline hover:text-accent">
           Change
         </Link>
       </p>

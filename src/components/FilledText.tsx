@@ -76,8 +76,8 @@ export function GapNote({
       {ownName && (
         <p>
           Your name is not filled in yet.{n === 0 && advice ? ` ${advice}` : ''}{' '}
-          <Link to="/settings" className="font-semibold text-accent underline">
-            Save it in Settings, under Account.
+          <Link to="/settings?section=profile" className="font-semibold text-accent underline">
+            Save it in Profile &amp; sign-in.
           </Link>
         </p>
       )}
@@ -85,7 +85,7 @@ export function GapNote({
         <p>
           {listWords(facts)} {n === 1 ? 'is' : 'are'} not filled in yet.{advice ? ` ${advice}` : ''}{' '}
           {isAdmin ? (
-            <Link to={`/admin/charities/${charityId}`} className="font-semibold text-accent underline">
+            <Link to={`/admin/charities/${charityId}?section=facts`} className="font-semibold text-accent underline">
               Fill it in on the charity's page.
             </Link>
           ) : (

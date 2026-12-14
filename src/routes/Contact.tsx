@@ -635,7 +635,7 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
                 <p className="text-xs text-ink-500 dark:text-ink-400">
                   {!calling.ready ? (
                     <>
-                      <Link to="/settings" className="text-accent hover:underline">
+                      <Link to="/settings?section=phone" className="text-accent hover:underline">
                         Save your phone in Settings
                       </Link>{' '}
                       and Call will ring it, then connect the call from {charityName}'s number,{' '}

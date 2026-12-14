@@ -28,7 +28,7 @@ try {
   same(read(), null);
   await follow(mailboxLink(visit, 'settings'));
   same(router.state.location.pathname, '/settings');
-  same(router.state.location.search, '');
+  same(router.state.location.search, '?section=inboxes');
   same(read(), visit);
   same(read('rep-two'), null);
   same(read(null), null);

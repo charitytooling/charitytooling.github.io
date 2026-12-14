@@ -332,6 +332,7 @@ async function exercise() {
   assert.equal((await drafts()).length, 2);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.waitForLoadState('networkidle');
+  await page.getByRole('link', { name: 'Profile & sign-in', exact: true }).click();
   await click('Sign out');
   await page.waitForFunction(() => !Object.keys(sessionStorage).some((k) => k.startsWith('ct.outgoing.')));
   assert.deepEqual(errors, []);
