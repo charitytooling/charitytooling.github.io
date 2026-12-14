@@ -74,7 +74,17 @@ export function MyMail({ charityId, customerId, userId, active, reveal }: {
         <h2 className="font-semibold">My email with this sponsor</h2>
         <span className="text-accent text-sm shrink-0">{open ? 'Close' : 'Look'}</span>
       </button>
-      {open && address && <p className="break-all text-xs text-ink-500 dark:text-ink-400">Reading {address}</p>}
+      {open && address && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="text-sm text-ink-500 [overflow-wrap:anywhere] dark:text-ink-400">{address}</p>
+          {active && userId && (
+            <Link {...mailboxLink({ userId, charityId, customerId }, 'settings')}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-accent dark:text-blue-300">
+              Manage inboxes
+            </Link>
+          )}
+        </div>
+      )}
       {open && <LiveMailbox.Provider key={scope} value={scope}>
         <Conversations charityId={charityId} customerId={customerId} />
       </LiveMailbox.Provider>}

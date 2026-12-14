@@ -5,19 +5,28 @@ phase: 1
 title: Separate mailboxes for multiple charities
 group: building
 stage: Tested locally
-status: Owner chose 90-day verification on December 13. Tested offline with fictional users. Awaiting review.
+status: The single-inbox release is live. Multiple saved inboxes per charity tested locally.
 summary: >
   A rep can verify a different Google Workspace mailbox in each charity even when the work address has its own app account.
-next: Review renewal from a sponsor and the two-charity demo. Decide how reinstatement affects verification before a pilot.
+next: Review adding, switching and removing two inboxes for one charity. Check renewal on a phone.
 size: M
-blocker: Test Google web client and Workspace setup required for live verification.
+blocker: Two approved Workspace inboxes needed for live acceptance.
 ---
 
 # Separate mailboxes for multiple charities (#39)
 
 [Setup, recovery and rollout](../docs/charity-mailboxes.md) · [Sponsor mail](gmail-punchlist.md)
 
-## Local evidence · December 13, 2026
+## Multiple inboxes · December 13, 2026
+
+[Release 399](https://github.com/charitytooling/charitytooling.github.io/pull/399)
+delivered a single active choice per charity. The next change preserves the
+first address when another is verified, with independent 90-day deadlines.
+In the fictional preview, the rep switched to a second address, removed the
+inactive one and added it back. Check both inboxes with a willing rep before
+acceptance. Keep sign-in, sender, Calendar and shared History separate.
+
+## Single-inbox local evidence · December 13, 2026
 
 The rep reviews the Workspace address, charity and current app account before confirming.
 The owner chose **90 days** for the choice. The Google challenge stays at five minutes.
@@ -58,5 +67,4 @@ walkthrough checks passed locally. A physical device and Google remain untested.
 
 Review the [one-minute demo and test Workspace checklist](../docs/charity-mailboxes.md#one-minute-offline-walkthrough).
 Decide expired-address retention and whether reinstated members must verify again.
-Keep the database rehearsal, actual Google chooser and Workspace tests on hold pending owner
-authorization. The owner retains the first real-mail check and live items on #21.
+The original Google chooser is configured in testing mode. Check real mail only with the owner on #21.

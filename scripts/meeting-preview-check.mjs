@@ -232,6 +232,54 @@ set('case=mailbox');
 check([tables.charities, tables.charity_members, tables.sponsor_mail_domains], originalMemberships);
 check((await mailbox('status')).reading_off, true);
 check((await mailbox('mailbox_setting')).selected, null);
+async function checkMultipleInboxes() {
+  check(set('case=mailbox-multiple'), '/settings');
+  const settings = () => mailbox('mailbox_setting');
+  const selected = inbox => mailbox('mailbox_select', { inbox_id: inbox.id });
+  const remove = inbox => mailbox('mailbox_remove', { inbox_id: inbox.id });
+  const { inboxes } = await settings();
+  check(inboxes.map(row => row.address), ['jordan@preview.example', 'outreach@preview.example']);
+  const [jordan, outreach] = inboxes;
+  const westInbox = (await mailbox('mailbox_setting', other)).inboxes[0];
+  check((await selected({ id: outreach.address })).error, 'missing-fields');
+  check((await selected(westInbox)).error, 'inbox-changed');
+  check((await remove(westInbox)).error, 'inbox-changed');
+  check((await remove(jordan)).error, 'switch-first');
+  check((await mailbox('mailbox_reset')).error, 'switch-first');
+  const alexMail = { customer_id: alex.id };
+  const [thread] = (await mailbox('list', alexMail)).threads;
+  check((await selected(outreach)).ok, true);
+  check((await mailbox('status')).address, outreach.address);
+  check((await mailbox('list', alexMail)).threads, []);
+  for (const action of ['open', 'save']) {
+    check((await mailbox(action, { ...alexMail, thread_id: thread.thread_id })).code, 404);
+  }
+  check((await selected(jordan)).ok, true);
+  check((await settings()).inboxes, inboxes);
+  check((await remove(outreach)).ok, true);
+  check((await selected(outreach)).error, 'inbox-changed');
+  check((await settings()).inboxes, [jordan]);
+  clock = new Date(Date.parse(verifiedAt) + 86400000).toISOString();
+  const add = () => mailbox('mailbox_verify', { credential: outreach.address });
+  check((await add()).address, outreach.address);
+  const [second] = (await settings()).inboxes;
+  check(second.id !== outreach.id, true);
+  check((await settings()).inboxes, [second, jordan]);
+  clock = new Date(expiry).toISOString();
+  check((await selected(jordan)).error, 'verify-again');
+  check((await mailbox('status')).address, outreach.address);
+  await add();
+  check((await settings()).inboxes, [{ ...second, until: new Date(expiry + 90 * 86400000).toISOString() }, jordan]);
+  clock = verifiedAt;
+  await mailbox('reading', { off: true });
+  check((await selected(jordan)).error, 'reading-off');
+  check((await remove(jordan)).ok, true);
+  check((await remove(second)).ok, true);
+  check((await settings()).inboxes, []);
+  await mailbox('reading', { off: false });
+  check((await mailbox('status', other)).address, westInbox.address);
+}
+await checkMultipleInboxes();
 async function checkRenewal() {
   // Expiry applies to Preview Charity only. Opening or reviewing a choice
   // cannot publish private messages or extend the deadline.

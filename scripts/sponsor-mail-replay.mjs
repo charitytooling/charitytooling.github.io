@@ -138,6 +138,11 @@ class Query {
         if (this.name === 'sponsor_mail_set_aside') assert.equal(this.key, 'service-key', 'the set-aside table is written with the service role only');
         if (this.name === 'sponsor_mail_messages') assert.ok(!rows.some((x) => x.thread_id === r.thread_id && x.gmail_message_id === r.gmail_message_id), 'a mail is never written twice');
         const row = { id: randomUUID(), ...r };
+        if (this.name === 'sponsor_mail_choices') {
+          row.inbox_revision ??= randomUUID();
+          row.active_inbox_id ??= randomUUID();
+          row.other_inboxes ??= [];
+        }
         // The table's own default.
         if (this.name === 'sponsor_mail_set_aside') row.set_aside_at ??= new Date(Date.now() + rows.length).toISOString();
         rows.push(row);
@@ -1549,6 +1554,90 @@ await check('a rep can use their existing second Google account without combinin
   assert.equal(table('sponsor_mail_choices').length, 1);
   assert.ok(!JSON.stringify(db.tables).includes(credential));
   assert.ok(!logged.join(' ').includes('@'));
+});
+async function addInbox(address) {
+  const { body } = await asRep('mailbox_begin');
+  const result = await asRep('mailbox_verify', { credential: await proof(body.nonce, address) });
+  assert.equal(result.status, 200);
+  return result.body.until;
+}
+const settings = async () => (await asRep('mailbox_setting')).body;
+await check('add, switch, renew, and remove inboxes without losing earlier choices or extending other proofs', async () => {
+  setupChoice();
+  const until = await addInbox(REP_MAIL);
+  const [first] = (await settings()).inboxes;
+  assert.deepEqual(first, { id: first.id, address: REP_MAIL, until });
+  const otherUntil = await addInbox(REP_TWO_MAIL);
+  const [second, retained] = (await settings()).inboxes;
+  assert.deepEqual(retained, first);
+  assert.equal(second.address, REP_TWO_MAIL);
+  assert.notEqual(first.id, second.id);
+  assert.equal((await asRep('status')).body.address, REP_TWO_MAIL);
+  assert.equal((await asRep('mailbox_reset')).body.error, 'switch-first');
+  assert.equal((await asRep('mailbox_remove', { inbox_id: second.id })).body.error, 'switch-first');
+  const pending = await startChoice();
+  assert.equal((await asRep('mailbox_select', { inbox_id: first.id })).status, 200);
+  assert.equal((await asRep('mailbox_verify', { credential: pending })).status, 400);
+  assert.equal((await asRep('status')).body.address, REP_MAIL);
+  assert.deepEqual((await settings()).inboxes, [first, second]);
+  await addInbox(REP_TWO_MAIL);
+  const fresh = await settings();
+  assert.equal(fresh.inboxes.length, 2);
+  assert.equal(fresh.inboxes[0].id, second.id);
+  assert.ok(Date.parse(fresh.inboxes[0].until) >= Date.parse(otherUntil));
+  assert.deepEqual(fresh.inboxes[1], first);
+  assert.equal((await asRep('mailbox_remove', { inbox_id: first.id })).status, 200);
+  assert.deepEqual((await settings()).inboxes, [fresh.inboxes[0]]);
+  assert.equal((await asRep('mailbox_select', { inbox_id: first.id })).status, 409);
+  assert.equal((await asRep('mailbox_remove', { inbox_id: second.id })).status, 200);
+  assert.deepEqual((await settings()).inboxes, []);
+  assert.equal((await settings()).selected, null);
+  assert.ok(!logged.join(' ').includes('@'));
+});
+await check('an inbox ID is scoped to a single rep and charity and cannot be supplied as an address', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  await addInbox(REP_TWO_MAIL);
+  const before = await settings();
+  const target = { inbox_id: before.inboxes[1].id };
+  table('charity_members').push({ charity_id: OTHER_CHARITY, user_id: OUTSIDE_REP, role: 'rep' });
+  for (const action of ['mailbox_select', 'mailbox_remove']) {
+    assert.equal((await asRep(action, target, REP_TWO)).status, 409);
+    assert.equal((await asRep(action, { ...target, charity_id: OTHER_CHARITY })).status, 409);
+    assert.equal((await asRep(action, { inbox_id: REP_MAIL })).status, 400);
+    assert.equal((await asRep(action, { ...target, address: REP_MAIL })).status, 400);
+    assert.equal((await asRep(action, target, OTHER_CHARITY_REP)).status, 403);
+  }
+  assert.deepEqual(await settings(), before);
+});
+await check('switching refuses revoked domains, expired proofs and reading off, and cannot replay a removed inbox', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  await addInbox(REP_TWO_MAIL);
+  const target = { inbox_id: (await settings()).inboxes[1].id };
+  table('sponsor_mail_domains')[0].domain = 'elsewhere.example';
+  assert.equal((await asRep('mailbox_select', target)).body.error, 'wrong-domain');
+  table('sponsor_mail_domains')[0].domain = WORKSPACE;
+  await asRep('reading', { off: true });
+  assert.equal((await asRep('mailbox_select', target)).body.error, 'reading-off');
+  await asRep('reading', { off: false });
+  const old = table('sponsor_mail_choices')[0].other_inboxes[0];
+  old.until = '2000-01-01T00:00:00Z';
+  assert.equal((await asRep('mailbox_select', target)).body.error, 'verify-again');
+  assert.equal((await asRep('status')).body.address, REP_TWO_MAIL);
+  const fresh = await startChoice();
+  assert.equal((await asRep('mailbox_remove', target)).status, 200);
+  assert.equal((await asRep('mailbox_verify', { credential: fresh })).status, 400);
+  assert.equal((await settings()).inboxes.length, 1);
+});
+await check('a stale update cannot overwrite a newer inbox revision', async () => {
+  setupChoice();
+  await addInbox(REP_MAIL);
+  const nonce = (await asRep('mailbox_begin')).body.nonce;
+  const before = await settings();
+  google.onProfile = () => { table('sponsor_mail_choices')[0].inbox_revision = randomUUID(); };
+  assert.equal((await asRep('mailbox_verify', { credential: await proof(nonce, REP_TWO_MAIL) })).status, 400);
+  assert.deepEqual(await settings(), before);
 });
 await check('the same rep uses separate choices even for two charities on one domain', async () => {
   setupChoice();

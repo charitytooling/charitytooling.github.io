@@ -288,9 +288,16 @@ export const edgeFunctions = {
   // The rep's own Google Mail with a sponsor. `sponsorMailStatus` says whether
   // their mailbox can be read at all; nothing is shown while it cannot. The
   // function reads only the caller's own mailbox: none of these names one.
+  selectInbox(charityId: string, inboxId: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_select', charity_id: charityId, inbox_id: inboxId });
+  },
+  removeInbox(charityId: string, inboxId: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_remove', charity_id: charityId, inbox_id: inboxId });
+  },
   mailboxSetting(charityId: string) {
     return invoke<{
       ok: true; enabled: boolean; domains: string[]; signed_in: boolean; selected: string | null; until: string | null;
+      inboxes?: { id: string; address: string; until: string }[];
     }>('sponsor-mail', { action: 'mailbox_setting', charity_id: charityId });
   },
   beginMailbox(charityId: string) {

@@ -1,32 +1,36 @@
-# One mailbox per charity
+# Google inboxes by charity
 
-For a rep who already has two Charity Tooling accounts, **keep both accounts**.
-The legacy Google connection adds another way into the current account. An address
-that already signs in to a different account cannot be added that way. Until the
-new choice is released, use a separate browser profile, sign in with Google as the
-work address and check the charity menu. If the charity is missing, ask its admin to
-check membership. Do not remove an account or change a charity's mail domains to resolve a sign-in conflict.
+Sign in with Google using the Charity Tooling account that has your memberships.
+An inbox can already belong to another app account. Keep both accounts.
 
-## After release
-
-1. Sign in to the account that has the right charity memberships, using Google.
-   Select a charity, then Settings → Your account → Google mailboxes.
-2. Press **Choose my mailbox** and pick your work account in Google. Before pressing
-   **Use this mailbox**, check the Google address, charity and Charity Tooling account together.
-   The address under **Reading for** shows what the app can read. Repeat for each charity.
-   If you close the popup, press **Cancel** in Settings to start over. You have five minutes
-   to finish. Cancelling before confirmation keeps the previous choice.
-3. Open a sponsor with a known email address. Check **My email with this sponsor**.
-   Live mail is private. Saving a conversation makes it part of that charity's shared History.
-4. **Use automatic selection** removes just this choice. A matching Google sign-in address may then be used.
-   **Read my Google Mail with sponsors** controls reading across all charities on this account.
-   Turning it off preserves choices and saved history. Other accounts have their own settings.
+1. Select a charity and open **Settings → Your account → Google mailboxes**.
+   Choose **Add inbox**. Choose your work address in Google. Check the address,
+   charity and login before pressing **Use this inbox**. Cancelling leaves the
+   current list alone. You have five minutes to finish.
+2. Repeat for another address. Each new inbox becomes active. **Switch** returns
+   to a saved inbox without extending its 90 days. Only the active inbox is read.
+   Each charity has a separate list and active choice.
+3. Open **My email with this sponsor**. Check the address above the conversations.
+   **Manage inboxes** opens Settings. **Return to sponsor** brings you back with
+   the private mail panel closed. Saving a conversation shares it in History.
+4. Open the menu beside an inbox to renew or remove it. To remove the active
+   inbox, switch to another one first if available. Removing the last inbox may
+   restore automatic selection of a matching Google sign-in address.
+5. **Show sponsor email** pauses or resumes reading for all charities on this
+   account. Turning it off preserves your inbox list and saved History.
 
 This feature changes sponsor Gmail reads only. It leaves app access, memberships, existing sign-ins,
 outbound sender configuration, calendar ownership and historical authorship alone. It does not
 combine records. Account consolidation stays on [card 19](../to-dos/join-two-accounts.md).
 
 ## Deployment review
+
+- When upgrading from the one-inbox version, apply
+  `20261214050000_saved_charity_inboxes.sql` before updating `sponsor-mail`.
+  It keeps the current address and deadline. Confirm the new service returns
+  the inbox list before publishing the web build. Keep the updated service and
+  columns on a web rollback. Older services can replace an address or delete
+  the list. Switching requires the caller's saved inbox ID for the same charity.
 
 - Apply `20261214001500_charity_mailboxes.sql` on a test project first, then deploy
   `sponsor-mail` and the web app together. Configure a dedicated Google **web** client for the
@@ -64,7 +68,7 @@ Start with [Renew Jordan’s mailbox](http://127.0.0.1:49581/preview?case=mailbo
 
 1. In Birch Landing’s Details, find **My email with this sponsor** and open
    Google mailboxes in Settings. The expired Preview address stays visible.
-2. Choose **Verify mailbox again**. The Elsewhere address should be refused.
+2. Choose **Verify again**. The Elsewhere address should be refused.
    Retry with the Preview address. Check the charity and app account before
    confirming. The reading period starts again for 90 days.
 3. Select **Return to sponsor**. The card should have focus and stay closed
@@ -75,6 +79,11 @@ Start with [Renew Jordan’s mailbox](http://127.0.0.1:49581/preview?case=mailbo
    find two Gmail entries in History. **Take off** removes the shared copy.
    The private conversation stays readable. Use **Reset sample activity** in
    the [walkthrough](http://127.0.0.1:49581/walkthrough) to start fresh.
+
+Try [two inboxes in one charity](http://127.0.0.1:49581/preview?case=mailbox-multiple).
+Switch to Outreach and check Jordan's mail is hidden. Remove Jordan from the
+menu, add it again, then renew it. Check there are still only two rows. Neither
+an expired nor a paused inbox should offer a switch without verification or resuming.
 
 Then [switch between two charity mailboxes](http://127.0.0.1:49581/preview?case=mailbox-pair).
 Use one preview tab. Both choices are seeded. In Settings → Your account, check

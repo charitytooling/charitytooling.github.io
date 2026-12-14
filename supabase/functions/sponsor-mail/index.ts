@@ -74,7 +74,8 @@
 //     What the rep set aside, read live by its headers, for putting back.
 //
 // mailbox_setting / mailbox_begin / mailbox_review / mailbox_verify / mailbox_cancel / mailbox_reset:
-// optional SPONSOR_MAIL_CLIENT_ID enables a charity-specific mailbox with
+// mailbox_select / mailbox_remove accept only a saved inbox_id in the current scope.
+// Optional SPONSOR_MAIL_CLIENT_ID enables charity-specific inboxes with
 // its own Google proof. A verified choice takes precedence over the legacy
 // identity lookup below. It never grants app sign-in or changes membership.
 //
@@ -260,13 +261,31 @@ async function charityDomains(supabase: AsCaller, charityId: string | null): Pro
 // Mailbox-only verification is separate from Supabase identity linking.
 // IDs come from the authenticated request. A Google-signed address is the
 // only way to change the choice. A cancelled challenge keeps the old choice.
-type Choice = { address: string | null; verified_until: string | null; challenge: string | null; challenge_until: string | null };
+type Inbox = { id: string; address: string; until: string };
+type Choice = {
+  address: string | null; verified_until: string | null; challenge: string | null; challenge_until: string | null;
+  active_inbox_id: string; inbox_revision: string; other_inboxes: Inbox[];
+};
+
+function inboxesFor(choice: Choice | null | 'missing'): Inbox[] {
+  if (!choice || choice === 'missing' || !choice.address || !choice.verified_until) return [];
+  return [{ id: choice.active_inbox_id, address: choice.address, until: choice.verified_until }, ...choice.other_inboxes];
+}
+
+// One compare-and-set swaps the active inbox and the saved ones together.
+// Invalidate older Google prompts too. No switch extends a verification.
+function inboxUpdate(active: Inbox, others: Inbox[]) {
+  return {
+    active_inbox_id: active.id, address: active.address, verified_until: active.until,
+    other_inboxes: others, inbox_revision: crypto.randomUUID(), challenge: null, challenge_until: null,
+  };
+}
 const choiceTable = 'sponsor_mail_choices';
 const googleClient = () => Deno.env.get('SPONSOR_MAIL_CLIENT_ID')?.trim() || '';
 const current = (until: string | null) => !!until && Date.parse(until) > Date.now();
 
 async function choiceFor(service: Service, userId: string, charityId: string): Promise<Choice | null | 'missing'> {
-  const { data, error } = await service.from(choiceTable).select('address,verified_until,challenge,challenge_until')
+  const { data, error } = await service.from(choiceTable).select('address,verified_until,challenge,challenge_until,active_inbox_id,inbox_revision,other_inboxes')
     .eq('user_id', userId).eq('charity_id', charityId).maybeSingle();
   if (noTable(error) && !googleClient()) return 'missing';
   if (error) throw new Refused(503, 'not-ready');
@@ -274,7 +293,7 @@ async function choiceFor(service: Service, userId: string, charityId: string): P
 }
 
 async function mailboxSetting(
-  req: Request, supabase: AsCaller, user: Caller & { id: string }, charityId: string, action: string, credential: string, nonce: string,
+  req: Request, supabase: AsCaller, user: Caller & { id: string }, charityId: string, action: string, credential: string, nonce: string, inboxId: string,
 ) {
   if (!UUID.test(charityId)) throw new Refused(400, 'missing-fields');
   await requireMember(supabase, user.id, charityId);
@@ -288,25 +307,55 @@ async function mailboxSetting(
     if (error) throw new Refused(503, 'not-ready');
     return { ok: true };
   }
-  if (action === 'mailbox_reset') {
-    const { error } = await service.from(choiceTable).delete().eq('user_id', user.id).eq('charity_id', charityId);
-    if (error) throw new Refused(503, 'not-ready');
-    return { ok: true };
-  }
   const clientId = googleClient();
   const key = Deno.env.get('SPONSOR_MAIL_GOOGLE_KEY');
   const domains = await charityDomains(supabase, charityId);
   const choice = await choiceFor(service, user.id, charityId);
+  const inboxes = inboxesFor(choice);
   const signedIn = signedInWithGoogle(req) && !!user.email_confirmed_at;
   const enabled = !!clientId && !!key && domains.length > 0 && choice !== 'missing';
   if (action === 'mailbox_setting') {
     const saved = choice !== 'missing' && choice?.address ? choice : null;
     return {
-      ok: true, enabled, domains, signed_in: signedIn,
+      ok: true, enabled, domains, signed_in: signedIn, inboxes,
       selected: saved?.address ?? null, until: saved?.verified_until ?? null,
     };
   }
-  if (!enabled) throw new Refused(503, 'not-ready');
+  if (action === 'mailbox_remove' || action === 'mailbox_reset' || action === 'mailbox_select') {
+    const reset = action === 'mailbox_reset';
+    if (!reset && !UUID.test(inboxId)) throw new Refused(400, 'missing-fields');
+    if (!choice || choice === 'missing') {
+      if (reset) return { ok: true };
+      throw new Refused(409, 'inbox-changed');
+    }
+    const chosen = reset ? inboxes[0] : inboxes.find(i => i.id === inboxId);
+    if (!chosen && !reset) throw new Refused(409, 'inbox-changed');
+    const others = inboxes.filter(i => i !== chosen);
+    let active: Inbox | undefined;
+    let remaining: Inbox[] = [];
+    if (action === 'mailbox_select' && chosen) {
+      if (!enabled || !key) throw new Refused(503, 'not-ready');
+      if (!signedIn) throw new Refused(403, 'google-sign-in');
+      if (await readingOf(service, user.id) !== 'on') throw new Refused(403, 'reading-off');
+      if (!current(chosen.until)) throw new Refused(400, 'verify-again');
+      if (!domains.includes(domainOf(chosen.address))) throw new Refused(400, 'wrong-domain');
+      active = chosen;
+      remaining = others;
+    } else {
+      // Removal remains possible after expiry or loss of a Workspace domain.
+      // A cached one-inbox client must never erase a whole list.
+      if (chosen === inboxes[0] && others.length) throw new Refused(409, 'switch-first');
+      [active, ...remaining] = others;
+    }
+    const table = service.from(choiceTable);
+    const mutation = active ? table.update(inboxUpdate(active, remaining)) : table.delete();
+    const { data, error } = await mutation.eq('user_id', user.id).eq('charity_id', charityId)
+      .eq('inbox_revision', choice.inbox_revision).select('user_id').maybeSingle();
+    if (error) throw new Refused(503, 'not-ready');
+    if (!data) throw new Refused(409, 'inbox-changed');
+    return { ok: true };
+  }
+  if (!enabled || !key || choice === 'missing') throw new Refused(503, 'not-ready');
   if (!signedIn) throw new Refused(403, 'google-sign-in');
   if (await readingOf(service, user.id) !== 'on') throw new Refused(403, 'reading-off');
   if (action === 'mailbox_begin') {
@@ -334,9 +383,12 @@ async function mailboxSetting(
   if (await readingOf(service, user.id) !== 'on') throw new Refused(403, 'reading-off');
   if (!(await charityDomains(supabase, charityId)).includes(domainOf(address))) throw new Refused(400, 'wrong-domain');
   const until = new Date(Date.now() + 90 * 86_400_000).toISOString();
-  // A replacement challenge, disconnect or concurrent verification wins.
+  // Renew this address in place, or add a newly verified inbox. Existing
+  // addresses keep both their opaque ID and their original deadline.
+  const id = inboxes.find(i => i.address === address)?.id ?? crypto.randomUUID();
   const { data, error } = await service.from(choiceTable)
-    .update({ address, verified_until: until, challenge: null, challenge_until: null })
+    .update(inboxUpdate({ id, address, until }, inboxes.filter(i => i.address !== address)))
+    .eq('inbox_revision', choice.inbox_revision)
     .eq('user_id', user.id).eq('charity_id', charityId).eq('challenge', choice.challenge)
     .gt('challenge_until', new Date(Date.now()).toISOString()).select('address').maybeSingle();
   if (error) throw new Refused(503, 'not-ready');
@@ -808,15 +860,15 @@ Deno.serve(async (req) => {
     action = typeof body.action === 'string' ? body.action : '';
     const str = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
 
-    if (NAMES_A_MAILBOX.some((k) => k in body)) return json({ error: 'own-mailbox-only' }, { status: 400 }, origin);
+    if (NAMES_A_MAILBOX.some((k) => k in body) || (action.startsWith('mailbox_') && 'address' in body)) return json({ error: 'own-mailbox-only' }, { status: 400 }, origin);
     if (isOAuthClientToken(req)) return json({ error: 'forbidden' }, { status: 403 }, origin);
 
     const supabase = userClient(req);
     const user = await requireUser(supabase);
     const named = str('charity_id');
 
-    if (['mailbox_setting', 'mailbox_begin', 'mailbox_review', 'mailbox_verify', 'mailbox_cancel', 'mailbox_reset'].includes(action)) {
-      return json(await mailboxSetting(req, supabase, user, named, action, str('credential'), str('nonce')), {}, origin);
+    if (['mailbox_setting', 'mailbox_begin', 'mailbox_review', 'mailbox_verify', 'mailbox_cancel', 'mailbox_reset', 'mailbox_select', 'mailbox_remove'].includes(action)) {
+      return json(await mailboxSetting(req, supabase, user, named, action, str('credential'), str('nonce'), str('inbox_id')), {}, origin);
     }
 
     if (action === 'reading') {
