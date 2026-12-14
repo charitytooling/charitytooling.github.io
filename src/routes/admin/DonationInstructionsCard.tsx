@@ -225,7 +225,7 @@ export function DonationInstructionsCard({ charity }: { charity: CharityRow }) {
   }
 
   return (
-    <form
+    <form data-update-dirty={formState.isDirty}
       className="card space-y-4"
       onSubmit={handleSubmit((v) => update.mutateAsync(v))}
     >

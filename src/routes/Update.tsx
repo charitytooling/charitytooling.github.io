@@ -500,7 +500,8 @@ function UpdateForm({
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-4 space-y-4">
+    <div className="mx-auto max-w-2xl px-4 py-4 space-y-4"
+      data-update-dirty={Object.keys(draft).length > 0 || debounced.status === 'saving' || debounced.status === 'error'}>
       <header className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{displayName(customer)}</h1>
@@ -962,7 +963,7 @@ function CustomFieldsSection({ customer }: { customer: CustomerRow }) {
   const defs = defsQuery.data ?? [];
 
   return (
-    <section className="card">
+    <section className="card" data-update-dirty={adding || status === 'saving' || status === 'error'}>
       <details>
         <summary className="cursor-pointer select-none font-semibold">
           Custom fields ({defs.length})

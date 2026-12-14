@@ -1311,7 +1311,7 @@ function PersonRow({
         </div>
         {person.title && <div className="text-sm text-ink-700 dark:text-ink-200 truncate">{person.title}</div>}
         {editing || edit?.failed ? (
-          <div className="mt-2 space-y-2">
+          <div data-update-dirty={editing || !!edit} className="mt-2 space-y-2">
             <label className="block text-sm">Email
               <input type="email" className="field" value={val('email')} onChange={e => setField('email', e.target.value || null)} />
             </label>

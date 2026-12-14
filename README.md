@@ -90,7 +90,7 @@ node scripts/standin-backend.mjs       # the built site on a stand-in backend; h
 
 Three things are deployed apart from each other. `to-dos/README.md` has the full rules.
 
-- **The site.** A merge to `main` builds and deploys it. Ask the owner before merging. After a deploy, reload twice.
+- **The site.** A merge to `main` builds and deploys it. Ask the owner before merging. Signed-in tabs check for a new version on opening, returning and every 15 minutes while visible. Once downloaded, the app reloads after a minute of inactivity when no edits, calls, dialogs or saves are in progress. Settings → App preferences & help still has a manual reload.
 - **The database.** A file under `supabase/migrations/` does nothing until it is pasted whole into the SQL editor in the Supabase dashboard, with the owner's OK. Never `supabase db push`: the project is shared. New screens are written to hide until their tables or columns exist, so a merge before a migration is safe.
 - **The functions.** A function runs the code it was last deployed with. Deploy one on the owner's word, from the repo's top folder on an up-to-date `main`: `supabase functions deploy <name> --project-ref <ref>`.
 - **The MCP server** is a fourth: `mcp/README.md`, "Switching it on".

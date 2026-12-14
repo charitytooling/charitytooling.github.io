@@ -317,7 +317,7 @@ function TemplateEditor({
   const notFields = fillFields(`${t.subject ?? ''}\n${t.body_md ?? ''}`, {}, 'email').unknown;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-ink-900/40 px-3" onClick={onCancel}>
+    <div data-update-dirty="true" className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-ink-900/40 px-3" onClick={onCancel}>
       <div
         className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-ink-900 p-4 shadow-xl safe-bottom"
         onClick={(e) => e.stopPropagation()}
@@ -500,7 +500,7 @@ function SettingsCard({ charity, section }: { charity: CharityRow; section: Sett
     );
   };
   return (
-    <form className="card space-y-4" onSubmit={handleSubmit(v => update.mutate(v))}>
+    <form data-update-dirty={isDirty} className="card space-y-4" onSubmit={handleSubmit(v => update.mutate(v))}>
       <fieldset disabled={update.isPending} className="min-w-0 space-y-4">
         {section === 'facts' && (
           <>

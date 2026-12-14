@@ -77,7 +77,7 @@ export function CharityFactsCard({ charity, canEdit }: { charity: CharityRow; ca
   const address = grantAddressLine(charity);
 
   return (
-    <form className="card space-y-4" onSubmit={handleSubmit((v) => save.mutateAsync(v))}>
+    <form data-update-dirty={isDirty} className="card space-y-4" onSubmit={handleSubmit((v) => save.mutateAsync(v))}>
       <button
         type="button"
         id={headerId}

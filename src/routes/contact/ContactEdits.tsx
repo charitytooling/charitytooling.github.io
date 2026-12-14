@@ -37,7 +37,12 @@ export function ContactEdits({ children, sponsor }: { children: ReactNode; spons
     setEdits(current => ({ ...current, [id]: edit }));
     save.schedule({ [id]: edit });
   }
-  return <Context.Provider value={{ edits, change }}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={{ edits, change }}>
+      {Object.keys(edits).length > 0 && <span hidden data-update-dirty="true" />}
+      {children}
+    </Context.Provider>
+  );
 }
 
 export function useContactFields(person: CustomerContactRow) {

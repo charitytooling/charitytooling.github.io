@@ -5,6 +5,7 @@ import { useNextFollowUpDays } from '@/state/notes';
 import { canOwn } from '@/lib/relationships';
 import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useAuth } from '@/auth/AuthProvider';
+import { AppUpdate } from './AppUpdate';
 import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
 import { useIsAnyCharityAdmin, useIsSuperAdmin } from '@/state/profile';
@@ -179,6 +180,7 @@ export function TopBar() {
           </div>
         )}
       </div>
+      <AppUpdate />
       {!activeCharityId && (
         <div className="bg-amber-50 text-amber-900 text-xs px-4 py-2 text-center border-t border-amber-100">
           No charity selected. {isSuper ? 'Create one in Settings → Platform tools.' : 'Ask an admin to invite you.'}

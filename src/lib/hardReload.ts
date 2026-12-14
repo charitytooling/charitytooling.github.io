@@ -1,10 +1,7 @@
 // User-facing "I just pushed a new build, get it now" escape hatch.
 //
-// vite-plugin-pwa runs with `registerType: 'autoUpdate'` and Workbox precaches
-// the app shell (see src/sw.ts). Auto-update normally swaps to a new SW on the
-// next page load, but long-lived tabs, iOS home-screen PWAs, and a
-// GitHub-Pages-cached `index.html` can keep users on a stale build. This
-// helper attacks all three layers in order:
+// AppUpdate normally reloads once the worker has a new build and the user is
+// idle. This is the manual recovery path for stuck registrations or stale HTML.
 //   1. Unregister every service worker (so the next navigation re-fetches
 //      sw.js from the network).
 //   2. Delete every Cache Storage entry (the Workbox precache).

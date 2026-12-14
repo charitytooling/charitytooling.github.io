@@ -66,7 +66,7 @@ export function MeetingLinkSection() {
           link" puts it in the message. Only you can see or change it here.
         </p>
       </div>
-      <form onSubmit={onSave} className="space-y-3">
+      <form data-update-dirty={dirty} onSubmit={onSave} className="space-y-3">
         {/* Not type="url": the browser would refuse an address pasted
             without its "https://" before the app can add it. */}
         <input
