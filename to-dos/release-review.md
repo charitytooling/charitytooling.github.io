@@ -8,7 +8,7 @@ stage: Tested locally
 status: Local work on codex/meetings, pending release review.
 summary: >
   The person shipping a change needs to distinguish a website merge from function deployment, database changes and live acceptance.
-next: Review the two migrations and five functions before release.
+next: Review the four migrations and five functions before release.
 size: S
 blocker: none
 ---

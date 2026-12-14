@@ -43,10 +43,10 @@ has been measured.
 
 ## One-minute review
 
-Run `PORT=49544 npm run preview:meetings` and open the
-[fictional rep’s Today](http://127.0.0.1:49544/preview?case=today).
+Run `PORT=49580 npm run preview:meetings` and open the
+[fictional rep’s Today](http://127.0.0.1:49580/preview?case=today).
 Choose Calendar, then Back. Expect Today again. Open Inbox and follow a
-sponsor link. Try the [direct charity admin link](http://127.0.0.1:49544/preview?case=admin)
+sponsor link. Try the [direct charity admin link](http://127.0.0.1:49580/preview?case=admin)
 and check that it opens the named charity. The preview normally skips worker registration.
 
 ## Local evidence and limits

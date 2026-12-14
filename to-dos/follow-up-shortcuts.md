@@ -47,8 +47,11 @@ see Casey’s task, or use a fresh preview and choose **No follow-up**.
   Open and snoozed tasks for the same person block another reminder. After a
   note, only **Mark mine done** completes an existing personal task. Closing
   never changes a task. Manage other work in Details.
-- `node scripts/outreach-check.mjs` passed 118 checks with simulated hooks,
-  send results and writes. Draft, meeting preview, timeline, Today and lint
-  checks passed locally. Phone layout, live providers and owner review remain
-  open. The client rechecks before saving. Simultaneous writes from separate
-  devices can still race.
+- The combined checkout calls [save_outreach_follow_up](../supabase/migrations/20261214030554_save_outreach_follow_up.sql)
+  after the client recheck. It serializes prompt saves for the same charity,
+  sponsor and person, and checks ownership again before completing a task.
+  A failed save leaves the previous outreach intact. Separate tasks in Details
+  and meeting creation keep their own rules.
+- The combined composer and prompt suite passed 182 checks. The [two-rep test](../scripts/outreach-task-check.sql)
+  passed in memory. The two-connection PostgreSQL check still needs a native
+  run. Phone layout, live providers and owner review remain open.

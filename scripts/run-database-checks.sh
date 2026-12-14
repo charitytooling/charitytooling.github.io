@@ -54,41 +54,57 @@ rehearsal() {
 sed '/^set local role authenticated;/,$d' scripts/outreach-task-check.sql > "$dir/participants.sql"
 echo 'commit;' >> "$dir/participants.sql"
 rehearsal -f "$dir/participants.sql"
-save_reminder() {
-  local rep=$1
-  rehearsal <<SQL
+rehearsal -c "grant usage on schema public to service_role"
+write_once() {
+  local rep=$1 operation=$2
+  rehearsal -v outreach="$operation" <<SQL
 begin;
 set local statement_timeout = '20s';
+\if :outreach
+set local role service_role;
+select public.claim_outreach('20000000-0000-4000-8000-000000000001',repeat('a',64),
+  '50000000-0000-4000-8000-00000000000$rep');
+\else
 set local role authenticated;
 set local request.jwt.claim.sub='10000000-0000-4000-8000-00000000000$rep';
 select public.save_outreach_follow_up(auth.uid(),'20000000-0000-4000-8000-000000000001',
   '30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',null,current_date,null,null);
+\endif
 reset role;
 -- The winner must observe a waiting writer before committing. A merely
 -- sequential execution of these calls must not pass the concurrency test.
 do \$\$
 begin
   if $rep = 1 then
+    -- Signal readiness after the first write. The second connection never
+    -- requests this marker. It must wait on the actual data operation.
+    perform pg_advisory_xact_lock(7915, 8241);
     for i in 1..250 loop
-      if exists (select from pg_locks l where l.locktype='advisory' and not l.granted
+      if exists (select from pg_locks l where not l.granted
         and pg_backend_pid() = any(pg_blocking_pids(l.pid))) then return; end if;
       perform pg_sleep(0.04);
     end loop;
-    raise exception 'Second connection never waited for the reminder lock';
+    raise exception 'Second connection never waited for the first writer';
   end if;
 end \$\$;
 commit;
 SQL
 }
-save_reminder 1 > "$dir/first" &
-writer=$!
-# Wait for the first transaction to acquire its advisory lock.
-for ((i=0; i<100; i++)); do
-  if [[ $(rehearsal -c "select count(*) from pg_locks where locktype='advisory' and granted") == 1 ]]; then break; fi
-  sleep 0.05
-done
-save_reminder 2 > "$dir/second"
-wait "$writer"
-[[ $(cat "$dir/first") == created && $(cat "$dir/second") == existing ]]
+race_writers() {
+  local operation=$1 expected_first=$2 expected_second=$3 writer i
+  write_once 1 "$operation" > "$dir/first" &
+  writer=$!
+  for ((i=0; i<100; i++)); do
+    if [[ $(rehearsal -c "select count(*) from pg_locks where locktype='advisory' and granted and classid=7915 and objid=8241 and objsubid=2") == 1 ]]; then break; fi
+    sleep 0.05
+  done
+  write_once 2 "$operation" > "$dir/second"
+  wait "$writer"
+  [[ $(cat "$dir/first") == "$expected_first" && $(cat "$dir/second") == "$expected_second" ]]
+}
+race_writers false created existing
 [[ $(rehearsal -c "select count(*) from public.follow_ups where customer_id='30000000-0000-4000-8000-000000000001'") == 1 ]]
 echo "PASS simultaneous reminder saves from two reps"
+race_writers true t f
+[[ $(rehearsal -c "select count(*) from public.outreach_claims where charity_id='20000000-0000-4000-8000-000000000001'") == 1 ]]
+echo "PASS simultaneous claims for an identical message"

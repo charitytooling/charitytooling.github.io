@@ -57,9 +57,10 @@ to release, other provider error or success keeps the claim until expiry.
 A crash can delay a valid retry. After expiry even a slow or unconfirmed
 request can be repeated. Check History and coordinate with the other rep.
 
-The API gives History guidance in `detail`. The current composers show generic
-errors and a History warning for unfamiliar codes. The one-minute window matches
-the text composer’s existing retry guidance. Review the generic errors before pilot.
+Both composers explain a paused duplicate or an unavailable duplicate check
+and keep the draft for History review. Try **Catch a duplicate** in the local
+walkthrough. Its fictional sends use material IDs in place of attachment bytes.
+The handler tests cover the actual fingerprint rules with simulated providers.
 
 ## Evidence and remaining checks
 
@@ -79,6 +80,6 @@ the text composer’s existing retry guidance. Review the generic errors before 
   role uses the claims table. It holds a charity ID, SHA-256 fingerprint,
   attempt ID and timestamp. Each winning claim removes up to 32 expired rows.
   Idle systems can retain expired hashes until the next claim.
-- Combined checks, native concurrent database sessions, physical devices,
+- Native concurrent database sessions, physical devices,
   provider behavior and owner acceptance remain open. No deployment or live
   sends were part of this review.

@@ -57,7 +57,11 @@ Set `PG_BIN` to the directory containing the matching `postgres`, `initdb`,
 Every `scripts/*-check.sh` runs its own disposable server. The runner then loads
 the full migration history into an empty local database with Supabase stand-ins
 and runs `scripts/*-check.sql` on that socket. Keep SQL fixtures in transactions
-that roll back. The rehearsal uses no production dump or network connection.
+that roll back. Finally, the runner reuses a fictional charity in that disposable
+database to overlap two prompt saves and then two identical send claims. Each
+pair must demonstrate a blocked second connection and exactly one successful
+write. These checks require native PostgreSQL. The rehearsal uses no production
+dump or network connection.
 
 ## Agents
 
@@ -76,8 +80,8 @@ npm test
    the intended lockfiles. Check the app log for `punch-list-check.mjs` and the
    in-memory results. Run `node scripts/check-runner-check.mjs` locally to see
    the regression test for a thrown error and a nonzero exit.
-2. In the database log, confirm the three rule suites, all migrations and both
-   SQL fixtures pass on PostgreSQL 16. Check the agent job for the loopback tests.
+2. In the database log, confirm the three rule suites, all migrations, four SQL
+   fixtures and two concurrency checks pass on PostgreSQL 16. Check the agent job for the loopback tests.
 3. Compare the GitHub summary with the committed diff against the PR base.
    Record the run URL and commit before considering any required-check settings.
    Local YAML and shell checks cannot verify GitHub execution.

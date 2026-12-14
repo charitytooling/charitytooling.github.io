@@ -49,6 +49,31 @@ observation sheet for feedback. Simulated scenarios do not establish user satisf
 | What remains? | Open checks, product decisions and dependencies |
 | What was accepted? | Card number, revision, scope and date after the owner agrees |
 
+## Current offline review · December 13, 2026
+
+The [walkthrough](http://127.0.0.1:49580/walkthrough) runs with fictional data.
+If needed, start it locally with `PORT=49580 npm run preview:meetings`. The
+combined application revision is `f5e32ad`. The [index](../to-dos/README.md#cards)
+has 29 active cards, including 20 in development or review and nine gated.
+All 16 work threads await acceptance or further checks. The earlier reviews
+below preserve results for their own revisions.
+
+| Card and source | What to try | What remains |
+| --- | --- | --- |
+| [#41](../to-dos/41-resume.md) · `5ccf948` | **Visit two sponsors**. Open Maya, choose Next sponsor and go Back to Today. Focus returned to Alex with both tasks still open. | Try a longer list on a phone. Reloading clears the saved position. |
+| [#42](../to-dos/42-ownership.md) · `95590b6` | **Review the team inbox**. Compare Casey’s bounced email with Jordan’s callback. Check the sender separately from the task owner. | Have two reps agree who will reply. A listed task does not assign the reply. |
+| [#43](../to-dos/43-mobile.md) · `5bbe9e9` | **Write to Alex**. Check the address, Subject and Message labels, then close and restore a draft. | Try the keyboard and VoiceOver on a physical phone. |
+| [#35](../to-dos/follow-up-shortcuts.md) · `77ddb7f` | After a simulated email choose Follow up, 3 days and Set. A single reminder appeared for Alex. | Run the simultaneous save check on native PostgreSQL. |
+| [#40](../to-dos/40-outreach.md) · `788bc19` and `f5e32ad` | **Catch a duplicate**. Use Write again with the same subject and message within a minute. The second attempt paused, kept the draft and left one email in History. | Confirm one minute for identical ordinary email and text messages within a charity. Meet invitations, receipts, calls and changed messages are separate. Run the native overlap check. |
+| [#44](../to-dos/44-startup.md) · `993f1f4` | Open Today and then Calendar. Test recovery from an interrupted page load. | Measure first visit and updates on a real phone. |
+
+All 36 script suites passed along with TypeScript and the production and preview
+builds. The main script decreased from 428.30 to 331.29 kB compressed. The build
+still reports a large chunk and dated browser data. In memory, 180 rule checks,
+66 migrations and four SQL suites passed. Native PostgreSQL could not allocate
+shared memory during startup. The two-connection tests still need to run.
+No real providers were contacted in these scenarios. Nothing is accepted or released.
+
 ## Work order for the December 13 review
 
 The order below groups related checks. Live status belongs on each card.

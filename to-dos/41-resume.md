@@ -17,8 +17,8 @@ blocker: none
 
 ## Owner walkthrough
 
-Use the fictional [Today preview](http://127.0.0.1:49541/preview?case=today) with
-`PORT=49541 npm run preview:meetings`. Work in one disposable tab as Jordan at Preview Charity.
+Use the fictional [Today preview](http://127.0.0.1:49580/preview?case=rounds) with
+`PORT=49580 npm run preview:meetings`. Work in one disposable tab as Jordan at Preview Charity.
 
 1. Open **Read conversation** on Maya’s callback. Check the note in History, then press
    **Back to Today**. Focus should return to that link. Try **Open follow-ups** and

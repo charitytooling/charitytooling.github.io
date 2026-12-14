@@ -21,8 +21,8 @@ A recorded assignment alone cannot establish whether anyone owes a response.
 
 ## What to try
 
-Open the [fictional Inbox](http://127.0.0.1:49542/preview?case=inbox) as Jordan
-with `PORT=49542 npm run preview:meetings`.
+Open the [fictional Inbox](http://127.0.0.1:49580/preview?case=inbox) as Jordan
+with `PORT=49580 npm run preview:meetings`.
 
 - Oak Grove Trust’s text is on the shared line. With no matching assignment,
   the row asks the team to confirm who will take it.

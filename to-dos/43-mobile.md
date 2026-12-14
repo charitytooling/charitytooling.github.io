@@ -35,10 +35,10 @@ The send rules, draft contents and consent checks are unchanged.
 
 ## One-minute demo
 
-Run `PORT=49543 npm run preview:meetings` with the local dependencies. Use fictional
+Run `PORT=49580 npm run preview:meetings` with the local dependencies. Use fictional
 details only. Leave Send untouched.
 
-1. Open [Alex’s conversation](http://127.0.0.1:49543/preview?sponsor=1).
+1. Open [Alex’s conversation](http://127.0.0.1:49580/preview?sponsor=1).
    Let History settle. Select Email and open the editor. Shift+Tab from Close
    reaches Cancel on a blank draft. Tab wraps back to Close.
 2. Enter a message. Check the subject reminder, then use Shift+Tab and Enter
@@ -62,10 +62,10 @@ details only. Leave Send untouched.
   a long preview and a 340 px tall text view. Restored text also fit at 375 px.
   Chrome’s accessibility tree exposed the email field names and Alex’s address
   on Subject. Close measured 44 × 44 CSS px at default text size.
-- [Jamie’s long History](http://127.0.0.1:49543/preview?case=history) fit at
+- [Jamie’s long History](http://127.0.0.1:49580/preview?case=history) fit at
   320 px in dark mode with a 24 px root font. Removing the fictional saved draft
   while its offer was open focused the expiry warning on restore. Escape returned
-  to Email at the same scroll position. [Sam’s opt-out](http://127.0.0.1:49543/preview?stop=1)
+  to Email at the same scroll position. [Sam’s opt-out](http://127.0.0.1:49580/preview?stop=1)
   showed STOP with no text editor.
 
 ## Still open

@@ -27,7 +27,7 @@ Use **Live checks** for mixed work on an older card and **Tracking** for the own
 ## Release order for the combined branch
 
 Recheck `npm run release-plan -- origin/main HEAD` after combining fixes. Against
-`b29a6d8` this branch changes Pages and GitHub checks, adds two migrations and
+`b29a6d8` this branch changes Pages and GitHub checks, adds four migrations and
 touches five functions. The two `mcp/test/` files exercise the Worker. They
 require the agent tests and no Worker deployment.
 
@@ -37,6 +37,26 @@ the website automatically. Confirm saved links and existing mail access still
 work with the old services and with cached clients. Keep mailbox activation
 separate from scheduling. If the mailbox review is pending, leave its client ID
 unset and defer that rollout.
+
+### Prerequisites for the combined changes
+
+The sections below group checks by feature. Apply the reviewed migrations in
+filename order before rolling out dependent services or publishing the combined
+website. After the meeting and mailbox migrations come the
+[outreach guard](../supabase/migrations/20261214010000_outreach_guard.sql)
+and [follow-up operation](../supabase/migrations/20261214030554_save_outreach_follow_up.sql).
+Installing the mailbox schema alone does not activate Google verification.
+
+- Both `send-email` and `phone-text` now require the outreach guard even if
+  scheduling is off. An unavailable claim pauses ordinary sends. Confirm a
+  single attempt across two reps and test the History warning with simulated
+  providers. Keep the table during a rollback. Reverting the handlers removes
+  duplicate protection. Check History before restarting uncertain sends.
+- Apply the follow-up operation before publishing the new prompt. Check that
+  simultaneous saves from two reps result in one task. Older clients can
+  still write directly during rollout. Keep the operation available to cached
+  clients if the website is rolled back. Verify both operations with native
+  PostgreSQL before release.
 
 ### 1. Meetings
 
