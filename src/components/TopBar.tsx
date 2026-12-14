@@ -7,7 +7,8 @@ import { useRelationshipColumns, useTeammates } from '@/state/relationships';
 import { useAuth } from '@/auth/AuthProvider';
 import { BrandMark } from './BrandMark';
 import { CharitySwitcher } from './CharitySwitcher';
-import { useIsAnyCharityAdmin } from '@/state/profile';
+import { useIsAnyCharityAdmin, useIsSuperAdmin } from '@/state/profile';
+import { usePendingAccessCount } from '@/state/accessRequests';
 import { goToTutorialCard, nudgeTutorial, useTutorialCard } from '@/state/tutorial';
 import { OVER_FOG_ON_FOCUS, TutorialFog } from './TutorialFog';
 
@@ -41,18 +42,19 @@ export function TopBar() {
   // While the tutorial is up the bar sits under a grey fog (TutorialFog.tsx).
   // The tutorial's last card names the Calendar and Settings: on that card the
   // fog clears and both are lit, the way the tab bar lights a card's tab.
-  // Neither opens its page while the tutorial is up: a tap turns the walk to
-  // that last card. The mark and the charity's name are held
+  // Settings also leads admins to their team. The mark and the charity's name are held
   // (`data-walk-hold`, see Tutorial.tsx), so a tap on them lands on the box
   // around them, and the walk then says how to leave.
   const isAdmin = useIsAnyCharityAdmin();
+  const isSuper = useIsSuperAdmin();
+  const waiting = usePendingAccessCount();
   const card = useTutorialCard(isAdmin);
   const touring = card !== null;
   const pointedAt = card?.id === 'finish';
   const toLastCard = () => goToTutorialCard('finish', isAdmin);
-  const lit = pointedAt ? (
+  const lit = (
     <span aria-hidden="true" className="absolute inset-0 rounded-lg bg-accent/10 ring-2 ring-accent dark:bg-accent/20" />
-  ) : null;
+  );
 
   const iconLook = 'relative rounded-lg p-2 hover:bg-ink-100 dark:hover:bg-ink-800';
   const iconTone = (on: boolean) => (on ? 'text-accent' : 'text-ink-600 dark:text-ink-300');
@@ -62,7 +64,7 @@ export function TopBar() {
     : 'Calendar';
   const calendar = (
     <>
-      {lit}
+      {pointedAt && lit}
       <CalendarIcon className="relative h-5 w-5" />
       {next && (
         <span
@@ -86,8 +88,13 @@ export function TopBar() {
   );
   const settings = (
     <>
-      {lit}
+      {(pointedAt || card?.id === 'admin') && lit}
       <SettingsIcon className="relative h-5 w-5" />
+      {!touring && waiting > 0 && (
+        <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-[1.125rem] rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-[1.125rem] text-white">
+          {waiting > 9 ? '9+' : waiting}
+        </span>
+      )}
     </>
   );
   // The charity's Activity page (every call, email and note) was reached by
@@ -138,9 +145,9 @@ export function TopBar() {
             </button>
             <button
               type="button"
-              className={walkIcon}
+              className={card.id === 'admin' ? `${iconLook} z-10 bg-white text-accent dark:bg-ink-900` : walkIcon}
               aria-label="Settings: show this part of the tutorial"
-              onClick={toLastCard}
+              onClick={() => goToTutorialCard(isAdmin ? 'admin' : 'finish', isAdmin)}
             >
               {settings}
             </button>
@@ -165,7 +172,7 @@ export function TopBar() {
             <NavLink
               to="/settings"
               className={({ isActive }) => [iconLook, iconTone(isActive)].join(' ')}
-              aria-label="Settings"
+              aria-label={waiting ? `Settings, ${waiting} sign-in ${waiting === 1 ? 'request' : 'requests'} waiting` : 'Settings'}
             >
               {settings}
             </NavLink>
@@ -174,7 +181,7 @@ export function TopBar() {
       </div>
       {!activeCharityId && (
         <div className="bg-amber-50 text-amber-900 text-xs px-4 py-2 text-center border-t border-amber-100">
-          No charity selected. An admin must invite you, or you can create one from the Admin tab.
+          No charity selected. {isSuper ? 'Create one in Settings → Admin.' : 'Ask an admin to invite you.'}
         </div>
       )}
       {touring && <TutorialFog cleared={pointedAt} />}

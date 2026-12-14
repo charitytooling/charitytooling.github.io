@@ -1,7 +1,7 @@
 import { OutreachReview } from './OutreachReview';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { askConfirm } from '@/components/ConfirmDialog';
-import { Modal } from '@/components/Modal';
+import { MessageDialog } from './MessageDialog';
 import { supabase } from '@/lib/supabase';
 import {
   cleanDrafts,
@@ -73,11 +73,11 @@ export function Recipient({
   }, []); // Parent key includes the complete destination.
   if (key) return children(key);
   return (
-    <Modal title="Check recipient" onClose={onClose}>
+    <MessageDialog title="Check recipient" onClose={onClose}>
       <p role="status" className="text-sm">
         {error || 'Checking contact details…'}
       </p>
-    </Modal>
+    </MessageDialog>
   );
 }
 

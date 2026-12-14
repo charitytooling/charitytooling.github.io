@@ -8,9 +8,10 @@ export type ContactInsert = Database['public']['Tables']['customer_contacts']['I
 export type ContactUpdate = Database['public']['Tables']['customer_contacts']['Update'];
 
 function invalidate(qc: ReturnType<typeof useQueryClient>, customerId: string) {
-  qc.invalidateQueries({ queryKey: ['customer', customerId] });
+  const refreshed = qc.invalidateQueries({ queryKey: ['customer', customerId] });
   qc.invalidateQueries({ queryKey: ['customers'] });
   qc.invalidateQueries({ queryKey: ['contacts', customerId] });
+  return refreshed;
 }
 
 export function useContacts(customerId: string | undefined) {
@@ -49,9 +50,10 @@ export function useCreateContact() {
   });
 }
 
-export function useUpdateContact() {
+export function useUpdateContact(sponsor?: string) {
   const qc = useQueryClient();
   return useMutation({
+    scope: sponsor ? { id: 'edit-contacts:' + sponsor } : undefined,
     mutationFn: async (args: { id: string; customer_id: string; patch: ContactUpdate }) => {
       const { error } = await supabase
         .from('customer_contacts')

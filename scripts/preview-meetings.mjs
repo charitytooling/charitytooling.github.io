@@ -1,6 +1,7 @@
 // One-command, local-only preview of the real app with fictional records.
 // No .env file is needed. The preview has its own output and no service worker.
 import { build } from 'vite';
+import { fileURLToPath } from 'node:url';
 
 const port = Number(process.env.PORT || 49325);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a local port.');
@@ -12,7 +13,18 @@ Object.assign(process.env, {
 });
 await build({
   mode: 'standin', envFile: false,
+  resolve: { alias: { '@twilio/voice-sdk': fileURLToPath(new URL('./standin-voice.mjs', import.meta.url)) } },
   plugins: [{
+    name: 'silent-practice-call',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/src/state/talk.ts')) return;
+      // Never ask for mic permission, even during a manual walkthrough.
+      const mic = 'await pickMicrophone()';
+      if (!code.includes(mic)) throw new Error('Review the preview microphone stand-in before practicing calls.');
+      return code.replace(mic, "{ deviceId: null, label: 'Practice call · no audio' }");
+    },
+  }, {
     name: 'local-mailbox-chooser',
     enforce: 'pre',
     load(id) {

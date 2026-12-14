@@ -11,8 +11,7 @@ import { JoinPage } from './routes/Join';
 import { TestSignInPage } from './routes/TestSignIn';
 import { AccessPage } from './routes/Access';
 import { OAuthConsentPage } from './routes/OAuthConsent';
-import { UpdatePage } from './routes/Update';
-import { ContactPage } from './routes/Contact';
+import { SponsorWorkspacePage } from './routes/SponsorWorkspace';
 import { LedgerPage } from './routes/Ledger';
 import { SearchPage } from './routes/Search';
 import { StripeCallback } from './routes/StripeCallback';
@@ -74,8 +73,8 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/update" element={<UpdatePage />} />
-        <Route path="/contact/:id?" element={<ContactPage />} />
+        <Route path="/update" element={<SponsorWorkspacePage />} />
+        <Route path="/contact/:id?" element={<SponsorWorkspacePage />} />
         <Route path="/ledger" element={<LedgerPage />} />
         <Route path="/ledger/import-daf" element={<ImportDafPage />} />
         <Route path="/search" element={<SearchPage />} />

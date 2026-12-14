@@ -133,7 +133,7 @@ export function useAccessRequests() {
   });
 }
 
-// The number waiting, for the badge on the Admin tab and the Admin page card.
+// The number waiting, for Settings, its Admin link and the Admin page card.
 // Zero for anyone who is not a super admin (the query does not run).
 export function usePendingAccessCount(): number {
   const isSuper = useIsSuperAdmin();
@@ -151,7 +151,8 @@ export function usePendingAccessCount(): number {
     retry: false,
     refetchInterval: 120_000,
   });
-  return data ?? 0;
+  // A disabled query can still have a cached count from a previous role.
+  return isSuper ? data ?? 0 : 0;
 }
 
 export interface DecideArgs {

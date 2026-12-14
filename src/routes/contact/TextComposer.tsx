@@ -6,7 +6,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { DraftChoice, Recipient, Refused, useOutgoingDraft } from './DraftRecovery';
 import type { Destination } from './outgoingDraft';
 import { messageOutreach, type Outreach } from './outreach';
-import { Modal } from '@/components/Modal';
+import { usePendingAddress } from './ContactEdits';
+import { MessageDialog } from './MessageDialog';
 import { functionRefusal } from '@/lib/edgeFunctions';
 import { prettyNumber } from '@/lib/phone';
 import { TEXT_MAX_CHARS, firstTextTail, textRefusalWords } from '@/lib/texts';
@@ -34,6 +35,7 @@ type TextProps = {
   // Whether this sponsor's History already holds a text that went out to
   // this number, so the first-text ending is not promised twice.
   hasEarlierTexts: boolean;
+  recipientChanged?: boolean;
   initialMessage?: string;
   updatedMeeting?: Meeting;
   onSent?: (to: Outreach) => void;
@@ -63,6 +65,7 @@ function TextEditor({
   lineNumber,
   lockedFor,
   hasEarlierTexts,
+  recipientChanged,
   initialMessage,
   updatedMeeting,
   onSent,
@@ -90,10 +93,13 @@ function TextEditor({
     else void recovery.leave(() => void draft.close(onClose));
   };
   const missingLink = updatedMeeting && !words.includes(updatedMeeting.meet_url);
-  const canSend = !optedOut && !recovery.review && !missingLink && !draft.blockSend && length > 0 && !tooLong && (!needsTick || agreed) && !recovery.busy && !known.isLoading;
+  const pending = usePendingAddress(contactId, 'phone');
+  const canSend = !pending && !recipientChanged && !optedOut && !recovery.review && !missingLink && !draft.blockSend && length > 0 && !tooLong && (!needsTick || agreed) && !recovery.busy && !known.isLoading;
 
   const feedback = recovery.busy ? 'Sending text…'
     : recovery.review ? ''
+    : pending ? 'Check the phone change in Details before sending.'
+    : recipientChanged ? 'This phone number changed. Copy your draft and start a new text to the updated number.'
     : tooLong ? `Shorten your text to ${TEXT_MAX_CHARS} characters.`
     : missingLink || draft.missing ? 'Restore the meeting link before sending.'
     : draft.blockSend ? 'Review the meeting above before sending.'
@@ -128,7 +134,7 @@ function TextEditor({
   }
 
   return (
-    <Modal title={`Text ${who}`} onClose={closeDraft}>
+    <MessageDialog title={`Text ${who}`} onClose={closeDraft}>
       <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
         <p id="text-recipient" className="text-sm text-ink-600 dark:text-ink-300">
           To {prettyNumber(number)}, from {charityName}&rsquo;s number, {prettyNumber(lineNumber)}. The text and
@@ -234,6 +240,6 @@ function TextEditor({
           </fieldset>
         )}
       </div>
-    </Modal>
+    </MessageDialog>
   );
 }

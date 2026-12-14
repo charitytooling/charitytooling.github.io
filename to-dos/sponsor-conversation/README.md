@@ -13,12 +13,38 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Review the new message buttons and in-context replies, then verify typing and returning to History on a physical iPhone.
+next: Try the footer during a consenting test call on a phone. Check audio, draft text, keyboard and return to History.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: A physical iPhone and a signed-in rep for the remaining keyboard checks. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
 
 # A sponsor's conversation (#23)
+
+## Mobile footer · December 13, 2026
+
+Update, Messages and Details stay on the same sponsor. Messages contains
+History and the private inbox section. Details shows follow-ups and people
+above the organization summary. Edit a person’s email or phone there or use
+Update for the full form. Admin is under Settings.
+
+Use `PORT=49611 npm run preview:meetings` and open the
+[silent practice call](http://127.0.0.1:49611/preview?case=call).
+Choose Call, then Call here. Type in FAQ, minimize the call and mute it.
+Start a note and an email. Visit Details and Update, then return to Messages.
+Check that the subject, body, note and mute state survived. Reopen the call
+to see the same FAQ search. Hang up only when finished.
+
+The [browser test](../../scripts/contact-footer-walkthrough.mjs) exercises
+this flow at 320 and 390 pixels with fictional data and a simulated voice
+device. It also checks desktop layout and blocks sending after a contact
+address changes. Run it with `PORT=49611 node scripts/contact-footer-walkthrough.mjs`
+and repeat with `BROWSER=webkit`. See [testing](../../docs/testing.md) for setup.
+
+The three views keep unfinished work in memory for the current sponsor.
+Switching sponsors or charities, signing out and reloading are outside that
+guarantee. Standard email and text draft recovery still applies. A phone’s
+own dialer controls its audio independently. Check real audio continuity
+on a phone before accepting this change.
 
 ## Messaging review · December 13, 2026
 

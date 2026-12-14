@@ -120,7 +120,7 @@ async function exercise() {
   await page.goto(url + '/preview?sponsor=1');
   const heading = get('header h1').filter({ hasText: longName });
   await heading.waitFor();
-  await get('[data-block=history] summary').waitFor();
+  await get('[data-block=history] summary').filter({ hasText: 'Sponsor summary' }).waitFor();
   for (const width of [320, 375, 402]) {
     await page.setViewportSize({ width, height: 740 });
     await heading.scrollIntoViewIfNeeded();
@@ -321,10 +321,9 @@ async function exercise() {
   console.log('Single Meet request ID after reload, no automated send, summary');
   await page.waitForLoadState('networkidle');
   await page.goto(url + '/preview?stop=1');
-  await open('text');
-  await dialog.getByText(/asked not to be texted/).waitFor();
+  await get('#text-unavailable').filter({ hasText: 'replied STOP' }).waitFor();
+  assert.ok(await get('#composer-text').isDisabled());
   assert.equal(await words.count(), 0);
-  await dialog.getByText('Close', { exact: true }).click();
   await page.waitForLoadState('networkidle');
   await page.goto(url + '/preview');
   await body.fill('Clear on logout');

@@ -51,9 +51,10 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
 // (NotRingingHelp), as it does when the ring runs out with nobody picking up.
 //
 // It fills a phone's screen. On a computer it is a large panel in the middle.
-// Hide puts it away and leaves the bar (ActiveCallBar), with Show to bring it
-// back, so the sponsor's page can be read mid-call.
+// Minimize call leaves the bar (ActiveCallBar) so a rep can read the
+// sponsor’s page mid-call and return without losing a script edit.
 export function CallScreen({
+  minimized = false,
   via,
   who,
   starting,
@@ -67,6 +68,7 @@ export function CallScreen({
   onHide,
   onClose,
 }: {
+  minimized?: boolean;
   via: CallVia;
   // The person or sponsor being called, or '' when the call was picked up
   // again after a reload.
@@ -107,7 +109,7 @@ export function CallScreen({
   // Live words: only where the line's switch is on, and only once the
   // sponsor has answered.
   const liveOn = useLineLive(call?.line_id);
-  const words = useLiveWords(call?.id, liveOn && connected, talking);
+  const words = useLiveWords(call?.id, liveOn && connected && !minimized, talking);
   // With a third part there is room for all three side by side only on a
   // wide screen, so the tabs stay up to there.
   const wide = liveOn ? 'lg' : 'md';
@@ -140,18 +142,23 @@ export function CallScreen({
   }
 
   // Freeze the page behind, as Modal does, and keep it where it was.
-  useEffect(() => freezePage(), []);
+  // Keep the script and FAQ editors mounted while minimized, but let the
+  // page behind them take the keyboard, focus and scroll again.
+  useEffect(() => {
+    if (!minimized) return freezePage();
+  }, [minimized]);
 
   // Escape puts it away, and the focus goes back where it was. Before the
   // call exists there is no bar to go to, so Escape does nothing then.
-  const canHide = !preparing && live;
+  const canHide = !preparing && live && !minimized;
   useEffect(() => {
+    if (minimized) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     boxRef.current?.focus();
     return () => {
-      if (before && document.contains(before)) before.focus();
+      if (before && document.contains(before)) before.focus({ preventScroll: true });
     };
-  }, []);
+  }, [minimized]);
   useEffect(() => {
     if (!canHide) return;
     function onKey(e: KeyboardEvent) {
@@ -165,7 +172,10 @@ export function CallScreen({
   }, [canHide, onHide]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[45] sm:flex sm:items-center sm:justify-center sm:bg-ink-900/60 sm:p-6 overscroll-contain">
+    <div
+      style={minimized ? { display: 'none' } : undefined}
+      className="fixed inset-0 z-[45] sm:flex sm:items-center sm:justify-center sm:bg-ink-900/60 sm:p-6 overscroll-contain"
+    >
       <div
         ref={boxRef}
         tabIndex={-1}
@@ -175,7 +185,8 @@ export function CallScreen({
         }
         role="dialog"
         aria-modal="true"
-        aria-labelledby="call-screen-headline"
+        // dialogFocus uses this attribute to identify the topmost dialog.
+        aria-labelledby={minimized ? undefined : 'call-screen-headline'}
       >
         {noRing && call ? (
           <NotRingingHelp
@@ -207,6 +218,7 @@ export function CallScreen({
             <Header
               callId={call?.id ?? ''}
               live={live}
+              minimized={minimized}
               status={status}
               them={who}
               answeredAt={call?.answered_at ?? null}
@@ -356,12 +368,12 @@ export function CallScreen({
               <p className="mt-2 text-center text-xs text-ink-500 dark:text-ink-400">
                 {device === 'computer'
                   ? 'The call lives in this tab. Closing the tab ends it.'
-                  : `Keep this screen open. Leaving the app or locking the ${device} can cut your voice.`}
+                  : `Stay in the app. Leaving it or locking the ${device} can cut your voice.`}
               </p>
               {connecting && (
                 <div className="mt-2 text-center">
-                  <button type="button" className="text-xs text-ink-500 underline dark:text-ink-400" onClick={onHide}>
-                    Hide
+                  <button type="button" className="btn-ghost min-h-11" onClick={onHide}>
+                    Minimize call
                   </button>
                 </div>
               )}
@@ -373,7 +385,7 @@ export function CallScreen({
               </p>
               {connecting && (
                 <button type="button" className="btn-ghost" onClick={onHide}>
-                  Hide
+                  Minimize call
                 </button>
               )}
             </div>
@@ -603,26 +615,7 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function Header({
-  callId,
-  live,
-  status,
-  them,
-  answeredAt,
-  seconds,
-  talk,
-  onHide,
-}: {
-  callId: string;
-  live: boolean;
-  status: CallStatus;
-  them: string;
-  answeredAt: string | null;
-  seconds: number | null;
-  // The connection in this tab, for a call talked on here.
-  talk: Talk | null;
-  onHide: (() => void) | null;
-}) {
+export function CallTimer({ callId, answeredAt }: { callId: string; answeredAt: string | null }) {
   // How long they have been talking, counted from when this page first saw
   // the answer, so a clock that is off does not show.
   const [since] = useState(() => {
@@ -634,15 +627,39 @@ function Header({
   });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!live) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
-  }, [live]);
+  }, []);
   // Picked up again after a reload: the call's own time is the better guide.
   const fromRow = answeredAt ? (now - new Date(answeredAt).getTime()) / 1000 : 0;
   const fromHere = (now - since) / 1000;
   const talked = fromRow > fromHere + 20 ? fromRow : fromHere;
 
+  return <span className="tabular-nums">{clock(talked)}</span>;
+}
+
+function Header({
+  minimized,
+  callId,
+  live,
+  status,
+  them,
+  answeredAt,
+  seconds,
+  talk,
+  onHide,
+}: {
+  minimized: boolean;
+  callId: string;
+  live: boolean;
+  status: CallStatus;
+  them: string;
+  answeredAt: string | null;
+  seconds: number | null;
+  // The connection in this tab, for a call talked on here.
+  talk: Talk | null;
+  onHide: (() => void) | null;
+}) {
   return (
     <div className="shrink-0 border-b border-ink-100 px-4 py-3 safe-top dark:border-ink-800">
       <div className="flex items-start justify-between gap-3">
@@ -656,19 +673,21 @@ function Header({
           </span>
           <div className="min-w-0">
             <p id="call-screen-headline" className="truncate text-base font-semibold" role="status" aria-live="polite">
-              {live ? (them ? `On the call with ${them}` : 'On the call') : endedLine(status, seconds) || 'Call ended.'}
+              {live
+                ? them ? <><span className="sr-only sm:not-sr-only">On the call with </span>{them}</> : 'On the call'
+                : endedLine(status, seconds) || 'Call ended.'}
             </p>
-            {live && (
+            {live && !minimized && (
               <p className="truncate text-xs text-ink-500 dark:text-ink-400">
-                <span className="tabular-nums">{clock(talked)}</span> · Recorded
+                <CallTimer callId={callId} answeredAt={answeredAt} /> · Recorded
                 {talk?.mic ? ` · ${talk.mic}` : ''}
               </p>
             )}
           </div>
         </div>
         {onHide && (
-          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-sm font-medium text-accent" onClick={onHide}>
-            Hide
+          <button type="button" className="shrink-0 min-h-11 rounded-lg px-2 py-1 text-sm font-medium text-accent dark:text-blue-300" onClick={onHide}>
+            Minimize call
           </button>
         )}
       </div>
@@ -712,7 +731,7 @@ function TabButton({
   );
 }
 
-function PhoneIcon({ className }: { className: string }) {
+export function PhoneIcon({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
       <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8z" />

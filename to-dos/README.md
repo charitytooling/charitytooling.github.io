@@ -42,7 +42,7 @@ and live verification are separate decisions.
 | [#20 Text delivery and consent](texts-punch-list.md) | gated | Live checks | Owner to include links in the campaign and submit for carrier review. |
 | [#21 Sponsor Gmail](gmail-punchlist.md) | gated | Live checks | Verify the new mailbox choice on #39 before checking live conversations. |
 | [#22 History and Activity](timeline-punchlist.md) | gated | Live checks | Check live delivery outcomes with approval and review the local recipient fixes. |
-| [#23 Sponsor conversation](sponsor-conversation/README.md) | gated | Live checks | Review the new message buttons and in-context replies, then verify typing and returning to History on a physical iPhone. |
+| [#23 Sponsor conversation](sponsor-conversation/README.md) | gated | Live checks | Try the footer during a consenting test call on a phone. Check audio, draft text, keyboard and return to History. |
 | [#24 Owner actions and approvals](owners-list.md) | gated | Tracking | Review the offline mailbox demo. Keep live Google checks on hold. |
 | [#25 Google Meet scheduling](meetings-on-google-calendar.md) | building | Tested locally | Review the local walkthrough and the coordinated release plan before live verification. |
 

@@ -336,10 +336,20 @@ function setCalls(on, live = false) {
   for (const c of tables.customers) for (const person of c.customer_contacts) person.phone = on ? `(202) 555-01${person.phone.slice(-2)}` : `555-01${person.phone.slice(-2)}`;
 }
 function phoneCall(body) {
-  if (body?.action === 'start') {
+  const talk = body?.action === 'talk-start' && tables.phone_lines[0]?.talk_enabled;
+  if (body?.action === 'talk-end') {
+    const call = tables.calls.find(c => c.id === body.call_id);
+    if (call) Object.assign(call, { status: 'completed', ended_at: now() });
+    return { ok: true, closed: !!call };
+  }
+  if (body?.action === 'start' || talk) {
     const person = tables.customers.find((c) => c.id === body.customer_id)?.customer_contacts.find((x) => x.id === body.contact_id);
     const call = { id: newId(), charity_id: CHARITY_ID, line_id: LINE_ID, customer_id: body.customer_id ?? null, contact_id: body.contact_id ?? null, rep_id: USER_ID, direction: 'outbound', status: 'ringing_rep', other_number: person ? `+1${person.phone.replace(/\D/g, '')}` : null, started_at: now(), answered_at: null, ended_at: null, duration_seconds: null, notice_played_at: null, notice_off: false, recording_status: null, recording_path: null, recording_seconds: null, transcript_status: null, transcript: null, summary: null, note_id: null, created_at: now() };
     (tables.calls ??= []).push(call);
+    if (talk) {
+      Object.assign(call, { status: 'answered', answered_at: now() });
+      return { ok: true, call_id: call.id, token: 'preview-only' };
+    }
     if (liveCalls) liveStarted.set(call.id, Date.now());
     return { ok: true, call_id: call.id };
   }

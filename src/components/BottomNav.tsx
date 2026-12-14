@@ -1,8 +1,8 @@
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useIsAnyCharityAdmin } from '@/state/profile';
 import { useStickyCustomer } from '@/state/stickyCustomer';
-import { usePendingAccessCount } from '@/state/accessRequests';
+import { useFollowUps } from '@/state/notes';
 import { goToTutorialCard, useTutorialCard, useTutorialClearedTabs, type TutorialTab } from '@/state/tutorial';
 import { TAB_OVER_FOG, TabPatch, TutorialFog } from './TutorialFog';
 
@@ -10,7 +10,7 @@ type IconComponent = (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
 
 interface NavItem {
   to: string;
-  prefix: string;
+  tab: TutorialTab;
   label: string;
   icon: IconComponent;
   badge?: number;
@@ -20,9 +20,16 @@ export function BottomNav() {
   const { session } = useAuth();
   const showAdmin = useIsAnyCharityAdmin();
   const sticky = useStickyCustomer();
-  // Sign-in requests waiting for a super admin. Zero for everyone else.
-  const waiting = usePendingAccessCount();
-  const { pathname } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const params = new URLSearchParams(search);
+  const contact = pathname.match(/^\/contact(?:\/([^/]+))?\/?$/);
+  const updating = /^\/update\/?$/.test(pathname);
+  // A direct link can arrive before the remembered sponsor catches up.
+  const id = contact?.[1] ?? (updating ? params.get('id') : null) ?? sticky;
+  const current = contact ? params.get('details') === '1' ? 'details' : 'contact'
+    : updating ? 'update' : pathname.split('/')[1];
+  const followUps = useFollowUps(contact || updating ? id ?? undefined : undefined);
+  const due = followUps.data?.filter(row => row.status !== 'done').length;
   // While the tutorial is up, the bar sits under a grey fog (TutorialFog.tsx).
   // The tab the card is about is lit, and its fog clears and stays clear; the
   // last card clears the whole bar. A tab then opens nothing: a tap turns the
@@ -31,47 +38,35 @@ export function BottomNav() {
   const cleared = useTutorialClearedTabs(showAdmin);
   if (!session) return null;
 
+  const sponsor = id ? `/contact/${id}` : '/contact';
   const items: NavItem[] = [
-    {
-      to: sticky ? `/update?id=${sticky}` : '/update',
-      prefix: '/update',
-      label: 'Update',
-      icon: UpdateIcon,
-    },
-    {
-      to: sticky ? `/contact/${sticky}` : '/contact',
-      prefix: '/contact',
-      label: 'Contact',
-      icon: ContactIcon,
-    },
-    { to: '/ledger', prefix: '/ledger', label: 'Ledger', icon: LedgerIcon },
-    { to: '/search', prefix: '/search', label: 'Search', icon: SearchIcon },
+    { to: id ? `/update?id=${id}` : '/update', tab: 'update', label: 'Update', icon: UpdateIcon },
+    { to: sponsor, tab: 'contact', label: 'Messages', icon: ContactIcon },
+    { to: sponsor + '?details=1', tab: 'details', label: 'Details', icon: DetailsIcon, badge: due },
+    { to: '/ledger', tab: 'ledger', label: 'Ledger', icon: LedgerIcon },
+    { to: '/search', tab: 'search', label: 'Search', icon: SearchIcon },
   ];
-  if (showAdmin) {
-    items.push({ to: '/admin', prefix: '/admin', label: 'Admin', icon: AdminIcon, badge: waiting });
-  }
 
   return (
-    <nav data-shell="nav" className="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-ink-900 border-t border-ink-100 dark:border-ink-800 shadow-nav safe-bottom">
+    <nav aria-label="Main" data-shell="nav" className="fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-ink-900 border-t border-ink-100 dark:border-ink-800 shadow-nav safe-bottom">
       <ul className="mx-auto max-w-3xl flex">
-        {items.map(({ to, prefix, label, icon: Icon, badge }) => {
-          // Use a pathname-prefix match so the Update/Contact tabs stay
-          // highlighted even when their `to` carries a specific customer id
-          // different from the one currently in the URL.
-          const active = pathname === prefix || pathname.startsWith(`${prefix}/`);
-          const lit = card !== null && card.tab === prefix.slice(1);
+        {items.map(({ to, tab, label, icon: Icon, badge }) => {
+          const active = current === tab;
+          const lit = card?.tab === tab;
+          const withinSponsor = !!(contact || updating) && ['update', 'contact', 'details'].includes(tab);
           const idle = 'text-ink-500 dark:text-ink-400';
           const tone =
             card === null
               ? active
-                ? 'text-accent'
+                ? 'text-accent dark:text-blue-300'
                 : `${idle} hover:text-ink-800 dark:hover:text-ink-100`
               : lit
-                ? 'text-accent'
+                ? 'text-accent dark:text-blue-300'
                 : `${idle} hover:text-accent`;
-          const look = 'flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium';
+          const look = 'relative flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium';
           const inside = (
             <>
+              {active && !card && <span aria-hidden="true" className="absolute top-0 h-0.5 w-8 rounded-full bg-current" />}
               <span className="relative">
                 {lit && (
                   <span
@@ -81,9 +76,9 @@ export function BottomNav() {
                 )}
                 <Icon className="relative h-6 w-6" />
                 {!!badge && (
-                  <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-red-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
+                  <span data-follow-ups="" className="absolute -top-1.5 -right-2.5 inline-flex min-w-[1.125rem] justify-center rounded-full bg-blue-600 px-1 text-[0.625rem] font-semibold leading-[1.125rem] text-white">
                     {badge > 9 ? '9+' : badge}
-                    <span className="sr-only"> sign-in {badge === 1 ? 'request' : 'requests'} waiting</span>
+                    <span className="sr-only"> open {badge === 1 ? 'follow-up' : 'follow-ups'}</span>
                   </span>
                 )}
               </span>
@@ -91,24 +86,29 @@ export function BottomNav() {
             </>
           );
           return (
-            <li key={prefix} className="flex-1">
+            <li key={tab} className={tab === 'contact' ? 'flex-[1.25]' : 'flex-1'}>
               {card === null ? (
-                <NavLink to={to} end={false} className={[look, tone].join(' ')}>
+                <Link to={to} aria-current={active ? 'page' : undefined}
+                  data-side-button={tab === 'contact' ? 'conversation' : tab === 'details' ? 'details' : undefined}
+                  state={withinSponsor && state?.today ? { today: state.today } : null}
+                  replace={withinSponsor && !!state?.today}
+                  className={[look, tone].join(' ')}>
                   {inside}
-                </NavLink>
+                </Link>
               ) : (
                 <button
                   type="button"
                   aria-label={`${label}: show this part of the tutorial`}
+                  data-tutorial-tab={tab}
                   aria-current={lit ? 'step' : undefined}
                   className={[look, tone, TAB_OVER_FOG, 'group w-full'].join(' ')}
-                  onClick={() => goToTutorialCard(prefix.slice(1) as TutorialTab, showAdmin)}
+                  onClick={() => goToTutorialCard(tab, showAdmin)}
                 >
                   <TabPatch />
                   {inside}
                   <TutorialFog
                     tab
-                    cleared={cleared.has(prefix.slice(1) as TutorialTab)}
+                    cleared={cleared.has(tab)}
                     className="group-focus-visible:opacity-0"
                   />
                 </button>
@@ -145,7 +145,18 @@ export function UpdateIcon(props: React.SVGProps<SVGSVGElement>) {
 export function ContactIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.86 19.86 0 0 1 2.06 4.18 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8 9.91a16 16 0 0 0 6 6l1.28-1.28a2 2 0 0 1 2.11-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.92Z" />
+      <path d="M20 12a7 7 0 0 1-7 7H8l-5 3 1.6-5A8 8 0 0 1 11 3h1a8 8 0 0 1 8 9Z" />
+      <path d="M8 9h8m-8 4h5" />
+    </svg>
+  );
+}
+
+export function DetailsIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="2" y="4" width="20" height="16" rx="3" />
+      <circle cx="8.5" cy="10" r="2" />
+      <path d="M5.5 16a3 3 0 0 1 6 0M15 9h4m-4 5h3" />
     </svg>
   );
 }
@@ -156,15 +167,6 @@ export function LedgerIcon(props: React.SVGProps<SVGSVGElement>) {
       <path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2Z" />
       <path d="M4 4v14" />
       <path d="M8 8h6M8 12h6M8 16h4" />
-    </svg>
-  );
-}
-
-function AdminIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06A2 2 0 1 1 4.13 16.93l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1.04H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.07 4.13l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06A2 2 0 1 1 19.87 7.07l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z" />
     </svg>
   );
 }

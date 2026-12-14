@@ -39,12 +39,13 @@ Run `PORT=49580 npm run preview:meetings` with the local dependencies. Use ficti
 details only. Leave Send untouched.
 
 1. Open [Alex’s conversation](http://127.0.0.1:49580/preview?sponsor=1).
-   Let History settle. Select Email and open the editor. Shift+Tab from Close
-   reaches Cancel on a blank draft. Tab wraps back to Close.
+   Let History settle. Select New email. On a phone, Tab can reach the
+   footer from the editor. Use Details, Update and Messages in turn.
+   Desktop dialogs still wrap focus inside the panel.
 2. Enter a message. Check the subject reminder, then use Shift+Tab and Enter
    to preview. Tab into the preview. Escape should return to the same Email
    button, with History in place. Reopen and choose Restore draft to focus Subject.
-3. Close and open Text. Check the recipient, then enter 481 characters and remove
+3. Close and open New text. Check the recipient, then enter 481 characters and remove
    one. The length warning should give way to the first-text permission reminder.
    Escape returns to Text. Reopen and restore to focus Message.
 

@@ -1375,7 +1375,7 @@ same(
       // rests under it, not 8 points from the top with its head behind it.
       const detailsClass = /data-region="details" class="([^"]*)"/.exec(foot)?.[1] ?? '';
       ok(detailsClass.includes('lg:top-[calc(var(--top-bar-height,0px)_+_0.5rem)]') && !/lg:top-\d/.test(detailsClass), 'and rest under the app’s top bar, not behind it');
-      ok(detailsClass.includes('lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem)]') && detailsClass.includes('lg:overflow-y-auto'), 'no taller than the room between the top bar and the tab bar, scrolling on their own');
+      ok(detailsClass.includes('lg:max-h-[calc(100dvh_-_var(--top-bar-height,0px)_-_5.5rem_-_var(--call-bar-height,0px))]') && detailsClass.includes('lg:overflow-y-auto'), 'no taller than the room between the top bar and the tab bar, scrolling on their own');
       ok(!all.includes('data-part="foot-composer"') && !all.includes('data-part="fold"') && !all.includes('data-part="title"') && !all.includes('lg:sticky'), 'where `?foot=0` is asked, none of this is on the page');
       const offAgain = page({ query: '?foot=0' });
       ok(!offAgain.includes('data-part="foot-composer"'), '`?foot=0` asks for the page as it was');
@@ -1410,18 +1410,15 @@ same(
       ok(all.includes('no date recorded') && !all.includes('Never contacted'), 'a missing Ledger date says nothing about whether the sponsor replied');
       const dated = page({ customer: sponsor([dana], { last_contacted_at: at(7) }) });
       ok(dated.includes(at(7)) && dated.includes('7 days ago'), 'a newer call in History cannot replace the recorded Ledger date');
-      ok(at2(all, 'data-block="overview"') > det && at2(all, 'data-block="overview"') < at2(all, '>Follow-ups</h2>'), 'the panel starts with what the app knows of the sponsor');
+      ok(at2(all, 'data-block="overview"') > at2(all, '>People (') && at2(all, 'data-block="overview"') < at2(all, '>Donations</h2>'), 'contact details and follow-ups come before the filing summary');
       const header = all.slice(at2(all, '<header'), at2(all, '</header>'));
       ok(header.includes('Harlow Example Foundation') && header.includes('dana@example.com'), 'the header names the sponsor and how to reach them');
       ok(!header.includes('Giving to date') && !header.includes('Archive') && at2(all, 'Giving to date') > det && at2(all, 'Archive &amp; leave note') > det, 'and what they have given, and Archive, are in the panel');
       ok(!history(all).includes('>Last tried<') && history(all).includes('>All '), 'History keeps its chips and no longer repeats the two facts');
       // Narrow screens show one side at a time, the conversation first.
-      const sw = all.slice(at2(all, 'data-block="switch"'), conv);
-      same([...sw.matchAll(/data-side-button="(\w+)" aria-pressed="(\w+)"/g)].map((m) => [m[1], m[2]]), [['conversation', 'true'], ['details', 'false']], 'a switch offers Conversation and Details, and starts on Conversation');
-      ok(/data-block="switch" class="[^"]*lg:hidden/.test(all), 'the switch is for narrow screens only');
+      ok(!all.includes('data-block="switch"'), 'the page has no second switch above the conversation');
       ok(/data-region="conversation" class="min-w-0 space-y-4 "/.test(all), 'the conversation shows at every width');
-      ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block"/.test(all), 'the details wait behind the switch below a computer’s width, and show beside the conversation from it');
-      ok(sw.includes('follow-up'), 'the Details button says how many follow-ups are open');
+      ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block"/.test(all), 'the details wait behind the footer link below a computer’s width, and show beside the conversation from it');
       const archived = page({ customer: sponsor([dana], { archived_at: at(1), archived_by: REP }) });
       ok(archived.indexOf('>History</h2>') > archived.indexOf('data-region="conversation"') && archived.indexOf('>Donations</h2>') > archived.indexOf('data-region="details"'), 'an archived sponsor keeps both regions: History in one, Donations in the other');
     }

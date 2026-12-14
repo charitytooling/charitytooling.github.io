@@ -4,7 +4,8 @@ import type { Meeting } from '@/state/meetings';
 import { inviteLine, MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Modal } from '@/components/Modal';
+import { usePendingAddress } from './ContactEdits';
+import { MessageDialog } from './MessageDialog';
 import { Link } from 'react-router-dom';
 import { edgeFunctions, functionRefusal, mailServiceSaid } from '@/lib/edgeFunctions';
 import {
@@ -51,28 +52,34 @@ type EmailProps = {
 export function EmailComposer(props: EmailProps) {
   const { user } = useAuth();
   const { customer, initialContactId, existingMeeting, reply, onClose } = props;
-  const [selected, setSelected] = useState(() => initialContactId ?? primaryContact(customer)?.id);
+  // Keep an open draft tied to the exact person and address it started
+  // with, even when Update saves a correction in the background.
   const emailContacts = sortedContacts(customer).filter((c) => c.email?.trim());
-  const chosen = emailContacts.find((c) => c.id === selected);
+  const [original, setOriginal] = useState(() =>
+    emailContacts.find(c => c.id === (initialContactId ?? primaryContact(customer)?.id)));
+  const current = emailContacts.find(c => c.id === original?.id);
+  const changed = !current || current.email?.trim() !== original?.email?.trim();
+  const chosen = changed ? original : current;
   if (reply && (!reply.messageId || !reply.subject.trim() || !initialContactId || chosen?.id !== initialContactId ||
       chosen.email?.trim().toLowerCase() !== reply.email.trim().toLowerCase())) return (
-    <Modal title="Check recipient" onClose={onClose}>The original sender no longer matches this contact. Check People before replying.</Modal>
+    <MessageDialog title="Check recipient" onClose={onClose}>The original sender no longer matches this contact. Check People before replying.</MessageDialog>
   );
   if (!chosen || !user) return (
-    <Modal title="Check recipient" onClose={onClose}>This address is no longer available. Check People before writing again.</Modal>
+    <MessageDialog title="Check recipient" onClose={onClose}>This address is no longer available. Check People before writing again.</MessageDialog>
   );
   const to: Destination = { user: user.id, charity: customer.charity_id, sponsor: customer.id,
     person: chosen.id, address: chosen.email!.trim(), channel: 'email', replyToMessageId: reply?.messageId };
   return (
     <Recipient key={JSON.stringify([to, existingMeeting?.id])} to={to} onClose={onClose}>
-      {(id) => <EmailEditor {...props} to={to} draftId={id} chosen={chosen} emailContacts={emailContacts} select={setSelected} />}
+      {(id) => <EmailEditor {...props} to={to} draftId={id} chosen={chosen} emailContacts={emailContacts} changed={changed} select={id => setOriginal(emailContacts.find(c => c.id === id))} />}
     </Recipient>
   );
 }
 
-function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select }: EmailProps & {
-  to: Destination; draftId: string; chosen: CustomerContactRow; emailContacts: CustomerContactRow[]; select: (id: string) => void;
+function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select, changed }: EmailProps & {
+  to: Destination; draftId: string; chosen: CustomerContactRow; emailContacts: CustomerContactRow[]; select: (id: string) => void; changed: boolean;
 }) {
+  const pending = usePendingAddress(chosen.id, 'email');
   const templates = useTemplates(customer.charity_id);
   const usable = (templates.data ?? []).filter((t) => t.kind !== 'donation_receipt');
   const [templateId, setTemplateId] = useState<string | null>(null);
@@ -269,7 +276,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
   };
   if (sent) {
     return (
-      <Modal title={title} onClose={onClose}>
+      <MessageDialog title={title} onClose={onClose}>
         <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
           {sent.withoutFiles && (
             <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
@@ -293,7 +300,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
             </button>
           )}
         </div>
-      </Modal>
+      </MessageDialog>
     );
   }
 
@@ -306,7 +313,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
         </p>
       )}
       <div>
-        {!reply && emailContacts.length > 1 ? (
+        {!changed && !reply && emailContacts.length > 1 ? (
           <>
             <label className="label" htmlFor="outgoing-to">To</label>
             <select
@@ -343,7 +350,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
   );
   if (recovery.offer) {
     return (
-      <Modal title={title} onClose={onClose}>
+      <MessageDialog title={title} onClose={onClose}>
         <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
           {recipient}
           <DraftChoice email draft={recovery} restore={(saved) => {
@@ -352,12 +359,14 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
             setBody(saved.body);
           }} />
         </div>
-      </Modal>
+      </MessageDialog>
     );
   }
 
   const feedback = recovery.busy ? 'Sending email…'
     : recovery.review ? ''
+    : pending ? 'Check the email change in Details before sending.'
+    : changed ? 'This email address changed. Copy your draft and start a new email to the updated address.'
     : gaps.length ? 'Fill in the marked details before sending.'
     : draft.missing ? 'Restore the meeting link before sending.'
     : draft.blockSend ? 'Review the meeting above before sending.'
@@ -366,7 +375,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
     : !body.trim() || (reply && !dirty) ? 'Add a message to send.' : '';
 
   return (
-    <Modal title={title} onClose={closeDraft}>
+    <MessageDialog title={title} onClose={closeDraft}>
       <fieldset className="min-w-0 space-y-3 [overflow-wrap:anywhere]" disabled={recovery.busy}>
         {recipient}
         {usable.length > 0 && (
@@ -627,7 +636,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
             type="button"
             className="btn-primary min-w-0 px-2"
             aria-describedby="email-feedback"
-            disabled={!subject.trim() || !body.trim() || (!!reply && !dirty) || gaps.length > 0 || recovery.busy || recovery.review || draft.blockSend}
+            disabled={pending || changed || !subject.trim() || !body.trim() || (!!reply && !dirty) || gaps.length > 0 || recovery.busy || recovery.review || draft.blockSend}
             onClick={() => void recovery.send(async () => { await send.mutateAsync(); })}
           >
             {recovery.busy ? 'Sending...' : reply ? 'Send reply' : 'Send'}
@@ -637,7 +646,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
           <button type="button" className="btn-ghost w-full" onClick={() => { recovery.discard(); onClose(); }}>Discard draft</button>
         )}
       </fieldset>
-    </Modal>
+    </MessageDialog>
   );
 }
 

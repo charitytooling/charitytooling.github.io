@@ -142,7 +142,10 @@ check(set('case=rounds'), '/today');
 check(tables.follow_ups.filter(t => t.assigned_to === user).map(t => t.customer.id), [maya.id, alex.id]);
 check(set('case=today'), '/today');
 check(tables.charity_members[0].role, 'rep');
+check(set('case=call'), '/contact/' + alex.id);
+check(tables.phone_lines[0].talk_enabled, true);
 check(set('case=inbox'), '/calls');
+check(tables.phone_lines[0].talk_enabled, false);
 check(set('case=calendar'), '/calendar');
 check(app.members(), []);
 const tasks = (params) => app.pageRows(tables.follow_ups, new URLSearchParams(params));
@@ -281,7 +284,7 @@ async function checkMultipleInboxes() {
 }
 await checkMultipleInboxes();
 async function checkTogether() {
-  check(set('case=mailbox-together'), '/contact/' + alex.id + '?details=1');
+  check(set('case=mailbox-together'), '/contact/' + alex.id);
   const setting = () => mailbox('mailbox_setting');
   const { inboxes, sponsor_inboxes, reading_off } = await setting();
   check(reading_off, false);
@@ -340,7 +343,7 @@ await checkTogether();
 async function checkRenewal() {
   // Expiry applies to Preview Charity only. Opening or reviewing a choice
   // cannot publish private messages or extend the deadline.
-  check(set('case=mailbox-expired'), '/contact/' + alex.id + '?details=1');
+  check(set('case=mailbox-expired'), '/contact/' + alex.id);
   const alexMail = { customer_id: alex.id };
   const picked = { credential: 'jordan@preview.example' };
   const shared = () => [tables.sponsor_mail_threads.length, tables.sponsor_mail_messages.length];
