@@ -68,10 +68,11 @@ The order below groups related checks. Live status belongs on each card.
 
 ## Offline review of December 13, 2026
 
-Combined revision `6388c68` on `codex/ct-integration` is waiting for owner review.
-All six threads stay open. No release or provider action is approved.
+The first six scopes were tested together at `6388c68`. The [combined review](#combined-workday-review)
+below includes them and five more. All eleven threads stay open.
+No release or provider action is approved.
 Use `PORT=49580 npm run preview:meetings` and visit the [walkthrough](http://127.0.0.1:49580/walkthrough)
-in one tab. Switching scenarios resets shared sample state.
+in one tab. Scenarios share practice changes. Use **Reset sample activity** for a fresh run.
 
 | Cards and source revision | Try this | What remains |
 | --- | --- | --- |
@@ -86,3 +87,33 @@ The combined build passed all 28 script suites, TypeScript checks, the productio
 build and the preview build. In-memory database tests passed 180 checks, 64 migrations
 and two SQL suites. Combined fixes cover the preview reset fixtures, the long sponsor
 heading and the summary date across charity time zones. These are local results only.
+
+## Combined workday review
+
+Offline build `0412922` on `codex/ct-integration`, December 13, 2026. All 24 cards
+remain active. Fifteen have local implementations or prototypes for review. Nine
+need an external check, a decision or owner coordination. The [card index](../to-dos/README.md#cards)
+tracks what each still needs. See the [usability tasks](usability-review.md) for
+how to try the flow without leading participants.
+
+| Scope and source | Observed locally | What we still need to learn |
+| --- | --- | --- |
+| [#32](../to-dos/today.md) · `78f48bf`, `1150c3f` | Today reopened on a fresh visit after the rep chose it. Calendar, Today and Inbox share navigation. | Can a new rep discover the Calendar icon? Test the charity clock on a traveling rep’s phone. |
+| [#34](../to-dos/inbox.md) · `e730046` | The shared list showed an inbound text, a bounce and a callback. Opening the bounce focused the exact original in History. | Try two people covering one account at the same time. Review where the team wants to record an item as resolved. |
+| [#35](../to-dos/follow-up-shortcuts.md) · `6126f40` | A simulated email to Alex and an explicit three-day follow-up produced one December 16 Calendar entry for the rep. | Test simultaneous saves on different devices. The client recheck alone cannot guarantee uniqueness. |
+| [#36](../to-dos/rep-assistance.md) · `d8f2a6a` | The collapsed briefing opened the original call note for Maya. It draws from visible History only. | Time a rep preparing with and without excerpts. Research, model-generated drafts and proposed actions remain open. |
+| [#37](../to-dos/fundraising-pipeline.md) · `7545233` | The separate fictional prototype showed estimates outside forecast. Partial gifts, refunds and corrections were exercised offline. | Confirm stages, forecast definition and the proposed 14-day threshold with a rep and lead before designing storage. |
+| [#38](../to-dos/charity-onboarding.md) · `055fd92` | The rep saw Open Today. The admin saw Review charity and members. The sample now shows the first missing fact and an optional logo. | Observe first-time setup on a phone. A saved setting does not prove delivery. |
+
+**Combined evidence.** All 33 script suites passed, along with TypeScript, production
+and local preview builds. The disposable database run passed 180 checks, 64 migrations
+and two SQL suites. The main application bundle measured 1,513 kB minified and 428 kB
+compressed. Measure an uncached phone visit before deciding which rarely visited
+screens to load separately. Browserslist also reported old browser data.
+
+**Before a pilot.** Check for wrong recipients, cross-charity state, opt-outs and
+duplicate actions on the same flow. Prioritize multi-device duplicate protection,
+the physical phone keyboard and screen-reader review. Keep live provider checks on
+hold. Account consolidation [#19](../to-dos/join-two-accounts.md) remains independent
+and needs its own schema-only rehearsal. Review the [release plan](release-review.md)
+before publishing any web change. Nothing here records owner acceptance.
