@@ -126,8 +126,8 @@ check(app.members(), []);
 check(tables.charity_members[0].role, 'rep');
 check(jamie.display_name.split(' ')[0].length > 32, true);
 const notes = () => app.pageRows(forSponsor(tables.notes, jamie), new URLSearchParams('order=created_at.desc'));
-const original = notes().map(n => n.id);
-check(new Set(original).size, 130);
+const originalNoteIds = notes().map(n => n.id);
+check(new Set(originalNoteIds).size, 130);
 check(notes()[0].body.startsWith('Practice note 130 '), true);
 check(notes()[99].body.startsWith('Practice note 31 '), true);
 check(notes().at(-1).body.startsWith('Practice note 1 '), true);
@@ -141,7 +141,7 @@ set('case=team');
 check(app.members().length, 2);
 app.reset();
 check(app.members(), []);
-check(notes().map(n => n.id), original);
+check(notes().map(n => n.id), originalNoteIds);
 check(history(jamie).length, 130);
 
 // Reset must restore connected objects, the PDF, and a clean booking path.
@@ -179,7 +179,7 @@ await mailbox('reading', { off: true });
 check((await mailbox('status')).reading_off, true);
 await mailbox('mailbox_reset');
 check((await mailbox('mailbox_setting')).selected, null);
-const original = structuredClone([tables.charities, tables.charity_members, tables.sponsor_mail_domains]);
+const originalMemberships = structuredClone([tables.charities, tables.charity_members, tables.sponsor_mail_domains]);
 check(set('case=mailbox-pair'), '/settings');
 const west = tables.charities.find((row) => row.name === 'Westside Pantry').id;
 check(tables.charity_members.some((row) => row.user_id === user && row.charity_id === west), true);
@@ -193,7 +193,7 @@ check((await mailbox('mailbox_review', { ...other, credential: 'jordan@preview.e
 check((await mailbox('mailbox_verify', { ...other, credential: 'jordan@elsewhere.example' })).address, 'jordan@elsewhere.example');
 check((await mailbox('status')).address, 'jordan@preview.example');
 set('case=mailbox');
-check([tables.charities, tables.charity_members, tables.sponsor_mail_domains], original);
+check([tables.charities, tables.charity_members, tables.sponsor_mail_domains], originalMemberships);
 check((await mailbox('status')).reading_off, true);
 check((await mailbox('mailbox_setting')).selected, null);
 set('case=mailbox-pair');
