@@ -36,10 +36,14 @@ saved History or database schema was changed.
 - `npm run lint` and `npm run build` passed. The loopback preview built and started.
   A separate local React renderer exercised Settings and the charity switcher with a simulated
   reload, both addresses, wrong domain, cancel, reset, confirm, off/on, logout and a late callback.
-  The browser walkthrough remains open. No real Google session, database or send was used.
+  No real Google session, database or send was used.
 
-The earlier #39 pass applied the migration twice in embedded PostgreSQL with stand-in
-users. This pass did not run it. The full native rehearsal remains outstanding.
+In the combined offline browser preview, switching from Preview Charity to Westside
+Pantry changed the selected mailbox. Westside refused the first charity’s address and
+kept its original choice. The confirmation showed the account, charity and address.
+After confirming, the expiry was 90 days away. Switching back restored the first address.
+The in-memory database check passed all 64 migrations and both SQL suites, including
+the charity mailbox checks. A native database rehearsal remains outstanding.
 
 ## Still open
 
