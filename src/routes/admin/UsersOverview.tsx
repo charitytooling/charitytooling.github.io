@@ -107,7 +107,7 @@ export function UsersOverview({ adding, setAdding }: { adding: boolean; setAddin
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-            Users
+            Users &amp; access
           </h2>
           {canEdit && (
             <button type="button" className="text-accent text-sm font-medium" onClick={() => setAdding(true)}>

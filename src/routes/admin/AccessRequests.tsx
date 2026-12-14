@@ -4,6 +4,7 @@
 // Approving adds them to one charity in one role. Rejecting is only a status:
 // the account is not blocked, and the Rejected tab approves it later.
 
+import { AdminBack } from './AdminBack';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -78,7 +79,7 @@ export function AccessRequests() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-5">
       <header>
-        <Link to="/admin" className="text-sm text-accent font-medium">‹ Admin</Link>
+        <AdminBack platform />
         <h1 className="mt-1 text-2xl font-semibold">Sign-in requests</h1>
         <p className="text-ink-500 dark:text-ink-400 text-sm">
           People who signed in and are not in a charity yet. Rejecting does not block anyone, and you can approve them later.

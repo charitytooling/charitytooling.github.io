@@ -84,6 +84,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   }
   cases.set('inbox', '/calls');
   cases.set('call', '/contact/' + sample.id);
+  cases.set('settings', '/settings');
   cases.set('setup', '/settings?setup=1');
   cases.set('rep-setup', '/settings?setup=1');
   cases.set('mailbox', '/settings');
@@ -169,7 +170,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       rounds(selected);
       if (tables.phone_lines[0]) tables.phone_lines[0].talk_enabled = selected === 'call';
       mailboxDemo(selected);
-      tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';
+      tables.charity_members[0].role = ['team', 'admin', 'setup', 'settings'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
       failSend = !selected && url.searchParams.get('retry') === '1';
       interrupted = !selected && url.searchParams.has('interrupt');

@@ -27,30 +27,47 @@ import { ReceiptLogoBox } from './ReceiptLogoBox';
 import { InvitationsSection, JoinCodeCard, MembersSection } from './MembersPanel';
 import { OpenApproachesCard } from './OpenApproachesCard';
 import { JumpAction, JumpRow, jumpTo } from './JumpRow';
-import { PageGroup } from '@/components/PageGroup';
+import { SettingsGroup, SettingsLink, SettingsTask } from '@/components/SettingsMenu';
+import { RecordingNoticeSection } from '../settings/RecordingNoticeSection';
 import type { Database } from '@/lib/database.types';
 import { askConfirm } from '@/components/ConfirmDialog';
 
 type CharityRow = Database['public']['Tables']['charities']['Row'];
 
+// These task links always describe the charity in the URL. A person can
+// manage another team without changing the charity used for outreach.
+const tasks = [
+  { id: 'team', label: 'Team & invitations', hint: 'Members, roles and join code' },
+  { id: 'facts', label: 'Charity details & facts', hint: 'Name, EIN, address and time zone' },
+  { id: 'sender', label: 'Sending name & address', hint: 'The From line on sponsor emails' },
+  { id: 'templates', label: 'Email templates & materials' },
+  { id: 'notice', label: 'Call recording notice' },
+  { id: 'receipts', label: 'Receipts & donations', hint: 'Logo, receipt replies and donation instructions' },
+] as const;
+const platformTasks = [
+  { id: 'routing', label: 'Phone line & mail domains' },
+  { id: 'verification', label: 'Charity verification' },
+] as const;
+
 export function CharityDetail() {
   const { id } = useParams<{ id: string }>();
-  const charityId = id!;
+  // Remount every form, including the domain retry, when changing teams.
+  return <CharitySettings key={id} charityId={id!} />;
+}
+
+function CharitySettings({ charityId }: { charityId: string }) {
   const isSuper = useIsSuperAdmin();
   const { data: memberships } = useMyMemberships();
-  const myRole = memberships?.find((m) => m.charity_id === charityId)?.role;
-  const canAdmin = isSuper || myRole === 'admin';
-  // From the new-charity form, when the mail domain typed there did not go
-  // on. Read once and then dropped from the browser's history, so a reload
-  // does not say it again.
+  const canAdmin = isSuper || memberships?.some((m) => m.charity_id === charityId && m.role === 'admin');
   const location = useLocation();
   const navigate = useNavigate();
+  const base = `/admin/charities/${charityId}`;
   const [notAdded] = useState(() => (location.state as { mailDomainNotAdded?: MailDomainNotAdded } | null)?.mailDomainNotAdded ?? null);
+  // A failed domain addition opens the retry form immediately. Clear the
+  // state so refreshing the page doesn't resubmit or repeat the failure.
   useEffect(() => {
-    if (notAdded) navigate(location.pathname + location.search, { replace: true, state: null });
-    // Once, when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (location.state?.mailDomainNotAdded) navigate(base + '?section=routing', { replace: true, state: null });
+  }, [location.state, base, navigate]);
 
   const charity = useQuery({
     queryKey: ['charity', charityId],
@@ -65,108 +82,136 @@ export function CharityDetail() {
     },
   });
 
+  const requested = new URLSearchParams(location.search).get('section');
+  const section = requested === 'people' ? 'team' : requested;
+  const task = !canAdmin ? undefined : (tasks.find(t => t.id === section) ??
+    (isSuper ? platformTasks.find(t => t.id === section) : undefined));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (!charity.data || canAdmin === undefined) return;
+    const before = previous.current;
+    const current = task ? task.id : null;
+    previous.current = current;
+    if (before && !current) {
+      const row = document.querySelector<HTMLAnchorElement>(`[data-charity-menu] a[href$="?section=${before}"]`);
+      if (row) {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+    if (current !== before) {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [task, canAdmin, charity.data]);
+
+  const settings = <Link to="/settings" className="inline-flex min-h-11 items-center font-medium text-sm text-accent dark:text-blue-300">
+    <span aria-hidden="true" className="mr-1">‹</span> Settings
+  </Link>;
   if (charity.isLoading) {
-    return <div className="mx-auto max-w-3xl px-4 py-6 text-ink-400 dark:text-ink-500">Loading...</div>;
+    return <div role="status" className="mx-auto max-w-3xl px-4 py-6 text-ink-400 dark:text-ink-500">Loading…</div>;
   }
   if (charity.error || !charity.data) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-6 text-red-600">
-        {(charity.error as Error)?.message ?? 'Charity not found.'}
+      <div className="mx-auto max-w-3xl px-4 py-6">
+        {settings}
+        <p role="alert" className="text-red-600">{(charity.error as Error)?.message ?? 'Charity not found.'}</p>
       </div>
     );
   }
-
+  const name = charity.data.name;
+  const links = (items: readonly { id: string; label: string; hint?: string }[]) => items.map(item => (
+    <SettingsLink key={item.id} label={item.label} hint={item.hint}
+      to={base + '?section=' + item.id} state={{ charityMenu: charityId }} />
+  ));
+  const fromMenu = location.state?.charityMenu === charityId;
   return (
-    // Keyed by the charity: going from one charity's page straight to
-    // another's keeps this route mounted, and every form below keeps what it
-    // held (the first charity's payee, address and bank details among them)
-    // unless it starts again. A refetch of the same charity keeps the key, so
-    // nothing typed is lost to one.
-    <div key={charityId} className="mx-auto max-w-3xl px-4 py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold truncate">{charity.data.name}</h1>
-        <Link to="/admin" className="text-ink-500 dark:text-ink-400 text-sm">Back</Link>
-      </div>
+    <div className="mx-auto max-w-2xl px-4 pb-6 pt-2 space-y-5 [overflow-wrap:anywhere]">
+      <header className="space-y-2">
+        {task ? (
+          <Link to={base} replace className="inline-flex min-h-11 items-center text-sm font-medium text-accent dark:text-blue-300"
+            onClick={event => {
+              if (fromMenu && !event.defaultPrevented && event.button === 0 &&
+                  !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+                event.preventDefault();
+                navigate(-1);
+              }
+            }}>
+            <span aria-hidden="true" className="mr-1">‹</span> {name}
+          </Link>
+        ) : settings}
+        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">{task ? task.label : name}</h1>
+        {canAdmin && (
+          <p className="rounded-xl bg-blue-50 px-3 py-2 text-sm font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+            {task ? `Everyone at ${name}` : 'Changes here affect everyone at this charity.'}
+          </p>
+        )}
+      </header>
 
-      {/* The invite form is in the Members card, several screens down. The
-          button goes to it; on a computer the email box takes the cursor too
-          (on a phone that would bring the keyboard up over the form). */}
-      {canAdmin && (
-        <JumpRow
-          action={
-            <JumpAction
-              onClick={() => {
+      {!canAdmin ? (
+        <>
+          <p className="card text-sm">View only. An admin of {name} can change these settings.</p>
+          <CharityFactsCard charity={charity.data} canEdit={false} />
+          <VerificationCard charity={charity.data} isSuper={false} />
+          <MembersSection charityId={charityId} canAdmin={false} isSuper={false} />
+        </>
+      ) : (
+        <>
+          {!task && (
+            <nav data-charity-menu aria-label="Charity settings" className="space-y-5">
+              <SettingsGroup title="Charity settings">{links(tasks)}</SettingsGroup>
+              {isSuper && <SettingsGroup title="Platform access">{links(platformTasks)}</SettingsGroup>}
+            </nav>
+          )}
+          <SettingsTask active={task?.id === 'team'}>
+            <JumpRow action={
+              <JumpAction onClick={() => {
                 const form = jumpTo('invite-member');
                 if (window.matchMedia('(pointer: fine)').matches) {
                   form?.querySelector('input')?.focus({ preventScroll: true });
                 }
-              }}
-            >
-              + Invite a member
-            </JumpAction>
-          }
-          jumps={[
-            ...(isSuper ? [{ id: 'charity-reached', label: 'Number and mail' }] : []),
-            { id: 'charity-members', label: 'Members' },
-            { id: 'charity-join-code', label: 'Join code' },
-            { id: 'charity-templates', label: 'Email templates' },
-          ]}
-        />
-      )}
-
-      {/* The page in four parts, in the order a charity is set up: what it
-          is, how it is reached, who works for it, and what it sends. A part
-          is drawn only for someone who has something in it. */}
-      <PageGroup title="The charity">
-        {canAdmin ? (
-          <SettingsCard charity={charity.data} />
-        ) : (
-          <div className="card">
-            <p className="text-ink-500 dark:text-ink-400 text-sm">View-only. Admins can edit settings, members, and templates.</p>
-          </div>
-        )}
-        <CharityFactsCard charity={charity.data as CharityRow} canEdit={canAdmin} />
-        {/* Card #16. Hidden until its table exists; a member who is not a super
-            admin sees it only once a check is on record. */}
-        <VerificationCard charity={charity.data as CharityRow} isSuper={isSuper} />
-      </PageGroup>
-
-      {/* For a super admin: the number and the mail domains. They are what
-          send a call, a text or a rep's own mail to this charity and no
-          other, so they sit together. Each card is hidden until its tables
-          exist. */}
-      {isSuper && (
-        <PageGroup
-          id="charity-reached"
-          title="How this charity is reached"
-          about="Its number for calls and texts, and the mail domains its reps’ own Google Mail is read on. These send a call, a text or a mail to this charity."
-        >
-          {/* Card #7: the charity's number, or what is left to do at Twilio
-              before it has one, and where its line is added, moved or retired. */}
-          <PhoneLineCard
-            charityId={charityId}
-            charityName={charity.data.name}
-            isSandbox={charity.data.is_sandbox === true}
-          />
-          <MailDomainsCard charityId={charityId} notAdded={notAdded} />
-        </PageGroup>
-      )}
-
-      <PageGroup title="People">
-        <MembersSection charityId={charityId} canAdmin={canAdmin} isSuper={isSuper} />
-        {canAdmin && <InvitationsSection charityId={charityId} />}
-        {canAdmin && <JoinCodeCard charityId={charityId} />}
-        {canAdmin && <BulkAcceptCard charityId={charityId} />}
-        {canAdmin && <OpenApproachesCard charityId={charityId} />}
-      </PageGroup>
-
-      {canAdmin && (
-        <PageGroup title="What is sent">
-          <StarterSetCard charityId={charityId} />
-          <TemplatesSection charityId={charityId} />
-          <MaterialsSection charityId={charityId} />
-          <DonationInstructionsCard charity={charity.data as CharityRow} />
-        </PageGroup>
+              }}>+ Invite a member</JumpAction>
+            } jumps={[{ id: 'charity-join-code', label: 'Join code' }]} />
+            <MembersSection charityId={charityId} canAdmin isSuper={isSuper} />
+            <InvitationsSection charityId={charityId} />
+            <JoinCodeCard charityId={charityId} />
+            <BulkAcceptCard charityId={charityId} />
+            <OpenApproachesCard charityId={charityId} />
+          </SettingsTask>
+          <SettingsTask active={task?.id === 'facts'}>
+            <SettingsCard charity={charity.data} section="facts" />
+            <CharityFactsCard charity={charity.data} canEdit />
+            {!isSuper && <VerificationCard charity={charity.data} isSuper={false} />}
+          </SettingsTask>
+          <SettingsTask active={task?.id === 'sender'}>
+            <SettingsCard charity={charity.data} section="sender" />
+          </SettingsTask>
+          <SettingsTask active={task?.id === 'templates'}>
+            <StarterSetCard charityId={charityId} />
+            <TemplatesSection charityId={charityId} />
+            <MaterialsSection charityId={charityId} />
+          </SettingsTask>
+          <SettingsTask active={task?.id === 'notice'}>
+            <RecordingNoticeSection charityId={charityId} charityName={name} />
+          </SettingsTask>
+          <SettingsTask active={task?.id === 'receipts'}>
+            <SettingsCard charity={charity.data} section="receipts" />
+            <DonationInstructionsCard charity={charity.data} />
+          </SettingsTask>
+          {isSuper && (
+            <>
+              <SettingsTask active={task?.id === 'routing'}>
+                <PhoneLineCard charityId={charityId} charityName={name} isSandbox={charity.data.is_sandbox === true} />
+                <MailDomainsCard charityId={charityId} notAdded={notAdded} />
+              </SettingsTask>
+              <SettingsTask active={task?.id === 'verification'}>
+                <VerificationCard charity={charity.data} isSuper />
+              </SettingsTask>
+            </>
+          )}
+        </>
       )}
     </div>
   );
@@ -370,217 +415,148 @@ function TemplateEditor({
 }
 
 const settingsSchema = z.object({
-  name: z.string().min(2),
+  name: z.string().min(2, 'Enter at least two characters for the charity name.'),
   ein: z.string().nullable().optional(),
   address_line1: z.string().nullable().optional(),
   city: z.string().nullable().optional(),
   state: z.string().nullable().optional(),
   postal_code: z.string().nullable().optional(),
-  default_tz: z.string(),
-  resend_from_email: z.string().email().nullable().optional().or(z.literal('')),
+  default_tz: z.string().min(1, 'Enter a time zone.'),
+  resend_from_email: z.string().email('Enter a valid sending address.').nullable().optional().or(z.literal('')),
   resend_from_name: z.string().nullable().optional(),
   receipt_signatory_name: z.string().nullable().optional(),
   receipt_disclaimer: z.string().nullable().optional(),
   // These four arrive with the charity_contact_and_receipt_lines migration
-  // (card #17); see `hasReceiptBoxes` below.
+  // (card #17).
   phone: z.string().nullable().optional(),
   website: z.string().nullable().optional(),
   receipt_tax_exempt_line: z.string().nullable().optional(),
   receipt_reply_to_email: z.string().nullable().optional(),
 });
 
-const RECEIPT_BOXES = ['phone', 'website', 'receipt_tax_exempt_line', 'receipt_reply_to_email'] as const;
+const receiptExtras = ['phone', 'website', 'receipt_tax_exempt_line', 'receipt_reply_to_email'] as const;
+const saveLabels = { facts: 'Save details', sender: 'Save sender', receipts: 'Save receipts' };
+const fields = {
+  facts: ['name', 'ein', 'default_tz', 'address_line1', 'city', 'state', 'postal_code'],
+  sender: ['resend_from_name', 'resend_from_email'],
+  receipts: ['receipt_signatory_name', 'receipt_disclaimer', ...receiptExtras],
+} as const;
 
-function SettingsCard({ charity }: { charity: Record<string, unknown> }) {
+type SettingsSection = keyof typeof fields;
+type SettingsField = (typeof fields)[SettingsSection][number];
+
+function SettingsCard({ charity, section }: { charity: CharityRow; section: SettingsSection }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const { register, handleSubmit, reset, formState: { isSubmitting, isDirty } } = useForm({
-    defaultValues: charity as Record<string, string>,
-  });
+  const values = () => Object.fromEntries(fields[section].map(key => [key, charity[key] ?? '']));
+  const { register, handleSubmit, reset, formState: { isDirty, dirtyFields } } =
+    useForm<Record<string, string>>({ defaultValues: values() });
 
-  // The boxes for the charity's phone, website, tax-exempt line and reply-to
-  // show once their columns are in the database. Before that the row has no
-  // such keys, the boxes are not drawn, and a save does not name them.
-  const hasReceiptBoxes = 'receipt_tax_exempt_line' in charity;
-  // The logo's box shows once its column is there (the receipt_logo
-  // migration). It keeps its own file and saves by itself; the form's Save
-  // never names the column.
-  const hasLogoBox = 'receipt_logo_path' in charity;
+  // A change on another screen refetches this charity. Refresh untouched
+  // values, but preserve edits in a section the user has left open.
+  useEffect(() => {
+    reset(values(), { keepDirtyValues: true, keepDirty: true });
+  }, [charity, section, reset]);
 
   const update = useMutation({
-    mutationFn: async (values: Record<string, string>) => {
-      const parsed = settingsSchema.partial().parse(values);
-      const boxes: Record<string, string | null> = {};
-      if (hasReceiptBoxes) {
-        // An emptied box is saved as nothing, not as an empty line.
-        for (const key of RECEIPT_BOXES) boxes[key] = parsed[key]?.trim() || null;
-        const replyTo = boxes.receipt_reply_to_email;
-        if (replyTo && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(replyTo)) {
-          throw new Error('Reply-to for receipts is not an email address.');
-        }
+    mutationFn: async (input: Record<string, string>) => {
+      // Only write fields changed on this screen. In particular, saving a
+      // name must never restore an older sender or receipt reply address.
+      const patch: Record<string, string | null> = {};
+      for (const key of fields[section]) {
+        if (!dirtyFields[key]) continue;
+        const value = input[key].trim();
+        patch[key] = value || (key === 'name' || key === 'default_tz' ? '' : null);
       }
-      // An emptied sender box is saved as nothing, not as "": an empty name
-      // was sent as the From name and refused (card #17's tenth fault).
-      const sender = {
-        resend_from_email: parsed.resend_from_email?.trim() || null,
-        resend_from_name: parsed.resend_from_name?.trim() || null,
-      };
-      const { error } = await supabase
-        .from('charities')
-        .update({ ...parsed, ...boxes, ...sender })
-        .eq('id', charity.id as string);
+      const replyTo = patch.receipt_reply_to_email;
+      if (replyTo && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(replyTo)) {
+        throw new Error('Enter a valid reply address for receipts.');
+      }
+      const parsed = settingsSchema.partial().safeParse(patch);
+      if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+      const { error } = await supabase.from('charities').update(parsed.data).eq('id', charity.id);
       if (error) throw error;
+      return patch;
     },
-    onSuccess: (_data, values) => {
+    onSuccess: (patch, input) => {
+      reset({ ...input, ...Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])) });
       qc.invalidateQueries({ queryKey: ['charity', charity.id] });
-      // What was saved is where the form starts from now, so "unsaved" goes
-      // and Save waits for the next change.
-      reset(values);
+      if (section === 'facts') qc.invalidateQueries({ queryKey: ['charities'] });
     },
   });
 
-  const headerId = `settings-header-${charity.id as string}`;
-  const panelId = `settings-panel-${charity.id as string}`;
-
+  const input = (key: SettingsField, label: string, type = 'text') => {
+    const id = 'charity-' + key;
+    return (
+      <div>
+        <label className="label" htmlFor={id}>{label}</label>
+        {type === 'textarea' ? (
+          <textarea id={id} className="field" rows={3} {...register(key)} />
+        ) : (
+          <input id={id} className="field" type={type} required={key === 'name' || key === 'default_tz'} {...register(key)} />
+        )}
+      </div>
+    );
+  };
   return (
-    <form
-      className="card space-y-4"
-      onSubmit={handleSubmit((v) => update.mutateAsync(v))}
-    >
-      <button
-        type="button"
-        id={headerId}
-        aria-controls={panelId}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="-m-2 flex w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-lg p-2 text-left hover:bg-ink-50 dark:hover:bg-ink-900 focus:outline-none focus:ring-2 focus:ring-accent/40"
-      >
-        <h2 className="font-semibold truncate">
-          Settings - <span className="text-ink-600 dark:text-ink-300 font-normal">{charity.name as string}</span>
-          {isDirty && <span className="ml-2 text-xs text-amber-600">unsaved</span>}
-        </h2>
-        <svg
-          className={`h-4 w-4 shrink-0 text-ink-500 dark:text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            fillRule="evenodd"
-            d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z"
-            clipRule="evenodd"
-          />
-        </svg>
+    <form className="card space-y-4" onSubmit={handleSubmit(v => update.mutate(v))}>
+      <fieldset disabled={update.isPending} className="min-w-0 space-y-4">
+        {section === 'facts' && (
+          <>
+            <legend className="font-semibold">Charity details</legend>
+            {input('name', 'Name')}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {input('ein', 'EIN')}
+              {input('default_tz', 'Time zone')}
+            </div>
+            {input('address_line1', 'Address')}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {input('city', 'City')}
+              {input('state', 'State')}
+              {input('postal_code', 'ZIP')}
+            </div>
+          </>
+        )}
+        {section === 'sender' && (
+          <>
+            <legend className="font-semibold">What sponsors see</legend>
+            <p className="text-sm text-ink-600 dark:text-ink-300">
+              Your team uses this sender for sponsor emails and receipts. Changing it leaves personal inboxes and sign-ins alone.
+            </p>
+            {input('resend_from_name', 'From name')}
+            {input('resend_from_email', 'From address', 'email')}
+          </>
+        )}
+        {section === 'receipts' && (
+          <>
+            <legend className="font-semibold">Donation receipts</legend>
+            {'receipt_tax_exempt_line' in charity && (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {input('phone', 'Phone printed on receipts', 'tel')}
+                  {input('website', 'Website printed on receipts')}
+                </div>
+                <div>
+                  {input('receipt_reply_to_email', 'Reply-to for receipts', 'email')}
+                  <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
+                    Leave blank to send donor replies to the charity’s sending address.
+                  </p>
+                </div>
+                {input('receipt_tax_exempt_line', 'Tax-exempt line', 'textarea')}
+              </>
+            )}
+            {input('receipt_signatory_name', 'Receipt signatory')}
+            {input('receipt_disclaimer', 'Receipt disclaimer', 'textarea')}
+          </>
+        )}
+      </fieldset>
+      {update.error && <p role="alert" className="text-red-600 text-sm">{update.error.message}</p>}
+      <button type="submit" className="btn-primary w-full" disabled={!isDirty || update.isPending}>
+        {update.isPending ? 'Saving…' : saveLabels[section]}
       </button>
-
-      {open && (
-        <div id={panelId} role="region" aria-labelledby={headerId} className="space-y-4">
-          <div>
-            <label className="label">Name</label>
-            <input className="field" {...register('name')} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">EIN</label>
-              <input className="field" {...register('ein')} />
-            </div>
-            <div>
-              <label className="label">Time zone</label>
-              <input className="field" {...register('default_tz')} />
-            </div>
-          </div>
-          <div>
-            <label className="label">Address</label>
-            <input className="field" {...register('address_line1')} />
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="label">City</label>
-              <input className="field" {...register('city')} />
-            </div>
-            <div>
-              <label className="label">State</label>
-              <input className="field" {...register('state')} />
-            </div>
-            <div>
-              <label className="label">ZIP</label>
-              <input className="field" {...register('postal_code')} />
-            </div>
-          </div>
-          {hasReceiptBoxes && (
-            <div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label" htmlFor={`${panelId}-phone`}>Phone</label>
-                  <input className="field" id={`${panelId}-phone`} type="tel" {...register('phone')} />
-                </div>
-                <div>
-                  <label className="label" htmlFor={`${panelId}-website`}>Website</label>
-                  <input className="field" id={`${panelId}-website`} {...register('website')} />
-                </div>
-              </div>
-              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-                Printed under the address on a receipt, as typed. Empty: not printed.
-              </p>
-            </div>
-          )}
-          <div>
-            <label className="label">Resend from email</label>
-            <input className="field" type="email" {...register('resend_from_email')} />
-          </div>
-          <div>
-            <label className="label">Resend from name</label>
-            <input className="field" {...register('resend_from_name')} />
-          </div>
-          {hasReceiptBoxes && (
-            <div>
-              <label className="label" htmlFor={`${panelId}-reply-to`}>Reply-to for receipts</label>
-              <input
-                className="field"
-                id={`${panelId}-reply-to`}
-                type="email"
-                {...register('receipt_reply_to_email')}
-              />
-              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-                A donor&apos;s reply to a receipt email goes to this address. Empty: it goes to the sender&apos;s address.
-              </p>
-            </div>
-          )}
-          <div>
-            <label className="label">Receipt signatory</label>
-            <input className="field" {...register('receipt_signatory_name')} />
-          </div>
-          <div>
-            <label className="label">Receipt disclaimer</label>
-            <textarea className="field" rows={3} {...register('receipt_disclaimer')} />
-          </div>
-          {hasReceiptBoxes && (
-            <div>
-              <label className="label" htmlFor={`${panelId}-tax-exempt`}>Tax-exempt line</label>
-              <textarea
-                className="field"
-                id={`${panelId}-tax-exempt`}
-                rows={2}
-                placeholder="For example: Your Charity is a 501(c)(3) tax-exempt organization."
-                {...register('receipt_tax_exempt_line')}
-              />
-              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-                Your own sentence about the charity&apos;s tax-exempt status, printed on a receipt under the disclaimer.
-                Empty: the receipt prints no such line.
-              </p>
-            </div>
-          )}
-          {update.error && <p className="text-red-600 text-sm">{(update.error as Error).message}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={!isDirty || isSubmitting}>
-            {isSubmitting ? 'Saving...' : 'Save'}
-          </button>
-          {hasLogoBox && (
-            <ReceiptLogoBox
-              charityId={charity.id as string}
-              path={typeof charity.receipt_logo_path === 'string' && charity.receipt_logo_path ? charity.receipt_logo_path : null}
-            />
-          )}
-        </div>
+      {isDirty ? <p className="text-sm text-amber-700 dark:text-amber-400">Unsaved changes</p>
+        : update.isSuccess && <p role="status" className="text-sm">Saved for {charity.name}.</p>}
+      {section === 'receipts' && 'receipt_logo_path' in charity && (
+        <ReceiptLogoBox charityId={charity.id} path={charity.receipt_logo_path ?? null} />
       )}
     </form>
   );

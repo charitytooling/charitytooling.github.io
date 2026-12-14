@@ -15,7 +15,6 @@ import { useMyMemberships, useProfile } from '@/state/profile';
 import { useMyMail } from '@/state/sponsorMail';
 import { useTemplates } from '@/state/templates';
 import { useCharityVerifications } from '@/state/verifications';
-import { jumpTo } from '../admin/JumpRow';
 
 // Keep ordinary Settings visits light. Back from Admin reopens the checklist
 // and reads the same queries the editors invalidate when they save.
@@ -33,7 +32,7 @@ export function GettingStarted() {
       <h2>
         <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left font-semibold"
           aria-controls="settings-setup" aria-expanded={open} onClick={toggle}>
-          Getting started
+          Setup checklist
           <span className="text-sm font-medium underline">{open ? 'Hide' : 'Show checklist'}</span>
         </button>
       </h2>
@@ -71,16 +70,6 @@ function SetupAccess() {
       role={role}
     />
   );
-}
-
-function Jump({ id, children }: { id: string; children: ReactNode }) {
-  function go() {
-    const target = jumpTo(id) ?? jumpTo('settings-account');
-    if (!target) return;
-    target.tabIndex = -1;
-    target.focus({ preventScroll: true });
-  }
-  return <button type="button" className="min-h-[44px] font-medium underline" onClick={go}>{children}</button>;
 }
 
 // Practice uses the same shortcuts and charity clock as NextStep, but never
@@ -183,11 +172,11 @@ function Checklist({ charity, userId, name, role }: {
       <h3 className="font-semibold">Your outreach</h3>
       <ul className="divide-y divide-ink-100 dark:divide-ink-800" aria-live="polite">
         <li>
-          <Jump id="settings-account">Your name</Jump> · {name?.trim() ? 'Name ready.' : 'Missing. Add it in Account.'}
+          <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=profile">Your name</Link> · {name?.trim() ? 'Name ready.' : 'Missing. Add it in Account.'}
         </li>
         <PhoneCheck charityId={id} userId={userId} />
         <li className={mail.state === 'no' ? 'py-2' : ''}>
-          {mail.state === 'no' ? <strong>Sponsor Gmail</strong> : <Jump id="settings-mailboxes">Google mailboxes</Jump>}
+          {mail.state === 'no' ? <strong>Sponsor Gmail</strong> : <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=inboxes">Google mailboxes</Link>}
           {' · '}{mailStatus[mail.state]}
         </li>
       </ul>
@@ -236,7 +225,7 @@ function PhoneCheck({ charityId, userId }: { charityId: string; userId: string }
 
   return (
     <li className={active ? '' : 'py-2'}>
-      {active ? <Jump id="settings-reach">Your phone</Jump> : <strong>Calls</strong>}
+      {active ? <Link className="inline-flex min-h-11 items-center font-medium underline" to="/settings?section=phone">Your phone</Link> : <strong>Calls</strong>}
       {' · '}{status()}
     </li>
   );

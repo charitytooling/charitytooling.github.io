@@ -189,13 +189,19 @@ for (const admin of [false, true]) {
 state.user = 'rae';
 state.charity = 'grove';
 seen.length = 0;
-assert.match(header(), /href="\/admin"/);
+const mixed = header();
+assert.match(mixed, /href="\/admin\/charities\/brook"/);
+assert.doesNotMatch(mixed, /href="\/admin"|\/admin\/charities\/grove/);
+for (const section of ['profile', 'email', 'phone', 'app', 'inboxes', 'calendar']) {
+  assert.ok(mixed.includes('href="/settings?section=' + section + '"'));
+}
 assert.ok(!seen.some(key => key.includes('pending-count')));
 put(['memberships', 'rae'], [{ charity_id: 'grove', role: 'rep' }]);
 assert.doesNotMatch(header(), /\/admin/);
 put(['profile', 'rae'], { ...rae, is_super_admin: true });
 put(['access-requests', 'pending-count'], 2);
-assert.match(header(), /href="\/admin".*>2<.*sign-in requests waiting/);
+assert.match(header(), /href="\/admin"/);
+assert.match(header(), /href="\/admin\/requests".*2 requests waiting/);
 put(['access-requests', 'pending-count'], 0);
 assert.doesNotMatch(header(), /waiting/);
 console.log('Getting started passed for admins, reps, interrupted checks, user and charity switches.');

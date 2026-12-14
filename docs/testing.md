@@ -38,10 +38,12 @@ and WebKit browsers. Set `PLAYWRIGHT_MODULE` to the absolute path to Playwrightâ
 loopback preview on its own port. It does not use an open demo, a real account or
 a live provider. The preview shuts down on success or test failure.
 
-The six exercises run in each engine. They check first-time setup, a shared
+The eight exercises run in each engine. They check first-time setup, a shared
 Inbox handoff, a busy Today list, the contact footer during a simulated call,
 draft recovery, and independent sharing from two inboxes followed by a briefing
-source jump. Use the separate [phone checks](../to-dos/owners-list.md) for real
+source jump. Settings checks cover personal drafts, role-specific menus and
+editing a different charity while keeping the active charity unchanged.
+Use the separate [phone checks](../to-dos/owners-list.md) for real
 audio and account verification. This optional suite is separate from CI.
 
 ## Database

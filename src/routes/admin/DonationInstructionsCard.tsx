@@ -317,7 +317,7 @@ export function DonationInstructionsCard({ charity }: { charity: CharityRow }) {
           </p>
           <p>
             Receipt formatting is controlled by the <em>Receipt signatory</em> and{' '}
-            <em>Receipt disclaimer</em> fields in the Settings card above. The Advanced
+            <em>Receipt disclaimer</em> fields under Donation receipts. The Advanced
             email section below overrides the receipt email's subject and body.
           </p>
 

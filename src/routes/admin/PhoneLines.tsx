@@ -1,3 +1,4 @@
+import { AdminBack } from './AdminBack';
 import { Link, Navigate } from 'react-router-dom';
 import { prettyNumber } from '@/lib/phone';
 import { dayWords, endWords, switchWord, type LineRow } from '@/lib/phoneLines';
@@ -27,16 +28,12 @@ export function PhoneLines() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Phone lines</h1>
-          <p className="text-ink-500 dark:text-ink-400 text-sm">
-            Each number and the charity it belongs to. Calls and texts to a number are filed under that charity.
-          </p>
-        </div>
-        <Link to="/admin" className="text-ink-500 dark:text-ink-400 text-sm">
-          Back
-        </Link>
+      <header>
+        <AdminBack platform />
+        <h1 className="text-2xl font-semibold">Phone lines</h1>
+        <p className="text-ink-500 dark:text-ink-400 text-sm">
+          Each number and the charity it belongs to. Calls and texts to a number are filed under that charity.
+        </p>
       </header>
 
       {all.isLoading ? (
@@ -78,7 +75,7 @@ export function PhoneLines() {
                   {without.map((c) => (
                     <li key={c.id}>
                       <Link
-                        to={`/admin/charities/${c.id}`}
+                        to={`/admin/charities/${c.id}?section=routing`}
                         className="flex min-h-[44px] items-center justify-between gap-2 text-sm hover:text-accent"
                       >
                         <span className="min-w-0 break-words">
@@ -105,7 +102,7 @@ export function PhoneLines() {
                     <li key={l.id} className="py-2 text-sm">
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="font-medium">{prettyNumber(l.phone_number)}</span>
-                        <Link to={`/admin/charities/${l.charity_id}`} className="text-accent hover:underline">
+                        <Link to={`/admin/charities/${l.charity_id}?section=routing`} className="text-accent hover:underline">
                           {l.charity_name}
                         </Link>
                         {l.charity_is_sandbox && <SandboxTag />}
@@ -136,7 +133,7 @@ function SandboxTag() {
 function LiveLine({ line, from }: { line: LineRow; from: LineRow | null }) {
   return (
     <Link
-      to={`/admin/charities/${line.charity_id}`}
+      to={`/admin/charities/${line.charity_id}?section=routing`}
       className="card flex items-center justify-between gap-3 hover:border-accent/40 transition"
     >
       <div className="min-w-0 space-y-1">

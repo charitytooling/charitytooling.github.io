@@ -413,7 +413,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
                 <>
                   {' '}
                   {isAdmin ? (
-                    <Link to={`/admin/charities/${customer.charity_id}`} className="font-semibold text-accent underline dark:text-blue-300">
+                    <Link to={`/admin/charities/${customer.charity_id}?section=facts`} className="font-semibold text-accent underline dark:text-blue-300">
                       Or fill the fact in on the charity's page.
                     </Link>
                   ) : (
@@ -432,7 +432,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
               {gapHomes.has('signature') && (
                 <>
                   {' '}
-                  <Link to="/settings" className="font-semibold text-accent underline dark:text-blue-300">
+                  <Link to="/settings?section=email" className="font-semibold text-accent underline dark:text-blue-300">
                     Your signature is set in Settings.
                   </Link>
                 </>
@@ -440,8 +440,8 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
               {gapHomes.has('name') && (
                 <>
                   {' '}
-                  <Link to="/settings" className="font-semibold text-accent underline dark:text-blue-300">
-                    Your name is saved in Settings, under Account.
+                  <Link to="/settings?section=profile" className="font-semibold text-accent underline dark:text-blue-300">
+                    Your name is saved in Profile &amp; sign-in.
                   </Link>
                 </>
               )}
@@ -493,7 +493,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
               <p className="text-sm text-ink-500 dark:text-ink-400">
                 The library is empty.{' '}
                 {isAdmin ? (
-                  <Link to={`/admin/charities/${customer.charity_id}`} className="text-accent underline dark:text-blue-300">
+                  <Link to={`/admin/charities/${customer.charity_id}?section=templates`} className="text-accent underline dark:text-blue-300">
                     Add links and files on the charity's page.
                   </Link>
                 ) : (
@@ -588,7 +588,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
             ) : (
               <p className="text-sm text-ink-500 dark:text-ink-400">
                 You have not saved a meeting link yet.{' '}
-                <Link to="/settings" className="text-accent underline dark:text-blue-300">
+                <Link to="/settings?section=phone" className="text-accent underline dark:text-blue-300">
                   Save yours in Settings.
                 </Link>
               </p>

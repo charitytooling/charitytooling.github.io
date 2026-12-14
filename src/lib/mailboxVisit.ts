@@ -5,7 +5,7 @@ type Sponsor = { id: string; charity_id: string; archived_at: string | null };
 
 export function mailboxLink(visit: Visit, destination: 'settings' | 'sponsor') {
   return {
-    to: destination === 'settings' ? '/settings' : `/contact/${visit.customerId}`,
+    to: destination === 'settings' ? '/settings?section=inboxes' : `/contact/${visit.customerId}`,
     state: { mailboxVisit: visit },
     replace: destination === 'sponsor',
   };

@@ -170,7 +170,7 @@ export function NotRingingHelp({
               ) : (
                 'The phone we ring is the one you saved in '
               )}
-              <Link to="/settings" className="text-accent underline" onClick={dismissActiveCall}>
+              <Link to="/settings?section=phone" className="text-accent underline" onClick={dismissActiveCall}>
                 Settings
               </Link>
               .

@@ -22,22 +22,6 @@ import {
   type GoogleMailbox,
 } from '@/state/sponsorMail';
 
-// Settings, "Google mailboxes".
-//
-// A charity-specific choice verifies a Workspace mailbox separately. The
-// sign-in list below is only for app identities and automatic selection.
-// A mailbox choice cannot be added by typing an address or by an admin.
-//
-// The switch: a person can turn mail reading off for themself. With it off
-// the app reads none of their mailboxes, in any charity, and no page offers
-// their mail; what they already saved on sponsors stays. Only they can see
-// or change it, and it is here so they can turn it back on. Hidden until the
-// function and its table can keep the choice.
-//
-// Shown only where it can matter: the charity in view offers mail to this
-// person (or would, once they connect a mailbox or sign in with Google), they
-// already have a mailbox connected, or they turned mail reading off. Everyone
-// else sees nothing.
 export function MailboxesSection() {
   const { user } = useAuth();
   const { activeCharityId } = useActiveCharity();
@@ -51,10 +35,104 @@ export function MailboxesSection() {
     matchesMailboxSponsor(visit, sponsor.data);
   const setting = useMailboxSetting(user?.id, activeCharityId);
   const scoped = setting.data?.enabled || setting.data?.selected;
+  const card = useRef<HTMLElement>(null);
+  const reading = useMailReading(user?.id, true);
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (setting.isLoading || !visit || !canReturn || !card.current || focused.current === location.key) return;
+    focused.current = location.key;
+    releaseTopHold();
+    card.current.focus({ preventScroll: true });
+    card.current.scrollIntoView({ block: 'start' });
+  }, [visit, canReturn, location.key, setting.isLoading]);
+  const readingOff = reading.data?.off ?? setting.data?.reading_off ?? mail.state === 'off';
+  const signIn = (user?.email ?? '').trim().toLowerCase();
+  if (!user || setting.isLoading) return <p role="status">Checking your inboxes…</p>;
+
+  return (
+    <section ref={card} id="settings-mailboxes" tabIndex={-1} aria-label="Google mailboxes" className="card space-y-3 scroll-under-tall-top-bar">
+      {(!scoped || !name || !setting.data || setting.isError) &&
+          <h2 className="font-semibold">Google mailboxes</h2>}
+      {visit && canReturn && (
+        <Link {...mailboxLink(visit, 'sponsor')}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline [overflow-wrap:anywhere] dark:text-blue-300">
+          Return to sponsor · {displayName(sponsor.data)}
+        </Link>
+      )}
+      {activeCharityId && name && scoped && setting.data && !setting.isError && (
+        <CharityMailbox
+          key={[user.id, activeCharityId, readingOff, setting.data.signed_in, setting.data.enabled, ...setting.data.domains].join('/')}
+          charityId={activeCharityId} name={name} account={signIn} setting={setting.data} automatic={mail.address} readingOff={readingOff}
+        />
+      )}
+      {setting.isError && <p role="alert" className="text-sm">Couldn’t check this charity’s mailbox. Refresh Settings to try again.</p>}
+      {!scoped && mail.address && !readingOff &&
+        <p className="text-sm [overflow-wrap:anywhere]">{name} · {mail.address}</p>}
+      {!scoped && mail.state === 'connect' && mail.domains.length > 0 && (
+        <p className="text-sm">
+          {name ?? 'This charity'} uses {mail.domains.join(', ')}. If you already use your work address to sign in to Charity Tooling, open the app in a separate browser profile and sign in with that address.
+        </p>
+      )}
+      {!scoped && mail.state === 'sign-in' && (
+        <p className="text-sm">To have your mail read in the charity in view, sign out and sign in again with the Google button.</p>
+      )}
+      {!setting.isError && !scoped && mail.state === 'no' && (
+        <p className="text-sm">No inboxes are available here. Ask your charity administrator about Google Workspace.</p>
+      )}
+      <p className="text-sm text-ink-600 dark:text-ink-300">Connecting an inbox leaves the charity’s sending address unchanged.</p>
+      <Link to="/settings?section=email" className="inline-flex min-h-11 items-center text-sm text-accent underline dark:text-blue-300">
+        {readingOff ? 'Sponsor email is paused · Review privacy settings' : 'Email signature & privacy'}
+      </Link>
+    </section>
+  );
+}
+
+// One privacy preference for the signed-in person, across all charities.
+export function MailPrivacy() {
+  const { user } = useAuth();
+  const reading = useMailReading(user?.id, true);
+  const setReading = useSetMailReading(user?.id);
+  const [said, setSaid] = useState<string | null>(null);
+  if (reading.isLoading) return <p role="status">Checking email privacy…</p>;
+  if (!reading.data) return <p className="card text-sm">Sponsor email privacy controls are unavailable.</p>;
+  const readingOff = reading.data.off;
+  const turnReading = async (on: boolean) => {
+    setSaid(null);
+    try {
+      await setReading.mutateAsync(!on);
+    } catch (err) {
+      setSaid(refusalWords(await refusalWord(err)));
+    }
+  };
+
+  return (
+    <section className="card space-y-2">
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+        <span>
+          <span className="block text-sm font-medium">Show sponsor email</span>
+          <span className="block text-xs text-ink-500 dark:text-ink-400">
+            {readingOff ? 'Paused for all charities. Saved History stays visible.' : 'All charities · Private until you save to History.'}
+          </span>
+        </span>
+        <span className="relative inline-flex shrink-0">
+          <input type="checkbox" role="switch" className="peer sr-only" checked={!readingOff}
+            disabled={setReading.isPending} onChange={(e) => void turnReading(e.target.checked)} />
+          <span className="h-6 w-11 rounded-full bg-ink-400 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50" />
+          <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+        </span>
+      </label>
+      {said && <p role="alert" className="text-sm text-red-600">{said}</p>}
+    </section>
+  );
+}
+
+// Login identities are independent of the verified inboxes in each charity.
+export function GoogleSignIns() {
+  const { user } = useAuth();
   const boxes = useGoogleMailboxes(user?.id);
   const disconnect = useDisconnectMailbox(user?.id);
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(() => returnedWords());
+  const [said, setSaid] = useState<string | null>(() => cameBackFromConnect() ? returnedWords() : null);
   // Back from Google after pressing Connect here: what the person left with,
   // read once. With it the card can say what came of it, and bring itself
   // into view, in place of a silent page.
@@ -65,13 +143,19 @@ export function MailboxesSection() {
   const now = (boxes.data?.mailboxes ?? []).map((m) => m.address).join(' ');
 
   useEffect(() => {
-    if (!back || !loaded) return;
+    if (!back) return;
+    // Consume the return immediately. The lookup can fail or the user can
+    // leave early, and either way the gear must open Settings again.
     forgetConnect();
     // The reason is in the address bar. Once it is on screen, drop it, so a
     // reload or a bookmark does not show it again.
     if (new URLSearchParams(window.location.search).has('error')) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash);
     }
+  }, [back]);
+
+  useEffect(() => {
+    if (!back || !loaded) return;
     const fresh = now.split(' ').filter((a) => a && !back.had.includes(a));
     if (!said) setConnected(fresh);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -81,32 +165,8 @@ export function MailboxesSection() {
   }, [back, loaded]);
 
   const mailboxes = boxes.data?.mailboxes ?? [];
-  // Someone just back from Google is always told what came of it.
-  const matters = mail.state !== 'no' || mailboxes.length >= 2 || !!back || !!scoped;
-  // Their own switch, asked only where the section shows at all.
-  const reading = useMailReading(user?.id, matters && !boxes.isLoading);
-  const setReading = useSetMailReading(user?.id);
-  const focused = useRef<string | null>(null);
-  useEffect(() => {
-    if (!visit || !canReturn || !card.current || focused.current === location.key) return;
-    focused.current = location.key;
-    releaseTopHold();
-    card.current.focus({ preventScroll: true });
-    card.current.scrollIntoView({ block: 'start' });
-  }, [visit, canReturn, location.key]);
-  if (!user || boxes.isLoading) return null;
-  if (!matters) return null;
-  const readingOff = reading.data ? reading.data.off : mail.state === 'off';
-
-  const turnReading = async (on: boolean) => {
-    setSaid(null);
-    try {
-      await setReading.mutateAsync(!on);
-    } catch (err) {
-      setSaid(refusalWords(await refusalWord(err)));
-    }
-  };
-
+  if (!user || boxes.isLoading) return <p role="status">Checking sign-in addresses…</p>;
+  if (boxes.isError) return <p role="alert" className="card text-sm">Couldn’t check Google sign-in addresses.</p>;
   const signIn = (user.email ?? '').trim().toLowerCase();
 
   const connect = async () => {
@@ -148,98 +208,54 @@ export function MailboxesSection() {
   };
 
   return (
-    <section ref={card} id="settings-mailboxes" tabIndex={-1} aria-label="Google mailboxes" className="card space-y-3 scroll-under-tall-top-bar">
-      {(!scoped || !name || !setting.data || setting.isError || setReading.isPending) &&
-          <h2 className="font-semibold">Google mailboxes</h2>}
-      {visit && canReturn && (
-        <Link {...mailboxLink(visit, 'sponsor')}
-          className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline [overflow-wrap:anywhere] dark:text-blue-300">
-          Return to sponsor · {displayName(sponsor.data)}
-        </Link>
+    <section ref={card} tabIndex={-1} className="card scroll-under-tall-top-bar space-y-2">
+      <h2 className="font-semibold">Google sign-in addresses</h2>
+      {mailboxes.length === 0 ? (
+        <p className="text-sm text-ink-500 dark:text-ink-400">You have no Google sign-in addresses.</p>
+      ) : (
+        <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+          {mailboxes.map((m) => (
+            <li key={m.identity.identity_id} className="flex items-center justify-between gap-3 py-1">
+              <span className="min-w-0 text-sm">
+                <span className="break-all">{m.address}</span>
+                {m.address === signIn && <span className="block text-xs text-ink-500 dark:text-ink-400">The address on your account</span>}
+              </span>
+              {m.address !== signIn && (boxes.data?.identities ?? 0) >= 2 && (
+                <button
+                  type="button"
+                  className="btn-ghost min-h-[44px] shrink-0"
+                  onClick={() => void remove(m)}
+                  disabled={disconnect.isPending || busy}
+                  aria-label={`Disconnect ${m.address}`}
+                >
+                  Disconnect
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-      {activeCharityId && name && scoped && setting.data && !setting.isError && !setReading.isPending && (
-        <CharityMailbox
-          key={[user.id, activeCharityId, readingOff, setting.data.signed_in, setting.data.enabled, ...setting.data.domains].join('/')}
-          charityId={activeCharityId} name={name} account={signIn} setting={setting.data} automatic={mail.address} readingOff={readingOff}
-        />
+      {import.meta.env.MODE !== 'standin' && (
+        <div className="space-y-1">
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Add another login only if it has no Charity Tooling account. For sponsor email, use My Google inboxes.
+          </p>
+          <button type="button" className="btn-ghost min-h-11" onClick={() => void connect()} disabled={busy}>
+            Add Google sign-in
+          </button>
+        </div>
       )}
-      {setting.isError && <p role="alert" className="text-sm">Couldn’t check this charity’s mailbox. Refresh Settings to try again.</p>}
-      {!scoped && mail.address && !readingOff &&
-        <p className="text-sm [overflow-wrap:anywhere]">{name} · {mail.address}</p>}
-      {!scoped && mail.state === 'connect' && mail.domains.length > 0 && (
-        <p className="text-sm">
-          {name ?? 'This charity'} uses {mail.domains.join(', ')}. If you already use your work address to sign in to Charity Tooling, open the app in a separate browser profile and sign in with that address.
-        </p>
-      )}
-      {!scoped && mail.state === 'sign-in' && (
-        <p className="text-sm">To have your mail read in the charity in view, sign out and sign in again with the Google button.</p>
-      )}
-      {reading.data ? (
-        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-          <span>
-            <span className="block text-sm font-medium">Show sponsor email</span>
-            <span className="block text-xs text-ink-500 dark:text-ink-400">
-              {readingOff ? 'Paused for all charities. Saved History stays visible.' : 'All charities · Private until you save to History.'}
-            </span>
-          </span>
-          <span className="relative inline-flex shrink-0">
-            <input type="checkbox" role="switch" className="peer sr-only" checked={!readingOff}
-              disabled={setReading.isPending} onChange={(e) => void turnReading(e.target.checked)} />
-            <span className="h-6 w-11 rounded-full bg-ink-400 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50" />
-            <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
-          </span>
-        </label>
-      ) : readingOff && <p className="text-sm">Sponsor mail is paused for all charities.</p>}
-      <details className="border-t border-ink-200 dark:border-ink-800">
-        <summary className="min-h-11 cursor-pointer pt-3 text-sm font-medium text-ink-600 dark:text-ink-300">Google sign-in addresses</summary>
-        {mailboxes.length === 0 ? (
-          <p className="text-sm text-ink-500 dark:text-ink-400">You have no Google sign-in addresses.</p>
-        ) : (
-          <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-            {mailboxes.map((m) => (
-              <li key={m.identity.identity_id} className="flex items-center justify-between gap-3 py-1">
-                <span className="min-w-0 text-sm">
-                  <span className="break-all">{m.address}</span>
-                  {m.address === signIn && <span className="block text-xs text-ink-500 dark:text-ink-400">The address on your account</span>}
-                </span>
-                {m.address !== signIn && (boxes.data?.identities ?? 0) >= 2 && (
-                  <button
-                    type="button"
-                    className="btn-ghost min-h-[44px] shrink-0"
-                    onClick={() => void remove(m)}
-                    disabled={disconnect.isPending || busy}
-                    aria-label={`Disconnect ${m.address}`}
-                  >
-                    Disconnect
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {import.meta.env.MODE !== 'standin' && (
-          <div className="space-y-1">
-            <p className="text-xs text-ink-500 dark:text-ink-400">
-              Add another login only if it has no Charity Tooling account. {scoped && 'For sponsor email, use Add inbox above.'}
-            </p>
-            <button type="button" className="btn-ghost min-h-11" onClick={() => void connect()} disabled={busy}>
-              Add Google sign-in
-            </button>
-          </div>
-        )}
-      </details>
+      <Link to="/settings?section=inboxes" className="inline-flex min-h-11 items-center text-sm text-accent underline dark:text-blue-300">My Google inboxes</Link>
       {said && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {said === 'existing-account'
-            ? setting.data?.enabled
-              ? 'That address already signs in to another account. Verify the mailbox above to read its mail here. Both accounts will stay separate.'
-              : 'That address already signs in to another account. Open Charity Tooling in a separate browser profile and sign in with that Google address. Select the charity there. If it’s missing, ask the charity admin to check membership. Keep both accounts.'
+            ? 'That address already signs in to another account. To read sponsor email, verify it under My Google inboxes. Both accounts stay separate.'
             : said}
         </p>
       )}
       {connected && connected.length > 0 && (
         <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">
-          Added {connected.join(', ')} as a way to sign in. Check the mailbox shown for this charity.
+          Added {connected.join(', ')} as a way to sign in.
         </p>
       )}
       {connected && connected.length === 0 && (
@@ -260,7 +276,7 @@ function linkWords(err: unknown): string {
 function wordsFor(code: string, message: string): string {
   const m = message.toLowerCase();
   if (code === 'manual_linking_disabled' || m.includes('manual linking')) {
-    return 'Connecting a mailbox is not switched on for this app yet. Its owner can switch it on in the sign-in settings.';
+    return 'Adding another sign-in address is currently unavailable.';
   }
   if (code === 'identity_already_exists' || m.includes('already linked') || m.includes('already exists')) {
     return 'existing-account';

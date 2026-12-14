@@ -181,7 +181,7 @@ export function TopBar() {
       </div>
       {!activeCharityId && (
         <div className="bg-amber-50 text-amber-900 text-xs px-4 py-2 text-center border-t border-amber-100">
-          No charity selected. {isSuper ? 'Create one in Settings → Admin.' : 'Ask an admin to invite you.'}
+          No charity selected. {isSuper ? 'Create one in Settings → Platform tools.' : 'Ask an admin to invite you.'}
         </div>
       )}
       {touring && <TutorialFog cleared={pointedAt} />}

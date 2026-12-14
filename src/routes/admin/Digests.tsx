@@ -1,3 +1,4 @@
+import { AdminBack } from './AdminBack';
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useIsSuperAdmin } from '@/state/profile';
@@ -26,7 +27,8 @@ export function Digests() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-5">
-      <header className="flex items-start justify-between">
+      <AdminBack platform />
+      <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Activity digests</h1>
           <p className="text-ink-500 dark:text-ink-400 text-sm">

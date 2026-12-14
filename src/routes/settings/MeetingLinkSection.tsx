@@ -23,7 +23,8 @@ export function MeetingLinkSection() {
     setLoaded(true);
   }, [saved.data, loaded]);
 
-  if (!saved.data?.available) return null;
+  if (saved.isLoading) return <p role="status">Checking your meeting link…</p>;
+  if (!saved.data?.available) return <p className="card text-sm">Meeting links are currently unavailable.</p>;
 
   const current = saved.data.url;
   const dirty = text.trim() !== current;

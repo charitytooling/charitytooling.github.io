@@ -13,7 +13,7 @@ export function StarterSetPointer({ charityId, isAdmin, what }: { charityId: str
       {isAdmin ? (
         <>
           Or add the standard {what} in one go, on{' '}
-          <Link to={`/admin/charities/${charityId}`} className="font-semibold text-accent underline">
+          <Link to={`/admin/charities/${charityId}?section=templates`} className="font-semibold text-accent underline">
             the charity's page
           </Link>
           .

@@ -35,7 +35,7 @@ const TOTAL = STARTER_FAQ.length + STARTER_SCRIPT.length + STARTER_TEMPLATES.len
 // The standard set (to-do card #8, step 4): one button that gives a charity
 // the standard questions, call script and email, so a new charity does not
 // start from an empty FAQ. The wording names the charity's facts, so it reads
-// as that charity's own once the facts above are saved.
+// as that charity's own once the facts are saved.
 //
 // It shows the list first, adds only what the charity does not have, and
 // changes and deletes nothing. Only an admin sees it: saving an email
@@ -70,7 +70,7 @@ export function StarterSetCard({ charityId }: { charityId: string }) {
       <p className="text-sm text-ink-500 dark:text-ink-400">
         {count(STARTER_FAQ.length, 'question', 'questions')} a sponsor asks, a call script of{' '}
         {count(STARTER_SCRIPT.length, 'step', 'steps')}, and {count(STARTER_TEMPLATES.length, 'email', 'emails')} to
-        send after a call. The wording names the facts above, so it reads as this charity's own.
+        send after a call. The wording uses the facts saved under Charity details &amp; facts.
       </p>
       {failed ? (
         <p className="text-sm text-red-600">What this charity has already could not be read. Reload the page.</p>
@@ -201,8 +201,8 @@ function StarterSetDialog({ charityId, plan, onClose }: { charityId: string; pla
           </p>
           {total > 0 && (
             <p className="text-sm text-ink-500 dark:text-ink-400">
-              They are this charity's own now: change the wording in the FAQ, in the call script, or under Email
-              templates below. Where a fact above is empty, the answer says so until the fact is saved.
+              Edit the wording in the FAQ, call script or email templates. Missing facts stay marked until you
+              add them under Charity details &amp; facts.
             </p>
           )}
           <button type="button" className="btn-primary w-full" onClick={onClose}>

@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { cameBackFromConnect } from '@/lib/mailboxConnect';
+import { SettingsLink, SettingsTask } from '@/components/SettingsMenu';
+import { useMyCharities } from '@/state/charities';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
@@ -15,7 +19,7 @@ import { InsertFact } from '@/components/InsertFact';
 import { signatureValue } from '@/lib/fields';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useEmailSignature, useFieldValues } from '@/state/fields';
-import { useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state/profile';
+import { useIsCharityAdmin, useProfile, useUpdateContactSort, type ContactQueueSort } from '@/state/profile';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { hardReloadForUpdate } from '@/lib/hardReload';
 import { openTutorial } from '@/state/tutorial';
@@ -23,15 +27,12 @@ import { AgentsSection } from './settings/AgentsSection';
 import { CalendarFeedSection } from './settings/CalendarFeedSection';
 import { GettingStarted } from './settings/GettingStarted';
 import { LeaveCharitySection } from './settings/LeaveCharitySection';
-import { MailboxesSection } from './settings/MailboxesSection';
+import { GoogleSignIns, MailboxesSection, MailPrivacy } from './settings/MailboxesSection';
 import { MeetingLinkSection } from './settings/MeetingLinkSection';
 import { PhoneSection } from './settings/PhoneSection';
-import { RecordingNoticeSection } from './settings/RecordingNoticeSection';
-import { SettingsHeader } from './settings/SettingsHeader';
+import { SettingsHeader, titles } from './settings/SettingsHeader';
 import { YourNameForm } from './settings/YourNameForm';
 import { askConfirm } from '@/components/ConfirmDialog';
-import { PageGroup } from '@/components/PageGroup';
-import { JumpRow } from './admin/JumpRow';
 
 type Prefs = {
   followups_due: boolean;
@@ -41,7 +42,118 @@ type Prefs = {
 };
 
 export function SettingsPage() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const requested = params.get('section');
+  // Identity linking and its errors can return to the old bare Settings URL.
+  if (!requested && cameBackFromConnect()) return <Navigate replace to="/settings?section=profile" />;
+  const section = requested && Object.hasOwn(titles, requested) ? requested as keyof typeof titles : null;
+  return <SettingsContent key={user?.id} section={section} setup={params.get('setup') === '1'} />;
+}
+
+function SettingsContent({ section, setup }: { section: keyof typeof titles | null; setup: boolean }) {
+  const { activeCharityId } = useActiveCharity();
+  const charities = useMyCharities();
+  const active = !charities.isError && charities.data?.find(c => c.id === activeCharityId);
+  const scoped = section === 'inboxes' || section === 'calendar';
+  const canManage = useIsCharityAdmin(activeCharityId);
+  const page = useRef<HTMLDivElement>(null);
+  const home = !section && !setup;
+  const previous = useRef<string | null>(null);
+  const navigate = useNavigate();
+  const fromMenu = useLocation().state?.settingsMenu === true;
+  useLayoutEffect(() => {
+    // The route stays /settings. Return keyboard users to the row they opened.
+    const before = previous.current;
+    previous.current = section ? 'section=' + section : setup ? 'setup=1' : null;
+    if (home) {
+      if (!before) return;
+      const row = page.current?.querySelector<HTMLAnchorElement>(`a[href$="?${before}"]`);
+      if (row) {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+    page.current?.querySelector('h1')?.focus({ preventScroll: true });
+  }, [section, setup, home]);
+
+  return (
+    <div ref={page} className="mx-auto max-w-2xl px-4 py-4 space-y-5 [overflow-wrap:anywhere]">
+      {home ? <SettingsHeader /> : (
+        <div>
+          <Link to="/settings" replace onClick={event => {
+            if (fromMenu && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+              event.preventDefault();
+              navigate(-1);
+            }
+          }} className="inline-flex min-h-11 items-center text-sm font-medium text-accent dark:text-blue-300">
+            <span aria-hidden="true" className="mr-1">←</span> Settings
+          </Link>
+          <h1 tabIndex={-1} className="text-2xl font-semibold">{section ? titles[section] : 'Getting started'}</h1>
+          {section && <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
+            {scoped ? active && 'Just you at ' + active.name
+              : section === 'app' ? 'Your account and this device' : 'Just you · Across your charities'}
+          </p>}
+        </div>
+      )}
+      {!section && setup && <GettingStarted />}
+      {section === 'profile' && <ProfileSettings />}
+      <SettingsTask active={section === 'email'}>
+        <EmailSignatureCard charityName={active ? active.name : undefined} />
+        <MailPrivacy />
+        {active && <SettingsLink to="/settings?section=inboxes" label="My Google inboxes" hint={active.name} />}
+      </SettingsTask>
+      <SettingsTask active={section === 'phone'}>
+        <PhoneSection />
+        <MeetingLinkSection />
+        {active && canManage && <SettingsLink to={`/admin/charities/${active.id}?section=notice`}
+          label="Call recording notice" hint={'Everyone at ' + active.name} />}
+      </SettingsTask>
+      {section === 'app' && <AppPreferences />}
+      {scoped && (charities.isLoading ? <p role="status">Checking charity…</p>
+        : !active ? <p role="alert">Choose a charity to use these settings.</p>
+        : section === 'calendar' ? <CalendarFeedSection key={active.id} />
+        : <MailboxesSection key={active.id} />)}
+      {section === 'inboxes' && active && canManage && (
+        <SettingsLink to={`/admin/charities/${active.id}?section=sender`}
+          label="Sending name & address" hint={'Everyone at ' + active.name} />
+      )}
+    </div>
+  );
+}
+
+function ProfileSettings() {
   const { user, signOut } = useAuth();
+  return (
+    <>
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">Account</h2>
+          <p className="text-sm text-ink-500 dark:text-ink-400">{user?.email}</p>
+        </div>
+        <YourNameForm />
+        <button type="button" className="btn-ghost w-full" onClick={() => signOut()}>Sign out</button>
+      </section>
+      <GoogleSignIns />
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">Password</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            Optional. You can still sign in with a link by email.
+          </p>
+        </div>
+        <PasswordForm />
+      </section>
+      <AgentsSection />
+      <LeaveCharitySection />
+    </>
+  );
+}
+
+function AppPreferences() {
+  const { user } = useAuth();
   const qc = useQueryClient();
 
   const prefsQuery = useQuery({
@@ -118,169 +230,120 @@ export function SettingsPage() {
   const ios = isIOS();
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">
-      <SettingsHeader />
-
-      {/* The page was one column of a dozen cards, and the one a person came
-          for could be the ninth. Three named parts, and a jump to each. A
-          card that has nothing to show still hides itself. */}
-      <JumpRow
-        jumps={[
-          { id: 'settings-account', label: 'Your account' },
-          { id: 'settings-reach', label: 'Calls, mail and meetings' },
-          { id: 'settings-app', label: 'The app' },
-        ]}
-      />
-
-      <GettingStarted />
-
-      <PageGroup id="settings-account" title="Your account" about="Who you are here, how you sign in, and which Google mailboxes are yours.">
-        <section className="card space-y-3">
-          <div>
-            <h2 className="font-semibold">Account</h2>
-            <p className="text-sm text-ink-500 dark:text-ink-400">{user?.email}</p>
-          </div>
-          <YourNameForm />
-          <button type="button" className="btn-ghost w-full" onClick={() => signOut()}>
-            Sign out
-          </button>
-        </section>
-        <MailboxesSection />
-        <section className="card space-y-3">
-          <h2 className="font-semibold">Password</h2>
-          <p className="text-xs text-ink-500 dark:text-ink-400">
-            Optional. Set a password to sign in without waiting for a sign-in link by email.
-            You can keep using sign-in links either way.
+    <>
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Contact queue order</h2>
+        <p className="text-xs text-ink-500 dark:text-ink-400">
+          Sets the order for Previous and Next, and which sponsor opens first in Update or Messages.
+        </p>
+        <ContactSortPicker />
+      </section>
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Notifications</h2>
+        {!pushSupported() ? (
+          <p className="text-sm text-ink-500 dark:text-ink-400">
+            This browser does not support push notifications.
           </p>
-          <PasswordForm />
-        </section>
-        <AgentsSection />
-        <LeaveCharitySection />
-      </PageGroup>
-
-      <PageGroup id="settings-reach" title="Calls, mail and meetings" about="What a sponsor hears and reads from you.">
-        <PhoneSection />
-        <RecordingNoticeSection />
-        <EmailSignatureCard />
-        <MeetingLinkSection />
-        <CalendarFeedSection />
-      </PageGroup>
-
-      <PageGroup id="settings-app" title="The app" about="How the app looks and behaves for you.">
-        <section className="card space-y-3">
-          <h2 className="font-semibold">Contact queue order</h2>
-          <p className="text-xs text-ink-500 dark:text-ink-400">
-            Sets the order for Previous and Next, and which sponsor opens first in Update or Messages.
+        ) : ios && !standalone ? (
+          <p className="text-sm text-ink-500 dark:text-ink-400">
+            To receive notifications on iPhone or iPad, first install the app via Share -&gt; Add to Home Screen.
+            Then open the installed app and tap "Enable" here.
           </p>
-          <ContactSortPicker />
-        </section>
-        <section className="card space-y-3">
-          <h2 className="font-semibold">Notifications</h2>
-          {!pushSupported() ? (
-            <p className="text-sm text-ink-500 dark:text-ink-400">
-              This browser does not support push notifications.
-            </p>
-          ) : ios && !standalone ? (
-            <p className="text-sm text-ink-500 dark:text-ink-400">
-              To receive notifications on iPhone or iPad, first install the app via Share -&gt; Add to Home Screen.
-              Then open the installed app and tap "Enable" here.
-            </p>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm">
-                    Status: <span className="font-medium">{isSubscribed === null ? '...' : isSubscribed ? 'Enabled' : 'Not enabled'}</span>
-                  </p>
-                  <p className="text-xs text-ink-500 dark:text-ink-400">Permission: {perm}</p>
-                </div>
-                {isSubscribed ? (
-                  <button type="button" className="btn-ghost" onClick={disable}>
-                    Disable
-                  </button>
-                ) : (
-                  <button type="button" className="btn-primary" onClick={enable} disabled={perm === 'denied'}>
-                    Enable
-                  </button>
-                )}
-              </div>
-              {pushError && <p className="text-red-600 text-sm">{pushError}</p>}
-              {perm === 'denied' && (
-                <p className="text-xs text-ink-500 dark:text-ink-400">
-                  You denied notifications. Re-enable them in your browser/OS settings, then return here.
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-sm">
+                  Status: <span className="font-medium">{isSubscribed === null ? '...' : isSubscribed ? 'Enabled' : 'Not enabled'}</span>
                 </p>
+                <p className="text-xs text-ink-500 dark:text-ink-400">Permission: {perm}</p>
+              </div>
+              {isSubscribed ? (
+                <button type="button" className="btn-ghost" onClick={disable}>
+                  Disable
+                </button>
+              ) : (
+                <button type="button" className="btn-primary" onClick={enable} disabled={perm === 'denied'}>
+                  Enable
+                </button>
               )}
-            </>
-          )}
-
-          {prefsQuery.data && (
-            <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-3">
-              <ToggleRow
-                label="Daily follow-ups due"
-                description="An 8am digest when you have follow-ups due today."
-                checked={prefsQuery.data.followups_due}
-                onChange={(v) => updatePrefs.mutate({ followups_due: v })}
-              />
-              <ToggleRow
-                label="Weekly update reminder"
-                description="Monday morning, when you have 10+ incomplete sponsors."
-                checked={prefsQuery.data.update_queue_weekly}
-                onChange={(v) => updatePrefs.mutate({ update_queue_weekly: v })}
-              />
-              <ToggleRow
-                label="New donation by teammate"
-                description="Instant notification when a charity teammate records a gift."
-                checked={prefsQuery.data.new_donation}
-                onChange={(v) => updatePrefs.mutate({ new_donation: v })}
-              />
-              <ToggleRow
-                label="Invited to a new charity"
-                description="When you're added to a new charity."
-                checked={prefsQuery.data.invited_to_charity}
-                onChange={(v) => updatePrefs.mutate({ invited_to_charity: v })}
-              />
             </div>
-          )}
-        </section>
-        <section className="card space-y-3">
-          <div>
-            <h2 className="font-semibold">Appearance</h2>
+            {pushError && <p className="text-red-600 text-sm">{pushError}</p>}
+            {perm === 'denied' && (
+              <p className="text-xs text-ink-500 dark:text-ink-400">
+                You denied notifications. Re-enable them in your browser/OS settings, then return here.
+              </p>
+            )}
+          </>
+        )}
+
+        {prefsQuery.data && (
+          <div className="border-t border-ink-100 dark:border-ink-800 pt-3 space-y-3">
+            <ToggleRow
+              label="Daily follow-ups due"
+              description="An 8am digest when you have follow-ups due today."
+              checked={prefsQuery.data.followups_due}
+              onChange={(v) => updatePrefs.mutate({ followups_due: v })}
+            />
+            <ToggleRow
+              label="Weekly update reminder"
+              description="Monday morning, when you have 10+ incomplete sponsors."
+              checked={prefsQuery.data.update_queue_weekly}
+              onChange={(v) => updatePrefs.mutate({ update_queue_weekly: v })}
+            />
+            <ToggleRow
+              label="New donation by teammate"
+              description="Instant notification when a charity teammate records a gift."
+              checked={prefsQuery.data.new_donation}
+              onChange={(v) => updatePrefs.mutate({ new_donation: v })}
+            />
+            <ToggleRow
+              label="Invited to a new charity"
+              description="When you're added to a new charity."
+              checked={prefsQuery.data.invited_to_charity}
+              onChange={(v) => updatePrefs.mutate({ invited_to_charity: v })}
+            />
           </div>
-          <ThemeToggle />
-        </section>
-        <section className="card space-y-3">
-          <div>
-            <h2 className="font-semibold">Tutorial</h2>
-            <p className="text-xs text-ink-500 dark:text-ink-400">A one-minute walk through the tabs.</p>
-          </div>
-          <button type="button" className="btn-ghost w-full" onClick={() => openTutorial()}>
-            Show the tutorial
-          </button>
-        </section>
-        <section className="card space-y-3">
-          <div>
-            <h2 className="font-semibold">App version</h2>
-            <p className="text-xs text-ink-500 dark:text-ink-400">
-              If the app feels stuck on an old version, this clears the cached
-              app files and reloads the latest build. You stay signed in.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn-ghost w-full"
-            onClick={async () => {
-              if (reloading) return;
-              if (!(await askConfirm('Clear cached app files and reload?', { confirmLabel: 'Reload' }))) return;
-              setReloading(true);
-              await hardReloadForUpdate();
-            }}
-            disabled={reloading}
-          >
-            {reloading ? 'Updating...' : 'Check for updates & reload'}
-          </button>
-        </section>
-      </PageGroup>
-    </div>
+        )}
+      </section>
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">Appearance</h2>
+        </div>
+        <ThemeToggle />
+      </section>
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">Tutorial</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">A one-minute walk through the tabs.</p>
+        </div>
+        <button type="button" className="btn-ghost w-full" onClick={() => openTutorial()}>
+          Show the tutorial
+        </button>
+      </section>
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-semibold">App version</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            If the app feels stuck on an old version, this clears the cached
+            app files and reloads the latest build. You stay signed in.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn-ghost w-full"
+          onClick={async () => {
+            if (reloading) return;
+            if (!(await askConfirm('Clear cached app files and reload?', { confirmLabel: 'Reload' }))) return;
+            setReloading(true);
+            await hardReloadForUpdate();
+          }}
+          disabled={reloading}
+        >
+          {reloading ? 'Updating...' : 'Check for updates & reload'}
+        </button>
+      </section>
+    </>
   );
 }
 
@@ -313,7 +376,7 @@ function ToggleRow({
 
 // How this person signs an email (to-do card #8). Saved once, on their own
 // profile. Hidden until the database has the column for it.
-function EmailSignatureCard() {
+function EmailSignatureCard({ charityName }: { charityName?: string }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const saved = useEmailSignature();
@@ -341,7 +404,8 @@ function EmailSignatureCard() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['email_signature', user?.id] }),
   });
 
-  if (!saved.data?.available) return null;
+  if (saved.isLoading) return <p role="status">Checking your signature…</p>;
+  if (!saved.data?.available) return <p className="card text-sm">Email signatures are currently unavailable.</p>;
 
   const dirty = text.trim() !== saved.data.signature.trim();
   const preview = signatureValue(text, fields.values);
@@ -351,8 +415,7 @@ function EmailSignatureCard() {
       <div>
         <h2 className="font-semibold">Email signature</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          Goes at the foot of an email you write from nothing, and wherever a template places it. Name, title and
-          phone are usual.
+          Appears at the end of new emails and wherever a template includes your signature.
         </p>
       </div>
       <textarea
@@ -373,7 +436,7 @@ function EmailSignatureCard() {
       />
       {preview && (
         <div>
-          <div className="label">As it reads now</div>
+          <div className="label">{charityName ? 'Preview for ' + charityName : 'Preview'}</div>
           <p className="whitespace-pre-wrap rounded-lg border border-ink-100 p-3 text-sm dark:border-ink-800">{preview}</p>
           <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
             The charity's name follows the charity you are working in.

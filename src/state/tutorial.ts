@@ -27,7 +27,7 @@ const CARDS: TutorialCard[] = [
   { id: 'update', tab: 'update', title: 'Update a contact', body: 'Fill in missing information. Tap Next only when you want to change sponsors.' },
   { id: 'contact', tab: 'contact', title: 'Messages and calls', body: 'Call, email, text or log a note. You can check Details and return to your draft.' },
   { id: 'details', tab: 'details', title: 'Sponsor details', body: 'Check people and follow-ups. Update, Messages and Details keep the same sponsor open.' },
-  { id: 'admin', tab: null, title: 'Manage your team', body: 'Open Settings at the top, then Admin to invite people to your charity.', adminOnly: true },
+  { id: 'admin', tab: null, title: 'Manage your team', body: 'Open Settings, choose your charity under Charity settings, then open Team & invitations.', adminOnly: true },
   { id: 'finish', tab: 'ledger', title: "You're set", body: 'Three places to know before you start.' },
 ];
 

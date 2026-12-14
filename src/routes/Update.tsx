@@ -597,7 +597,7 @@ function UpdateForm({
       </button>
       <p className="text-xs text-ink-500 dark:text-ink-400 text-center">
         Order: {contactSortShortLabel(sort)}.{notFitLast ? ' Not a fit comes last.' : ''}{' '}
-        <Link to="/settings" className="underline hover:text-accent">
+        <Link to="/settings?section=app" className="underline hover:text-accent">
           Change
         </Link>
       </p>
