@@ -4,11 +4,11 @@ title: Today for each rep
 number: 32
 phase: 3
 group: building
-stage: Building
-status: Started December 13 on codex/ct-32-today. Pending tests and owner review.
+stage: Tested locally
+status: Optional Today view on codex/ct-32-today. Local review pending.
 summary: >
   A rep should be able to start the morning knowing what needs attention and who is waiting.
-next: Review the optional Today view with a busy rep, a new rep and a charity switch.
+next: Review the charity clock, shared calls and first-contact suggestions with a rep.
 size: M
 blocker: none
 ---
@@ -28,3 +28,47 @@ Test a new rep, an overdue morning, a charity switch, a delegate working across 
 ## Where to start
 
 [Calendar](../src/routes/Calendar.tsx), [queue](../src/state/queue.ts) and [timeline](../src/lib/timeline.ts)
+
+## Local review on 2026-12-13
+
+Open **Calendar → Today** or bookmark `#/today`. Sign-in and the existing landing page
+stay as they are. Active members get their own list, even if Calendar is set to Everyone.
+A rep covering a teammate sees tasks assigned to them. A nonmember gets no list.
+
+- The charity’s time zone sets the day. Open and snoozed tasks stay overdue until moved
+  or finished. Timed items come first. A confirmed Meet uses its actual start time and
+  appears once, with its follow-up. **Open follow-ups** opens the sponsor’s Details.
+- Calls and messages cover 30 days. An incoming call or text on the shared line needs
+  an open account held by the rep or a matching due task. A matching task carries the
+  event once. A later logged contact clears a missed call, as in Calls. Review includes
+  the rep’s failed sends and replies in mail they saved. Check History before responding.
+  These are recent events, with no unread or unanswered status. Today never reads private inboxes.
+- **Review donations** opens Details for unsent receipts on gifts the rep recorded.
+  **Possible first contacts** are suggestions the rep marked Fit, with a phone or email
+  on file and no recorded approach, scheduled work, gift or outreach at this charity.
+  The sponsor page still shows any warnings about another charity.
+- Open tasks load in pages. Other lists warn at 1,000 records. A failed source gets a
+  warning and a retry instead of an empty-day message. The first five rows of each
+  section show immediately, with more on request. Today only reads existing records.
+
+### Evidence and one-minute demo
+
+- `node scripts/today-check.mjs` passed 55 checks with fictional rows and rendered
+  markup. Cases included a new rep, 1,001 tasks, reassignment, calendar boundaries,
+  switching charities, denied access, archived sponsors, STOP, a teammate’s later
+  response, partial results and duplicate events. `npm test` passed all 25 suites.
+- `npm run lint` and `npm run build` passed. Today loads separately at 4.95 kB gzip.
+  Vite warned about the large main bundle and outdated browser data.
+- Run `PORT=49532 npm run preview:meetings` and open the [fictional Calendar](http://127.0.0.1:49532/preview?case=calendar).
+  Tap Today. Maya’s 3 pm task and missed call appear together. Open follow-ups,
+  go back and choose Read conversation. Both links selected the expected side in
+  headless Chrome with the device set to Tokyo. The Chicago day stayed visible and
+  the page fit at 320, 375 and 768 pixels without horizontal scrolling.
+
+### Still to review
+
+Check the charity clock (Calendar currently uses the device day), 30-day window,
+shared-event matching and Fit suggestions with a rep. Try a physical phone and
+verify the query joins and access policies against an approved test environment
+before release. The walkthrough and offline checks use stand-ins. No live accounts,
+provider actions, schema changes or deployment were part of this check.

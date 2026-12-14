@@ -106,7 +106,10 @@ export function ContactPage() {
   const [newFollowUpOpen, setNewFollowUpOpen] = useState(false);
   // Which sponsor's Details side is showing on a narrow screen. Kept by id, so
   // the next sponsor opens on its conversation.
-  const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // Today links directly to the side with follow-ups and donations.
+  const [detailsFor, setDetailsFor] = useState<string | null>(() =>
+    searchParams.get('details') === '1' ? id ?? null : null,
+  );
   // Who a new follow-up starts on: a person's id, or null for nobody yet.
   const [newFollowUpWith, setNewFollowUpWith] = useState<string | null>(null);
   // Card #4: a follow-up's person and owner, once the database can hold them.

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './auth/RequireAuth';
@@ -27,6 +28,8 @@ import { MePage } from './routes/Me';
 import { ActivityPage } from './routes/Activity';
 import { StripeCallback } from './routes/StripeCallback';
 import { cameBackFromConnect } from './lib/mailboxConnect';
+
+const TodayPage = lazy(() => import('./routes/Today'));
 
 // A failed or cancelled Google sign-in comes back with the error in the query
 // string and in the URL fragment, which this hash router reads as an unknown
@@ -72,6 +75,7 @@ export default function App() {
         <Route path="/ledger/import-daf" element={<ImportDafPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/metrics" element={<MetricsPage />} />
+        <Route path="/today" element={<Suspense fallback={<p role="status">Loading today…</p>}><TodayPage /></Suspense>} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/calls" element={<CallsPage />} />
         <Route path="/admin/*" element={<AdminPage />} />

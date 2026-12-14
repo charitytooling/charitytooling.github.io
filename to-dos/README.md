@@ -50,7 +50,7 @@ and live verification are separate decisions.
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#32 Today for each rep](today.md) | building | Building | Review the optional Today view with a busy rep, a new rep and a charity switch. |
+| [#32 Today for each rep](today.md) | building | Tested locally | Review the charity clock, shared calls and first-contact suggestions with a rep. |
 | [#33 Conversation summary and draft recovery](sponsor-summary.md) | building | Building | Review recovery after interruption and confirm that another person or charity cannot see the draft. |
 | [#34 Shared inbox and unfiled replies](inbox.md) | open | Planned | Map the existing Calls and Activity filters to inbox states. |
 | [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | open | Planned | Extend the existing note picker to an optional prompt after successful outreach. |
