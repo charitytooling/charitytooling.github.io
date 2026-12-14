@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { CALL_COLUMNS, type Call } from '@/lib/phone';
 import type { TimelineEmail } from '@/lib/timeline';
@@ -17,11 +17,12 @@ export function useCustomerEmails(customerId: string | null | undefined, stamp: 
     queryKey: ['email_log', 'customer', customerId, stamp],
     enabled: !!customerId,
     retry: false,
-    placeholderData: keepPreviousData,
+    // Keep a previous read only for a refresh of the same sponsor.
+    placeholderData: (rows, previous) => previous?.queryKey[2] === customerId ? rows : undefined,
     queryFn: async (): Promise<TimelineEmail[]> => {
       const { data, error } = await supabase
         .from('email_log')
-        .select('id, customer_id, subject, to_email, status, sent_by, sent_at')
+        .select('id, customer_id, subject, to_email, status, sent_by, sent_at, resend_id')
         .eq('customer_id', customerId!)
         .order('sent_at', { ascending: false })
         .limit(500);
@@ -87,7 +88,9 @@ export function useCharityActivity(charityId: string | null | undefined, since: 
         .limit(ACTIVITY_LIMIT);
       const emailsQ = supabase
         .from('email_log')
-        .select('id, customer_id, subject, to_email, status, sent_by, sent_at, customer:customers(id, display_name, archived_at)')
+        .select(
+          'id, customer_id, subject, to_email, status, sent_by, sent_at, resend_id, customer:customers(id, display_name, archived_at, customer_contacts(id, email))',
+        )
         .eq('charity_id', charityId!)
         .gte('sent_at', since)
         .order('sent_at', { ascending: false })

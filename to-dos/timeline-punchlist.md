@@ -22,6 +22,16 @@ blocker: Looks 1, 2 and 10 are each a real email to a real address, so they wait
 
 # The sponsor's timeline: the punchlist (#22)
 
+## Local review with [#28](contact-rules.md) · December 13, 2026
+
+On `codex/ct-22-history` from `96ef720`, History and Activity now use the [same recipient and matching rules](../docs/contact-rules.md#matching-email-in-history-and-activity). Duplicate provider records keep one outcome. A retry with a different message ID has its own row. No note carries that ID, so competing same-subject notes and all payment instruction notes remain separate. A receipt can offer Write again only to one current person matching its logged address. Tied newest entries offer no shortcut.
+
+**Local evidence.** `node scripts/timeline-check.mjs` passed 598 checks, including rendered rep and admin views. `node scripts/email-webhook-replay.mjs` passed 19 simulated checks including repeated and out-of-order events. `npm run lint` and `npm run build` passed on Node 20. No real account, messages or database writes were used.
+
+**One-minute review.** Run the two scripts above. In [the timeline fixtures](../scripts/timeline-check.mjs), find “Overlapping mail” and check that both notes survive, only the first send bounced and a successful retry offers its own action. Find “Activity links to the exact” to see the non-primary receipt link and the missing-person case.
+
+**Still open.** Review the separate notes and suppressed shortcuts. The Activity contact join and the actual composer opening still need a connected walkthrough. With approval, verify provider delivery, bounce and the stored receipt in looks 1–3, then the digest links in look 10. Live call and text checks in looks 5–8 and the dependency on #21 remain. This local pass signs off none of those looks.
+
 ## Pick up here
 
 Written 2026-12-11 by the session that built the timeline, at the owner's ask ("save this (what

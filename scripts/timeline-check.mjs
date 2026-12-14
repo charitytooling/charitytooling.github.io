@@ -119,7 +119,9 @@ const note = (id, over) => ({
   created_at: at(1),
   ...over,
 });
+const sponsorContacts = { id: SPONSOR, customer_contacts: [{ id: PERSON, email: 'dana@example.com' }] };
 const email = (id, over) => ({
+  customer: sponsorContacts,
   id,
   customer_id: SPONSOR,
   subject: 'Thank you for meeting',
@@ -154,7 +156,7 @@ const emails = [
   email('em-materials', { subject: 'Our gala', sent_at: at(6), status: 'delivered' }),
   email('em-bounced', { subject: 'Payment instructions', sent_at: at(8), status: 'bounced' }),
   // A receipt: a log row and no email note.
-  email('em-receipt', { subject: 'Your receipt R-0012', sent_at: at(9), status: null }),
+  email('em-receipt', { to_email: 'receipt@example.com', subject: 'Your receipt R-0012', sent_at: at(9), status: null }),
   // Two sends a few seconds apart, each with its own note.
   email('em-twin-a', { subject: 'First of two', sent_at: at(10) }),
   email('em-twin-b', { subject: 'Second of two', sent_at: at(10, 4) }),
@@ -168,8 +170,8 @@ const notes = [
   note('n-em-plain', { kind: 'email', body: 'Email sent: Thank you for meeting', contact_id: PERSON, created_at: at(2, 1) }),
   note('n-em-materials', { kind: 'email', body: 'Email sent: Our gala\nMaterials: Gala one-pager, Sponsor levels', contact_id: PERSON, created_at: at(6, 2) }),
   note('n-em-bounced', { kind: 'email', body: 'Payment instructions sent: check', contact_id: PERSON, created_at: at(8, 1) }),
-  note('n-em-twin-a', { kind: 'email', body: 'Email sent: First of two', created_at: at(10, 1) }),
-  note('n-em-twin-b', { kind: 'email', body: 'Email sent: Second of two', created_at: at(10, 5) }),
+  note('n-em-twin-a', { kind: 'email', body: 'Email sent: First of two', contact_id: PERSON, created_at: at(10, 1) }),
+  note('n-em-twin-b', { kind: 'email', body: 'Email sent: Second of two', contact_id: PERSON, created_at: at(10, 5) }),
   // Typed by hand: a call from the rep's own phone, an email from their own
   // mail, a meeting, and a plain note. These stay as lines of their own.
   note('n-hand-call', { kind: 'call', body: 'Initiated call', contact_id: PERSON, created_at: at(12) }),
@@ -201,15 +203,15 @@ for (const e of emails) ok(byKey.has(`email_log:${e.id}`), `email ${e.id} is on 
 for (const f of followUps) ok(byKey.has(`follow_ups:${f.id}`), `follow-up ${f.id} is on the timeline`);
 
 // The notes that a call or an email stands for are folded into it.
-for (const id of ['n-call-answered', 'n-call-noanswer', 'n-call-busy', 'n-em-plain', 'n-em-materials', 'n-em-bounced', 'n-em-twin-a', 'n-em-twin-b']) {
+for (const id of ['n-call-answered', 'n-call-noanswer', 'n-call-busy', 'n-em-plain', 'n-em-materials', 'n-em-twin-a', 'n-em-twin-b']) {
   ok(!byKey.has(`notes:${id}`), `note ${id} is not a line of its own`);
 }
-// Everything a person typed is still a line.
-for (const id of ['n-hand-call', 'n-hand-email', 'n-hand-email-close', 'n-other-rep', 'n-meeting', 'n-gift', 'n-research']) {
+// Typed notes and payment instructions without a message reference remain visible.
+for (const id of ['n-em-bounced', 'n-hand-call', 'n-hand-email', 'n-hand-email-close', 'n-other-rep', 'n-meeting', 'n-gift', 'n-research']) {
   ok(byKey.has(`notes:${id}`), `note ${id} keeps its own line`);
 }
 // Every row is counted exactly once: calls shown + emails + notes left + follow-ups.
-same(items.length, (calls.length - 1) + emails.length + 7 + followUps.length, 'the count adds up');
+same(items.length, (calls.length - 1) + emails.length + 8 + followUps.length, 'the count adds up');
 // And every note is reachable, as its own line or inside the call or email it belongs to.
 const reachable = new Set();
 for (const i of items) {
@@ -244,12 +246,12 @@ same(byKey.get('calls:call-stuck').outcome, 'No ending on record');
 const plain = byKey.get('email_log:em-plain');
 same([plain.label, plain.outcome, plain.text, plain.attempt, plain.direction], ['Email', 'Sent', 'Thank you for meeting', 'tried', 'out']);
 same(plain.detail.note.id, 'n-em-plain', 'the send’s own note, not the other rep’s and not the one typed after');
-same(plain.contactId, PERSON, 'who it went to comes from the note');
+same(plain.contactId, PERSON, 'the person on file agrees with the log and note');
 const materials = byKey.get('email_log:em-materials');
 same(materials.outcome, 'Delivered');
 same(materials.text, 'Our gala\nMaterials: Gala one-pager, Sponsor levels', 'the materials line is kept');
 same([byKey.get('email_log:em-bounced').outcome, byKey.get('email_log:em-bounced').tone], ['Bounced: it did not arrive', 'bad']);
-same(byKey.get('email_log:em-bounced').detail.note.id, 'n-em-bounced');
+same(byKey.get('email_log:em-bounced').detail.note, null, 'payment notes carry no subject or message ID');
 same(byKey.get('email_log:em-receipt').detail.note, null, 'a receipt has no email note, and takes nobody else’s');
 same(byKey.get('email_log:em-receipt').outcome, 'Sent', 'no status on record reads as Sent');
 same(byKey.get('email_log:em-twin-a').detail.note.id, 'n-em-twin-a');
@@ -284,8 +286,8 @@ same(chips.map((c) => c.chip), ['all', 'call', 'email', 'note'], 'Texts and Gmai
 const count = (chip) => chips.find((c) => c.chip === chip).count;
 same(count('all'), items.length);
 same(count('call'), 8 + 1, 'every call through the app, and the one typed by hand');
-same(count('email'), 6 + 3, 'every email sent, and the three typed by hand');
-same(count('note'), 7 - 4 + 2, 'what a person typed that was neither a call nor an email, and the follow-ups');
+same(count('email'), 6 + 4, 'every send, three typed notes and a separate payment note');
+same(count('note'), 8 - 5 + 2, 'what a person typed that was neither a call nor an email, and the follow-ups');
 same(chips.filter((c) => c.chip !== 'all').reduce((sum, c) => sum + c.count, 0), count('all'), 'the chips add up to All');
 ok(items.every((i) => ['call', 'email', 'text', 'gmail', 'note'].filter((chip) => tl.inChip(i, chip)).length === 1), 'every line is under exactly one chip');
 ok(tl.inChip(byKey.get('notes:n-hand-call'), 'call') && !tl.inChip(byKey.get('notes:n-hand-call'), 'note'), 'a typed call note is under Calls, and not under Notes as well');
@@ -369,13 +371,85 @@ ok(tl.isMachineCallNote('Called through the app. No answer.') && tl.isMachineCal
 ok(!tl.isMachineCallNote('Initiated call') && !tl.isMachineCallNote('Called her back, she said yes.'));
 ok(tl.isMachineCallNote('Call through the app, 14 min. Recorded.') && tl.isMachineCallNote('Called through the app. Hung up before an answer.'));
 ok(!tl.isMachineCallNote('Called through the app. No answer. Left a message with Sam.'), 'a word added by the rep is shown');
-// A rep who adds to a send's note keeps their words on the email's line.
+// An edited first line is no longer evidence of a match.
 same(tl.emailNoteWords('Email sent: Our gala', 'Our gala'), null);
 same(tl.emailNoteWords('Email sent: Our gala, and she wrote back yes', 'Our gala'), 'Email sent: Our gala, and she wrote back yes');
-same(tl.emailNoteWords('Payment instructions sent: ACH/wire', 'How to give'), null);
+same(tl.emailNoteWords('Payment instructions sent: ACH/wire', 'How to give'), 'Payment instructions sent: ACH/wire');
 same(tl.emailNoteWords('Email sent: Our gala\nMaterials: One-pager', 'Our gala'), 'Materials: One-pager');
 const edited = tl.coreTimeline({ notes: [note('n-ed', { kind: 'email', body: 'Email sent: Thank you for meeting. She wrote back the same day.', created_at: at(2, 1) })], calls: [], emails: [email('e2')], followUps: [] });
-same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Thank you for meeting. She wrote back the same day.'], 'an edited note stays with its email and is shown whole');
+same(edited.map((i) => i.text), ['Email sent: Thank you for meeting. She wrote back the same day.', 'Thank you for meeting'], 'an edited note stays visible in full on its own line');
+
+// Overlapping mail, retries and addresses. The same rows feed both pages.
+{
+  const lee = { id: 'lee', email: 'lee@example.com' };
+  const customer = { id: SPONSOR, customer_contacts: [...sponsorContacts.customer_contacts, lee] };
+  const sent = email('first', { customer, resend_id: 'message-a', status: 'bounced' });
+  const second = email('second', { customer, resend_id: 'message-b', sent_at: at(2, 1), to_email: lee.email });
+  const saved = note('first-note', { kind: 'email', body: 'Email sent: Thank you for meeting', contact_id: PERSON, created_at: at(2, 3) });
+  const other = { ...saved, id: 'second-note', contact_id: lee.id, created_at: at(2, 2) };
+  const list = (emails, notes = []) => tl.coreTimeline({ emails, notes, calls: [], followUps: [] });
+  const write = (rows) => [...tl.followOns(rows)].map(([key, move]) => [key, move.contactId]);
+  for (const rows of [list([sent, second], [saved, other]), list([second, sent], [other, saved])]) {
+    same(rows.map((i) => [i.key, i.contactId]), [
+      ['notes:first-note', PERSON], ['notes:second-note', lee.id],
+      ['email_log:second', lee.id], ['email_log:first', PERSON],
+    ], 'overlapping same-subject sends keep both notes, in either read order');
+    same(rows.filter((i) => tl.hasOutcome(i, 'undelivered')).map((i) => i.key), ['email_log:first']);
+    same(write(rows), [], 'a newer unresolved note blocks an older send');
+  }
+  same(list([sent, second], [saved]).length, 3, 'one note cannot choose between two sends');
+  same(list([sent], [saved, other]).length, 3, 'one send cannot choose between two notes');
+  same(list([sent, sent], [saved, saved]).length, 1, 'repeated reads do not create ambiguity');
+  for (const body of ['Also discussed Thank you for meeting', saved.body + ' again', 'Email sent: Other\nMaterials: Thank you for meeting']) {
+    same(list([sent], [{ ...saved, body }]).length, 2, 'no substring match');
+  }
+  for (const created_at of ['bad time', at(2, -1), at(2, 121)]) {
+    same(list([sent], [{ ...saved, created_at }]).length, 2, 'only a valid time after the send and inside the window');
+  }
+  for (const customer_id of ['another', null]) same(list([sent], [{ ...saved, customer_id }]).length, 2);
+  same(list([{ ...sent, sent_by: null }], [{ ...saved, created_by: null }]).length, 2, 'two missing reps do not match');
+  const teammate = { ...second, sent_by: OTHER_REP };
+  const team = list([sent, teammate], [saved, { ...other, created_by: OTHER_REP }]);
+  same(team.map((i) => i.detail.note?.id), [other.id, saved.id], 'each teammate keeps their own note');
+  same(write(team), [['email_log:second', lee.id]], 'only the newest teammate send can be followed up');
+  const receipt = { ...second, id: 'receipt', subject: 'Custom receipt' };
+  for (const method of ['check', 'ACH/wire', 'card (invoice link)', 'card (recurring checkout)']) {
+    const payment = { ...saved, body: 'Payment instructions sent: ' + method };
+    const rows = list([receipt, sent], [payment]);
+    same(rows.map((i) => i.key), ['notes:first-note', 'email_log:receipt', 'email_log:first'], method + ' has no shared reference');
+    same(rows[1].contactId, lee.id, 'a receipt keeps its logged recipient');
+  }
+  const duplicate = { ...sent, id: 'duplicate', status: 'delivered', sent_at: at(2, 5) };
+  for (const pair of [[sent, duplicate], [duplicate, sent]]) {
+    const rows = list(pair, [saved]);
+    same(rows.map((i) => [i.key, i.tone]), [['email_log:first', 'bad']], 'a duplicate provider event cannot undo a bounce');
+    same(write(rows), []);
+  }
+  const bouncedCopy = { ...duplicate, status: 'bounced' };
+  const original = { ...sent, status: 'sent' };
+  same(list([original, bouncedCopy]).map((i) => [i.key, i.at, i.tone]), [['email_log:first', sent.sent_at, 'bad']], 'the original log link and time survive a later bounce');
+  same(list([{ ...original, resend_id: null }, { ...original, resend_id: null, status: 'failed' }]).map((i) => i.tone), ['bad'], 'duplicate row ID without a provider ID');
+  same(list([sent, { ...duplicate, to_email: lee.email }]).length, 2, 'an inconsistent recipient is not merged on provider ID alone');
+  same(list([{ ...sent, customer: null }], [{ ...saved, contact_id: null }]).length, 2, 'two missing contacts do not prove a match');
+  const retry = { ...sent, id: 'retry', sent_at: at(2, 10), resend_id: 'another-message', status: 'delivered' };
+  same(list([sent, retry]).length, 2, 'a fresh provider ID keeps a retry separate');
+  same(write(list([sent, retry])), [['email_log:retry', PERSON]], 'a later successful retry has its own action');
+  same(write(list([second, { ...sent, sent_at: second.sent_at }])), [], 'equal send times cannot pick a winner by row ID');
+  for (const status of ['failed', 'bounced', 'complained']) {
+    const rows = list([retry, { ...teammate, sent_at: at(2, 11), status }]);
+    same([tl.lastTried(rows).key, tl.lastAnswered(rows), write(rows)], ['email_log:second', null, []], status + ' blocks an older action across reps');
+    ok(tl.hasOutcome(rows[0], 'undelivered'), status + ' appears under delivery problems');
+  }
+  same(write(list([{ ...receipt, to_email: ' LEE@EXAMPLE.com ' }])), [['email_log:receipt', lee.id]], 'the logged address identifies a non-primary recipient');
+  for (const over of [
+    { customer: null }, { customer: { ...customer, id: 'another' } }, { to_email: ' ' }, { to_email: 'override@example.com' },
+    { customer: { ...customer, customer_contacts: [lee, { ...lee, id: 'shared' }] } },
+  ]) same(write(list([{ ...receipt, ...over }])), [], 'missing, external or shared destinations never default to primary');
+  for (const contact_id of [PERSON, 'removed', null]) {
+    const rows = list([second], [{ ...other, contact_id }]);
+    same([rows.length, rows.find((i) => i.source === 'email_log').contactId, write(rows)], [2, null, []], 'a conflicting or deleted note recipient cannot be replaced');
+  }
+}
 
 // --- The next move a line offers -------------------------------------------------------
 
@@ -407,6 +481,8 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   same(tl.followOns([textLine({ key: 't1' })]).get('t1'), { kind: 'text', label: 'Reply', contactId: PERSON, number: '+15553010188' }, 'a text in offers "Reply", to the number it came from');
   same(moves([textLine({ key: 't1', outcome: 'Asked to stop', tone: 'bad' })]), [], 'a text that asked to stop offers no reply');
   const stop = textLine({ tone: 'bad', outcome: 'Asked to stop' });
+  const simultaneous = textLine({ at: stop.at });
+  same(moves([simultaneous, stop]), [], 'a simultaneous STOP suppresses Reply even if it sorts second');
   same([tl.hasOutcome(stop, 'answered'), tl.hasOutcome(stop, 'undelivered')], [true, false], 'STOP arrived and counts as a reply');
   ok(tl.hasOutcome(textLine({ direction: 'out', tone: 'bad', attempt: 'tried' }), 'undelivered'), 'failed outbound delivery still appears');
   same(moves([textLine({ detail: { other_number: '  ' } }), textLine({})]), [], 'an unknown sender cannot route to an older number');
@@ -608,7 +684,7 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
     'Last tried', 'Last answered', 'All', 'Calls', 'Emails', 'Notes',
     'Answered, 14 min', 'recorded', 'No answer', 'Busy', 'Did not go through',
     'The rep did not pick up, so nobody was called', 'Missed: nobody took it', 'Voicemail, 23 sec',
-    'Delivered', 'Bounced: it did not arrive', 'View the email', 'To Dana Example', 'To dana@example.com',
+    'Delivered', 'Bounced: it did not arrive', 'View the email', 'To Dana Example', 'To receipt@example.com',
     'Materials: Gala one-pager, Sponsor levels', 'Left word with the front desk, try Tuesday.',
     'Initiated call', 'Coffee with Dana.', 'With Dana Example', 'From Dana Example', 'Follow-up', 'Call back about the gala', 'Due ',
     'rep.one', 'rep.two', 'Just now.',
@@ -617,7 +693,7 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   }
   same(page.split('Check the address before writing again.').length - 1, 1, 'the bounced email, and only that one, says where it was sent');
   ok(!page.includes('Call through the app, 14 min. Recorded.'),'the phone’s own note is not said twice');
-  ok(!page.includes('Email sent: Our gala') && !page.includes('Payment instructions sent: check'), 'nor the sender’s');
+  ok(!page.includes('Email sent: Our gala') && page.includes('Payment instructions sent: check'), 'only the matched subject is folded away');
   same(page.split('Email sent: Thank you for meeting').length - 1, 1, 'the other rep’s own note of the same words is still a line');
   ok(!/Texts|Gmail/.test(page), 'no chip for a channel with nothing in it');
   same((html.match(/<li /g) ?? []).length, items.length + 1, 'one line each');
@@ -628,7 +704,7 @@ same([edited.length, edited[0].text], [1, 'Thank you for meeting\nEmail sent: Th
   same((html.match(/>Delete</g) ?? []).length, 1, 'and delete it for a day');
   ok(!/>Delete note</.test(html), 'a rep who is no admin cannot delete an old note on a call');
   const asAdmin = draw({ ...props, isAdmin: true }, emails);
-  same((asAdmin.match(/>Delete</g) ?? []).length, 1 + 7, 'an admin may delete any note a person typed');
+  same((asAdmin.match(/>Delete</g) ?? []).length, 1 + 8, 'an admin may delete any standalone note');
   same((asAdmin.match(/>Delete note</g) ?? []).length, 1, 'and the words a rep put on a call, but not the call');
   same((asAdmin.match(/>Edit</g) ?? []).length, 1, 'an admin edits nobody else’s note');
   const asOther = draw({ ...props, userId: OTHER_REP }, emails);
@@ -802,7 +878,7 @@ same(
 
   // Rows from the last few days, as the page's own read would bring them.
   const recent = (iso) => new Date(Date.now() - (NOW - Date.parse(iso)) % (5 * 86_400_000)).toISOString();
-  const named = { customer: { id: SPONSOR, display_name: 'Harlow Example Foundation' } };
+  const named = { customer: { ...sponsorContacts, display_name: 'Harlow Example Foundation' } };
   const data = {
     notes: notes.map((n) => ({ ...n, created_at: recent(n.created_at), charity_id: 'ch', author: { id: n.created_by, email: n.created_by === REP ? 'rep.one@example.com' : 'rep.two@example.com' }, ...named })),
     emails: emails.map((e) => ({ ...e, sent_at: recent(e.sent_at), ...named })),
@@ -825,6 +901,15 @@ same(
 
   globalThis.__signedIn = REP;
   const asRep = drawActivity('ch', cache());
+  {
+    const toLee = { id: 'lee', email: 'lee@example.com' };
+    const customer = { ...named.customer, customer_contacts: [...sponsorContacts.customer_contacts, toLee] };
+    const receipt = email('receipt', { customer, subject: 'Gift', to_email: toLee.email });
+    const renderMail = (emails) => drawActivity('ch', cache([[['charity_activity', 'ch', since, false], { ...data, calls: [], emails, notes: [] }]]));
+    ok(renderMail([receipt]).includes('/contact/' + SPONSOR + '?compose=lee'), 'Activity links to the exact non-primary receipt recipient');
+    ok(!renderMail([{ ...receipt, customer: named.customer }]).includes('?compose='), 'Activity omits a missing person');
+    ok(!renderMail([receipt, email('later', { customer, sent_by: OTHER_REP, sent_at: at(1), status: 'failed' })]).includes('?compose='), 'a teammate failure blocks the earlier link');
+  }
   const page = text(asRep);
   for (const words of ['7 days', '30 days', '90 days', 'Everyone', 'Me', 'Any outcome', 'Calls not answered', 'All', 'Calls', 'Emails', 'Notes', 'Harlow Example Foundation', 'No answer', 'Bounced: it did not arrive', 'rep.one', 'rep.two']) {
     ok(page.includes(words), `Activity says "${words}"`);
@@ -1141,7 +1226,7 @@ same(
   // text is the oldest of the three, so it is no answer to the call after it.
   const unanswered = [call('c-new', { status: 'no_answer', started_at: at(1) }), call('c-old', { status: 'no_answer', started_at: at(6) })];
   const sent = [email('e-new', { sent_at: at(2), status: 'delivered' }), email('e-old', { subject: 'Our gala', sent_at: at(7) })];
-  // The sender's own note, which is how an email knows who it was to.
+  // The sender’s note must agree with the logged address.
   const sentNote = (id = PERSON) => note('n-e-new', { kind: 'email', body: 'Email sent: Thank you for meeting', contact_id: id, created_at: at(2, 1) });
   const typed = note('n-typed', { body: 'Met at the fair.', created_at: at(9) });
   const textIn = textRow('t-in');
@@ -1394,17 +1479,17 @@ same(
   // What is on file for the person the line was with.
   {
     const bare = page({ customer: sponsor([somebody(PERSON, { email: null, phone: null })], { website_phone: null }) });
-    same(lines(bare).length, 6, 'a sponsor with no number and no address still has its History');
+    same(lines(bare).length, 7, 'with no matching address the note and send remain separate');
     same(moves(bare), [], 'and is offered no move at all');
     ok(!history(bare).includes(ROW), 'with no empty row on any line');
 
     // The email went to Lee, who has an address; Dana, the primary, has none.
-    const toLee = page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), notes: [sentNote(PERSON_TWO), typed] });
+    const toLee = page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), emails: [{ ...sent[0], to_email: lee.email }, sent[1]], notes: [sentNote(PERSON_TWO), typed] });
     same(moves(toLee), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], '"Write again" goes by the address of the person the email was to, not the primary person’s');
-    // A receipt has no note and so no person: it goes by the primary person.
+    // A receipt has no email note. Its logged address still identifies the recipient.
     const receipt = [email('e-receipt', { subject: 'Your receipt R-0012', sent_at: at(1, 60), status: null }), ...sent];
-    same(moves(page({ emails: receipt })).filter((m) => m.startsWith('Email')), ['Email: Write again'], 'an email to nobody in particular offers "Write again" to the primary person');
-    same(moves(page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), emails: receipt })).filter((m) => m.startsWith('Email')), [], 'and nothing when the primary person has no address');
+    same(moves(page({ emails: receipt })).filter((m) => m.startsWith('Email')), ['Email: Write again'], 'a receipt addressed to Dana offers Write again to Dana');
+    same(moves(page({ customer: sponsor([somebody(PERSON, { email: null }), lee]), emails: receipt })).filter((m) => m.startsWith('Email')), [], 'and nothing when the logged address is gone');
 
     const gone = page({
       notes: [sentNote(GONE), typed],
@@ -1420,6 +1505,13 @@ same(
     const bounced = page({ emails: [email('e-bounced', { subject: 'Payment instructions', sent_at: at(1, 30), status: 'bounced' }), ...sent] });
     same(moves(bounced), ['Call: Call again', 'Text in: Reply'], 'a bounce on top: no "Write again", on it or on the emails under it');
     ok(history(bounced).includes('Check the address before writing again.') && tidy(bounced));
+
+    const failed = page({ emails: [{ ...sent[0], status: 'failed' }, sent[1]] });
+    same(moves(failed), ['Call: Call again', 'Text in: Reply'], 'no Write again on failure or on older mail');
+    ok(history(failed).includes('Not sent') && !history(failed).includes('Sent to dana@example.com'), 'a failed send never claims it was sent');
+    ok(tidy(failed));
+    const changed = page({ customer: sponsor([{ ...dana, email: 'new@example.com' }, lee]) });
+    ok(!moves(changed).includes('Email: Write again'), 'a changed address disables Write again in History');
 
     const archived = page({ customer: sponsor([dana], { archived_at: at(0), archived_by: REP }) });
     same(lines(archived).length, 6, 'an archived sponsor keeps its History');

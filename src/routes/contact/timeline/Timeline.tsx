@@ -36,6 +36,7 @@ import {
 } from '@/lib/timeline';
 import type { Call } from '@/lib/phone';
 import { useDeleteNote, useUpdateNote, type FollowUpRow, type NoteRow } from '@/state/notes';
+import { useCustomer } from '@/state/customers';
 import { useCustomerEmails, useEmailBody } from '@/state/timeline';
 import { CallDetails } from '../CallDetails';
 import { MailIcon, MessageIcon, PhoneIcon } from '../ReachOut';
@@ -57,7 +58,7 @@ const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffe
 // A sponsor's lines from every source, newest first: what History lists and
 // what "Last tried" and "Last answered" are read from.
 type SponsorData = { customerId: string; charityId: string; notes: NoteRow[]; calls: Call[]; followUps: FollowUpRow[] };
-function useSponsorItems({ customerId, charityId, notes, calls, followUps }: SponsorData) {
+function useSponsorItems({ customerId, charityId, notes, calls, followUps }: SponsorData, people?: TimelineCtx['people']) {
   const emails = useCustomerEmails(customerId, notes[0]?.id ?? '');
   const scope = useMemo<TimelineScope>(() => ({ kind: 'sponsor', charityId, customerId }), [charityId, customerId]);
   // A fixed list, so the hooks run in the same order on every draw.
@@ -65,9 +66,15 @@ function useSponsorItems({ customerId, charityId, notes, calls, followUps }: Spo
   const moreItems = more.map((m) => m.items);
 
   const items = useMemo(
-    () => mergeTimeline(coreTimeline({ notes, calls, emails: emails.data ?? [], followUps }), ...moreItems),
+    () => {
+      // Activity embeds these contacts in the log read. Here People already
+      // has them, including edits since the last send.
+      const customer = people && { id: customerId, customer_contacts: people };
+      const sends = (emails.data ?? []).map((email) => ({ ...email, customer }));
+      return mergeTimeline(coreTimeline({ notes, calls, emails: sends, followUps }), ...moreItems);
+    },
     // MORE_SOURCES never changes length, so neither does this list.
-    [notes, calls, emails.data, followUps, ...moreItems],
+    [notes, calls, emails.data, customerId, people, followUps, ...moreItems],
   );
   return { items, waiting: emails.isLoading };
 }
@@ -99,7 +106,10 @@ export function LastReached({
   lastContactedAt,
   ...data
 }: SponsorData & { loading: boolean; lastContactedAt: string | null }) {
-  const { items, waiting } = useSponsorItems(data);
+  // Share the sponsor page's cached People list so Last tried uses exactly
+  // the same folded entries as History.
+  const customer = useCustomer(data.customerId);
+  const { items, waiting } = useSponsorItems(data, customer.data?.customer_contacts);
   return (
     <div className="space-y-0.5 text-xs">
       {!loading && !waiting && <LastFacts items={items} stacked />}
@@ -183,7 +193,7 @@ export function SponsorTimeline({
     window.scrollBy(0, document.documentElement.scrollHeight - was);
   }, [shown]);
 
-  const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps });
+  const { items, waiting } = useSponsorItems({ customerId, charityId, notes, calls, followUps }, people);
 
   const next = useMemo(() => followOns(items, archived ? () => true : undefined), [items, archived]);
 
@@ -572,7 +582,8 @@ function Line({
         // The mail service said it did not arrive, or was marked as spam: say
         // where it was sent, since that is the thing to check.
         <p className="text-xs text-red-600 dark:text-red-400 break-words">
-          Sent to {(item.detail as EmailDetail).email.to_email}. Check the address before writing again.
+          {(item.detail as EmailDetail).email.status?.toLowerCase() === 'failed' ? 'Address' : 'Sent to'}{' '}
+          {(item.detail as EmailDetail).email.to_email}. Check the address before writing again.
         </p>
       )}
       {item.source === 'email_log' && <EmailFold item={item as TimelineItem<EmailDetail<NoteRow>>} open={emailOpen} />}

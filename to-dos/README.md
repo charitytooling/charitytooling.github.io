@@ -25,7 +25,7 @@ and live verification are separate decisions.
 |---|---|---|---|
 | [#26 Automated PR checks](pr-checks.md) | building | Tested locally | Check the database job in the first draft PR. |
 | [#27 A reusable demo charity](demo-charity.md) | building | Tested locally | Try the walkthrough on a physical phone and review reset behavior. |
-| [#28 Consistent contact and reply rules](contact-rules.md) | building | Tested locally | Verify delivery outcomes and overlapping same-subject messages with #22. |
+| [#28 Consistent contact and reply rules](contact-rules.md) | building | Tested locally | Review ambiguous email notes and Write again with #22. Live delivery checks need approval. |
 | [#29 Accessible forms and dialogs](shared-controls.md) | building | Tested locally | Verify screen reader and physical iPhone behavior with #23. |
 | [#30 Release inventory and verification](release-review.md) | building | Tested locally | Review the two migrations and five functions before release. |
 | [#31 One current punch list](punch-list-index.md) | building | Tested locally | Verify the generated index in the first draft PR. |
