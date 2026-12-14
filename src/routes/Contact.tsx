@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import {
   displayName,
   hasAnyInfo,
@@ -49,6 +49,7 @@ import { LastReached, SponsorTimeline } from './contact/timeline/Timeline';
 import { FIT_LABEL, NOT_JUDGED_LABEL } from '@/lib/fit';
 import { formatCents, useDonations } from '@/state/donations';
 import { agoWords, inWords, composeFromAddress, mayFollowOn, type FollowOn } from '@/lib/timeline';
+import { mailboxVisit, matchesMailboxSponsor } from '@/lib/mailboxVisit';
 import { MyMail } from './contact/MyMail';
 import { FollowUpList } from './contact/FollowUpList';
 import { EmailComposer } from './contact/EmailComposer';
@@ -169,6 +170,15 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const hardDelete = useDeleteCustomer(id ?? '');
 
   const loadedId = customer.data?.id ?? null;
+  const { activeCharityId } = useActiveCharity();
+  const mailbox = mailboxVisit(useLocation().state, useNavigationType(), user?.id, activeCharityId);
+  const activeSponsor = !charityError && customer.data?.charity_id === activeCharityId &&
+    !!myCharities?.some((c) => c.id === activeCharityId);
+  const fromMailboxes = mailbox?.customerId === id && matchesMailboxSponsor(mailbox, customer.data);
+  const revealMail = activeSponsor && fromMailboxes;
+  useEffect(() => {
+    if (revealMail && id) setDetailsFor(id);
+  }, [revealMail, id]);
   useEffect(() => {
     if (loadedId) setSticky(loadedId);
   }, [loadedId, setSticky]);
@@ -184,7 +194,7 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // And again each time `footAgain` counts: on a phone, Details and then
   // Conversation left the page at its top; and a composer that opens, folds
   // or saves a note with the page at its foot would leave it off its foot.
-  useStartAtFoot(footFirst && loadedId && (!historyEvent || footAgain > 0) ? `${loadedId}:${footAgain}` : null, footRef);
+  useStartAtFoot(footFirst && loadedId && ((!historyEvent && !fromMailboxes) || footAgain > 0) ? `${loadedId}:${footAgain}` : null, footRef);
   // And kept there as the composer changes height or an iPhone's keyboard
   // goes, where the page was at its foot.
   const atFoot = useAtFoot(footRef, footFirst ? loadedId : null);
@@ -250,7 +260,6 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // So make the top bar follow the sponsor: remember their charity and start
   // the app again on it, as picking it in the top bar does. Not while a call
   // is going, which a fresh start would cut; the page says so instead.
-  const { activeCharityId } = useActiveCharity();
   useEffect(() => {
     setSentTo(null);
   }, [id, activeCharityId, user?.id]);
@@ -270,9 +279,9 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
     !!myCharities?.some((x) => x.id === theirCharityId);
   const callGoing = !!activeCall && !activeCall.over;
   useEffect(() => {
-    if (!elsewhere || callGoing || !theirCharityId) return;
+    if (!elsewhere || callGoing || !theirCharityId || mailbox?.customerId === id) return;
     if (rememberCharity(theirCharityId)) window.location.reload();
-  }, [elsewhere, callGoing, theirCharityId]);
+  }, [elsewhere, callGoing, theirCharityId, mailbox?.customerId, id]);
 
   // If the customer in the URL no longer exists (e.g. sticky points at a
   // deleted row), drop the sticky so the next landing falls back to the queue
@@ -1064,7 +1073,10 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
 
           {/* The rep's own Google Mail with this sponsor. Draws nothing unless
               their organization's Workspace has been set up for it. */}
-          {!isArchived && <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null} />}
+          {!isArchived && (
+            <MyMail charityId={c.charity_id} customerId={c.id} userId={user?.id ?? null}
+              active={activeSponsor} reveal={revealMail && showDetails} />
+          )}
         </div>
       </div>
 

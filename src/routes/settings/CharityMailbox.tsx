@@ -75,8 +75,12 @@ export function CharityMailbox({ charityId, name, account, setting, readingOff }
       <h3 className="font-semibold">Mailbox for {name}</h3>
       <p>Signed in to Charity Tooling as <strong>{account}</strong>.</p>
       {selected && <p>Current choice · {selected}</p>}
-      {until && <p>{expired ? 'Verification expired. Choose your mailbox again to resume reading.' :
-        'Verified until ' + new Date(until).toLocaleString() + '.'}</p>}
+      {until && (expired
+        ? <p role="status" className="text-amber-800 dark:text-amber-200">
+            Verification expired. Reading is paused for {name}. Verify again to see your mail.
+            Saved conversations stay in History.
+          </p>
+        : <p>Verified until {new Date(until).toLocaleString()}.</p>)}
       {selected && (!setting.enabled || !domains.includes(selected.split('@')[1])) &&
         <p>This mailbox is unavailable. Ask the charity admin to check mail setup.</p>}
       {setting.enabled && (
@@ -85,7 +89,9 @@ export function CharityMailbox({ charityId, name, account, setting, readingOff }
           <p>Verify every 90 days to read sponsor Gmail here. Your sign-in, sending address and Calendar stay the same.</p>
           {readingOff ? <p>Turn on mail reading to choose a mailbox.</p>
             : !setting.signed_in ? <p>Sign in to Charity Tooling with Google to choose a mailbox.</p>
-            : !busy && <button type="button" className="btn-primary min-h-[44px]" onClick={begin}>Choose my mailbox</button>}
+            : !busy && <button type="button" className="btn-primary min-h-[44px]" onClick={begin}>
+                {expired ? 'Verify mailbox again' : 'Choose my mailbox'}
+              </button>}
         </>
       )}
       {selected && !busy && <button type="button" className="btn-ghost min-h-[44px]" onClick={() => {

@@ -1,5 +1,6 @@
 // In-memory endpoints for the local UI preview. The edge function itself is
 // exercised by google-meeting-replay.mjs and the database by google-meeting-check.sql.
+import { practiceConversation } from './standin-mail.mjs';
 import { receiptPreview } from './standin-receipts.mjs';
 import { linkRows, pageRows, seedDay } from './standin-day.mjs';
 import { build } from 'esbuild';
@@ -27,6 +28,9 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     email: 'sam@willow.example' });
   tables.customer_contacts = tables.customers.flatMap((c) => c.customer_contacts);
   tables.email_log = [];
+  tables.sponsor_mail_threads = [];
+  tables.sponsor_mail_messages = [];
+  const conversation = practiceConversation({ tables, user, charity, sample, now, newId });
   tables.meetings = [];
   let receipt = receiptPreview(tables, files, newId, user, now);
   tables.follow_ups = [];
@@ -62,12 +66,13 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('rep-setup', '/settings?setup=1');
   cases.set('mailbox', '/settings');
   cases.set('mailbox-pair', '/settings');
+  cases.set('mailbox-expired', '/contact/' + sample.id + '?details=1');
   // Like the rest of this preview, use one tab at a time. Give the pair its
   // own choices and switch. Only this case adds a second charity to the menu.
   let west;
   const ordinary = { choices: new Map(), off: false };
   let pair = null;
-  function mailboxDemo(enabled) {
+  function mailboxDemo(selected) {
     if (pair) {
       tables.charities = tables.charities.filter((row) => row.id !== west);
       tables.charity_members = tables.charity_members.filter((row) => row.charity_id !== west);
@@ -75,7 +80,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
       else delete tables.sponsor_mail_domains;
       pair = null;
     }
-    if (!enabled) return;
+    if (selected !== 'mailbox-pair' && selected !== 'mailbox-expired') return;
     west ??= newId();
     tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true,
       fact_what_we_do: 'We share groceries with neighborhood families.', receipt_logo_path: null });
@@ -84,6 +89,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     for (const [id, domain] of [[charity, 'preview.example'], [west, 'elsewhere.example']]) {
       choices.set(id, { address: 'jordan@' + domain, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
     }
+    if (selected === 'mailbox-expired') choices.get(charity).until = new Date(Date.parse(now()) - 60000).toISOString();
     pair = { choices, off: false, previous: tables.sponsor_mail_domains };
     tables.sponsor_mail_domains = [{ charity_id: charity, domain: 'preview.example' }, { charity_id: west, domain: 'elsewhere.example' }];
   }
@@ -125,7 +131,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
       rounds(selected === 'rounds');
-      mailboxDemo(selected === 'mailbox-pair');
+      mailboxDemo(selected);
       tables.charity_members[0].role = ['team', 'admin', 'setup'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
       failSend = !selected && url.searchParams.get('retry') === '1';
@@ -163,7 +169,13 @@ export async function meetingPreview(tables, newId, user, charity, address, line
         case 'status':
           return reply(200, demo.off ? { ok: true, reading_off: true } : valid
             ? { ok: true, available: true, ...choice } : { ok: true, connect: true, domains });
-        case 'list': return reply(200, { ok: true, threads: [], addresses: 1, next_page_token: null, can_save: false });
+        case 'list':
+        case 'open':
+        case 'save':
+          if (!valid || demo.off) return reply(403, { error: 'not-available' });
+          return conversation(body, reply);
+        case 'untag':
+          return conversation(body, reply);
         default: return reply(200, {});
       }
     }

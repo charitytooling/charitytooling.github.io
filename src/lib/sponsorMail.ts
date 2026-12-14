@@ -20,6 +20,15 @@ export type MailThread = {
   snippet: string | null;
 };
 
+// A saved thread can also be removed from History while this panel is open.
+// Never announce a previous save after its shared copy has disappeared.
+export function sharingNotice(savedId: string | null, saved?: { saved_id: string; added: number }, removed?: number) {
+  if (!savedId) return removed === undefined ? '' : 'No longer shared in History. Your mailbox is unchanged.';
+  if (!saved || saved.saved_id !== savedId) return '';
+  if (!saved.added) return 'No new messages to share.';
+  return saved.added === 1 ? 'Shared 1 message in History.' : `Shared ${saved.added} messages in History.`;
+}
+
 // A charity's own list of mail domains, as the admin page reads it.
 export type MailDomain = { id: string; domain: string };
 export type MailDomains = {

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { mailboxLink, mailboxVisit, matchesMailboxSponsor } from '@/lib/mailboxVisit';
+import { releaseTopHold } from '@/lib/scrollToTop';
+import { displayName, useCustomer } from '@/state/customers';
 import { CharityMailbox } from './CharityMailbox';
 import { useMyCharities } from '@/state/charities';
 import { useAuth } from '@/auth/AuthProvider';
@@ -40,6 +44,11 @@ export function MailboxesSection() {
   const mail = useMyMail(user?.id, activeCharityId ?? '');
   const charities = useMyCharities();
   const name = charities.data?.find((row) => row.id === activeCharityId)?.name;
+  const location = useLocation();
+  const visit = mailboxVisit(location.state, useNavigationType(), user?.id, activeCharityId);
+  const sponsor = useCustomer(name && !charities.isError ? visit?.customerId : undefined);
+  const canReturn = !!name && !charities.isError && !sponsor.isFetching && !sponsor.isError &&
+    matchesMailboxSponsor(visit, sponsor.data);
   const setting = useMailboxSetting(user?.id, activeCharityId);
   const scoped = setting.data?.enabled || setting.data?.selected;
   const boxes = useGoogleMailboxes(user?.id);
@@ -77,6 +86,14 @@ export function MailboxesSection() {
   // Their own switch, asked only where the section shows at all.
   const reading = useMailReading(user?.id, matters && !boxes.isLoading);
   const setReading = useSetMailReading(user?.id);
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (!visit || !canReturn || !card.current || focused.current === location.key) return;
+    focused.current = location.key;
+    releaseTopHold();
+    card.current.focus({ preventScroll: true });
+    card.current.scrollIntoView({ block: 'start' });
+  }, [visit, canReturn, location.key]);
   if (!user || boxes.isLoading) return null;
   if (!matters) return null;
   const readingOff = reading.data ? reading.data.off : mail.state === 'off';
@@ -131,9 +148,15 @@ export function MailboxesSection() {
   };
 
   return (
-    <section ref={card} id="settings-mailboxes" className="card space-y-3 scroll-under-tall-top-bar">
+    <section ref={card} id="settings-mailboxes" tabIndex={-1} aria-label="Google mailboxes" className="card space-y-3 scroll-under-tall-top-bar">
       <div>
         <h2 className="font-semibold">Google mailboxes</h2>
+        {visit && canReturn && (
+          <Link {...mailboxLink(visit, 'sponsor')}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline [overflow-wrap:anywhere] dark:text-blue-300">
+            Return to sponsor · {displayName(sponsor.data)}
+          </Link>
+        )}
         <p className="text-xs text-ink-500 dark:text-ink-400">
           See your own Google Mail on a sponsor’s page. Switch charities to check which mailbox is in use.
         </p>
@@ -212,7 +235,7 @@ export function MailboxesSection() {
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {said === 'existing-account'
             ? setting.data?.enabled
-              ? 'That address already signs in to another account. Use “Choose my mailbox” above to read its mail here. Both accounts will stay separate.'
+              ? 'That address already signs in to another account. Verify the mailbox above to read its mail here. Both accounts will stay separate.'
               : 'That address already signs in to another account. Open Charity Tooling in a separate browser profile and sign in with that Google address. Select the charity there. If it’s missing, ask the charity admin to check membership. Keep both accounts.'
             : said}
         </p>
