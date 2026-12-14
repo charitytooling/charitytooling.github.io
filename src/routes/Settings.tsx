@@ -325,8 +325,8 @@ function AppPreferences() {
         <div>
           <h2 className="font-semibold">App version</h2>
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            If the app feels stuck on an old version, this clears the cached
-            app files and reloads the latest build. You stay signed in.
+            The app updates automatically when idle. If it still looks out of date,
+            you can clear the cached app files and reload. You stay signed in.
           </p>
         </div>
         <button
@@ -411,7 +411,7 @@ function EmailSignatureCard({ charityName }: { charityName?: string }) {
   const preview = signatureValue(text, fields.values);
 
   return (
-    <section className="card space-y-3">
+    <section data-update-dirty={dirty} className="card space-y-3">
       <div>
         <h2 className="font-semibold">Email signature</h2>
         <p className="text-xs text-ink-500 dark:text-ink-400">
@@ -541,7 +541,7 @@ function PasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3">
+    <form data-update-dirty={!!pwd || !!confirm || status === 'saving'} onSubmit={onSubmit} className="space-y-3">
       <div>
         <label className="label" htmlFor="new-password">New password</label>
         <input

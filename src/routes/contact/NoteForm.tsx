@@ -92,7 +92,7 @@ export function NoteForm({
   }
 
   return (
-    <div className="space-y-2">
+    <div data-update-dirty={!!body} className="space-y-2">
       {/* All five fit on one row at a phone's width. On anything narrower, or
           with larger text, the row wraps: it never scrolls a kind out of sight. */}
       <div className="flex flex-wrap gap-1">

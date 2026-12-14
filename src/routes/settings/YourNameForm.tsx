@@ -36,7 +36,7 @@ export function YourNameForm() {
   }
 
   return (
-    <form onSubmit={onSave} className="space-y-3">
+    <form data-update-dirty={dirty} onSubmit={onSave} className="space-y-3">
       <div>
         <label className="label" htmlFor="your-name">Your name</label>
         <input
