@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/auth/AuthProvider';
+import { offerFirstTutorial } from './tutorial';
 
 // SessionTracker records real "time in the app" per user into public.app_sessions,
 // feeding the super-admin activity digest. It mirrors the segment/visibility
@@ -34,34 +35,32 @@ export function SessionTracker() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
 
-  // All mutable bookkeeping lives in refs so the single effect below never has
-  // to re-run on tick.
-  const sessionId = useRef<string | null>(null);
-  const starting = useRef(false);
-  const segmentStart = useRef<number | null>(null);
-  const accumulated = useRef(0);
-  const startedDay = useRef<string>(todayYmd());
-  const hiddenAt = useRef<number | null>(null);
-
   useEffect(() => {
     if (!userId) return;
 
+    // Each account owns its own pending insert, timers and first-visit check.
+    let sessionId: string | null = null;
+    let starting = false;
+    let segmentStart: number | null = null;
+    let accumulated = 0;
+    let startedDay = todayYmd();
+    let hiddenAt: number | null = null;
     let heartbeat: number | null = null;
     let cancelled = false;
 
     const liveSeconds = () => {
       const total =
-        accumulated.current +
-        (segmentStart.current ? Math.floor((Date.now() - segmentStart.current) / 1000) : 0);
+        accumulated +
+        (segmentStart ? Math.floor((Date.now() - segmentStart) / 1000) : 0);
       return total;
     };
 
-    const startSession = async () => {
-      if (starting.current || sessionId.current) return;
-      starting.current = true;
-      accumulated.current = 0;
-      segmentStart.current = Date.now();
-      startedDay.current = todayYmd();
+    const startSession = async (initial = false) => {
+      if (starting || sessionId) return;
+      starting = true;
+      accumulated = 0;
+      segmentStart = Date.now();
+      startedDay = todayYmd();
       const nowIso = new Date().toISOString();
       const { data, error } = await supabase
         .from('app_sessions')
@@ -74,18 +73,28 @@ export function SessionTracker() {
         })
         .select('id')
         .single();
-      starting.current = false;
+      starting = false;
       if (cancelled) return;
       if (error) {
         console.error('[session] start failed', error);
-        segmentStart.current = null;
+        segmentStart = null;
         return;
       }
-      sessionId.current = data.id;
+      sessionId = data.id;
+
+      // Check only at sign-in, never when renewing an idle session. Read
+      // at most two IDs, scoped even for people who can see other users.
+      if (initial) {
+        void offerFirstTutorial(userId, async () => {
+          const result = await supabase.from('app_sessions')
+            .select('id').eq('user_id', userId).limit(2);
+          return !result.error && result.data?.length === 1 && result.data[0].id === data.id;
+        }, () => !cancelled && sessionId === data.id);
+      }
     };
 
     const persist = (ended: boolean) => {
-      const id = sessionId.current;
+      const id = sessionId;
       if (!id) return;
       const total = liveSeconds();
       if (total < MIN_PERSIST_SECONDS && !ended) return;
@@ -105,37 +114,39 @@ export function SessionTracker() {
 
     const endSession = () => {
       persist(true);
-      sessionId.current = null;
-      segmentStart.current = null;
-      accumulated.current = 0;
+      sessionId = null;
+      segmentStart = null;
+      accumulated = 0;
     };
 
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
-        if (segmentStart.current) {
-          accumulated.current += Math.floor((Date.now() - segmentStart.current) / 1000);
-          segmentStart.current = null;
+        if (segmentStart) {
+          accumulated += Math.floor((Date.now() - segmentStart) / 1000);
+          segmentStart = null;
         }
-        hiddenAt.current = Date.now();
+        hiddenAt = Date.now();
         persist(false);
       } else {
         // Returning to foreground. Start a fresh session if we were gone a long
         // time or the local day rolled over; otherwise resume the current one.
-        const gap = hiddenAt.current ? Date.now() - hiddenAt.current : 0;
-        hiddenAt.current = null;
-        if (gap > IDLE_GAP_MS || todayYmd() !== startedDay.current) {
+        const gap = hiddenAt ? Date.now() - hiddenAt : 0;
+        hiddenAt = null;
+        if (gap > IDLE_GAP_MS || todayYmd() !== startedDay) {
           endSession();
           void startSession();
-        } else if (!segmentStart.current) {
-          segmentStart.current = Date.now();
-          if (!sessionId.current) void startSession();
+        } else if (!segmentStart) {
+          segmentStart = Date.now();
+          if (!sessionId) void startSession();
         }
       }
     };
 
     const onPageHide = () => persist(true);
 
-    void startSession();
+    // StrictMode mounts and immediately cleans up its first effect. Don't
+    // insert a phantom visit or strand the starting flag on that first pass.
+    queueMicrotask(() => { if (!cancelled) void startSession(true); });
     heartbeat = window.setInterval(() => persist(false), HEARTBEAT_MS);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
@@ -147,12 +158,12 @@ export function SessionTracker() {
       window.removeEventListener('pagehide', onPageHide);
       // Roll the live segment into the accumulated total, then flush a final
       // ended row.
-      if (segmentStart.current) {
-        accumulated.current += Math.floor((Date.now() - segmentStart.current) / 1000);
-        segmentStart.current = null;
+      if (segmentStart) {
+        accumulated += Math.floor((Date.now() - segmentStart) / 1000);
+        segmentStart = null;
       }
       persist(true);
-      sessionId.current = null;
+      sessionId = null;
     };
   }, [userId]);
 

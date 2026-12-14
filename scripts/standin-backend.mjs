@@ -521,7 +521,7 @@ const ROBOT = `<script>(async () => {
 // The charity in view is left unremembered, as it is for anyone who has not
 // picked one in the top bar. Until 2026-12-10 this page stored it, and that hid
 // a fault the live site had: Back from a sponsor landed at the top of the Ledger.
-const SIGN_IN_PAGE = (to, robot, probe, hold) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+const SIGN_IN_PAGE = (to, robot, probe, hold, tutorial) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>Stand-in</title><body style="font: 16px system-ui; padding: 2rem">
 <p id="s">Signing the made-up rep in…</p>
@@ -529,7 +529,7 @@ const SIGN_IN_PAGE = (to, robot, probe, hold) => `<!doctype html><meta charset="
   const session = ${JSON.stringify(makeSession())};
   localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session));
   localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
-  localStorage.setItem('ct.access.${USER_ID}', 'member');
+  if (!${tutorial}) localStorage.setItem('ct.access.${USER_ID}', 'member');
   localStorage.removeItem('ct.activeCharityId');
   ${robot ? "localStorage.setItem('standin.robot', '1');" : "localStorage.removeItem('standin.robot');"}
   ${probe === '1' ? "localStorage.setItem('standin.probe', '1');" : probe === '0' ? "localStorage.removeItem('standin.probe');" : ''}
@@ -670,7 +670,7 @@ const server = http.createServer(async (req, res) => {
     const logo = url.searchParams.get('logo');
     if (logo === '1' && !('receipt_logo_path' in tables.charities[0])) tables.charities[0].receipt_logo_path = null;
     if (logo === '0') delete tables.charities[0].receipt_logo_path;
-    return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1', url.searchParams.get('probe'), url.searchParams.get('hold') === '1'), { 'content-type': TYPES['.html'] });
+    return send(res, 200, SIGN_IN_PAGE(url.searchParams.get('to') ?? '/search', url.searchParams.get('robot') === '1', url.searchParams.get('probe'), url.searchParams.get('hold') === '1', url.searchParams.get('tutorial') === '1'), { 'content-type': TYPES['.html'] });
   }
   if (p === '/standin/probe') {
     const line = `${new Date().toISOString().slice(11, 23)} ${url.searchParams.get('m') ?? ''}`;

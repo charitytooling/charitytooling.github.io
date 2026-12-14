@@ -146,7 +146,7 @@ export function ContactIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="M20 12a7 7 0 0 1-7 7H8l-5 3 1.6-5A8 8 0 0 1 11 3h1a8 8 0 0 1 8 9Z" />
-      <path d="M8 9h8m-8 4h5" />
+      <path d="M7 9h8M8.5 13h5" />
     </svg>
   );
 }

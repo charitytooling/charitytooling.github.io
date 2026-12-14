@@ -1,11 +1,6 @@
-// The tutorial: a short walk through the tabs, shown once to a new person and
-// reopenable from Settings. The cards are drawn by src/components/Tutorial.tsx;
-// this file holds the list of cards, whether the walk is open, and the flag in
-// the browser that remembers it.
-//
-// Remembered per person per device, in localStorage. There is no table for it:
-// a new person who signs in on a second device sees the walk there once more.
-
+// The tab tour is offered only on an account's first app visit. A new
+// browser is a reason to check, never by itself a reason to open the tour.
+// Settings can always start a replay.
 import { useSyncExternalStore } from 'react';
 
 export type TutorialTab = 'update' | 'contact' | 'details' | 'ledger' | 'search';
@@ -66,6 +61,7 @@ export function useTutorialStep(): number | null {
   return useSyncExternalStore(subscribe, () => step);
 }
 
+// Explicit replay from Settings.
 export function openTutorial() {
   setStep(0);
 }
@@ -94,6 +90,12 @@ export function nudgeTutorial() {
 
 export function useTutorialNudge(): number {
   return useSyncExternalStore(subscribe, () => nudges);
+}
+
+// Unmounting or switching accounts must also release the shared tab overlay.
+// This is separate from a user action so cleanup never marks a different user.
+export function resetTutorial() {
+  setStep(null);
 }
 
 // Skip, Done or Esc: the walk goes away and does not show by itself again.
@@ -127,8 +129,8 @@ export function useTutorialClearedTabs(isAdmin: boolean): ReadonlySet<TutorialTa
 }
 
 // ---- The flag in the browser ------------------------------------------------
-// 'due'  this device has just seen the account let in: show the walk
-// 'seen' the person skipped or finished it here
+// 'due'  check the account's first visit when its session starts
+// 'seen' never open automatically on this device
 
 const key = (userId: string) => `ct.tutorial.${userId}`;
 
@@ -150,11 +152,26 @@ export function markTutorialDue(userId: string) {
   }
 }
 
-export function isTutorialDue(userId: string | undefined): boolean {
-  if (!userId) return false;
+function isTutorialDue(userId: string): boolean {
   try {
     return window.localStorage.getItem(key(userId)) === 'due';
   } catch {
     return false;
   }
+}
+
+// Only an authenticated first visit is eligible. The tracker has already
+// saved that visit, so it survives sign-out, storage resets and new devices.
+// A failed check, a stale response or a Settings replay must never open or
+// restart the overlay. Consume the offer even if the user leaves mid-tour.
+export async function offerFirstTutorial(
+  userId: string,
+  isFirstVisit: () => Promise<boolean>,
+  stillHere: () => boolean,
+) {
+  if (!isTutorialDue(userId) || step !== null) return;
+  const first = await isFirstVisit().catch(() => false);
+  if (!stillHere() || !isTutorialDue(userId) || step !== null) return;
+  write(userId, 'seen');
+  if (first) setStep(0);
 }
