@@ -24,6 +24,17 @@ function stops(panel: HTMLElement): HTMLElement[] {
   });
 }
 
+// A confirmation may return to a form whose submit button has since
+// disappeared or become disabled. Keep focus in the remaining dialog.
+export function restoreDialogFocus(doc: Document, opener: HTMLElement | null) {
+  if (doc.activeElement && doc.activeElement !== doc.body) return;
+  const remaining = topDialog(doc);
+  if (opener?.isConnected && (!remaining || remaining.contains(opener))) opener.focus({ preventScroll: true });
+  if (remaining?.hasAttribute('data-ct-modal') && doc.activeElement === doc.body) {
+    (stops(remaining)[0] ?? remaining).focus({ preventScroll: true });
+  }
+}
+
 export function holdDialogFocus(panel: HTMLElement, opener: HTMLElement | null, close: () => void): () => void {
   const doc = panel.ownerDocument;
   function keepInside() {
@@ -58,13 +69,6 @@ export function holdDialogFocus(panel: HTMLElement, opener: HTMLElement | null, 
     doc.removeEventListener('keydown', onKey);
     // Passive cleanup runs after removal. A still-mounted panel is React
     // replaying effects in development. Do not undo the form's autofocus.
-    if (panel.isConnected || (doc.activeElement && doc.activeElement !== doc.body && !panel.contains(doc.activeElement))) return;
-    const remaining = topDialog(doc);
-    if (opener?.isConnected && (!remaining || remaining.contains(opener))) opener.focus({ preventScroll: true });
-    // A row may have been deleted in the child. Keep keyboard users in the
-    // remaining dialog even when the button that opened the child is gone.
-    if (remaining?.hasAttribute('data-ct-modal') && doc.activeElement === doc.body) {
-      (stops(remaining)[0] ?? remaining).focus({ preventScroll: true });
-    }
+    if (!panel.isConnected) restoreDialogFocus(doc, opener);
   };
 }

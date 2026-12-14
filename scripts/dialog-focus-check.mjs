@@ -6,7 +6,7 @@ import { transform } from 'esbuild';
 
 const source = await readFile(new URL('../src/lib/dialogFocus.ts', import.meta.url), 'utf8');
 const { code } = await transform(source, { loader: 'ts', format: 'esm' });
-const { holdDialogFocus } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+const { holdDialogFocus, restoreDialogFocus } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 let checks = 0;
 function check(actual, expected, message) {
@@ -42,6 +42,7 @@ class Control {
   matches(selector) { return selector === ':disabled' ? this.disabled : this.checked; }
   closest() { return this.inert ? this : null; }
   focus(options) {
+    if (this.disabled || !this.isConnected) return;
     this.options = options;
     doc.activeElement = this;
     for (const fn of listeners.focusin) fn();
@@ -106,6 +107,17 @@ check(doc.activeElement, doc.higher, 'confirmation keeps its own focus');
 check(key('Tab'), false, 'confirmation owns Tab');
 check(key('Escape'), false, 'confirmation owns Escape');
 doc.higher = null;
+doc.activeElement = doc.body;
+restoreDialogFocus(doc, input);
+check(doc.activeElement, input, 'confirmation returns to the form control');
+check(input.options.preventScroll, true, 'closing a question preserves the page position');
+doc.activeElement = doc.body;
+input.disabled = true;
+restoreDialogFocus(doc, input);
+check(doc.activeElement, inner.controls[0], 'disabled confirmation opener falls back to Close');
+input.disabled = false;
+restoreDialogFocus(doc, input);
+check(doc.activeElement, inner.controls[0], 'do not steal focus from an active control');
 input.focus();
 check(key('Escape'), true, 'the top dialog consumes Escape');
 check(answered, 1, 'only one dismissal');

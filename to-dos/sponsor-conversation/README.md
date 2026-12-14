@@ -26,6 +26,22 @@ cannot show from what it keeps today. Every name, address, number and word in it
 
 ## Pick up here
 
+- **2026-12-13, local desktop Brave, dark, simulated 320 CSS px.** In the
+  [fictional walkthrough](../../docs/meeting-preview.md#check-a-narrow-conversation),
+  Jamie opened at note 130 with 100 rows drawn. With Email expanded, Details
+  took scroll from 16,349 to 0 and Conversation returned to 16,349. Show 30
+  earlier drew 130 rows and note 31 moved from 458 to 457 px below the top.
+  Saving a practice note at the foot drew row 131, its bottom 33 px above the
+  folded composer. Reset restored All 130 at 402 px.
+- **Open for #33.** Choose Read a long conversation and scroll to the sponsor
+  heading. The long unbroken word in GreatLakesCommunityPartnershipFoundation
+  leaves the page 213, 158 and 131 px too wide at 320, 375 and 402 respectively.
+  Inspect the flex heading in `src/routes/Contact.tsx` for a minimum width and
+  wrapping fix. The shared email dialog now fits at all three widths. No sponsor
+  route or composer edits here. Repeat with the software keyboard up and down
+  on a physical iPhone in Safari and the installed app. Check typing, the tab
+  bar gap, Save note and returning from Details. This run used no live site.
+
 - **On the live site on an iPhone, 2026-12-13, 17:42 UTC,** by the phone walker, on an iPhone 17 Pro simulator (iOS 26.4.1, 402 points wide, the run's own macOS account), in the installed app as the second test account, first sandbox charity, dark: after "Archive & leave note" on "Test sponsor, card 17" the next sponsor in the queue ("Test sponsor, card 17, no email") opened at its foot, its newest line whole above the folded composer: passes, once of once. The archived sponsor was restored at 17:43 UTC and the test note deleted.
 - **On an iPhone simulator, on the stand-in, 2026-12-13, 17:19 to 17:25 UTC,** by the phone walker:
   the stand-in on port 4341 serving a build of `fbbf81c` (`index--HdHPf20.js`), on

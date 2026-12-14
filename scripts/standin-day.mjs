@@ -1,7 +1,7 @@
 // The same fictional people appear in the sponsor page, Calendar, Activity,
 // and admin views. Inbound messages and missed calls do not stamp last contact.
 export async function seedDay({ tables, sponsors, user, charity, line, now, newId, day, receipt }) {
-  const [handoff, returned, donor] = sponsors;
+  const [handoff, returned, donor, history] = sponsors;
   const teammate = { ...tables.profiles[0], id: newId(), email: 'casey@standin.test', full_name: 'Casey Brooks' };
   tables.profiles[0].full_name = 'Jordan Taylor';
   tables.profiles.push(teammate);
@@ -90,7 +90,20 @@ export async function seedDay({ tables, sponsors, user, charity, line, now, newI
     body: 'Thank you for the receipt. Can you include us in the spring volunteer day?',
   });
 
+  // Keep these out of the recent Activity examples. One long word also
+  // exercises wrapping in titles such as “Email <sponsor>”.
+  const archive = story(history, 'GreatLakesCommunityPartnershipFoundation for Arts and Literacy',
+    'Jamie', 'Montgomery-Winterbourne', '(202) 555-0185', 'jamie@lakes.example', ago(90 * 1440));
+  tables.notes = tables.notes.filter((row) => row.customer_id !== history.id);
+  for (let n = 130; n > 0; n--) {
+    tables.notes.push({
+      ...archive, id: newId(), kind: 'other', created_by: user, author: tables.profiles[0],
+      created_at: ago((220 - n) * 1440), body: 'Practice note ' + n + ' of 130. Planning the reading festival.',
+    });
+  }
+
   return new Map([
+    ['history', '/contact/' + history.id],
     ['handoff', '/contact/' + handoff.id],
     ['gift', '/contact/' + donor.id],
     ['calendar', '/calendar'],

@@ -32,3 +32,22 @@ As a rep, recover an invitation and open History. As a lead, find the right team
 ## December 13 rehearsal
 
 The browser showed a rep handoff, team Activity, a $250 fictional check and simulated mailbox recovery. The preview suite passed 68 checks.
+
+## December 13 local reset and handoff check
+
+Desktop Brave, private window, fictional loopback preview at 402 CSS px. As admin,
+Casey’s Activity showed Clear Lake Fund and Maple Street Partners. Everyone also
+showed Jordan’s new note for Jamie and Maya’s missed call. Back as a rep, Maya’s
+History had Casey’s answered call and note together, the open follow-up and the
+missed call. Alex’s simulated lost confirmation recovered with Retry. Closing the
+draft left one meeting in History without sending mail.
+
+Reset from admin restored Jamie’s 130 notes, the folded composer and Alex’s single
+original call. The [preview suite](../scripts/meeting-preview-check.mjs) passed 84
+checks, including rep and admin visibility, restoring the original note IDs and
+clearing practice activity. All 24 offline suites, lint and build passed.
+
+[Repeat the walkthrough](../docs/meeting-preview.md#check-a-narrow-conversation)
+in one tab. Records and role are shared by the preview server. Pending meeting
+retries are per tab. Review this reset behavior and repeat on a physical phone
+before acceptance. No live accounts, providers or database were exercised.

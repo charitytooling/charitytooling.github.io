@@ -73,15 +73,15 @@ export function Modal({ title, children, onClose, wide = false, tall = false }: 
         aria-modal="true"
         aria-label={title}
       >
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold">{title}</h2>
+        <div className="flex items-center justify-between gap-4 mb-3">
+          <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             // The "×" is 12 by 20 px. It carries an unseen press area of 44
             // (its own ::after, inside the panel's padding), and the app's
             // ring, which follows the "×" and not the unseen area.
-            className="relative rounded text-ink-500 dark:text-ink-400 text-xl leading-none after:absolute after:-inset-x-4 after:-inset-y-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="relative shrink-0 rounded text-ink-500 dark:text-ink-400 text-xl leading-none after:absolute after:-inset-x-4 after:-inset-y-3 after:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             aria-label="Close"
           >
             ×

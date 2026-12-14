@@ -6,7 +6,7 @@ This is a local review build. The shared database, Google Workspace, Twilio and 
 
 ## Try it locally
 
-Run `npm ci` once in a fresh checkout, then `npm run preview:meetings`.
+Run `npm ci --prefer-offline --ignore-scripts --no-audit --no-fund` once in a fresh checkout, then `npm run preview:meetings`.
 Open [the walkthrough](http://127.0.0.1:49325/walkthrough) on this Mac.
 The server listens on the loopback address. To use a different port, run
 `PORT=49326 npm run preview:meetings`. Stop with Ctrl+C. Restart for fresh sample records.
@@ -77,7 +77,10 @@ Use only made-up details. No Google account, Supabase project or mail key is nee
 
 Use one tab at a time. Each link selects the indicated role on the shared local preview.
 Return to the walkthrough to change roles. **Reset sample activity** restores the original
-records across all preview tabs, including the sample gift and the initial mailbox choice.
+records on this server, including the sample gift and the initial mailbox choice. It also
+returns Jordan to rep, clears the preview’s calendar scope and conversation layout choices,
+and removes pending meeting retries in the resetting tab. Close any other preview tabs
+first. An already open page can keep stale data and its own pending retry.
 
 - As Jordan, open **Choose a charity mailbox**. In Settings select **Choose my mailbox**.
   Try the other domain first, then the Preview address. Check the displayed mailbox and
@@ -86,3 +89,32 @@ records across all preview tabs, including the sample gift and the initial mailb
   Switch the calendar between your follow-ups and everyone’s. Find Lee’s bounced email.
 - Review Jo’s $250 check and volunteering reply. As an admin, compare Casey’s
   activity against everyone’s and check People in the charity settings.
+
+## Check a narrow conversation
+
+Run `PORT=49527 npm run preview:meetings` and open the
+[desktop width check](http://127.0.0.1:49527/preview/widths). The page puts the walkthrough
+in a frame at 320, 375 or 402 CSS pixels. Use **Return to walkthrough** between scenarios.
+The measurements beside the frame distinguish page overflow from dialog overflow.
+They cannot test touch, a phone keyboard, safe areas or screen reader announcements.
+
+1. Choose **Read a long conversation**. Jamie’s fictional sponsor has a long unbroken
+   name. Expect note 130 above the composer and 100 rows drawn. Scroll up, choose
+   **Details**, then **Conversation**. The newest note should be visible again.
+2. Scroll up and compare the **100th newest row top** before and after **Show 30 earlier**.
+   The count should rise to 130 and note 31 should stay in place within rounding.
+   At the bottom save a fictional note. Its row should sit above the folded composer.
+3. Choose **Email**, then the button to write. Check the title wraps and dialog overflow
+   reads zero. Shift+Tab from Close should reach Cancel. Tab should wrap to Close.
+   Escape should restore the opener without scrolling. Reopen and try Cancel.
+4. Try **Recover a lost confirmation** with Alex. Schedule the simulated invitation,
+   then retry. Choose **Close draft**. Expect **Keep editing** to have focus.
+   Escape should return to **Close draft** inside the draft. Close it through the
+   question and check for one meeting in History. No email is needed.
+5. In **Review Casey’s outreach**, compare Casey with Everyone. Only Everyone should
+   include Jordan’s practice note. Under **Reset sample activity** choose **Restore
+   sample records**. Reopen Jamie and Alex. Expect 130 notes and no scheduled meeting.
+
+Run `node scripts/meeting-preview-check.mjs` for role switches, timeline data and reset.
+Run `node scripts/dialog-focus-check.mjs` for focus changes with simulated controls.
+Use the browser steps above for the actual layout and keyboard behavior.

@@ -51,6 +51,7 @@
   <section>
     <a href="/preview?case=mailbox-pair"><div><strong>Switch between two charity mailboxes</strong><small>Check Jordan’s address in Settings. Switch to Westside Pantry, verify the Elsewhere address, then switch back. Both mailboxes are fictional.</small></div></a>
     <a href="/preview?case=mailbox"><div><strong>Choose a charity mailbox</strong><small>In Your account, choose a mailbox. Try the wrong charity first, then use Jordan’s Preview address. Google is simulated.</small></div></a>
+    <a href="/preview?case=history"><div><strong>Read a long conversation</strong><small>Find Jamie’s newest note, switch to Details and back, then show 30 earlier notes. Try a practice note and reset below.</small></div></a>
     <a href="/preview?case=handoff"><div><strong>Return Maya’s call</strong><small>Casey handed off a matching gift. Read the earlier call transcript and find the missed call in History.</small></div></a>
     <a href="/preview?case=calendar"><div><strong>Plan your follow-ups</strong><small>Find Maya under Mine. Switch to Everyone to see Casey’s follow-up for Lee tomorrow.</small></div></a>
     <a href="/preview?case=undelivered"><div><strong>Check an email bounce</strong><small>Lee’s email came back. Find the failed delivery in Activity and check the address on the sponsor’s page.</small></div></a>
@@ -89,7 +90,9 @@
     for (const key of Object.keys(sessionStorage)) {
       if (key.startsWith('pendingMeet.')) sessionStorage.removeItem(key);
     }
-    localStorage.removeItem('ct.calendar.scope');
+    for (const key of ['ct.calendar.scope', 'ct.composer.tab', 'ct.composer.open', 'ct.conversation.foot']) {
+      localStorage.removeItem(key);
+    }
     document.getElementById('fresh').hidden = false;
     history.replaceState(null, '', '/walkthrough');
   }

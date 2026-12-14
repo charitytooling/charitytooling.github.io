@@ -14,9 +14,9 @@ const sponsor = () => {
   const id = randomUUID();
   return { id, charity_id: charity, customer_contacts: [{ id: randomUUID(), customer_id: id, is_primary: true }] };
 };
-const [alex, sam, maya, lee, jo] = Array.from({ length: 5 }, sponsor);
+const [alex, sam, maya, lee, jo, jamie] = Array.from({ length: 6 }, sponsor);
 const tables = {
-  charities: [{ id: charity, default_tz: 'America/Chicago' }], customers: [alex, sam, maya, lee, jo], phone_lines: [{}],
+  charities: [{ id: charity, default_tz: 'America/Chicago' }], customers: [alex, sam, maya, lee, jo, jamie], phone_lines: [{}],
   calls: [], charity_members: [{ user_id: user, charity_id: charity, role: 'rep' }],
   profiles: [{ id: user, email: 'rep@example.test' }], notes: [],
 };
@@ -119,8 +119,33 @@ check([next.status, next.assigned_to, next.customer.id], ['open', user, maya.id]
 check(set('case=gift'), '/contact/' + jo.id);
 check(forSponsor(tables.donations, jo)[0].amount_cents, 25000);
 
+// Follow the same admin → rep → admin path as the walkthrough.
+check(set('case=admin'), '/admin/charities/' + charity);
+check(set('case=history'), '/contact/' + jamie.id);
+check(app.members(), []);
+check(tables.charity_members[0].role, 'rep');
+check(jamie.display_name.split(' ')[0].length > 32, true);
+const notes = () => app.pageRows(forSponsor(tables.notes, jamie), new URLSearchParams('order=created_at.desc'));
+const original = notes().map(n => n.id);
+check(new Set(original).size, 130);
+check(notes()[0].body.startsWith('Practice note 130 '), true);
+check(notes()[99].body.startsWith('Practice note 31 '), true);
+check(notes().at(-1).body.startsWith('Practice note 1 '), true);
+const added = { id: randomUUID(), ...to(jamie), created_at: now(), body: 'Practice update', kind: 'other' };
+app.linkRows('notes', [added]);
+tables.notes.push(added);
+check(notes()[0].author.full_name, 'Jordan Taylor');
+check(notes()[0].id, added.id);
+check(history(jamie).length, 131);
+set('case=team');
+check(app.members().length, 2);
+app.reset();
+check(app.members(), []);
+check(notes().map(n => n.id), original);
+check(history(jamie).length, 130);
+
 // Reset must restore connected objects, the PDF, and a clean booking path.
-maya.display_name = 'Edited';
+tables.customers.find(c => c.id === maya.id).display_name = 'Edited';
 tables.follow_ups[0].status = 'done';
 set('retry=1');
 app.reset();

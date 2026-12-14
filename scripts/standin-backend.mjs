@@ -628,6 +628,9 @@ const server = http.createServer(async (req, res) => {
   if (!QUIET && p !== '/standin/beat' && !/\.(js|css|png|svg|ico|map|webmanifest)$/.test(p)) console.log(new Date().toISOString().slice(11, 23), req.method, p + (p.endsWith('search_bmf') ? ` #${searchCalls + 1}` : ''));
   if (req.method === 'OPTIONS') return send(res, 204);
 
+  if (preview && p === '/preview/widths') {
+    return send(res, 200, fs.readFileSync(new URL('./standin-widths.html', import.meta.url)), { 'content-type': TYPES['.html'] });
+  }
   if (preview && p === '/walkthrough') {
     return send(res, 200, fs.readFileSync(new URL('./standin-walkthrough.html', import.meta.url)), { 'content-type': TYPES['.html'] });
   }

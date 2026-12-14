@@ -8,7 +8,7 @@ const { meetingStart, meetingWhen, localParts } = await import('data:text/javasc
 
 export async function meetingPreview(tables, newId, user, charity, address, line, now, files) {
   const [sample, stopped, ...sponsors] = tables.customers.filter((c) => c.customer_contacts.length);
-  if (sponsors.length < 3) throw new Error('The walkthrough needs five sponsors with contacts. Use LEDGER=20.');
+  if (sponsors.length < 4) throw new Error('The walkthrough needs six sponsors with contacts. Use LEDGER=20.');
   const zone = tables.charities[0].default_tz;
   Object.assign(tables.charities[0], {
     name: 'Preview Charity', ein: '00-0000000', receipt_signatory_name: 'Jordan Taylor',
