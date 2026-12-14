@@ -62,3 +62,24 @@ The order below groups related checks. Live status belongs on each card.
 | Rep assistance | #36 | Review a source-linked fictional briefing after the conversation summary is stable. |
 | Growth and onboarding | #37, #38 | Test pipeline definitions with a rep and lead, then first-run guidance with a new admin and rep. |
 | Outside dependencies | #24 | Keep the owner decision, responsible party and remaining check next to each outstanding action. |
+
+## Offline review of December 13, 2026
+
+Combined revision `6388c68` on `codex/ct-integration` is waiting for owner review.
+All six threads stay open. No release or provider action is approved.
+Use `PORT=49580 npm run preview:meetings` and visit the [walkthrough](http://127.0.0.1:49580/walkthrough)
+in one tab. Switching scenarios resets shared sample state.
+
+| Cards and source revision | Try this | What remains |
+| --- | --- | --- |
+| [#39](../to-dos/charity-mailboxes.md), #21 · `1124cb5` | [Switch charities](http://127.0.0.1:49580/preview?case=mailbox-pair), try the other address, confirm the right one and switch back. | Review expiry and reinstatement. Keep the real Workspace trial on hold. |
+| [#26](../to-dos/pr-checks.md), #30, #31 · `d8378b1` | Compare the release plan with the two migrations and five affected functions. | Native database run and first GitHub checks. |
+| [#22](../to-dos/timeline-punchlist.md), #28 · `db05041` | Review two identical email subjects and the recipient for Write again. | Provider delivery checks. |
+| [#27](../to-dos/demo-charity.md), #29, #23 · `abdc7b4` | Read a long conversation, open Details, return and reset the demo. | Physical iPhone keyboard and screen reader. |
+| [#32](../to-dos/today.md) · `405d77a` | Open Calendar → Today, check ownership and open a follow-up. | Rep feedback on shared work and suggestions. |
+| [#33](../to-dos/sponsor-summary.md) · `cd09255` | Type an email, change contact and return. Restore should appear only for the original recipient and channel. | Review 24-hour same-tab storage and the remaining scope on the card. |
+
+The combined build passed all 28 script suites, TypeScript checks, the production
+build and the preview build. In-memory database tests passed 180 checks, 64 migrations
+and two SQL suites. Combined fixes cover the preview reset fixtures, the long sponsor
+heading and the summary date across charity time zones. These are local results only.
