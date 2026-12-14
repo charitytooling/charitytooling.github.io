@@ -159,10 +159,13 @@ export function MailboxesSection() {
       ) : (
         readingOff && <p className="text-sm">Mail reading is off for you. The app reads none of your mailboxes.</p>
       )}
-      {activeCharityId && name && scoped && setting.data && (
-        <CharityMailbox key={[user.id, activeCharityId, readingOff].join('/')} charityId={activeCharityId}
-          name={name} setting={setting.data} readingOff={readingOff} />
+      {activeCharityId && name && scoped && setting.data && !setting.isError && !setReading.isPending && (
+        <CharityMailbox
+          key={[user.id, activeCharityId, readingOff, setting.data.signed_in, setting.data.enabled, ...setting.data.domains].join('/')}
+          charityId={activeCharityId} name={name} account={signIn} setting={setting.data} readingOff={readingOff}
+        />
       )}
+      {setting.isError && <p role="alert" className="text-sm">Couldn’t check this charity’s mailbox. Refresh Settings to try again.</p>}
       {mail.address && !readingOff && <p className="break-all text-sm">Reading for {name ?? 'this charity'} · {mail.address}</p>}
       <h3 className="text-sm font-semibold">Google addresses for signing in</h3>
       {mailboxes.length === 0 ? (

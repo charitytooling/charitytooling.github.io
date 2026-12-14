@@ -5,7 +5,7 @@ import { refusalWords } from '@/lib/sponsorMail';
 import { partyLabel, splitName, type UnfiledThread } from '@/lib/unfiledMail';
 import { useContacts, useCreateContact, useUpdateContact } from '@/state/contacts';
 import { displayName, useCustomers } from '@/state/customers';
-import { refusalWord, useMyMailState } from '@/state/sponsorMail';
+import { LiveMailbox, refusalWord, useMailFold } from '@/state/sponsorMail';
 import { useFileMail, useSetMailAside, useUnfiledAside, useUnfiledMail, useUnfiledOpened } from '@/state/unfiledMail';
 import { MailMessages } from '../contact/MailMessages';
 import { useRefusal } from '../contact/MyMail';
@@ -24,8 +24,7 @@ import { useRefusal } from '../contact/MyMail';
 // and kept nowhere. Filing a conversation saves it on the sponsor, as the
 // sponsor's page does; "Not a sponsor" keeps Google's id for it and no more.
 export function UnfiledMail({ charityId, userId }: { charityId: string | null | undefined; userId: string | null | undefined }) {
-  const state = useMyMailState(charityId ? userId : null, charityId ?? '');
-  const [open, setOpen] = useState(false);
+  const { state, address, open, scope, toggle } = useMailFold(userId, charityId ?? '');
   if (state !== 'yes' || !charityId) return null;
   return (
     <section className="card space-y-3" aria-labelledby="unfiled-mail-title">
@@ -33,7 +32,7 @@ export function UnfiledMail({ charityId, userId }: { charityId: string | null | 
         type="button"
         className="flex w-full items-center justify-between gap-3 text-left min-h-[44px]"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       >
         <span>
           <span id="unfiled-mail-title" className="block font-semibold">
@@ -45,7 +44,10 @@ export function UnfiledMail({ charityId, userId }: { charityId: string | null | 
         </span>
         <span className="text-accent text-sm shrink-0">{open ? 'Close' : 'Look'}</span>
       </button>
-      {open && <Unfiled charityId={charityId} />}
+      {open && <LiveMailbox.Provider key={scope} value={scope}>
+        <p className="break-all text-xs">Reading {address}</p>
+        <Unfiled charityId={charityId} />
+      </LiveMailbox.Provider>}
     </section>
   );
 }

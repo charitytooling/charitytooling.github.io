@@ -27,6 +27,7 @@ import { SettingsPage } from './routes/Settings';
 import { MePage } from './routes/Me';
 import { ActivityPage } from './routes/Activity';
 import { StripeCallback } from './routes/StripeCallback';
+import { useMailSession } from './state/sponsorMail';
 import { cameBackFromConnect } from './lib/mailboxConnect';
 
 const TodayPage = lazy(() => import('./routes/Today'));
@@ -46,6 +47,7 @@ function UnknownRoute() {
 }
 
 export default function App() {
+  useMailSession();
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />

@@ -287,7 +287,10 @@ globalThis.fetch = async (input, init = {}) => {
     if (!box) return jsonAnswer(401, { error: { message: 'Invalid Credentials' } });
     const u = new URL(url);
     const path = u.pathname.replace('/gmail/v1/users/me', '');
-    if (path === '/profile') return jsonAnswer(200, { emailAddress: google.profileSays ?? owner });
+    if (path === '/profile') {
+      google.onProfile?.();
+      return jsonAnswer(200, { emailAddress: google.profileSays ?? owner });
+    }
     if (path === '/threads') {
       const found = box.filter((t) => searchMatches(t, u.searchParams.get('q')));
       return jsonAnswer(200, found.length ? { threads: found.map((t) => ({ id: t.id })) } : { resultSizeEstimate: 0 });
@@ -340,6 +343,23 @@ await build({
   }],
 });
 await import(pathToFileURL(file).href);
+
+// Exercise the app's Google callback and edgeFunctions wrapper against this
+// same handler. Replace only Google's button and the Supabase transport.
+const clientFile = join(out, 'client.cjs');
+await build({
+  entryPoints: [join(root, 'src/lib/mailboxChoice.ts')],
+  bundle: true, platform: 'node', format: 'cjs', outfile: clientFile,
+  plugins: [{
+    name: 'local-mail-transport',
+    setup(b) {
+      b.onLoad({ filter: /lib[/\\]supabase\.ts$/ }, () => ({
+        contents: 'export const supabase = { functions: { invoke: (...args) => globalThis.localInvoke(...args) } };',
+      }));
+    },
+  }],
+});
+const { startMailboxChoice } = (await import(pathToFileURL(clientFile).href)).default;
 rmSync(out, { recursive: true, force: true });
 
 // --- Helpers --------------------------------------------------------------------
@@ -372,6 +392,7 @@ function reset({ setUp = true } = {}) {
   db.refuseMail = false;
   db.refuseSwitch = false;
   logged.length = 0;
+  google.onProfile = undefined;
   google.requests = [];
   google.tokensFor = [];
   google.refuseToken = null;
@@ -1581,6 +1602,216 @@ await check('an expired or removed domain cannot silently fall back to the login
   assert.equal((await asRep('status', {}, REP)).body.available, false);
   assert.equal((await asRep('mailbox_reset', {}, REP)).status, 200);
   assert.equal((await asRep('status', {}, REP)).body.address, REP_MAIL);
+});
+
+// Hold callback delivery at each boundary without opening a browser or
+// talking to a provider. The fake chooser supplies a genuinely signed proof.
+async function chooser({ user = OUTSIDE_REP, hold } = {}) {
+  const actions = [];
+  const events = [];
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let ready;
+  const button = new Promise((resolve) => { ready = resolve; });
+  let reached;
+  const paused = new Promise((resolve) => { reached = resolve; });
+  const pending = [];
+  globalThis.localInvoke = (name, { body }) => {
+    assert.equal(name, 'sponsor-mail');
+    actions.push(body.action);
+    const response = fn(body, { user }).then(async (r) => {
+      if (hold === body.action) { reached(); await held; }
+      return r.status === 200 ? { data: r.body } : { error: r.body };
+    });
+    pending.push(response);
+    return response;
+  };
+  globalThis.window = { google: { accounts: { id: {
+    initialize: ready, renderButton() {},
+  } } } };
+  const attempt = startMailboxChoice(CHARITY, { replaceChildren() {} }, {
+    choose: () => events.push('choose'),
+    reviewing: () => events.push('reviewing'),
+    review: (address) => events.push(address),
+    failed: (error) => events.push(error?.error ?? 'incomplete'),
+    expired: () => events.push('expired'),
+  });
+  return { attempt, actions, events, button, paused, release, drain: async () => {
+    // Resume the app's awaiting callback before collecting its cancel request.
+    await new Promise((resolve) => setImmediate(resolve));
+    await Promise.all(pending);
+  } };
+}
+
+await check('real chooser reviews a signed address before Gmail, and accepts only one confirmation', async () => {
+  setupChoice();
+  const users = structuredClone(db.users);
+  const { attempt, actions, events, button } = await chooser();
+  const { callback, nonce } = await button;
+  const credential = await proof(nonce);
+  await callback({ credential });
+  await callback({ credential: await proof(nonce, REP_TWO_MAIL) });
+  assert.deepEqual(events, ['choose', 'reviewing', REP_MAIL]);
+  assert.equal(google.tokensFor.length, 0);
+  assert.equal((await asRep('mailbox_setting')).body.selected, null);
+  const result = attempt.confirm();
+  assert.equal(attempt.confirm(), undefined);
+  assert.equal((await result).address, REP_MAIL);
+  assert.deepEqual(actions, ['mailbox_begin', 'mailbox_review', 'mailbox_verify']);
+  assert.equal((await asRep('open', { thread_id: 'thread0001', customer_id: CUSTOMER })).body.mail.length, 3);
+  assert.ok(google.tokensFor.every((t) => t.sub === REP_MAIL && t.scope === 'https://www.googleapis.com/auth/gmail.readonly'));
+  assert.deepEqual(db.users, users);
+  assert.ok(!JSON.stringify([logged, db.tables]).includes(credential));
+});
+
+await check('cancel during begin or review ignores late replies and discards only the pending challenge', async () => {
+  setupChoice();
+  await asRep('mailbox_verify', { credential: await startChoice() });
+  for (const hold of ['mailbox_begin', 'mailbox_review']) {
+    const c = await chooser({ hold });
+    let reply;
+    if (hold === 'mailbox_review') {
+      const { callback, nonce } = await c.button;
+      reply = callback({ credential: await proof(nonce, REP_TWO_MAIL) });
+    }
+    await c.paused;
+    c.attempt.cancel();
+    c.release();
+    await reply;
+    await c.drain();
+    assert.equal(c.attempt.confirm(), undefined);
+    assert.ok(!c.events.includes(REP_TWO_MAIL));
+    assert.equal(c.actions.at(-1), 'mailbox_cancel');
+    assert.equal(table('sponsor_mail_choices')[0].challenge, null);
+    assert.equal((await asRep('mailbox_setting')).body.selected, REP_MAIL);
+  }
+});
+
+await check('closing the chooser ignores a later Google callback and stale cancel cannot clear a newer challenge', async () => {
+  setupChoice();
+  const c = await chooser();
+  const { callback, nonce } = await c.button;
+  const fresh = await startChoice();
+  c.attempt.cancel();
+  await c.drain();
+  await callback({ credential: await proof(nonce) });
+  assert.deepEqual(c.actions, ['mailbox_begin', 'mailbox_cancel']);
+  assert.equal((await asRep('mailbox_verify', { credential: fresh })).status, 200);
+  const next = await chooser();
+  const ready = await next.button;
+  const credential = await proof(ready.nonce, REP_TWO_MAIL);
+  await ready.callback({ credential });
+  next.attempt.cancel();
+  await next.drain();
+  assert.equal((await asRep('mailbox_verify', { credential })).status, 400);
+  assert.equal((await asRep('mailbox_setting')).body.selected, REP_MAIL);
+});
+
+await check('five-minute chooser timeout and empty Google callback leave no usable proof', async () => {
+  setupChoice();
+  for (const timeout of [true, false]) {
+    const c = await chooser();
+    const { callback, nonce } = await c.button;
+    const now = Date.now;
+    const credential = await proof(nonce);
+    try {
+      if (timeout) Date.now = () => now() + 300_000;
+      await callback(timeout ? { credential } : {});
+    } finally { Date.now = now; }
+    await c.drain();
+    assert.deepEqual(c.events, ['choose', timeout ? 'expired' : 'incomplete']);
+    assert.equal(c.attempt.confirm(), undefined);
+    assert.equal((await asRep('mailbox_verify', { credential })).status, 400);
+  }
+});
+
+await check('90 days exactly: a matching automatic login stays blocked from expiry until explicit reset', async () => {
+  setupChoice();
+  const realNow = Date.now;
+  const start = realNow();
+  const end = start + 90 * 24 * 60 * 60 * 1000;
+  try {
+    Date.now = () => start;
+    const begin = await asRep('mailbox_begin', {}, REP);
+    assert.equal(Date.parse(table('sponsor_mail_choices')[0].challenge_until), start + 300_000);
+    const credential = await proof(begin.body.nonce, REP_TWO_MAIL);
+    const verified = await asRep('mailbox_verify', { credential }, REP);
+    assert.equal(verified.body.until, new Date(end).toISOString());
+    Date.now = () => end - 1;
+    const active = await asRep('status', {}, REP);
+    assert.equal(active.body.address, REP_TWO_MAIL);
+    assert.equal(active.body.until, verified.body.until);
+    const before = google.requests.length;
+    for (const instant of [end, end + 1]) {
+      Date.now = () => instant;
+      assert.equal((await asRep('status', {}, REP)).body.available, false);
+      for (const read of READS) assert.equal((await fn(read)).status, 403, read.action);
+    }
+    assert.equal(google.requests.length, before);
+    assert.equal((await asRep('mailbox_setting', {}, REP)).body.selected, REP_TWO_MAIL);
+    await asRep('mailbox_reset', {}, REP);
+    assert.equal((await asRep('status', {}, REP)).body.address, REP_MAIL);
+  } finally { Date.now = realNow; }
+});
+
+await check('disabled web client or revoked Workspace access never substitutes a matching Google login', async () => {
+  setupChoice();
+  const nonce = (await asRep('mailbox_begin', {}, REP)).body.nonce;
+  const credential = await proof(nonce, REP_TWO_MAIL);
+  assert.equal((await asRep('mailbox_verify', { credential }, REP)).status, 200);
+  env.SPONSOR_MAIL_CLIENT_ID = undefined;
+  const before = google.requests.length;
+  assert.equal((await asRep('status', {}, REP)).body.available, false);
+  for (const read of READS) assert.equal((await fn(read)).status, 403, read.action);
+  assert.equal(google.requests.length, before);
+  env.SPONSOR_MAIL_CLIENT_ID = 'demo-client';
+  google.refuseToken = { status: 400, error: 'invalid_grant' };
+  assert.equal((await asRep('status', {}, REP)).body.available, false);
+  assert.equal((await fn(READS[0])).body.error, 'google-refused');
+  assert.ok(google.tokensFor.every((t) => t.sub === REP_TWO_MAIL));
+  assert.equal((await asRep('mailbox_setting', {}, REP)).body.selected, REP_TWO_MAIL);
+});
+
+await check('revocation during the profile check prevents replacing the existing choice', async () => {
+  setupChoice();
+  await asRep('mailbox_verify', { credential: await startChoice() });
+  const member = table('charity_members').find((m) => m.user_id === OUTSIDE_REP);
+  for (const reason of ['membership', 'off', 'domain', 'reset']) {
+    const nonce = (await asRep('mailbox_begin')).body.nonce;
+    google.onProfile = () => {
+      if (reason === 'membership') member.deactivated_at = new Date().toISOString();
+      if (reason === 'off') switchRows().push({ user_id: OUTSIDE_REP });
+      if (reason === 'domain') table('sponsor_mail_domains').length = 0;
+      if (reason === 'reset') table('sponsor_mail_choices').length = 0;
+    };
+    const result = await asRep('mailbox_verify', { credential: await proof(nonce, REP_TWO_MAIL) });
+    assert.equal(result.status, reason === 'reset' || reason === 'domain' ? 400 : 403);
+    assert.equal(table('sponsor_mail_choices')[0]?.address, reason === 'reset' ? undefined : REP_MAIL);
+    member.deactivated_at = null;
+    switchRows().length = 0;
+    if (reason === 'domain') setupChoice();
+  }
+});
+
+await check('reading off cancels pending proof and revoked members cannot access live mail or change saved History', async () => {
+  setupChoice();
+  await asRep('mailbox_verify', { credential: await startChoice() });
+  assert.equal((await save('thread0001', { user: OUTSIDE_REP })).status, 200);
+  const history = structuredClone([savedRows(), savedMail()]);
+  const pending = await startChoice();
+  await asRep('reading', { off: true });
+  await asRep('reading', { off: false });
+  assert.equal((await asRep('mailbox_verify', { credential: pending })).status, 400);
+  const before = google.requests.length;
+  for (const user of [OUTSIDE_REP, REP]) {
+    table('charity_members').find((m) => m.user_id === user).deactivated_at = new Date().toISOString();
+    for (const action of ['status', 'mailbox_begin', 'mailbox_setting', 'mailbox_reset']) {
+      assert.equal((await asRep(action, {}, user)).status, 403, action);
+    }
+    for (const read of READS) assert.equal((await fn(read, { user })).status, 403, read.action);
+  }
+  assert.equal(google.requests.length, before);
+  assert.deepEqual([savedRows(), savedMail()], history);
 });
 
 say(`\n${passed} checks passed.`);

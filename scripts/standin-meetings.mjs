@@ -41,8 +41,31 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     created_at: sample.last_contacted_at });
   const cases = await seedDay({ tables, sponsors, user, charity, line, now, newId, day: localParts(new Date(now()), zone).day, receipt });
   cases.set('mailbox', '/settings');
-  let selectedMailbox = null;
-  let readingOff = false;
+  cases.set('mailbox-pair', '/settings');
+  // Like the rest of this preview, use one tab at a time. Give the pair its
+  // own choices and switch. Only this case adds a second charity to the menu.
+  let west;
+  const ordinary = { choices: new Map(), off: false };
+  let pair = null;
+  function mailboxDemo(enabled) {
+    if (pair) {
+      tables.charities = tables.charities.filter((row) => row.id !== west);
+      tables.charity_members = tables.charity_members.filter((row) => row.charity_id !== west);
+      if (pair.previous) tables.sponsor_mail_domains = pair.previous;
+      else delete tables.sponsor_mail_domains;
+      pair = null;
+    }
+    if (!enabled) return;
+    west ??= newId();
+    tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true });
+    tables.charity_members.push({ ...tables.charity_members[0], role: 'rep', charity_id: west });
+    const choices = new Map();
+    for (const [id, domain] of [[charity, 'preview.example'], [west, 'elsewhere.example']]) {
+      choices.set(id, { address: 'jordan@' + domain, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
+    }
+    pair = { choices, off: false, previous: tables.sponsor_mail_domains };
+    tables.sponsor_mail_domains = [{ charity_id: charity, domain: 'preview.example' }, { charity_id: west, domain: 'elsewhere.example' }];
+  }
   const baseline = structuredClone({ tables, files });
   const sponsorPath = '/contact/' + sample.id;
   let failSend = false;
@@ -54,8 +77,9 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     files.clear();
     for (const [path, file] of fresh.files) files.set(path, { ...file, bytes: Buffer.from(file.bytes) });
     receipt = receiptPreview(tables, files, newId, user, now);
-    selectedMailbox = null;
-    readingOff = false;
+    pair = null;
+    ordinary.choices.clear();
+    ordinary.off = false;
     failSend = interrupted = false;
   }
   function members() {
@@ -68,6 +92,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   function route(req, res, url, send) {
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
+      mailboxDemo(selected === 'mailbox-pair');
       tables.charity_members[0].role = ['team', 'admin'].includes(selected) ? 'admin' : 'rep';
       tables.profiles[0].is_super_admin = false;
       failSend = !selected && url.searchParams.get('retry') === '1';
@@ -80,24 +105,31 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   }
   async function handle(path, body, reply) {
     if (path === 'sponsor-mail') {
-      const domains = ['preview.example'];
+      const demo = pair ?? ordinary;
+      const { choices } = demo;
+      const domains = [pair && body.charity_id === west ? 'elsewhere.example' : 'preview.example'];
+      const choice = choices.get(body.charity_id);
+      const valid = choice && Date.parse(choice.until) > Date.parse(now());
       switch (body.action) {
-        case 'mailbox_setting': return reply(200, { ok: true, enabled: true, domains, signed_in: true, selected: selectedMailbox,
-          until: selectedMailbox ? new Date(Date.parse(now()) + 30 * 86400000).toISOString() : null });
+        case 'mailbox_setting': return reply(200, { ok: true, enabled: true, domains, signed_in: true, selected: choice?.address ?? null,
+          until: choice?.until ?? null });
         case 'mailbox_begin': return reply(200, { ok: true, client_id: 'preview', nonce: 'preview' });
+        case 'mailbox_cancel': return reply(200, { ok: true });
+        case 'mailbox_review':
         case 'mailbox_verify':
-          if (body.credential !== 'jordan@preview.example') return reply(400, { error: 'wrong-domain' });
-          selectedMailbox = body.credential;
-          return reply(200, { ok: true, address: selectedMailbox });
+          if (body.credential !== 'jordan@' + domains[0]) return reply(400, { error: 'wrong-domain' });
+          if (body.action === 'mailbox_review') return reply(200, { ok: true, address: body.credential });
+          choices.set(body.charity_id, { address: body.credential, until: new Date(Date.parse(now()) + 90 * 86400000).toISOString() });
+          return reply(200, { ok: true, ...choices.get(body.charity_id) });
         case 'mailbox_reset':
-          selectedMailbox = null;
+          choices.delete(body.charity_id);
           return reply(200, { ok: true });
         case 'reading':
-          if (typeof body.off === 'boolean') readingOff = body.off;
-          return reply(200, { ok: true, ready: true, off: readingOff });
+          if (typeof body.off === 'boolean') demo.off = body.off;
+          return reply(200, { ok: true, ready: true, off: demo.off });
         case 'status':
-          return reply(200, readingOff ? { ok: true, reading_off: true } : selectedMailbox
-            ? { ok: true, available: true, address: selectedMailbox } : { ok: true, connect: true, domains });
+          return reply(200, demo.off ? { ok: true, reading_off: true } : valid
+            ? { ok: true, available: true, ...choice } : { ok: true, connect: true, domains });
         case 'list': return reply(200, { ok: true, threads: [], addresses: 1, next_page_token: null, can_save: false });
         default: return reply(200, {});
       }

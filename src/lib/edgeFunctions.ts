@@ -293,6 +293,12 @@ export const edgeFunctions = {
   beginMailbox(charityId: string) {
     return invoke<{ ok: true; client_id: string; nonce: string }>('sponsor-mail', { action: 'mailbox_begin', charity_id: charityId });
   },
+  cancelMailbox(charityId: string, nonce: string) {
+    return invoke<{ ok: true }>('sponsor-mail', { action: 'mailbox_cancel', charity_id: charityId, nonce });
+  },
+  reviewMailbox(charityId: string, credential: string) {
+    return invoke<{ ok: true; address: string }>('sponsor-mail', { action: 'mailbox_review', charity_id: charityId, credential });
+  },
   verifyMailbox(charityId: string, credential: string) {
     return invoke<{ ok: true; address: string }>('sponsor-mail', { action: 'mailbox_verify', charity_id: charityId, credential });
   },
@@ -312,6 +318,7 @@ export const edgeFunctions = {
       available: boolean;
       sign_in_with_google?: boolean;
       reading_off?: boolean;
+      until?: string;
       connect?: boolean;
       domains?: string[];
       address?: string;

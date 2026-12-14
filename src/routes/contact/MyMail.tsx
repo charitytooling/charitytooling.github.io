@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { askConfirm } from '@/components/ConfirmDialog';
 import { refusalWords, senderLabel, type MailThread } from '@/lib/sponsorMail';
-import { refusalWord, useMyMail, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
+import { LiveMailbox, refusalWord, useMailFold, useMyMailList, useMyMailOpened, useSaveMail, useUntagMail } from '@/state/sponsorMail';
 import { MailMessages } from './MailMessages';
 
 // "My email with this sponsor": the signed-in rep's own Google Mail to and
@@ -14,8 +14,7 @@ import { MailMessages } from './MailMessages';
 // Only the rep sees this list. Nothing is kept until they save a
 // conversation, which puts it in the sponsor's History for the whole charity.
 export function MyMail({ charityId, customerId, userId }: { charityId: string; customerId: string; userId: string | null }) {
-  const { state, address, domains } = useMyMail(userId, charityId);
-  const [open, setOpen] = useState(false);
+  const { state, address, domains, open, scope, toggle } = useMailFold(userId, charityId, customerId);
   // 'off': they turned mail reading off for themself in Settings.
   if (state === 'no' || state === 'off') return null;
   if (state === 'connect') {
@@ -52,13 +51,15 @@ export function MyMail({ charityId, customerId, userId }: { charityId: string; c
         type="button"
         className="flex w-full items-center justify-between gap-3 text-left min-h-[44px]"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       >
         <h2 className="font-semibold">My email with this sponsor</h2>
         <span className="text-accent text-sm shrink-0">{open ? 'Close' : 'Look'}</span>
       </button>
       {open && address && <p className="break-all text-xs text-ink-500 dark:text-ink-400">Reading {address}</p>}
-      {open && <Conversations charityId={charityId} customerId={customerId} />}
+      {open && <LiveMailbox.Provider key={scope} value={scope}>
+        <Conversations charityId={charityId} customerId={customerId} />
+      </LiveMailbox.Provider>}
     </section>
   );
 }

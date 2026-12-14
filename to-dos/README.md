@@ -29,7 +29,7 @@ and live verification are separate decisions.
 | [#29 Accessible forms and dialogs](shared-controls.md) | building | Tested locally | Verify screen reader and physical iPhone behavior with #23. |
 | [#30 Release inventory and verification](release-review.md) | building | Tested locally | Review the two migrations and five functions before release. |
 | [#31 One current punch list](punch-list-index.md) | building | Tested locally | Verify the generated index in the first draft PR. |
-| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | building | Tested locally | Test 90-day verification offline. Hold the live Workspace check. |
+| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | building | Tested locally | Review the two-charity demo and retention policy. Keep Workspace checks on hold for owner approval. |
 
 ### Phase 2 · Complete existing work
 

@@ -5,10 +5,10 @@ phase: 1
 title: Separate mailboxes for multiple charities
 group: building
 stage: Tested locally
-status: Built on codex/meetings after the owner encountered a second existing account on December 13. Local checks only.
+status: Owner chose 90-day verification on December 13. Tested offline with fictional users. Awaiting review.
 summary: >
   A rep can verify a different Google Workspace mailbox in each charity even when the work address has its own app account.
-next: Test 90-day verification offline. Hold the live Workspace check.
+next: Review the two-charity demo and retention policy. Keep Workspace checks on hold for owner approval.
 size: M
 blocker: Test Google web client and Workspace setup required for live verification.
 ---
@@ -17,15 +17,33 @@ blocker: Test Google web client and Workspace setup required for live verificati
 
 [Setup, recovery and rollout](../docs/charity-mailboxes.md) · [Sponsor mail](gmail-punchlist.md)
 
-## What passed locally
+## Local evidence · December 13, 2026
 
-Google proof checks, mocked Gmail requests and the browser walkthrough covered the wrong domain,
-a correct mailbox, automatic selection and two separate charities on one domain. The migration ran
-twice in embedded PostgreSQL against stand-in users and charities. The full native rehearsal remains open.
-No sign-in identity or existing history was moved.
+The rep reviews the Workspace address, charity and current app account before confirming.
+The owner chose **90 days** for the choice. The Google challenge stays at five minutes.
+Gmail reads use the existing read-only setup. No login, membership, sender, Calendar,
+saved History or database schema was changed.
 
-## Required before release
+- `npm test` passed all 25 offline suites. The 86 sponsor-mail replay cases include the app
+  callback and function with signed synthetic proofs, delayed or cancelled responses, separate
+  accounts, shared domains, access revoked during confirmation, and History preservation.
+  At 90 days minus 1 ms the selected address was available. At the deadline and 1 ms later
+  all nine live requests were refused without calling Google or trying a matching login.
+- The Google proof suite passed 31 checks, the live cache suite 10 and the preview suite 90.
+  The cache checks reuse identical sponsor and thread IDs across users, charities and addresses,
+  and resolve a pending request after logout. The optional two-charity case restores ordinary
+  walkthrough data on exit.
+- `npm run lint` and `npm run build` passed. The loopback preview built and started.
+  A separate local React renderer exercised Settings and the charity switcher with a simulated
+  reload, both addresses, wrong domain, cancel, reset, confirm, off/on, logout and a late callback.
+  The browser walkthrough remains open. No real Google session, database or send was used.
 
-Check this with separate rep accounts and the actual Google chooser in a test project. Confirm
-a former member cannot read live mail and that the correct mailbox is shown after changing charity.
-Check the expiry and reset paths. The owner chose 90 days on December 13 and requested offline testing only for now.
+The earlier #39 pass applied the migration twice in embedded PostgreSQL with stand-in
+users. This pass did not run it. The full native rehearsal remains outstanding.
+
+## Still open
+
+Review the [one-minute demo and test Workspace checklist](../docs/charity-mailboxes.md#one-minute-offline-walkthrough).
+Decide expired-address retention and whether reinstated members must verify again.
+Keep the database rehearsal, actual Google chooser and Workspace tests on hold pending owner
+authorization. The owner retains the first real-mail check and live items on #21.
