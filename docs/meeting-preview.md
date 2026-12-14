@@ -19,7 +19,7 @@ Use only made-up details. No Google account, Supabase project or mail key is nee
 2. **Use the same link.** Choose Manage meeting from History, Details or Calendar. Draft
    another message with the existing link. Change the duration or move the meeting.
    Marking the follow-up done leaves the event in place. Cancel removes both.
-3. **Schedule by text.** Open Alex’s sponsor page, choose Text, then Text from our number.
+3. **Schedule by text.** Open Alex’s sponsor page, choose New text.
    No guest receives an email. Check the consent prompt and first-message ending.
    After moving or canceling, review the optional text before sending it. Try Sam’s opt-out too.
 4. **Recover a failure.** The walkthrough offers separate simulations for lost scheduling

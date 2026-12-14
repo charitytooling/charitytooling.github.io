@@ -34,10 +34,10 @@ import { approachView, openApproach, holderGone, holderLabel, normEin, type Appr
 import { ApproachHistory, ApproachStrip } from './contact/ApproachStrip';
 import { useActiveCall, useAppCalling, useCustomerCalls } from '@/state/phone';
 import { prettyNumber, usNumber, thisDevice } from '@/lib/phone';
-import { MailIcon, MessageIcon, MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
+import { MicIcon, NoteIcon, PhoneIcon, REACH_BUTTON, ReachLabel } from '@/routes/contact/ReachOut';
 import { Composer } from '@/routes/contact/Composer';
 import { TextComposer } from '@/routes/contact/TextComposer';
-import { useCustomerTexts, useLineTexts } from '@/state/texts';
+import { useCustomerTexts, useLineTexts, useTextNumber } from '@/state/texts';
 import { MicTestModal } from '@/components/MicTest';
 import { CallButton } from '@/components/CallButton';
 import { TalkButton } from '@/components/TalkButton';
@@ -150,6 +150,14 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   // is on. A sponsor's texts show in History wherever there are any.
   const textsOn = useLineTexts(calling.line?.id);
   const texts = useCustomerTexts(id, calling.hasTables, textsOn);
+  const primary = primaryContact(customer.data);
+  const primaryPhone = primary?.phone ?? null;
+  const callPhone = primaryPhone?.trim() || customer.data?.website_phone?.trim() || customer.data?.filing_phone?.trim() || null;
+  const textNumber = usNumber(callPhone);
+  // Check the charity's current permission for the exact number. An old STOP
+  // can be superseded by START, including on another sponsor sharing that number.
+  const checkStop = textsOn && !!texts.data?.some(t => t.other_number === textNumber && t.keyword === 'stop');
+  const permission = useTextNumber(customer.data?.charity_id, textNumber, checkStop);
   const [textOpen, setTextOpen] = useState(false);
   // Who the text window is for when it was opened from a line in History;
   // null means the primary person, as the Text button.
@@ -330,18 +338,12 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const c = customer.data;
   const name = displayName(c);
   const isArchived = c.archived_at != null;
-  const primary = primaryContact(c);
   const primaryEmail = primary?.email ?? null;
-  const primaryPhone = primary?.phone ?? null;
-  // The number Call rings: the primary person's own line when there is one,
-  // else the sponsor's front door, as the Calendar row and phone-call do.
-  const callPhone = primaryPhone?.trim() || c.website_phone?.trim() || c.filing_phone?.trim() || null;
   // Talk here is a second button beside Call, where it can work (card #7).
   const talkOffered = talkHere && !!usNumber(callPhone);
   // Text is a button of its own where the line may text (card #7, step 5).
   // It texts the number Call would ring.
   const textOffered = textsOn && !!calling.line;
-  const textNumber = usNumber(callPhone);
   // Hide fully-empty placeholder contacts (no name, email, phone, or note) so
   // the People card doesn't surface '(1)' / '(unnamed)' for nothing. The DB
   // rows are untouched -- this is display-only, so primaryContact() and the
@@ -396,15 +398,26 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
   const textReach = reachFor(textTo);
   const textToNumber = usNumber(textReach?.phone);
 
+  function openEmail(contactId: string | null) {
+    setComposeTo(contactId);
+    setComposerOpen(true);
+  }
+  function openText(contactId: string | null) {
+    setTextTo(contactId);
+    setTextOpen(true);
+  }
+
   // A line's next move in History (Call again, Call back, Write again,
   // Reply), drawn with the same call button and the same two windows as the
   // buttons at the top of the page, for the person the line was with.
   // An archived sponsor is offered none: History is told so below, and
   // followOns then asks for no move to be drawn.
   const renderFollowOn = (next: FollowOn): ReactNode => {
-    const LINK = 'text-accent hover:underline disabled:opacity-50';
+    if (elsewhere) return null;
+    const LINK = 'inline-flex max-w-full min-h-11 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-3 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900';
     const reach = reachFor(next.contactId);
     if (!reach) return null;
+    if (next.kind === 'text' && permission.data?.opted_out_at && usNumber(reach.phone) === textNumber) return null;
     // mayFollowOn says what must be on file, and that a call or a text that
     // came in is answered only at the number it came from.
     if (!mayFollowOn(next, { phone: reach.phone, email: reach.person?.email, mayText: textOffered })) return null;
@@ -437,10 +450,8 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
         <button
           type="button"
           className={LINK}
-          onClick={() => {
-            setComposeTo(next.contactId);
-            setComposerOpen(true);
-          }}
+          aria-haspopup="dialog"
+          onClick={() => openEmail(next.contactId)}
         >
           {next.label}
         </button>
@@ -450,10 +461,8 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
       <button
         type="button"
         className={LINK}
-        onClick={() => {
-          setTextTo(next.contactId);
-          setTextOpen(true);
-        }}
+        aria-haspopup="dialog"
+        onClick={() => openText(next.contactId)}
       >
         {next.label}
       </button>
@@ -510,22 +519,28 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
       <NextStep to={sentTo} onClose={() => setSentTo(null)} />
     );
 
-  // One place to act from (card #23, carriage 3): what were the Reach out,
-  // For the call and Log a note blocks, a tab each. The buttons and the note
-  // form are the same ones; only where they sit has changed.
+  // Message shortcuts go straight to the existing recipient and draft checks.
+  const switchFirst = elsewhere ? 'Switch to this sponsor’s charity before messaging.' : undefined;
+  const emailOff = !hasRecipient(null) ? 'Add an email address for the primary contact in People.' : switchFirst;
+  const textOff = !textOffered ? 'Texts start when the phone company approves the charity’s number.'
+    : !textNumber ? 'Add a US phone number in People to send a text.'
+    : permission.data?.opted_out_at ? 'This number replied STOP. Texting is paused until they send START.'
+    : permission.isLoading ? 'Checking text permissions…' : switchFirst;
   const composerBlock = !isArchived && (
     <Composer
       // At the foot of the screen it names the sponsor, whose header has
-      // scrolled away, and folds down to its tabs.
+      // scrolled away, and keeps message actions visible when folded.
       title={footFirst ? name : undefined}
       foldable={footFirst}
       foldCount={noteDone}
       // A different sponsor starts the note form again, on its own people.
       key={c.id}
-      tabs={[
+      email={{ open: () => openEmail(null), off: emailOff }}
+      text={calling.line ? { open: () => openText(null), off: textOff } : undefined}
+      panels={[
         {
           id: 'note',
-          label: 'Note',
+          label: 'Add note',
           icon: <NoteIcon />,
           panel: (
             <div className="space-y-3">
@@ -562,74 +577,6 @@ function SponsorPage({ id, entry }: { id?: string; entry: unknown }) {
             </div>
           ),
         },
-        {
-          id: 'email',
-          label: 'Email',
-          icon: <MailIcon />,
-          panel: (
-            <div className="grid">
-              <button
-                type="button"
-                className={REACH_BUTTON}
-                onClick={() => {
-                  setComposeTo(null);
-                  setComposerOpen(true);
-                }}
-                disabled={!primaryEmail}
-              >
-                <ReachLabel icon={<MailIcon />} label="Email" sub={primaryEmail ? 'write to them' : 'no email on file'} />
-              </button>
-            </div>
-          ),
-        },
-        // Text: a tab where the line may text; a greyed tab with the reason
-        // where the charity has a line that may not text yet; no tab at
-        // all where it has no line.
-        ...(textOffered
-          ? [
-              {
-                id: 'text' as const,
-                label: 'Text',
-                icon: <MessageIcon />,
-                panel: (
-                  <div className="grid">
-                    <button
-                      type="button"
-                      className={REACH_BUTTON}
-                      onClick={() => {
-                        setTextTo(null);
-                        setTextOpen(true);
-                      }}
-                      disabled={!textNumber}
-                      title={
-                        !callPhone
-                          ? undefined
-                          : !textNumber
-                            ? 'This number is not one the charity\u2019s line can text'
-                            : 'Sends a text from the charity\u2019s number'
-                      }
-                    >
-                      <ReachLabel
-                        icon={<MessageIcon />}
-                        label="Text"
-                        sub={!callPhone ? 'no phone on file' : !textNumber ? 'not a US number' : 'from our number'}
-                      />
-                    </button>
-                  </div>
-                ),
-              },
-            ]
-          : calling.line
-            ? [
-                {
-                  id: 'text' as const,
-                  label: 'Text',
-                  icon: <MessageIcon />,
-                  panel: null,
-                  off: 'Texts start when the phone company approves the charity’s number.',
-                },
-              ]
-            : []),
         {
           id: 'call',
           label: 'Call',

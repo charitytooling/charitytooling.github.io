@@ -42,6 +42,7 @@ import { useCustomerEmails, useEmailBody } from '@/state/timeline';
 import { CallDetails } from '../CallDetails';
 import { MailIcon, MessageIcon, PhoneIcon } from '../ReachOut';
 import type { TimelineCtx } from './source';
+import type { SavedMailDetail } from './gmailSource';
 import { MORE_SOURCES } from './sources';
 import { SponsorBriefing } from './SponsorBriefing';
 
@@ -137,6 +138,25 @@ export function LastReached({
   );
 }
 
+// Offer a fresh email from the latest logged conversation, never a fictitious
+// Gmail thread reply. A call without a named contact must not default to the
+// primary person. A saved Gmail sender must still match exactly one address.
+function emailAfterConversation(items: TimelineItem[], ctx: TimelineCtx, customerId: string) {
+  const item = items.find(i => i.source !== 'follow_ups');
+  if (!item || item.customerId !== customerId || !item.contactId) return;
+  const person = ctx.people.find(p => p.id === item.contactId);
+  const address = person?.email?.trim().toLowerCase();
+  if (!person || !address) return;
+  if (item.source === 'sponsor_mail_messages' && item.direction === 'in') {
+    const { line, thread } = item.detail as SavedMailDetail;
+    if (thread?.charity_id !== ctx.charityId || thread.customer_id !== customerId ||
+        line.from_email?.trim().toLowerCase() !== address ||
+        ctx.people.filter(p => p.email?.trim().toLowerCase() === address).length !== 1) return;
+  } else if (item.channel !== 'call' || !(item.typed || item.attempt === 'answered')) return;
+  const name = person.first_name?.trim() || personName(person);
+  return { key: item.key, action: { kind: 'email', contactId: person.id, number: null, label: 'Email ' + name } as FollowOn };
+}
+
 export function SponsorTimeline({
   eventKey,
   customerId,
@@ -223,6 +243,7 @@ export function SponsorTimeline({
   // The emails are waited for the first time, so an email's note is not drawn
   // as a line of its own for a moment and then folded away.
   if (loading || waiting) return <div className="text-ink-400 dark:text-ink-500 text-sm">Loading...</div>;
+  const email = !archived && renderFollowOn ? emailAfterConversation(items, ctx, customerId) : undefined;
   const summary = renderSummary?.(lastAnswered(items));
   if (items.length === 0) return <>{missing}<p className="text-sm text-ink-500 dark:text-ink-400">No notes yet.</p>{summary}</>;
 
@@ -358,7 +379,9 @@ export function SponsorTimeline({
                     customerId={customerId}
                     editing={editingKey === item.key}
                     onEdit={(on) => setEditingKey(on ? item.key : null)}
-                    followOn={renderFollowOn && next.has(item.key) ? renderFollowOn(next.get(item.key)!) : null}
+                    followOn={editingKey === item.key || !renderFollowOn ? null
+                      : next.has(item.key) ? renderFollowOn(next.get(item.key)!)
+                      : email?.key === item.key ? renderFollowOn(email.action) : null}
                   />
                 </li>
               ))}
@@ -573,7 +596,7 @@ function Line({
   const foot = (followOn || hasControls || hasMore || isEmail) && (
     <div data-part="line-foot" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
       {followOn && (
-        <span data-part="move" className="text-[13px]">
+        <span data-part="move" className="min-w-0 text-[13px] [overflow-wrap:anywhere]">
           {followOn}
         </span>
       )}

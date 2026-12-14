@@ -13,12 +13,32 @@ summary: >
   words. This card is the design that turns that list into the page: three looks in one mock-up,
   each a step further than the last, the build as a train of eight small pull requests (the first
   seven need no migration and no deploy), and the calls for the owner to make.
-next: Verify typing and returning to History on a physical iPhone.
+next: Review the new message buttons and in-context replies, then verify typing and returning to History on a physical iPhone.
 size: L as a train of eight (S · M · M · M · M · S · M · M)
 blocker: A physical iPhone and a signed-in rep for the remaining keyboard checks. Carriages 1 to 7 need no migration and no deploy. Carriage 8, read marks, is not to be built: the owner's pick was "not now".
 ---
 
 # A sponsor's conversation (#23)
+
+## Messaging review · December 13, 2026
+
+Use the [local sponsor example](http://127.0.0.1:49582/preview?sponsor=1)
+with `PORT=49582 npm run preview:meetings`. This revision replaces the
+earlier email and text tabs. It is awaiting owner review.
+
+- **New email** and **New text** open the existing draft directly. **Add note**
+  and **Call** expand in place. An unfinished note stays mounted while writing.
+- **Email Alex** on the latest logged call opens a new email addressed to Alex.
+  A saved incoming Gmail message can offer this when the sender still matches
+  exactly one current contact. The email starts a new message.
+- [Jo’s incoming text](http://127.0.0.1:49582/preview?case=gift) shows **Reply**
+  for the matching number. [Sam’s opt-out](http://127.0.0.1:49582/preview?stop=1)
+  keeps **New text** disabled and explains why. No message sends on opening.
+- The local browser check covered desktop and 320 and 390 pixel widths, focus
+  return, retained note text and fictional delivery in History. All 37 app
+  suites passed, including 616 timeline checks. Physical iPhone keyboard and
+  VoiceOver review remain open.
+
 
 **The mock-up is [mock-up.html](mock-up.html)**, beside this file. Open it in any browser. It has
 a Light and Dark switch, and a tick box that marks in dashed amber everything drawn that the app

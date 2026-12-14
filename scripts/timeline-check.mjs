@@ -1233,7 +1233,7 @@ same(
 
   globalThis.__signedIn = REP;
   const warnings = [];
-  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [], query = '?foot=0' } = {}) => {
+  const page = ({ customer = sponsor(), notes: ns = [sentNote(), typed], calls: cs = unanswered, emails: es = sent, texts: ts = [textIn], line = LINE, repPhone = PROVED, textsOn = true, followUps: fs = [], saved = [], threads = [], permission = null, query = '?foot=0' } = {}) => {
     const read = [...ns]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((n) => ({ ...n, charity_id: 'ch', author: { id: n.created_by, email: 'rep.one@example.com' } }));
@@ -1247,6 +1247,8 @@ same(
       return drawSponsor(SPONSOR, [
         [['customer', SPONSOR], customer],
         [['notes', SPONSOR], read],
+        [['sponsor_mail_saved', 'lines', SPONSOR], saved],
+        [['sponsor_mail_saved', 'sponsor', SPONSOR], threads],
         [['follow_ups', SPONSOR], fs],
         [['email_log', 'customer', SPONSOR, read[0]?.id ?? ''], es],
         [['phone_tables'], true],
@@ -1255,6 +1257,7 @@ same(
         [['phone_line_texts', 'line'], textsOn],
         [['calls', 'customer', SPONSOR], cs],
         [['texts', 'customer', SPONSOR], ts],
+        [['texts', 'number', 'ch', '+15553010177'], permission],
         [['teammates', 'ch'], [{ user_id: REP, full_name: 'Rep One', email: 'rep.one@example.com' }]],
         [['relationship_columns'], true],
         [['approaches_table'], false],
@@ -1267,7 +1270,7 @@ same(
 
   // History as the page wrote it: each line's label and, where the line ends
   // in a next move, the control that move is.
-  const ROW = '<span data-part="move" class="text-[13px]">';
+  const ROW = '<span data-part="move"';
   // History is no longer the page's last block (card #23), so it is read to
   // the end of its own section.
   const history = (html) => {
@@ -1279,7 +1282,7 @@ same(
     [...history(html).matchAll(/<li data-side="(?:us|them|none)" class="py-1">(.*?)<\/li>/gs)].map(([, body]) => {
       // The move has a place of its own, first in the line's last row, and
       // holds one link or one button and nothing else.
-      const m = body.match(/<div data-part="line-foot"[^>]*><span data-part="move" class="text-\[13px\]"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/span>/);
+      const m = body.match(/<div data-part="line-foot"[^>]*><span data-part="move" class="[^"]*"><(a|button)((?: [^>]*)?)>([^<]*)<\/\1><\/span>/);
       return {
         label: body.match(/<span data-part="label"[^>]*>([^<]*)<\/span>/)?.[1] ?? null,
         rows: body.split(ROW).length - 1,
@@ -1299,10 +1302,11 @@ same(
   // Every row for a next move is one that was read as one: the last thing on
   // its line, holding one link or one button and nothing else.
   const tidy = (html) => lines(html).every((l) => l.rows === (l.move ? 1 : 0)) && history(html).split(ROW).length - 1 === moves(html).length;
-  const LINK = 'text-accent hover:underline disabled:opacity-50';
+
 
   // A sponsor with a call nobody answered, an email that arrived and a text in.
   const all = page();
+  const LINK = moveOn(all, 'Call again')?.look;
   keep('sponsor-page.html', all);
 
   // Card #23, carriages 1 and 3: one composer, then History, then everything
@@ -1317,29 +1321,33 @@ same(
     ok(archivedPage.includes('>History</h2>') && !archivedPage.includes('data-block="composer"') && !archivedPage.includes('>People ('), 'an archived sponsor keeps its History, and has no composer and no People');
     ok(!archivedPage.includes(' Record a donation</button>'), 'nor a button to record a donation');
 
-    // The composer's tabs, as drawn: [id, pressable].
-    const tabs = (html) => [...html.matchAll(/<button type="button" role="tab" id="composer-tab-(\w+)"[^>]*?( disabled="")?[^>]*>/g)].map((m) => [m[1], !/ disabled=""/.test(m[0])]);
+    // Direct messages open dialogs. Only note and call expand inline.
+    const actions = (html) => [...html.matchAll(/<button [^>]*id="composer-(\w+)"[^>]*>/g)]
+      .map(m => [m[1], !/ disabled=""/.test(m[0])]);
     const composer = (html) => {
       const from = html.indexOf('data-block="composer"');
       return from < 0 ? '' : html.slice(from, html.indexOf('</section>', from));
     };
     same(all.split('data-block="composer"').length - 1, 1, 'the page has one composer');
-    same(tabs(all), [['note', true], ['email', true], ['text', true], ['call', true]], 'with a tab each for a note, an email, a text and a call');
+    same(actions(all), [['email', true], ['text', true], ['note', true], ['call', true]], 'messaging actions precede note and call controls');
     ok(!all.includes('>Reach out<') && !all.includes('>Log a note</h2>') && !all.includes('>For the call<'), 'and the three blocks it took the place of are gone');
     const c = composer(all);
-    for (const words of ['What happened?', 'Save note', 'write to them', 'from our number', 'rings my phone', 'Call script', 'FAQ']) {
+    for (const words of ['What happened?', 'Save note', 'New email', 'New text', 'Add note', 'rings my phone', 'Call script', 'FAQ']) {
       ok(c.includes(words), `the composer holds "${words}"`);
     }
-    same(c.split('role="tabpanel"').length - 1, 4, 'each tab has its panel on the page');
-    same(c.split(/role="tabpanel"[^>]* hidden=""/).length - 1, 3, 'and three of the four are hidden: one is shown at a time');
-    ok(/id="composer-tab-note"[^>]*aria-selected="true"/.test(c), 'it starts on Note where nothing has been pressed on this device');
-    // Text: a tab where the line may text, a greyed one with its reason where
-    // the line may not text yet, none where the charity has no line.
+    for (const channel of ['email', 'text']) {
+      ok(c.includes('id="composer-' + channel + '" type="button" aria-haspopup="dialog"'), channel + ' opens directly');
+      ok(!c.includes('composer-panel-' + channel), channel + ' needs no intermediate panel');
+    }
+    ok(c.includes('id="composer-note" aria-expanded="true"'), 'legacy top composer starts on Note');
+    ok(c.includes('id="composer-panel-call" role="region" aria-labelledby="composer-call" hidden=""'), 'call controls remain mounted');
     const textOff = page({ textsOn: false });
-    same(tabs(textOff), [['note', true], ['email', true], ['text', false], ['call', true]], 'a line whose text switch is off shows Text and it cannot be pressed');
-    ok(composer(textOff).includes('Texts start when the phone company approves') && !composer(textOff).includes('from our number'), 'with one line of why, and no text button');
-    same(composer(textOff).split('role="tabpanel"').length - 1, 3, 'and no panel');
-    same(tabs(page({ line: null })), [['note', true], ['email', true], ['call', true]], 'a charity with no line has no Text tab');
+    same(actions(textOff), [['email', true], ['text', false], ['note', true], ['call', true]], 'unapproved text line is disabled');
+    ok(composer(textOff).includes('Texts start when the phone company approves'), 'explains disabled texting');
+    same(actions(page({ line: null })), [['email', true], ['note', true], ['call', true]], 'a charity with no line has no text action');
+    const missing = page({customer:sponsor([], {website_phone:null})});
+    same(actions(missing).slice(0, 2), [['email', false], ['text', false]], 'no recipient disables both actions');
+    ok(composer(missing).includes('Add an email address') && composer(missing).includes('Add a US phone number'), 'missing details have next steps');
     ok(!composer(page({ line: null })).includes('Texts start'), 'and says nothing of texts');
     ok(!history(all).includes('btn-ghost') && c.includes('btn-ghost'), 'the call script and the FAQ are in the composer, not in History');
 
@@ -1358,7 +1366,8 @@ same(
       ok(f('data-part="foot"') > f('data-block="composer"') && f('data-part="foot"') < f('data-region="details"'), 'and the mark the page opens at is under it');
       ok(/data-part="foot" aria-hidden="true" class="rests-above-tabs !mt-0"/.test(foot), 'the mark stops where the composer sticks, with no gap of its own: at rest the composer is as close to the tab bar as when stuck');
       ok(/data-part="title"[^>]*>Harlow Example Foundation</.test(composer(foot)), 'the composer names the sponsor, whose header has scrolled away');
-      ok(/data-part="fold"[^>]*aria-expanded="true"/.test(composer(foot)) || /aria-expanded="true"[^>]*data-part="fold"/.test(composer(foot)), 'and can be folded down to its tabs');
+      ok(composer(foot).includes('id="composer-note" aria-expanded="false"') &&
+        composer(foot).includes('id="composer-call" aria-expanded="false"'), 'sticky composer starts compact with direct messaging actions');
       const times = [...history(foot).matchAll(/<time dateTime="([^"]*)"/g)].map((m) => m[1]);
       ok(times.length > 2 && times.every((t, i) => i === 0 || times[i - 1] <= t), 'History is oldest first, its newest line at the foot');
       ok(/data-region="details" class="min-w-0 space-y-4 hidden lg:block lg:sticky/.test(foot), 'beside it, on a computer, the details stay in view');
@@ -1420,7 +1429,7 @@ same(
   same(lines(all).map((l) => l.label), ['Call', 'Email', 'Text in', 'Call', 'Email', 'Note'], 'the sponsor’s page draws History: six lines, newest first');
   same(moves(all), ['Call: Call again', 'Email: Write again', 'Text in: Reply'], 'the newest call, email and text each end in their next move, and the older ones in none');
   ok(tidy(all), 'each next move is a row of its own at the end of its line, holding one control');
-  ok(lines(all).filter((l) => l.move).every((l) => l.move.look === LINK), 'each is drawn as a link in the line, in the accent colour');
+  ok(LINK?.includes('min-h-11') && lines(all).filter(l => l.move).every(l => l.move.look === LINK), 'History actions are consistent, thumb-sized controls');
   ok(!history(all).includes('btn-primary') && all.includes('btn-primary'), 'none is drawn as one of the big buttons, which stay at the top of the page');
   same([moveOn(all, 'Write again').tag, moveOn(all, 'Write again').type, moveOn(all, 'Reply').tag, moveOn(all, 'Reply').type], ['button', 'button', 'button', 'button'], '"Write again" and "Reply" are buttons that open a window on this page and submit nothing');
   {
@@ -1429,6 +1438,25 @@ same(
     same(again.title, 'Rings your phone, then connects the call from the charity’s number', 'and says so when pointed at');
   }
   ok(!all.includes('role="dialog"'), 'no window is open until a move is pressed');
+
+  // A named typed call can be followed up by email, without substituting the primary.
+  {
+    const latest = note('discussion', {kind:'call', contact_id:PERSON_TWO, created_at:at(0)});
+    const work = {customer:sponsor([dana, lee]), notes:[latest], calls:[], emails:[], texts:[]};
+    same(moves(page(work)), ['Call: Email Lee'], 'the screenshot call offers an email to its own contact');
+    same(moves(page({...work, customer:sponsor([dana])})), [], 'no fallback when Lee has left');
+    same(moves(page({...work, notes:[{...latest, contact_id:null}]})), [], 'no guessing for unnamed calls');
+    same(moves(page({...work, customer:sponsor([dana, {...lee,email:null}])})), [], 'no email address, no shortcut');
+    same(moves(page({...work, customer:sponsor([dana,lee],{archived_at:at(0)})})), [], 'archived calls offer no follow-up');
+    const saved = [{id:'message',thread_id:'thread', customer_id:SPONSOR, sent_at:at(0), from_sponsor:true,
+      from_email:lee.email, subject:'An introduction', snippet:'Thursday'}];
+    const threads = [{id:'thread',charity_id:'ch',customer_id:SPONSOR,contact_id:PERSON_TWO,user_id:REP}];
+    const incoming = {...work,notes:[],saved,threads};
+    same(moves(page(incoming)), ['Gmail: Email Lee'], 'saved incoming mail offers a fresh email to a matching contact');
+    same(moves(page({...incoming,customer:sponsor([dana,{...lee,email:'changed@example.test'}])})), [], 'changed address suppresses action');
+    same(moves(page({...incoming,customer:sponsor([{...dana,email:lee.email},lee])})), [], 'shared address is ambiguous');
+    same(moves(page({...incoming,threads:[{...threads[0],charity_id:'other'}]})), [], 'mismatched charity suppresses action');
+  }
 
   // Who rings: the rep's own dialer where the line cannot.
   {
@@ -1452,6 +1480,14 @@ same(
   {
     const stopped = page({ texts: [textRow('stop', { body: 'STOP', keyword: 'stop', created_at: at(0) }), textIn] });
     same(moves(stopped), ['Email: Write again'], 'an opt-out displaces the older Reply and suppresses Call again');
+    const actionsForText = html => /id="composer-text"[^>]*>/.test(html) && !/id="composer-text"[^>]* disabled=""/.test(html);
+    const optOut = { phone_number:'+15553010177', opted_out_at:at(0) };
+    const stop = textRow('no', {keyword:'stop', body:'STOP', created_at:at(0)});
+    const optedOut = page({texts:[stop], permission:optOut});
+    same(actionsForText(optedOut), false, 'recorded STOP disables New text');
+    ok(optedOut.includes('Texting is paused'), 'explains why the action is unavailable');
+    same(actionsForText(page({texts:[stop], permission:{...optOut, opted_out_at:null}})), true, 'a cleared opt-out makes the action available');
+    same(actionsForText(page({customer:sponsor([somebody(PERSON, {phone:lee.phone})]), texts:[stop], permission:optOut})), true, 'does not block a different number');
     ok(stopped.includes('text in, asked to stop'), 'Last answered identifies the opt-out');
     const off = page({ textsOn: false });
     same(moves(off), ['Call: Call again', 'Email: Write again'], 'texts switched off on the line: no "Reply"');

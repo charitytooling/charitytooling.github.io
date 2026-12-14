@@ -37,10 +37,7 @@ async function exercise() {
   const choose = get('#outgoing-to');
   const active = page.getByLabel('Active charity');
   const open = async (channel) => {
-    const panel = get('#composer-panel-' + channel + ' button');
-    await get('#composer-tab-' + channel).waitFor();
-    if (!(await panel.isVisible())) await get('#composer-tab-' + channel).tap();
-    await panel.tap();
+    await get('#composer-' + channel).tap();
   };
   const drafts = () =>
     page.evaluate(() =>

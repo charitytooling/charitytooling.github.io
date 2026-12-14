@@ -157,6 +157,8 @@ export function useTextNumber(charityId: string | null | undefined, number: stri
     queryKey: ['texts', 'number', charityId, number],
     enabled: enabled && !!charityId && !!number,
     staleTime: 15_000,
+    // Let a visible STOP notice clear after the sponsor texts START.
+    refetchInterval: query => query.state.data?.opted_out_at ? 60_000 : false,
     retry: false,
     queryFn: async (): Promise<TextNumber | null> => {
       const { data, error } = await supabase
