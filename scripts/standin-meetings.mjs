@@ -11,6 +11,9 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   if (sponsors.length < 4) throw new Error('The walkthrough needs six sponsors with contacts. Use LEDGER=20.');
   const zone = tables.charities[0].default_tz;
   Object.assign(tables.charities[0], {
+    fact_what_we_do: 'We run free neighborhood reading groups.',
+    fact_who_we_serve: 'children and their families', fact_where_we_serve: 'in Chicago',
+    receipt_logo_path: null,
     name: 'Preview Charity', ein: '00-0000000', receipt_signatory_name: 'Jordan Taylor',
     resend_from_email: 'receipts@example.test', address_line1: '25 Sample Lane', city: 'Chicago',
     state: 'IL', zip: '60601', receipt_disclaimer: 'Sample only. This receipt represents a fictional donation.',
@@ -61,7 +64,8 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     }
     if (!enabled) return;
     west ??= newId();
-    tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true });
+    tables.charities.push({ id: west, name: 'Westside Pantry', default_tz: zone, is_sandbox: true,
+      fact_what_we_do: 'We share groceries with neighborhood families.', receipt_logo_path: null });
     tables.charity_members.push({ ...tables.charity_members[0], role: 'rep', charity_id: west });
     const choices = new Map();
     for (const [id, domain] of [[charity, 'preview.example'], [west, 'elsewhere.example']]) {

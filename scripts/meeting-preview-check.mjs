@@ -131,6 +131,8 @@ check(set('case=team'), '/activity?days=7&rep=' + teammate);
 check(app.members().map((m) => [m.full_name, m.role]), [['Jordan Taylor', 'admin'], ['Casey Brooks', 'rep']]);
 check(set('case=admin'), '/admin/charities/' + charity);
 check(set('case=setup'), '/settings?setup=1');
+check(tables.charities[0].fact_what_we_do, 'We run free neighborhood reading groups.');
+check(tables.charities[0].receipt_logo_path, null);
 check(tables.charity_members[0].role, 'admin');
 check(set('case=rep-setup'), '/settings?setup=1');
 check(tables.charity_members[0].role, 'rep');

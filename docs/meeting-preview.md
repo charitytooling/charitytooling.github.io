@@ -75,11 +75,15 @@ Use only made-up details. No Google account, Supabase project or mail key is nee
 
 ## Rehearse a working day
 
+The walkthrough opens on Jordan’s workday. Choose **Open Today** to see Maya’s
+follow-up and missed call, or **Write to Alex** for the meeting exercise.
+Preview builds are isolated by port so the sample client and server stay paired.
 Use one tab at a time. Each link selects the indicated role on the shared local preview.
 Return to the walkthrough to change roles. **Reset sample activity** restores the original
 records on this server, including the sample gift and the initial mailbox choice. It also
 returns Jordan to rep, clears the preview’s calendar scope and conversation layout choices,
-and removes pending meeting retries in the resetting tab. Close any other preview tabs
+clears the start-page choice and removes pending meeting retries and outgoing drafts
+in the resetting tab. Close any other preview tabs
 first. An already open page can keep stale data and its own pending retry.
 
 - As Jordan, open **Choose a charity mailbox**. In Settings select **Choose my mailbox**.

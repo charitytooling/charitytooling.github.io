@@ -6,7 +6,7 @@ const port = Number(process.env.PORT || 49325);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a local port.');
 const url = 'http://127.0.0.1:' + port;
 Object.assign(process.env, {
-  PORT: String(port), HOST: '127.0.0.1', DIST: 'dist/meetings-preview',
+  PORT: String(port), HOST: '127.0.0.1', DIST: 'dist/meetings-preview-' + port,
   VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: 'standin', VITE_VAPID_PUBLIC_KEY: '',
   MEETINGS: '1', ORGS: '500', LEDGER: '20', NOTES: '4', QUIET: '1',
 });
