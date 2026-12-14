@@ -129,7 +129,7 @@ let focused = false, moved = 0;
 const link = {
   ownerDocument: { querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 64, top: 660 }) }) },
   focus: options => { focused = options.preventScroll; },
-  getBoundingClientRect: () => ({ top: 1220 }),
+  getBoundingClientRect: () => ({ top: 1220, height: 48 }),
 };
 globalThis.window = { scrollBy: ({ top }) => { moved += top; }, innerHeight: 740 };
 restoreLink(link, back.top);
@@ -141,6 +141,12 @@ assert.equal(moved, 1220 - 64); // Clear the sticky heading.
 moved = 0;
 restoreLink(link, 800);
 assert.equal(moved, 1220 - 600); // Clear the tab bar after rotation.
+moved = 0;
+restoreLink({ ...link, getBoundingClientRect: () => ({ top: 1220, height: 152 }),
+  ownerDocument: { querySelector: selector => selector === '[data-call-bar]'
+    ? { getBoundingClientRect: () => ({ top: 590 }) } : link.ownerDocument.querySelector() },
+}, 540);
+assert.equal(moved, 1220 - (590 - 152));
 delete globalThis.window;
 
 // Enter through the secondary conversation link on a row past Show more.
@@ -160,6 +166,11 @@ function draw(pathname, state, search = '', member = true) {
 globalThis.window = { history: { state: { idx: 2 } } };
 start(6);
 assert.equal(draw('/today').match(/Open follow-ups/g).length, 8);
+assert.doesNotMatch(draw('/today'), /Jump to a section/);
+fixture.query.data.rows = [...work, { ...rows[1], name: 'Oak', person: '' }];
+assert.match(draw('/today'), /Jump to a section[^]*aria-controls="today-review"[^]*id="today-review"/);
+fixture.query.data.rows = work;
+draw('/today');
 const conversation = fixture.links.find(link => link.anchor);
 assert.equal(conversation.to, '/contact/lime');
 assert.deepEqual(conversation.state, { today: entry });

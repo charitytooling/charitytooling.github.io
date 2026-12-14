@@ -6,7 +6,7 @@ import { activityFilters, activityQuery, pickedRep, standingChoice } from '@/lib
 import { useInbox } from '@/state/inbox';
 import { useIsCharityAdmin } from '@/state/profile';
 import { CoverageLine, type Coverage } from './Coverage';
-import { historyLink, reviewList, stillCurrent, type Review } from './review';
+import { checkReview, historyLink, reviewList, type Review } from './review';
 
 const PAGE = 10;
 const muted = 'text-sm text-ink-600 dark:text-ink-300';
@@ -43,6 +43,16 @@ export function SharedReview({ charity, coverage }: { charity: string; coverage:
   const cache = useQueryClient();
   const [checking, setChecking] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const repPicker = useRef<HTMLSelectElement>(null);
+  const opened = useRef<HTMLAnchorElement | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // The clicked link can disappear during the recheck. Keep keyboard users
+    // at the explanation unless they have already moved to another control.
+    if (notice && (document.activeElement === document.body || document.activeElement === opened.current)) {
+      noticeRef.current?.focus();
+    }
+  }, [notice]);
   // A late response cannot open a sponsor after leaving or changing scope.
   const request = useRef(0);
   useEffect(() => {
@@ -57,18 +67,18 @@ export function SharedReview({ charity, coverage }: { charity: string; coverage:
   }
 
   async function review(row: Review) {
-    if (inbox[row.source].isPaused) {
-      setNotice('Reconnect and refresh before reviewing this conversation.');
-      return;
-    }
     const token = ++request.current;
     setChecking(row.key);
     setNotice('');
-    const latest = await stillCurrent(row, inbox, repId, data);
+    const latest = await checkReview(row, inbox, repId, ownership);
     if (request.current !== token) return;
     setChecking(null);
-    if (!latest) {
-      setNotice('Couldn’t confirm this event is still current. Check the updated list before responding.');
+    if (latest !== 'current') {
+      setNotice({
+        unavailable: 'Couldn’t confirm the conversation or its assignments. Check your connection and try again.',
+        coverage: 'This text no longer matches the selected rep. Check Everyone for current coverage.',
+        changed: 'This conversation changed. Check the updated list before responding.',
+      }[latest]);
       return;
     }
     // A previous visit may have left older History in the cache.
@@ -92,7 +102,7 @@ export function SharedReview({ charity, coverage }: { charity: string; coverage:
       </div>
       <p className={muted}>These are recent events. Check History and agree who will respond, if needed.</p>
       <div className="flex flex-wrap gap-2">
-        <select aria-label="Whose conversations" className="field min-w-0 flex-1 basis-44" value={rep}
+        <select ref={repPicker} aria-label="Whose conversations" className="field min-w-0 flex-1 basis-44" value={rep}
           onChange={(e) => filter({ rep: e.target.value })}>
           <option value="all">Everyone</option>
           <option value="me">Me</option>
@@ -110,9 +120,17 @@ export function SharedReview({ charity, coverage }: { charity: string; coverage:
       {unavailable.length > 0 && <p role="alert">Couldn’t load {unavailable.join(', ')}. This list may be incomplete.</p>}
       {data?.day === null && <p role="status">Charity date unavailable. Due follow-ups can’t be used for the rep filter.</p>}
       {cut && <p role="status">A source reached its limit of 1,000 records. Some conversations may be missing.</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status" tabIndex={-1} ref={noticeRef}>{notice}</p>}
       {loading ? <p role="status">Loading conversations…</p> : !rows.length && !unavailable.length && !cut ?
         <p className={muted}>No conversations to review in this view.</p> : null}
+      {!loading && !rows.length && (repId || outcome !== 'all') && (
+        <button type="button" className="btn-ghost" onClick={() => {
+          filter({ rep: 'all', outcome: 'all' });
+          repPicker.current?.focus();
+        }}>
+          Show all conversations for everyone
+        </button>
+      )}
       <ul className="divide-y divide-ink-100 dark:divide-ink-800">
         {rows.slice(0, shown).map((row) => {
           const savedBy = row.repId === user ? 'you' : (row.repId && coverage.names.get(row.repId)) || 'a teammate';
@@ -124,7 +142,10 @@ export function SharedReview({ charity, coverage }: { charity: string; coverage:
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
-                  if (!checking) void review(row);
+                  if (!checking) {
+                    opened.current = e.currentTarget;
+                    void review(row);
+                  }
                 }}>
                 <div className="flex flex-wrap justify-between gap-x-2">
                   <span className="font-medium text-accent">{row.sponsor}</span>

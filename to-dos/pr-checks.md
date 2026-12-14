@@ -3,12 +3,12 @@ name: "Automated PR checks"
 title: Automated PR checks
 number: 26
 phase: 1
-group: building
-stage: Tested locally
-status: Local work on codex/meetings, pending release review.
+group: review
+stage: Verified
+status: All three jobs passed for efa6296, merged in ed88d46.
 summary: >
   A maintainer needs a failed scenario to identify the broken behavior while changes are still small.
-next: Check the database job in the first draft PR.
+next: Review check names before any change to branch protection.
 size: M
 blocker: none
 ---
@@ -39,3 +39,7 @@ The app checks, local worker scenarios and two phone database suites passed. A m
 - Node 22 passed the Worker typecheck and 19 loopback scenarios (20 tests including the parent). No live services were used.
 - `npm run test:db:memory` passed 66 phone administration, 40 live words and 74 verification assertions, all 64 migrations and the mailbox and meeting SQL suites. PGlite used disposable data and Supabase stand-ins. With temporary fixtures, a wrong Bash expectation and a SQL error each named the failing suite and exited 1. Native PostgreSQL was left alone after the Mac shared memory issue.
 - The workflow YAML and shell commands parsed locally. Follow the [first draft PR checklist](../docs/testing.md#first-draft-pr) to verify GitHub actions, the summary and native PostgreSQL 16 before making checks required.
+
+## December 13 follow-up
+
+The app, native PostgreSQL 16 and agent jobs passed in [CI on PR #401](https://github.com/charitytooling/charitytooling.github.io/actions/runs/49220779156). The app log includes 37 script suites and a full migration replay. The database job requires simultaneous claims and reminder saves. No repository settings changed.

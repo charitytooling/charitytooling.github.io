@@ -3,7 +3,7 @@
 // path to its index.mjs). No package install or credentials required here.
 import assert from 'node:assert/strict';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const url = 'http://127.0.0.1:49533';
+const url = 'http://127.0.0.1:' + Number(process.env.PORT || 49533);
 const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch({ headless: true });
 const page = await browser.newPage({
   viewport: { width: 360, height: 740 },
@@ -244,7 +244,8 @@ async function exercise() {
   // Account for only these loopback reads during this forced interruption.
   if (process.env.BROWSER === 'webkit' && errors.length) {
     for (const message of errors) {
-      assert.match(message, /^\/127\.0\.0\.1:49533\/rest\/v1\/(text_messages|text_numbers|phone_lines)\?.+ due to access control checks\.$/);
+      assert.ok(message.startsWith('/' + new URL(url).host + '/'));
+      assert.match(message, /^\/127\.0\.0\.1:\d+\/rest\/v1\/(text_messages|text_numbers|phone_lines)\?.+ due to access control checks\.$/);
     }
     console.log('Canceled text refreshes on forced unload:', errors.length);
     errors.length = 0;

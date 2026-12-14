@@ -11,6 +11,7 @@
     "preview": "vite preview --host",
     "lint": "tsc -p tsconfig.app.json --noEmit --composite false && tsc -p tsconfig.node.json --noEmit --composite false",
     "test": "node scripts/run-checks.mjs",
+    "test:mobile": "node scripts/mobile-walkthroughs.mjs",
     "test:db:memory": "node scripts/run-database-memory.mjs",
     "test:db": "bash scripts/run-database-checks.sh",
     "punch-list": "node scripts/punch-list.mjs --write",

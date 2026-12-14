@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
+import { WhenPicker } from '@/components/FollowUpParts';
 import { factsMissing, fillFields, repFieldValues } from '@/lib/fields';
-import { toYmd } from '@/lib/relationships';
+import { shortDate, toYmd, whenYmd } from '@/lib/relationships';
+import { useCharityDate } from '@/state/followUpDay';
 import { latestCheck, verificationStatus } from '@/lib/verification';
 import { useActiveCharity } from '@/state/activeCharity';
 import { useCallScriptItems } from '@/state/callScript';
@@ -81,6 +83,55 @@ function Jump({ id, children }: { id: string; children: ReactNode }) {
   return <button type="button" className="min-h-[44px] font-medium underline" onClick={go}>{children}</button>;
 }
 
+// Practice uses the same shortcuts and charity clock as NextStep, but never
+// loads sponsors or mounts a form that could save a reminder or invite someone.
+function Practice({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" className="min-h-[44px] text-left font-medium underline"
+        aria-expanded={open} onClick={() => setOpen(!open)}>
+        {label}<span aria-hidden="true">{open ? ' −' : ' +'}</span>
+      </button>
+      {open && <div role="group" aria-label={label} className="space-y-2">{children}</div>}
+    </div>
+  );
+}
+
+function PracticeFollowUp({ zone }: { zone: string }) {
+  const today = useCharityDate(zone);
+  const [date, setDate] = useState('');
+  if (!today) return <p role="status">Check the charity’s time zone before practicing dates.</p>;
+  const requested = whenYmd('threeDays', today);
+  return (
+    <>
+      <p>Alex asks for a call in three days. Pick a date using the charity’s time zone ({zone}).</p>
+      <WhenPicker choices={['tomorrow', 'threeDays', 'week']} todayYmd={today} value={date} onChange={setDate} />
+      <p role="status">{date && (date === requested
+        ? `Call Alex · ${shortDate(date, today)}. A real follow-up would appear in Calendar after you save it. No reminder was created.`
+        : `Alex asked for ${shortDate(requested, today)}. Try a different date.`)}</p>
+    </>
+  );
+}
+
+function PracticeRole() {
+  const [role, setRole] = useState<'Rep' | 'Admin'>();
+  return (
+    <>
+      <p>Sam only needs to contact sponsors and take notes. Try a role. No invitation will go out.</p>
+      <div className="flex flex-wrap gap-2">
+        {(['Rep', 'Admin'] as const).map(choice => (
+          <button key={choice} type="button" className={choice === role ? 'btn-primary' : 'btn-ghost'}
+            aria-pressed={role === choice} onClick={() => setRole(choice)}>{choice}</button>
+        ))}
+      </div>
+      <p role="status">{role && (role === 'Rep'
+        ? 'Rep gives Sam the access needed for outreach. Review Members before inviting anyone.'
+        : 'Admin also lets Sam manage members, templates and charity settings. Try Rep for outreach alone.')}</p>
+    </>
+  );
+}
+
 const mailStatus = {
   yes: 'Reading available for this charity.',
   no: 'Access unconfirmed. If this persists, ask an admin about Workspace.',
@@ -125,6 +176,9 @@ function Checklist({ charity, userId, name, role }: {
         <h3 className="font-medium">Practice with a fictional sponsor</h3>
         <p className="my-1">“{greeting.text}”</p>
         <p className="text-xs">Check your name and charity before outreach. Nothing is saved or sent.</p>
+        <Practice label="Try a follow-up">
+          <PracticeFollowUp zone={charity.default_tz} />
+        </Practice>
       </div>
       <h3 className="font-semibold">Your outreach</h3>
       <ul className="divide-y divide-ink-100 dark:divide-ink-800" aria-live="polite">
@@ -155,6 +209,7 @@ function Checklist({ charity, userId, name, role }: {
       </ul>
       {admin ? <>
         <p>Review Members before inviting anyone. Choose Rep for outreach or Admin to manage the charity.</p>
+        <Practice label="Compare roles with a sample teammate"><PracticeRole /></Practice>
         <Link className="btn-ghost w-full" to={`/admin/charities/${id}`}>Review charity and members</Link>
       </> : <>
         <p>Your admin manages roles and invitations. You can review your follow-ups now.</p>

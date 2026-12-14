@@ -1,6 +1,7 @@
+import { onlineManager } from '@tanstack/react-query';
 import { coreTimeline, hasOutcome, mergeTimeline, type EmailDetail, type TimelineItem } from '@/lib/timeline';
 import type { TextMessage } from '@/lib/texts';
-import type { InboxEmail, InboxMail, InboxText, Ownership, useInbox } from '@/state/inbox';
+import type { InboxEmail, InboxMail, InboxText, Ownership, useInbox, useInboxOwnership } from '@/state/inbox';
 import { savedMailItem } from '../contact/timeline/gmailSource';
 import { textItems } from '../contact/timeline/textSource';
 
@@ -121,14 +122,27 @@ export function reviewList(
   return [...reviews.values()].filter((r) => !ambiguous.has(r.key));
 }
 
-// Only open a current event. A file, reply, opt-out, removal or archive
-// by a teammate while the list was open may have changed the result.
-export async function stillCurrent(
-  row: Review, inbox: ReturnType<typeof useInbox>, rep: string | null, ownership?: Ownership,
+// A teammate can reply, file the message elsewhere or hand off the sponsor
+// while this list is open. Recheck the evidence that put this row in view.
+export async function checkReview(
+  row: Review, inbox: ReturnType<typeof useInbox>, rep: string | null,
+  ownership: ReturnType<typeof useInboxOwnership>,
 ) {
+  const shared = row.source === 'texts' && row.outcome === 'answered' && !row.repId && !!rep;
+  if (!onlineManager.isOnline() || inbox[row.source].isPaused || (shared && ownership.isPaused)) return 'unavailable';
   // A cancelled refetch can otherwise resolve with the previous data.
-  const result = await inbox[row.source].refetch({ throwOnError: true }).catch(() => null);
-  if (!result?.isSuccess || result.isPaused) return false;
-  return reviewList({ [row.source]: result.data.rows }, rep, ownership)
-    .some((r) => r.key === row.key && r.customerId === row.customerId);
+  const [result, assignments] = await Promise.all([
+    inbox[row.source].refetch({ throwOnError: true }).catch(() => null),
+    shared ? ownership.refetch({ throwOnError: true }).catch(() => null) : null,
+  ]);
+  if (!result?.isSuccess || result.isPaused) return 'unavailable';
+  const source = { [row.source]: result.data.rows };
+  const matches = (r: Review) => r.key === row.key && r.customerId === row.customerId;
+  if (shared && (!assignments?.isSuccess || assignments.isPaused)) return 'unavailable';
+  const data = assignments?.data;
+  if (reviewList(source, rep, data).some(matches)) return 'current';
+  if (shared && reviewList(source, null).some(matches)) {
+    return data?.missing.length || data?.cut || !data?.day ? 'unavailable' : 'coverage';
+  }
+  return 'changed';
 }

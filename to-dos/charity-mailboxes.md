@@ -3,9 +3,9 @@ name: "Use an existing charity Google mailbox without adding another login"
 number: 39
 phase: 1
 title: Separate mailboxes for multiple charities
-group: building
-stage: Tested locally
-status: The single-inbox release is live. Multiple saved inboxes per charity tested locally.
+group: gated
+stage: Live checks
+status: The combined inbox reached main in PR #400. Real mailbox acceptance remains open.
 summary: >
   A rep can verify a different Google Workspace mailbox in each charity even when the work address has its own app account.
 next: Check the combined sponsor list, address labels and independent saves using two approved mailboxes.
@@ -69,3 +69,11 @@ walkthrough checks passed locally. A physical device and Google remain untested.
 Review the [one-minute demo and test Workspace checklist](../docs/charity-mailboxes.md#one-minute-offline-walkthrough).
 Decide expired-address retention and whether reinstated members must verify again.
 The original Google chooser is configured in testing mode. Check real mail only with the owner on #21.
+
+## Combined inbox browser review
+
+The [offline walkthrough](../scripts/mailbox-walkthrough.mjs) uses the same
+thread ID in two fictional inboxes. Chromium and WebKit at 320 CSS pixels showed
+both source labels in date order. Cancel kept the conversation private. Saving
+one left the other private, and removing one saved copy left the other in History.
+The real two-inbox check remains open.

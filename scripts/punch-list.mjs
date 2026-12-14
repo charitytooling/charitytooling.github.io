@@ -9,7 +9,7 @@ const start = '<!-- punch-list:start -->';
 const end = '<!-- punch-list:end -->';
 const fields = ['number','name','status','group','summary','next','size','blocker','phase','stage','title'];
 const stages = ['Planned', 'Building', 'Tested locally', 'Merged', 'Deployed', 'Verified', 'Live checks', 'Tracking'];
-const groups = ['open', 'building', 'gated', 'parked'];
+const groups = ['open', 'building', 'review', 'gated', 'parked'];
 
 // The original cards use plain values containing punctuation and folded
 // summaries. Parse the documented one-key-per-line format without rewriting it.
@@ -37,6 +37,7 @@ export function cardFrom(path, raw) {
   if (!/^[1-5]$/.test(card.phase)) fail('Invalid phase');
   if (!/^[SML]\b/.test(card.size)) fail('Invalid size');
   if (!groups.includes(card.group) || !stages.includes(card.stage)) fail('Invalid group or stage');
+  if (card.group === 'review' && !['Merged', 'Deployed', 'Verified'].includes(card.stage)) fail('Review requires a merged revision');
   if (card.group === 'gated' && /^none\b/i.test(card.blocker)) fail('Name the blocker');
   return card;
 }

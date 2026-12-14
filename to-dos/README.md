@@ -5,7 +5,7 @@ The punch list for CharityTooling: work that was asked for, discussed or partly 
 Each to-do is one file here, `to-dos/<slug>.md`, or a folder `to-dos/<slug>/README.md` when it needs a mock-up or other files beside it. This folder is not part of the site build, so nothing here is published to charitytooling.com. The repo is public, so a card never carries a real person's details or live data.
 
 The table below comes from the numbered cards. Edit the card, then run `npm run punch-list`.
-A **gated** card names an outside dependency. **Live checks** means some steps still need
+A **review** card has reached main and awaits a decision. A **gated** card names an outside dependency. **Live checks** means some steps still need
 a real account, device or provider. Refer to [owner actions](owners-list.md) and the
 [release checklist](../docs/release-review.md) for those steps.
 
@@ -17,19 +17,19 @@ and live verification are separate decisions.
 
 ## Cards
 
-29 active cards · 0 open · 20 building · 9 gated · 0 parked
+29 active cards · 0 open · 13 building · 5 review · 11 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#26 Automated PR checks](pr-checks.md) | building | Tested locally | Check the database job in the first draft PR. |
-| [#27 A reusable demo charity](demo-charity.md) | building | Tested locally | Try the walkthrough on a physical phone and review reset behavior. |
+| [#26 Automated PR checks](pr-checks.md) | review | Verified | Review check names before any change to branch protection. |
+| [#27 A reusable demo charity](demo-charity.md) | building | Tested locally | Ask a new rep to try the busy day and reset the fictional records. |
 | [#28 Consistent contact and reply rules](contact-rules.md) | building | Tested locally | Review ambiguous email notes and Write again with #22. Live delivery checks need approval. |
 | [#29 Accessible forms and dialogs](shared-controls.md) | building | Tested locally | Verify screen reader and physical iPhone behavior with #23. |
-| [#30 Release inventory and verification](release-review.md) | building | Tested locally | Review the four migrations and five functions before release. |
-| [#31 One current punch list](punch-list-index.md) | building | Tested locally | Verify the generated index in the first draft PR. |
-| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | building | Tested locally | Check the combined sponsor list, address labels and independent saves using two approved mailboxes. |
+| [#30 Release inventory and verification](release-review.md) | review | Verified | Compare the next PR summary with its committed diff and flag separate deployment steps. |
+| [#31 One current punch list](punch-list-index.md) | review | Verified | Regenerate the board whenever a numbered card changes. |
+| [#39 Separate mailboxes for multiple charities](charity-mailboxes.md) | gated | Live checks | Check the combined sponsor list, address labels and independent saves using two approved mailboxes. |
 
 ### Phase 2 · Complete existing work
 
@@ -43,8 +43,8 @@ and live verification are separate decisions.
 | [#21 Sponsor Gmail](gmail-punchlist.md) | gated | Live checks | Verify the new mailbox choice on #39 before checking live conversations. |
 | [#22 History and Activity](timeline-punchlist.md) | gated | Live checks | Check live delivery outcomes with approval and review the local recipient fixes. |
 | [#23 Sponsor conversation](sponsor-conversation/README.md) | gated | Live checks | Try the footer during a consenting test call on a phone. Check audio, draft text, keyboard and return to History. |
-| [#24 Owner actions and approvals](owners-list.md) | gated | Tracking | Review the offline mailbox demo. Keep live Google checks on hold. |
-| [#25 Google Meet scheduling](meetings-on-google-calendar.md) | building | Tested locally | Review the local walkthrough and the coordinated release plan before live verification. |
+| [#24 Owner actions and approvals](owners-list.md) | gated | Tracking | Check the live footer on a consenting test call and confirm inbox labels on a known sponsor. |
+| [#25 Google Meet scheduling](meetings-on-google-calendar.md) | gated | Merged | Confirm Calendar delegation before an approved test invitation and linked follow-up check. |
 
 ### Phase 3 · Simplify the daily routine
 
@@ -53,9 +53,9 @@ and live verification are separate decisions.
 | [#32 Today for each rep](today.md) | building | Tested locally | Review the charity clock, shared calls and first-contact suggestions with a rep. |
 | [#33 Conversation summary and draft recovery](sponsor-summary.md) | building | Tested locally | Review same-tab draft recovery and check the keyboard on a physical iPhone. |
 | [#34 Shared inbox and unfiled replies](inbox.md) | building | Tested locally | Review coverage filters, History links and private mail separation with two reps. |
-| [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | building | Tested locally | Review dismissal, teammate tasks and call wrap-up on a phone. |
-| [#40 Duplicate sponsor outreach](40-outreach.md) | building | Tested locally | Review the one-minute rule, shared addresses and retry guidance with the owner. |
-| [#41 Resume Today after opening a sponsor](41-resume.md) | building | Tested locally | Review Back and Next on a busy day with a rep and check phone scrolling and focus. |
+| [#35 One follow-up prompt across channels](follow-up-shortcuts.md) | review | Merged | Review dismissal, teammate tasks and call wrap-up on a phone. |
+| [#40 Duplicate sponsor outreach](40-outreach.md) | review | Merged | Review the one-minute rule, shared addresses and retry guidance with the owner. |
+| [#41 Resume Today after opening a sponsor](41-resume.md) | building | Tested locally | Try Back and Next on a busy day and check spoken feedback on the phone. |
 | [#42 Ownership in the shared Inbox](42-ownership.md) | building | Tested locally | Review a handoff and a shared conversation with two reps. |
 | [#43 Keyboard and small-screen sponsor messages](43-mobile.md) | building | Tested locally | Review initial focus, draft recovery and spoken feedback on a phone. |
 | [#44 Smaller startup for reps](44-startup.md) | building | Tested locally | Review the phone walkthrough and time a first visit on an uncached phone. |
@@ -64,14 +64,14 @@ and live verification are separate decisions.
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Review the excerpts and check source jumps on a phone. |
+| [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Compare dated catch-up with manual History review and check spoken feedback on a phone. |
 
 ### Phase 5 · Scale
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
 | [#37 Fundraising opportunities and forecasts](fundraising-pipeline.md) | building | Tested locally | Review stages, the 14-day stall rule and forecast with a rep and charity lead. |
-| [#38 Guided charity onboarding](charity-onboarding.md) | building | Tested locally | Observe a new charity admin and a first-time rep using fictional records. |
+| [#38 Guided charity onboarding](charity-onboarding.md) | building | Tested locally | Watch a new rep practice a follow-up and an admin compare roles without coaching. |
 
 <!-- punch-list:end -->
 
@@ -227,7 +227,7 @@ blocker: What it waits on, or "none".
 
 - `stage` tracks Planned, Building, Tested locally, Merged, Deployed or Verified. Use Live checks for a card with mixed rollout and Tracking for the owner list. Use the existing phase numbers 1 to 5.
 - `number` is one past the highest number ever given out, and is never reused once a card is retired, so "#1" always means the same work.
-- `group` is one of `open` (ready to pick up), `gated` (waits on an answer or a look from a person), `building` (a branch is on it; put the branch name in `status`) or `parked` (set aside on purpose).
+- `group` is one of `open` (ready to pick up), `gated` (waits on an answer or a look from a person), `building` (implementation or local testing), `review` (merged and awaiting acceptance) or `parked` (set aside on purpose).
 - `size` is S, M or L for the whole card. A card built as several pull requests says so: `L as a train of three (S · M · M)`.
 
 ## To add, change or retire a to-do

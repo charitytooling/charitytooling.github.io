@@ -49,7 +49,19 @@ observation sheet for feedback. Simulated scenarios do not establish user satisf
 | What remains? | Open checks, product decisions and dependencies |
 | What was accepted? | Card number, revision, scope and date after the owner agrees |
 
-## Current offline review · December 13, 2026
+## Integration review · December 13, 2026
+
+PRs [#399](https://github.com/charitytooling/charitytooling.github.io/pull/399),
+[#400](https://github.com/charitytooling/charitytooling.github.io/pull/400) and
+[#401](https://github.com/charitytooling/charitytooling.github.io/pull/401)
+brought the 16 feature threads through main at `ed88d46`. After the owner requested
+archival following merge and testing, all 16 were archived. The coordination chat
+continues to track acceptance. No live provider outcomes were inferred from CI.
+See [the board](../to-dos/README.md#cards) for current status and
+[the short phone review](../to-dos/owners-list.md) for outstanding checks.
+The fundraising pipeline remains a standalone prototype.
+
+## Earlier offline review · December 13, 2026
 
 The [walkthrough](http://127.0.0.1:49581/walkthrough) runs with fictional data.
 If needed, start it locally with `PORT=49581 npm run preview:meetings`. The

@@ -10,21 +10,27 @@ summary: >
   One list of what waits on the owner or on somebody outside (Twilio, Google, a lawyer),
   grouped by card, each a line the owner can act on. Keep each working thread open until the fix is built,
   tested and accepted by the owner. Record external steps here. Cards #11 and #16 closed that way the same day; their last steps are here.
-next: Review the offline mailbox demo. Keep live Google checks on hold.
+next: Check the live footer on a consenting test call and confirm inbox labels on a known sponsor.
 size: S
 blocker: Every line is the owner's or an outside party's. Nothing here is a session's to do alone.
 ---
 
 # Owner's list
 
-## Mailbox rollout · December 13
+## Short live review after PRs #399–401
+
+- **#23, #33, #43** On a consenting test call, mute and type a note. Tap Update, Details and Messages. Confirm the same note and mute state. Unmute to check audio, then hang up deliberately.
+- **#39 and #21** With two verified inboxes in one charity, open a sponsor with known mail from both. Check the source labels and switch charities to confirm separation. No private messages or screenshots are needed.
+- **#25 and #20** Keep invitations and carrier delivery tests separate. Check delegation and campaign approval first.
+
+## Earlier mailbox rollout decision · December 13
 
 The owner chose **90 days** for [mailbox verification](charity-mailboxes.md) on December 13.
 After expiry, keep the selected address visible and stop reading until the rep verifies again
 or resets the choice. This applies to the mailbox choice, not the short Google sign-in challenge.
 
-**Offline tests only for now.** Leave Google Workspace, accounts and live services unchanged.
-When the owner decides to start a pilot, check one rep in two charities using separate work
+The initial review used fictional accounts. During the owner’s pilot, check
+one rep in two charities using separate work
 addresses and verify the expected list on a fictional sponsor for [card 21](gmail-punchlist.md).
 Keep both existing accounts. No membership transfer or account merge is needed.
 

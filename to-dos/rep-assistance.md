@@ -5,10 +5,10 @@ number: 36
 phase: 4
 group: building
 stage: Tested locally
-status: Source-linked History briefing tested offline with fictional sponsors. Open for review.
+status: History highlights and dated catch-up tested offline with fictional sponsors. Open for review.
 summary: >
   A rep preparing a call needs a trustworthy summary of prior exchanges and promises.
-next: Review the excerpts and check source jumps on a phone.
+next: Compare dated catch-up with manual History review and check spoken feedback on a phone.
 size: L
 blocker: none
 ---
@@ -30,6 +30,15 @@ The selection uses only the current page of filtered History, skipping a note be
 - For a local demo after building the preview, run `PORT=49536 npm run preview:meetings` and open [Maya’s handoff](http://127.0.0.1:49536/preview?case=handoff). Expect the missed call and Casey’s earlier call note. Jump to each original, then select Notes and reopen the briefing to check the narrower view.
 - `node scripts/sponsor-briefing-check.mjs` covers fictional records, including conflicting notes, duplicate subjects, restricted mail, opt-outs, changes of reader and charity, and a long History. React renders to text and the test simulates focus and scrolling. The History and index checks and `npm run lint` also passed.
 - Check the jump position, keyboard and screen reader on a phone. Compare prep time and errors with a manual review. No model, additional reads, storage, writes or sends were added. Research, drafts and proposed actions remain open.
+
+## Dated catch-up · December 13, 2026
+
+In **Sponsor briefing**, tap **Last 7 days** or pick **Catch up since** and enter the date of your last review. Both include the entire starting day in the device’s time zone, matching History. **Highlights** restores the shorter selection.
+
+Catch-up lists every matching note and exchange in the displayed History, newest first. Each excerpt links to its source. It cannot see earlier pages, events hidden by filters, or private mail. To widen the view, load earlier History or change the filters. Closing the briefing or changing the reader, charity, sponsor or filters resets the choice. No visits are tracked.
+
+- The briefing suite passed 66 checks in America/Chicago and Pacific/Auckland, including local midnight, daylight saving time, hidden events, source links and a busy sponsor. The timeline suite and type checks passed.
+- On Maya’s fictional handoff, Chromium and WebKit at 320 and 390 pixels passed the date, source focus, disclosure and filter reset checks. A rep should compare the catch-up with manual review of the same period and check spoken feedback on a phone.
 
 ## How to check
 

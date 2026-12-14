@@ -601,7 +601,7 @@ function Line({
   // The last row: the next move, what may be done to a note, and the way in.
   const isEmail = item.source === 'email_log';
   const foot = (followOn || hasControls || hasMore || isEmail) && (
-    <div data-part="line-foot" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
+    <div data-part="line-foot" className="mt-1 flex self-stretch flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs text-ink-500 dark:text-ink-400">
       {followOn && (
         <span data-part="move" className="min-w-0 text-[13px] [overflow-wrap:anywhere]">
           {followOn}
@@ -857,7 +857,7 @@ function NoteEditor({
   return (
     <div className="space-y-2">
       <textarea className="field" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           className="rounded-lg bg-accent text-white px-3 py-1.5 text-sm font-medium hover:bg-accent-hover disabled:bg-ink-200 disabled:text-ink-500 disabled:cursor-not-allowed dark:disabled:bg-ink-800"
