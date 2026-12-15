@@ -53,6 +53,8 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('busy', '/today');
   cases.set('prepared', '/today');
   function morning() {
+    // Exercise the real-rep queue with fictional data on the loopback server.
+    tables.charities[0].is_sandbox = false;
     const day = localParts(new Date(now()), zone).day;
     const names = [sample.display_name, 'Prairie Learning Foundation', 'Lakeview Community Trust',
       'South Branch Family Fund', 'Oak Park Education Foundation'];
