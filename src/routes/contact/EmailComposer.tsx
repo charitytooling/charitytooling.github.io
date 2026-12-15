@@ -40,6 +40,7 @@ type EmailProps = {
   // The person to start on, when the composer was opened for someone other
   // than the primary person (Email on a Calendar row). Never substitute another address.
   initialContactId?: string | null;
+  prepared?: { person: string; address: string; subject: string; body: string };
   reply?: { messageId: string; subject: string; email: string } | null;
   existingMeeting?: Meeting;
   // Card #6. The other charity this rep is locked in for at this sponsor: the
@@ -60,6 +61,9 @@ export function EmailComposer(props: EmailProps) {
   const current = emailContacts.find(c => c.id === original?.id);
   const changed = !current || current.email?.trim() !== original?.email?.trim();
   const chosen = changed ? original : current;
+  if (props.prepared && (props.prepared.person !== chosen?.id || props.prepared.address !== chosen?.email?.trim())) {
+    return <MessageDialog title="Check recipient" onClose={onClose}>This contact changed. Review the opportunity again.</MessageDialog>;
+  }
   if (reply && (!reply.messageId || !reply.subject.trim() || !initialContactId || chosen?.id !== initialContactId ||
       chosen.email?.trim().toLowerCase() !== reply.email.trim().toLowerCase())) return (
     <MessageDialog title="Check recipient" onClose={onClose}>The original sender no longer matches this contact. Check People before replying.</MessageDialog>
@@ -76,7 +80,7 @@ export function EmailComposer(props: EmailProps) {
   );
 }
 
-function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select, changed }: EmailProps & {
+function EmailEditor({ customer, existingMeeting, prepared, reply, lockedFor, onSent, onClose, to, draftId, chosen, emailContacts, select, changed }: EmailProps & {
   to: Destination; draftId: string; chosen: CustomerContactRow; emailContacts: CustomerContactRow[]; select: (id: string) => void; changed: boolean;
 }) {
   const pending = usePendingAddress(chosen.id, 'email');
@@ -85,9 +89,9 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
   const [templateId, setTemplateId] = useState<string | null>(null);
   const recipientName = [chosen.first_name, chosen.last_name].join(' ').trim() || displayName(customer);
   const title = `${reply ? 'Reply by email to' : 'Email'} ${recipientName}`;
-  const [newSubject, setSubject] = useState(existingMeeting ? 'Our video call' : '');
+  const [newSubject, setSubject] = useState(existingMeeting ? 'Our video call' : prepared?.subject ?? '');
   const subject = reply?.subject ?? newSubject;
-  const [body, setBody] = useState(() => existingMeeting ? inviteLine(existingMeeting) : '');
+  const [body, setBody] = useState(() => existingMeeting ? inviteLine(existingMeeting) : prepared?.body ?? '');
   const [showPreview, setPreview] = useState(false);
   const preview = showPreview && !!body.trim();
   const [includeDonate, setIncludeDonate] = useState(false);
@@ -181,6 +185,10 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
   useEffect(() => {
     if (signed.current || !fields.ready) return;
     signed.current = true;
+    if (prepared && signature) {
+      setBody(b => b === prepared.body ? b + '\n\n' + signature : b);
+      return;
+    }
     if (existingMeeting && signature) {
       setBody((b) => b === inviteLine(existingMeeting) ? b + '\n\n' + signature : b);
       return;
@@ -312,7 +320,7 @@ function EmailEditor({ customer, existingMeeting, reply, lockedFor, onSent, onCl
         </p>
       )}
       <MessageAddresses id="outgoing-address" to={chosen.email!.trim()} from={sender}
-        change={!changed && !reply && emailContacts.length > 1 && (
+        change={!changed && !reply && !prepared && emailContacts.length > 1 && (
           <label className="relative inline-flex min-h-11 cursor-pointer items-center overflow-hidden font-medium text-blue-700 focus-within:underline dark:text-blue-300">
             Change
             <select

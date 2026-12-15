@@ -31,7 +31,7 @@ async function exercise(name, engine) {
 try {
   await ready;
   for (const engine of ['chromium', 'webkit']) {
-    for (const name of ['tutorial', 'getting-started', 'inbox', 'today', 'contact-footer', 'draft', 'mailbox', 'settings', 'charity-settings']) {
+    for (const name of ['tutorial', 'getting-started', 'inbox', 'today', 'prepared', 'contact-footer', 'draft', 'mailbox', 'settings', 'charity-settings']) {
       await exercise(name, engine);
     }
   }

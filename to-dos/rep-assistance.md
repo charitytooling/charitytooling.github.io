@@ -5,10 +5,10 @@ number: 36
 phase: 4
 group: building
 stage: Tested locally
-status: History highlights and dated catch-up tested offline with fictional sponsors. Open for review.
+status: Prepared for You, history highlights and dated catch-up tested with fictional sponsors.
 summary: >
   A rep preparing a call needs a trustworthy summary of prior exchanges and promises.
-next: Compare dated catch-up with manual History review and check spoken feedback on a phone.
+next: Review the five morning matches, their sources and one edited draft on a phone.
 size: L
 blocker: none
 ---
@@ -20,6 +20,20 @@ A rep preparing a call needs a trustworthy summary of prior exchanges and promis
 ## Approach
 
 Prototype a briefing, sourced research, response drafts, approved call summaries, proposed commitments and a catch-up since the last visit. Show where each assertion came from and make uncertainty visible. Respect each rep’s account permissions, mailbox privacy and recording choices.
+
+## Prepared for You · December 15, 2026
+
+Today shows a private morning list for each active rep or admin at each charity. The goal is five distinct prospects with an email draft each. The rep can save, pass, undo a pass, copy the draft or edit it in the existing email composer after choosing a saved contact. The ordinary draft recovery, manual send and follow-up controls still apply. No email or text is sent by the morning job.
+
+**Research.** The job uses the app’s IRS Business Master File and NPT donor-advised fund data, current charity facts, saved fit decisions and contact history. It ranks active private foundations and DAF sponsors by fit, cause, location, reported grant activity and existing relationships. The date and amount of historical grants are evidence about the sponsor as a whole. They do not establish eligibility, an application deadline or how much to ask for. Verify the current program and address using the linked records. No live website crawl or language model is involved.
+
+**Personalization.** Set the preferred state, cause and closing question in Today → Prepared for You → Preferences. The initial defaults use the charity’s location and IRS category when available. The draft uses the rep’s profile name, the charity’s “What we do” and the prospect’s record. The greeting is filled when reviewing the current recipient. Preferences apply on the next morning. There is no automatic learning from inboxes or edits.
+
+**Delivery.** The private database job checks every 15 minutes and creates one batch after 6 a.m. in the charity’s time zone, including a catch-up after a missed run. It skips inactive memberships, suspended accounts and test charities. It avoids a team’s recent suggestions for 30 days and keeps passed items out of that rep’s pool until the 91-day history expires. Strong exclusions include recent contact, current approaches, earlier declines, archived sponsors, pending follow-ups and email complaints. A short list signals a limited eligible pool. A new prospect needs a confirmed contact before drafting in Messages.
+
+**Release and checks.** Apply the prepared_for_you migration. Older installations without these tables omit the section. Check the charity-prepared-for-you cron job and compare daily counts by membership. Pause the job with the Supabase Cron dashboard if necessary. No new provider keys or Edge Functions are required.
+
+Run the database rehearsal and the prepared phone walkthrough. The local demo at `/preview?case=prepared` uses fictional sponsors. Check one saved recipient, a second prospect with no contact, an existing draft, pass and undo, and tomorrow’s preferences. On a physical phone compare prep time and accuracy with manual work and check the earlier History catch-up with spoken feedback.
 
 ## Local review, 2026-12-13
 

@@ -27,6 +27,7 @@ state.client = new PostgrestClient('https://standin.invalid', {
   },
 });
 const mocks = {
+  '@/routes/Prepared': 'export const Prepared = () => null;',
   '@/lib/supabase': 'export const supabase = state.client;',
   '@/auth/AuthProvider': 'export const useAuth = () => ({user:state.user});',
   '@/state/charities': 'export const useMyCharities = () => ({data:state.charities});',
