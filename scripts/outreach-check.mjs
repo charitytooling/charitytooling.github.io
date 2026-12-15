@@ -8,6 +8,7 @@ import { build } from 'esbuild';
 
 const state = {};
 const mocks = {
+  'react-dom': 'export const createPortal = children => children;',
   react: `
     export function useState(value) {
       const i = state.index++;

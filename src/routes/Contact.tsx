@@ -1086,6 +1086,8 @@ function SponsorPage({ id, entry, hidden }: { id?: string; entry: unknown; hidde
           contactId={textTarget.id}
           recipientChanged={usNumber(reachFor(textTarget.id)?.phone) !== textToNumber}
           who={textTarget.who}
+          sponsorName={name}
+          person={textTarget.id ? allContacts.find(person => person.id === textTarget.id) : null}
           number={textToNumber}
           charityName={charityName}
           lineNumber={calling.line.phone_number}

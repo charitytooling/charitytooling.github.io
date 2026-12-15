@@ -94,6 +94,7 @@ function ManageMeeting({ meeting: m, close }: { meeting: Meeting; close: () => v
   if (writing && canText && number && calling.line && customer) {
     return <TextComposer
       charityId={m.charity_id} customerId={m.customer_id} contactId={m.contact_id}
+      sponsorName={displayName(customer)} person={person}
       who={name || 'the sponsor'} number={number} charityName={charity?.name ?? 'this charity'}
       lineNumber={calling.line.phone_number} lockedFor={lock}
       hasEarlierTexts={(texts.data ?? []).some((t) => t.direction === 'outbound' && t.other_number === number && t.status !== 'refused' && t.status !== 'failed')}

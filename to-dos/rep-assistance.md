@@ -40,6 +40,17 @@ Catch-up lists every matching note and exchange in the displayed History, newest
 - The briefing suite passed 66 checks in America/Chicago and Pacific/Auckland, including local midnight, daylight saving time, hidden events, source links and a busy sponsor. The timeline suite and type checks passed.
 - On Maya’s fictional handoff, Chromium and WebKit at 320 and 390 pixels passed the date, source focus, disclosure and filter reset checks. A rep should compare the catch-up with manual review of the same period and check spoken feedback on a phone.
 
+## Research and outreach roadmap · December 15, 2026
+
+[Personal macros](46-macros.md) let reps choose the wording they want to reuse. The following steps remain proposals.
+
+1. Ask each rep which opportunities they pursue, where they work, what disqualifies a prospect and how they prefer to follow up. Let them choose examples of their writing. Keep preferences separate by rep and charity, with a way to review, correct or clear them.
+2. Show why each opportunity fits, with a source and date for each fact. Flag missing contacts and conflicting evidence. Ask the rep why they saved or passed on an opportunity before proposing a change to their criteria.
+3. Draft from selected macros, approved examples and verified facts. Show the source of each personalized detail. Let the rep edit, skip or approve the draft. Keep existing consent checks and require a separate send action.
+4. Offer to remember specific edits or choices. Show the proposed preference and ask before saving. Never infer preferences from private mail or a colleague’s messages.
+
+Repeat the solo rep exercise with two promising contacts and one prospect missing a contact. Compare steps, time, corrections and unsupported claims against manual research and drafting. Verify that switching charities clears all suggestions, the third prospect stays on hold and nothing goes out during the simulation.
+
 ## How to check
 
 Test contradictory notes, sparse records, changes of charity and restricted conversations. No message, meeting, note or task is created without review. Compare prep time and error rate to manual review.

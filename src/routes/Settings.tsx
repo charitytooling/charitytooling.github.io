@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { cameBackFromConnect } from '@/lib/mailboxConnect';
+import { MessageMacros } from '@/components/MessageMacros';
 import { SettingsLink, SettingsTask } from '@/components/SettingsMenu';
 import { useMyCharities } from '@/state/charities';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,7 +56,7 @@ function SettingsContent({ section, setup }: { section: keyof typeof titles | nu
   const { activeCharityId } = useActiveCharity();
   const charities = useMyCharities();
   const active = !charities.isError && charities.data?.find(c => c.id === activeCharityId);
-  const scoped = section === 'inboxes' || section === 'calendar';
+  const scoped = section === 'macros' || section === 'inboxes' || section === 'calendar';
   const canManage = useIsCharityAdmin(activeCharityId);
   const page = useRef<HTMLDivElement>(null);
   const home = !section && !setup;
@@ -114,7 +115,13 @@ function SettingsContent({ section, setup }: { section: keyof typeof titles | nu
       {section === 'app' && <AppPreferences />}
       {scoped && (charities.isLoading ? <p role="status">Checking charity…</p>
         : !active ? <p role="alert">Choose a charity to use these settings.</p>
-        : section === 'calendar' ? <CalendarFeedSection key={active.id} />
+        : section === 'macros' ? (
+          <section className="card space-y-3">
+            <h2 className="font-semibold">Reusable wording for email and text</h2>
+            <p className="text-sm">Save introductions, common answers and next steps. In a message, choose Macros to insert one or more in order.</p>
+            <MessageMacros key={active.id} charityId={active.id} />
+          </section>
+        ) : section === 'calendar' ? <CalendarFeedSection key={active.id} />
         : <MailboxesSection key={active.id} />)}
       {section === 'inboxes' && active && canManage && (
         <SettingsLink to={`/admin/charities/${active.id}?section=sender`}
