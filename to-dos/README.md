@@ -65,7 +65,7 @@ and live verification are separate decisions.
 
 | Card | Group | Progress | Next action |
 |---|---|---|---|
-| [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Compare dated catch-up with manual History review and check spoken feedback on a phone. |
+| [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Review the five morning matches, their sources and one edited draft on a phone. |
 
 ### Phase 5 · Scale
 

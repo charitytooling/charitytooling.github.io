@@ -7,6 +7,27 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export interface Database {
   public: {
     Tables: {
+      prepared_opportunities: {
+        Row: {
+          charity_id: string; rep_id: string; for_day: string; slot: number; passed: boolean;
+          ein: string; name: string; city: string | null; state: string | null; category: string | null;
+          tax_period: string | null; assets: number | null; is_daf: boolean; grants: number | null;
+          grant_year: number | null; region_match: boolean; category_match: boolean;
+          team_fit: boolean; subject: string; body: string;
+        };
+        Insert: never;
+        Update: { passed: boolean };
+        Relationships: [];
+      };
+      prepared_preferences: {
+        Row: {
+          charity_id: string; rep_id: string; region: string | null; category: string | null;
+          ask: 'intro' | 'call' | 'summary';
+        };
+        Insert: Database['public']['Tables']['prepared_preferences']['Row'];
+        Update: Partial<Database['public']['Tables']['prepared_preferences']['Row']>;
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;

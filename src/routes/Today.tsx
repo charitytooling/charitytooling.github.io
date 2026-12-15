@@ -14,6 +14,7 @@ import { useActiveCharity } from '@/state/activeCharity';
 import { useMyCharities } from '@/state/charities';
 import { formatCents } from '@/state/donations';
 import { useTeammates } from '@/state/relationships';
+import { Prepared } from '@/routes/Prepared';
 import { useToday } from '@/state/today';
 
 const muted = 'text-sm text-ink-600 dark:text-ink-300';
@@ -49,7 +50,10 @@ export default function TodayPage() {
         : !charity ? <p className="card">Choose a charity to see your day.</p>
         : !user || !member ? <p className="card">Today is for active members of this charity.</p>
         : !zone || !day ? <p className="card">Ask an admin to check this charity’s time zone.</p>
-        : <Agenda key={[key, charity.id, user.id, day, zone].join(':')} charity={charity.id} rep={user.id} day={day} zone={zone} />}
+        : <>
+          {!charity.is_sandbox && <Prepared key={[charity.id, user.id, day].join(':')} charity={charity.id} rep={user.id} day={day} zone={zone} />}
+          <Agenda key={[key, charity.id, user.id, day, zone].join(':')} charity={charity.id} rep={user.id} day={day} zone={zone} />
+        </>}
       {user && member && <StartChoice key={user.id} user={user.id} />}
     </div>
   );
