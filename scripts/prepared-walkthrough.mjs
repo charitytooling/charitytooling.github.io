@@ -38,6 +38,16 @@ try {
   await page.waitForLoadState('networkidle');
   await fits();
   await shot('today');
+  await choice(/Research queue/).tap();
+  await dialog.getByText('2 mornings ahead').waitFor();
+  assert.equal(await dialog.getByRole('progressbar').getAttribute('aria-valuenow'), '24');
+  assert.match(await dialog.getByRole('link', {name: /Alex Lee/}).getAttribute('href'), /update.*id=/);
+  await fits();
+  await shot('research');
+  await dialog.getByText('Give a connected agent a research brief').tap();
+  await button('Copy research brief').waitFor();
+  await fits();
+  await close();
   await choice(/Birch Landing/).tap();
   await button('Review and edit email').waitFor();
   assert.ok(await page.getByLabel('Confirm recipient').inputValue());
@@ -94,6 +104,13 @@ try {
   assert.equal(persisted[0].ask, 'summary');
   assert.equal(persisted[0].region, 'WA');
   assert.equal(persisted[0].category, 'B');
+  await choice(/Research queue/).tap();
+  await dialog.getByRole('link', { name: /Alex Lee/ }).tap();
+  const suggestions = page.getByRole('region', { name: 'Suggested from public sources' });
+  await suggestions.getByText(/Agent suggestion/).waitFor();
+  assert.match(await suggestions.innerText(), /alex@example.test/);
+  await suggestions.getByRole('button', { name: 'Reject' }).tap();
+  await suggestions.waitFor({ state:'hidden' });
   assert.deepEqual(errors, []);
   console.log('Five briefs, personal draft, recovery, missing address, save, pass, undo and preferences passed.');
 } catch (e) {

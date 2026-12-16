@@ -1158,6 +1158,18 @@ export interface Database {
       };
     };
     Functions: {
+      review_agent_contact: {
+        Args: { finding: string; team: string; sponsor: string; decision: string; patch: Json };
+        Returns: string;
+      };
+      research_status: {
+        Args: { team: string };
+        Returns: {
+          ready: number; target: number; daily: number; measured_at: string; queued: number;
+          working: number; checked: number; review: number; retry: number;
+          suggestions: { id: string; name: string; person: string; title: string }[];
+        } | null;
+      };
       accept_prepared_contact: {
         Args: { p_charity: string; p_day: string; p_customer: string; p_finding: string;
           p_email: string; p_name: string; p_title: string };

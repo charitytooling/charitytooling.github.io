@@ -460,6 +460,19 @@ const rpc = {
   search_bmf: (p) => searchBmf(p),
   charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
   approach_signals: () => [],
+  research_status: p => {
+    const item = tables.research_findings?.find(c => c.charity_id === p.team && c.status === 'pending');
+    if (!item) return null;
+    return { daily: 10, target: 140, ready: 24, queued: 34, working: 2, checked: 17, review: 1, retry: 0,
+      measured_at: now(), suggestions: [{ id: item.customer_id, name: 'North Lake Fund',
+        person: item.proposed_value.name, title: item.proposed_value.title }] };
+  },
+  review_agent_contact: p => {
+    const item = tables.research_findings.find(c => c.id === p.finding && c.customer_id === p.sponsor && c.charity_id === p.team);
+    if (!item || p.decision !== 'reject') return null;
+    item.status = 'rejected';
+    return JSON.stringify(item.status);
+  },
   accept_prepared_contact: p => {
     const match = tables.prepared_contacts.find(c => c.finding_id === p.p_finding && c.email === p.p_email &&
       c.customer_id === p.p_customer && c.charity_id === p.p_charity && c.full_name === p.p_name &&

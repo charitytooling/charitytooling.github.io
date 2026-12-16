@@ -297,6 +297,13 @@ export function startMock(port) {
       return send(404, { error: 'no such function' });
     }
 
+    if (url.pathname === '/rest/v1/rpc/research_status' && body.team === CHARITY) return send(200, { daily: 10 });
+    if (url.pathname === '/rest/v1/rpc/claim_research') {
+      if (user.id !== REP || body.team !== CHARITY) return send(403, { message: 'Membership required' });
+      return send(200, { ticket: SPONSOR });
+    }
+    if (url.pathname === '/rest/v1/rpc/finish_research' && body.ticket === SPONSOR && user.id === REP)
+      return send(200, body.result.outcome);
     if (url.pathname === '/rest/v1/rpc/list_charity_members') {
       if (!isAdmin(user, body.c_id)) return send(200, []);
       return send(200, state.members.filter((m) => m.charity_id === body.c_id).map((m) => {

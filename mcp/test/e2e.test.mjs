@@ -129,7 +129,7 @@ test('the Worker, end to end', async (t) => {
     assert.deepEqual(meta.authorization_servers, [`${mock.base}/auth/v1`]);
 
     // The root address names the version, so a deploy can be told from outside.
-    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.4\.1\. Notes and follow-ups: read and write\./);
+    assert.match(await (await fetch(`${WORKER}/`)).text(), /version 0\.5\.0\. Notes and follow-ups: read and write\./);
   });
 
   await t.test('a token that names nobody is refused', async () => {
@@ -148,20 +148,34 @@ test('the Worker, end to end', async (t) => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
-      'add_follow_up', 'add_member', 'add_note', 'add_user', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'find_sponsors',
-      'find_user', 'get_charity', 'get_sponsor', 'invite_user', 'list_access_requests', 'list_charities', 'list_donations', 'list_follow_ups',
-      'list_invitations', 'list_members', 'list_notes', 'list_sponsors', 'remove_member', 'revoke_invitation', 'set_account_suspended',
+      'add_follow_up', 'add_member', 'add_note', 'add_user', 'change_member_role', 'claim_research', 'complete_follow_up', 'create_charity', 'decide_access_request', 'find_sponsors',
+      'find_user', 'finish_research', 'get_charity', 'get_sponsor', 'invite_user', 'list_access_requests', 'list_charities', 'list_donations', 'list_follow_ups',
+      'list_invitations', 'list_members', 'list_notes', 'list_sponsors', 'remove_member', 'research_status', 'revoke_invitation', 'set_account_suspended',
       'set_member_active', 'update_charity_facts', 'update_charity_settings', 'whoami',
     ]);
     // Exactly these write. So nothing records a gift, sends a sponsor an email,
     // places a call, or deletes or archives a sponsor, a note or a follow-up.
     assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name).sort(), [
-      'add_follow_up', 'add_member', 'add_note', 'add_user', 'change_member_role', 'complete_follow_up', 'create_charity', 'decide_access_request', 'invite_user',
+      'add_follow_up', 'add_member', 'add_note', 'add_user', 'change_member_role', 'claim_research', 'complete_follow_up', 'create_charity', 'decide_access_request', 'finish_research', 'invite_user',
       'remove_member', 'revoke_invitation', 'set_account_suspended', 'set_member_active', 'update_charity_facts', 'update_charity_settings',
     ]);
     for (const t of tools) assert.ok(t.description && t.description.length > 40, `${t.name} has a description`);
     // The verbs for a rep's daily work only read, and say so to the agent's client.
     for (const name of SPONSOR_VERBS) assert.equal(tools.find((t) => t.name === name).annotations?.readOnlyHint, true, `${name} is marked read-only`);
+    await client.close();
+  });
+
+  await t.test('research reservations use the member client and only return suggestions', async () => {
+    const client = await connect(REP);
+    const team = { charity_id: CHARITY };
+    assert.equal((await call(client, 'research_status', team)).data.daily, 10);
+    assert.equal((await call(client, 'claim_research', { charity_id: OTHER_CHARITY })).isError, true);
+    const { ticket } = (await call(client, 'claim_research', team)).data;
+    assert.equal(ticket, SPONSOR);
+    const result = await call(client, 'finish_research', { ticket, outcome: 'found', name: 'Maya Lee',
+      title: 'Grants Director', email: 'maya@example.test', source_url: 'https://example.test/team',
+      evidence: 'Maya Lee, Grants Director, maya@example.test' });
+    assert.deepEqual(result.data, { outcome: 'found', pending_review: true });
     await client.close();
   });
 
@@ -610,8 +624,8 @@ test('the Worker, end to end', async (t) => {
         const client = await connect(REP);
         const { tools } = await client.listTools();
         const names = tools.map((t) => t.name);
-        assert.equal(names.length, 25);
-        for (const name of ['add_note', 'add_follow_up', 'complete_follow_up']) assert.ok(!names.includes(name), `${name} is not offered when the switch is ${setting}`);
+        assert.equal(names.length, 26);
+        for (const name of ['add_note', 'add_follow_up', 'complete_follow_up', 'claim_research', 'finish_research']) assert.ok(!names.includes(name), `${name} is not offered when the switch is ${setting}`);
         assert.ok(names.includes('list_notes') && names.includes('list_follow_ups'), 'the reading verbs stay');
         assert.doesNotMatch(client.getInstructions() ?? '', /add_note/);
         // Asked for by name anyway, it is not there to run.
