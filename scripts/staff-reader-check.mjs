@@ -30,6 +30,12 @@ globalThis.fetch=async (url,init)=>{
     reads++;
     return url.pathname==='/robots.txt'?new Response('',{status:404}):new Response(card,{headers:{'content-type':'text/html'}});
   }
+  assert.equal(init.headers.apikey,'fixture');
+  if (init.headers.Authorization === 'Bearer sample-user') {
+    assert.deepEqual(JSON.parse(init.body),{team:null});
+    return Response.json({message:'Membership required'},{status:400});
+  }
+  assert.equal(init.headers.Authorization,'Bearer scheduler-fixture');
   if (url.endsWith('/claim_research')) return Response.json(++calls===1?job:null);
   assert.equal(JSON.parse(init.body).result.email,'alex@example.test');
   reports++;
@@ -37,8 +43,10 @@ globalThis.fetch=async (url,init)=>{
 };
 await load('index');
 assert.equal((await serve(new Request('https://project.test'))).status,403);
+assert.equal((await serve(new Request('https://project.test',{method:'POST',headers:{Authorization:'Bearer sample-user'}}))).status,403);
+assert.equal(reads,0);
 assert.equal(calls,0);
-const response=await serve(new Request('https://project.test',{method:'POST',headers:{Authorization:'Bearer fixture'}}));
+const response=await serve(new Request('https://project.test',{method:'POST',headers:{Authorization:'Bearer scheduler-fixture'}}));
 assert.deepEqual(await response.json(),{checked:1,suggested:1});
 assert.equal(reports,1);
 assert.equal(reads,2);

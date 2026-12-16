@@ -52,6 +52,10 @@ begin
     perform public.claim_research(gen_random_uuid());
     raise exception 'Foreign membership';
   exception when raise_exception then if sqlerrm<>'Membership required' then raise; end if; end;
+  begin
+    perform public.claim_research(null);
+    raise exception 'Member took a scheduler assignment';
+  exception when raise_exception then if sqlerrm<>'Membership required' then raise; end if; end;
   job:=public.claim_research(team);
   token:=(job->>'ticket')::uuid;
   assert token is not null;
