@@ -1,3 +1,4 @@
+import { MessageMacros } from '@/components/MessageMacros';
 import { OutreachReview } from './OutreachReview';
 import { CHARITYTOOLING_FOOTER_HTML } from '../../../supabase/functions/_shared/footer';
 import type { Meeting } from '@/state/meetings';
@@ -454,6 +455,9 @@ function EmailEditor({ customer, existingMeeting, prepared, reply, lockedFor, on
         <div>
           <div className="flex flex-wrap items-center justify-between gap-x-2">
             {preview ? <span className="label">Email preview</span> : <label className="label" htmlFor="outgoing-body">Message</label>}
+            {!preview && <MessageMacros charityId={customer.charity_id}
+              disabled={!fields.ready || changed || pending || recovery.busy}
+              draft={{ channel: 'email', values: vars, body, signature, onInsert: setBody }} />}
             <button type="button" className="min-h-11 text-sm font-medium text-accent dark:text-blue-300"
               disabled={!preview && !body.trim()} aria-expanded={preview}
               aria-controls={preview ? 'outgoing-preview' : 'outgoing-body'} onClick={() => setPreview(!preview)}>

@@ -17,7 +17,7 @@ and live verification are separate decisions.
 
 ## Cards
 
-30 active cards · 0 open · 14 building · 5 review · 11 gated · 0 parked
+31 active cards · 0 open · 15 building · 5 review · 11 gated · 0 parked
 
 ### Phase 1 · Stabilize
 
@@ -66,6 +66,7 @@ and live verification are separate decisions.
 | Card | Group | Progress | Next action |
 |---|---|---|---|
 | [#36 AI assistance with rep review](rep-assistance.md) | building | Tested locally | Review the five morning matches, their sources and one edited draft on a phone. |
+| [#46 Personal outreach macros](46-macros.md) | building | Tested locally | Try the same introduction and charity fact with two people on a phone. Review browser-only storage. |
 
 ### Phase 5 · Scale
 

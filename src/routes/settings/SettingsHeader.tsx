@@ -13,6 +13,7 @@ export const titles = {
   phone: 'My phone & meeting link',
   app: 'App preferences & help',
   inboxes: 'My Google inboxes',
+  macros: 'My macros',
   calendar: 'My follow-up calendar',
 };
 
@@ -21,6 +22,7 @@ const paths = {
   email: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM3 7l9 6 9-6',
   phone: 'M6 3h3l2 5-3 2a16 16 0 0 0 6 6l2-3 5 2v3q0 3-3 3A18 18 0 0 1 3 6q0-3 3-3Z',
   app: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm8 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+  macros: 'M13 2 4 14h7l-1 8 10-13h-8l1-7Z',
   inboxes: 'M3 13l3-9h12l3 9v7H3ZM3 13h5l2 3h4l2-3h5',
   calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-13 5h2',
   team: 'M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM2 20v-1q0-5 6-5h3q6 0 6 5v1M17 5a3.5 3.5 0 0 1 0 6m1 3q4 1 4 5v1',
@@ -75,6 +77,7 @@ export function SettingsHeader() {
       ) : loading ? <p role="status">Checking your charities…</p> : active && (
         <SettingsGroup title={'My work at ' + active.name}>
           {item('inboxes')}
+          {item('macros')}
           {member && item('calendar')}
         </SettingsGroup>
       )}

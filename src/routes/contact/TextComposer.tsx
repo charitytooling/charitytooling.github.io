@@ -1,3 +1,5 @@
+import { MessageMacros } from '@/components/MessageMacros';
+import { useFieldValues } from '@/state/fields';
 import { OutreachReview } from './OutreachReview';
 import type { Meeting } from '@/state/meetings';
 import { MeetingDraft, meetingMessage, useMeetingDraft } from './MeetingDraft';
@@ -27,6 +29,8 @@ type TextProps = {
   contactId: string | null;
   // Who is being texted: the person's name, or the sponsor's.
   who: string;
+  sponsorName: string;
+  person?: { first_name: string | null; last_name: string | null } | null;
   // Their number, a plus and the digits.
   number: string;
   charityName: string;
@@ -60,7 +64,7 @@ function TextEditor({
   charityId,
   customerId,
   contactId,
-  who,
+  who, sponsorName, person,
   number,
   charityName,
   lineNumber,
@@ -72,6 +76,7 @@ function TextEditor({
   onSent,
   onClose,
 }: TextProps & { draftId: string; to: Destination }) {
+  const fields = useFieldValues(charityId);
   const known = useTextNumber(charityId, number, true);
   const send = useSendText();
   const [words, setWords] = useState(initialMessage ?? '');
@@ -166,9 +171,16 @@ function TextEditor({
           <fieldset className="min-w-0 space-y-3" disabled={recovery.busy}>
             <MeetingDraft draft={draft} sending={recovery.busy} />
             <div>
-              <label className="label" htmlFor="text-words">
-                Message
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="label" htmlFor="text-words">Message</label>
+                <MessageMacros charityId={charityId} disabled={!fields.ready || pending || recipientChanged || recovery.busy}
+                  draft={{ channel: 'text', body: words, onInsert: setWords, values: {
+                    ...fields.values,
+                    'customer.display_name': sponsorName,
+                    'contact.first_name': person?.first_name ?? '',
+                    'contact.last_name': person?.last_name ?? '',
+                  } }} />
+              </div>
               <textarea
                 id="text-words"
                 aria-required="true"
