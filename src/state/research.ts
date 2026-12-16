@@ -36,7 +36,8 @@ export function usePendingFindings(customerId: string | undefined) {
         if (NO_TABLE.has(error.code)) return [];
         throw error;
       }
-      return data ?? [];
+      const agent = (row: FindingRow) => row.model === 'research-agent' || row.model === 'staff-page-reader';
+      return (data ?? []).sort((a,b) => Number(agent(b)) - Number(agent(a)));
     },
   });
 }
@@ -72,6 +73,18 @@ export function useReviewFinding(customer: CustomerRow) {
   return useMutation({
     mutationFn: async (input: ReviewDecision): Promise<void> => {
       const { finding } = input;
+      if (finding.model === 'research-agent' || finding.model === 'staff-page-reader') {
+        const patch = input.decision === 'reject' ? {} : input.decision === 'edit'
+          ? input.value : contactPatch(contactValue(finding.proposed_value), finding.source_url);
+        const { error } = await supabase.rpc('review_agent_contact', {
+          finding: finding.id, team: customer.charity_id, sponsor: customer.id, decision: input.decision, patch,
+        });
+        if (error) throw error;
+        for (const key of ['customer','customers','contacts','prepared-contacts']) {
+          void qc.invalidateQueries({ queryKey: [key] });
+        }
+        return;
+      }
       let applied: Json | null = null;
 
       if (input.decision !== 'reject') {
@@ -125,6 +138,7 @@ export function useReviewFinding(customer: CustomerRow) {
       if (error) throw error;
     },
     onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['research-supply', customer.charity_id] });
       qc.invalidateQueries({ queryKey: ['research-findings', customer.id] });
     },
   });

@@ -7,6 +7,27 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export interface Database {
   public: {
     Tables: {
+      prepared_opportunities: {
+        Row: {
+          charity_id: string; rep_id: string; for_day: string; slot: number; passed: boolean;
+          ein: string; name: string; city: string | null; state: string | null; category: string | null;
+          tax_period: string | null; assets: number | null; is_daf: boolean; grants: number | null;
+          grant_year: number | null; region_match: boolean; category_match: boolean;
+          team_fit: boolean; subject: string; body: string;
+        };
+        Insert: never;
+        Update: { passed: boolean };
+        Relationships: [];
+      };
+      prepared_preferences: {
+        Row: {
+          charity_id: string; rep_id: string; region: string | null; category: string | null;
+          ask: 'intro' | 'call' | 'summary';
+        };
+        Insert: Database['public']['Tables']['prepared_preferences']['Row'];
+        Update: Partial<Database['public']['Tables']['prepared_preferences']['Row']>;
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;
@@ -1095,6 +1116,19 @@ export interface Database {
       };
     };
     Views: {
+      prepared_contacts: {
+        Row: {
+          charity_id: string; rep_id: string; for_day: string; slot: number; ein: string;
+          customer_id: string; contact_id: string | null; finding_id: string | null;
+          full_name: string; title: string | null; email: string | null; phone: string | null;
+          office: string | null; office_source: string | null;
+          focus: 'donor_services' | 'grants' | 'executive' | 'saved';
+          source_kind: 'website' | 'filing' | 'saved'; source_url: string | null;
+          observed_at: string; confidence: 'high' | 'medium' | 'saved';
+          relevance: number; priority: number;
+        };
+        Relationships: [];
+      };
       daf_metrics: {
         Row: {
           ein: string;
@@ -1124,6 +1158,23 @@ export interface Database {
       };
     };
     Functions: {
+      review_agent_contact: {
+        Args: { finding: string; team: string; sponsor: string; decision: string; patch: Json };
+        Returns: string;
+      };
+      research_status: {
+        Args: { team: string };
+        Returns: {
+          ready: number; target: number; daily: number; measured_at: string; queued: number;
+          working: number; checked: number; review: number; retry: number;
+          suggestions: { id: string; name: string; person: string; title: string }[];
+        } | null;
+      };
+      accept_prepared_contact: {
+        Args: { p_charity: string; p_day: string; p_customer: string; p_finding: string;
+          p_email: string; p_name: string; p_title: string };
+        Returns: string;
+      };
       save_outreach_follow_up: {
         Args: {
           p_rep: string; p_charity: string; p_sponsor: string; p_person: string | null;

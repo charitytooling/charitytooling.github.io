@@ -15,7 +15,7 @@ blocker: none
 
 # Personal outreach macros (#46)
 
-On branch `codex/ct-outreach-macros` from `0973676`, the email and text composers share the macro library with **Settings → My macros**. A rep can write, edit and delete snippets. The saved wording keeps field names. Current values appear in the preview and in the editable draft. Removing a macro leaves existing messages alone.
+On branch `codex/ct-outreach-macros` from `0973676`, with `main` merged in at `5b4b9dc`, the email and text composers share the macro library with **Settings → My macros**. A rep can write, edit and delete snippets. The saved wording keeps field names. Current values appear in the preview and in the editable draft. Removing a macro leaves existing messages alone.
 
 ## Review on a phone
 

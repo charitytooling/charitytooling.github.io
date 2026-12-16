@@ -51,6 +51,47 @@ export async function meetingPreview(tables, newId, user, charity, address, line
   cases.set('today', '/today');
   cases.set('rounds', '/today');
   cases.set('busy', '/today');
+  cases.set('prepared', '/today');
+  function morning() {
+    // Exercise the real-rep queue with fictional data on the loopback server.
+    tables.charities[0].is_sandbox = false;
+    const day = localParts(new Date(now()), zone).day;
+    const names = [sample.display_name, 'Prairie Learning Foundation', 'Lakeview Community Trust',
+      'South Branch Family Fund', 'Oak Park Education Foundation'];
+    const first = tables.customers.find(c => c.id === sample.id);
+    Object.assign(first, { ein: '000000031', last_contacted_at: null });
+    Object.assign(first.customer_contacts[0], { charity_id: charity });
+    tables.prepared_opportunities = names.map((name, index) => {
+      const city = ['Chicago', 'Evanston', 'Chicago', 'Aurora', 'Oak Park'][index];
+      const opening = index === 0 ? 'I saw that ' + name + ' reported grants through its donor-advised funds in 2024. How do you introduce local nonprofits to interested donors?'
+        : 'I came across ' + name + ' while looking for foundations in ' + city + ', IL. Could you tell me which community projects you’re considering this year?';
+      return {
+        charity_id: charity, rep_id: user, for_day: day, slot: index + 1, ein: '00000003' + (index + 1),
+        name, city, state: 'IL', category: 'B', assets: 2250000, tax_period: '202412',
+        is_daf: !index, grants: index ? null : 480000, grant_year: index ? null : 2024,
+        region_match: true, category_match: index === 1 || index === 4, team_fit: false, passed: false,
+        subject: 'Preview Charity and ' + name, body: 'I’m Jordan Taylor with Preview Charity. We run free neighborhood reading groups.\n\n' +
+          opening + '\n\nWould you have 15 minutes for a conversation next week?',
+      };
+    });
+    tables.prepared_contacts = [4,5].map(slot => {
+      const { ein, name } = tables.prepared_opportunities[slot-1];
+      const id = newId();
+      tables.customers.push({ ...first, id, ein, display_name: name, customer_contacts: [] });
+      return { charity_id: charity, rep_id: user, for_day: day, slot, ein, customer_id: id,
+        finding_id: newId(), full_name: slot === 4 ? 'Maya Nguyen' : 'Morgan Chen', title: 'Grants Director',
+        focus: 'grants', source_kind: 'website', observed_at: now(), source_url: 'https://example.test/team',
+        email: slot === 4 ? 'maya@example.test' : null, office: '202-555-0101' };
+    });
+    const researchId = newId();
+    tables.customers.push({ ...first, id: researchId, ein:'000000036', display_name:'North Lake Fund', customer_contacts:[] });
+    tables.research_findings = [{ id:newId(), customer_id:researchId, charity_id:charity, status:'pending',
+      source_kind:'website', source_url:'https://example.test/team', field:'contact', confidence:'low',
+      fetched_at:now(), created_at:now(), model:'research-agent', evidence:'Alex Lee, Director of Grants, alex@example.test',
+      proposed_value:{ name:'Alex Lee',title:'Director of Grants',email:'alex@example.test',role:'grants' } }];
+    tables.bmf_orgs = tables.prepared_opportunities.map(({ein,name,city,state,assets,tax_period}) =>
+      ({ein,name,city,state,assets,tax_period,status:'01'}));
+  }
   const practiceTasks = new Set();
   const roundTask = newId();
   function rounds(selected) {
@@ -189,6 +230,7 @@ export async function meetingPreview(tables, newId, user, charity, address, line
     if (url.pathname === '/preview') {
       const selected = url.searchParams.get('case');
       rounds(selected);
+      if (selected === 'prepared') morning();
       if (tables.phone_lines[0]) tables.phone_lines[0].talk_enabled = selected === 'call';
       mailboxDemo(selected === 'channels' ? 'mailbox-together' : selected);
       if (selected === 'channels') seedChannels();

@@ -348,6 +348,11 @@ function Source({ finding }: { finding: FindingRow }) {
   const host = sourceHost(finding.source_url);
   return (
     <div className="text-xs text-ink-500 dark:text-ink-400 space-y-1">
+      {(finding.model === 'research-agent' || finding.model === 'staff-page-reader') &&
+        <p className="font-medium text-accent dark:text-blue-300">
+          {finding.model === 'research-agent' ? 'Agent suggestion' : 'Staff page suggestion'}
+          {finding.fetched_at && ' · ' + new Date(finding.fetched_at).toLocaleDateString()}
+        </p>}
       {finding.evidence && (
         <blockquote className="border-l-2 border-ink-200 dark:border-ink-700 pl-2 italic break-words">
           {finding.evidence}
