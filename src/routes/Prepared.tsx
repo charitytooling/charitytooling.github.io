@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import type { Scope } from '@/lib/todayResume';
 import { useApproachSignalsFor, useCustomerApproaches } from '@/state/approaches';
 import { sortedContacts, useCreateCustomer, useCustomer } from '@/state/customers';
+import { ResearchSupply } from './ResearchSupply';
 import { ContactSummary, personalDraft, PreparedContact } from './PreparedContact';
 import { acceptMatch, usePreparedContacts, type Match, pass, usePreferences, usePrepared, usePreparedSponsor, type Opportunity, type Preferences } from '@/state/prepared';
 import { EmailComposer } from './contact/EmailComposer';
@@ -77,6 +78,7 @@ export function Prepared(scope: Scope) {
       </div>)}
       {decision.isError && <p role="alert">Couldn’t update your decision. Try again.</p>}
     </details>}
+    <ResearchSupply {...scope} />
     {settings && <PreferencesDialog scope={scope} close={() => configure(false)} />}
     {choice && <Review key={choice.ein} match={matchFor(choice)} checking={discovery.isPending} row={choice} close={() => select(null)} sent={setSent}
       pass={() => decision.mutate(choice)} saving={decision.isPending} failed={decision.isError} />}

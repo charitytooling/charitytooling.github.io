@@ -4,7 +4,7 @@ CharityTooling's verbs for an agent: find things, read a rep's daily work, chang
 
 **Status: switched on on 2026-12-08, and first used on 2026-12-11.** An agent signed in as the owner that day and the live check passed (card #13, now retired), apart from what a rep's agent is refused, which the owner chose to skip. "Proven on the live site" has what passed and "Not yet proven" what is left; card #15, `to-dos/mcp-agents-and-verbs.md`, has the next steps. On 2026-12-13 card #15's own verbs were called for the first time, as a test Rep and then as the owner, in a sandbox charity: every one but `add_user`.
 
-**Version 0.4.1 is running, deployed 2026-12-13.** It mends two faults the first live calls of the reading verbs found, a sponsor's name with a comma that was never found and a giving total that read 0. `curl`, below, says which version is running. Over 0.1.0, version 0.3.0 added five verbs that read sponsors, notes, follow-ups and donations, and three that write a note or a follow-up (card #15). The three that write were switched on the same day, after the owner said yes: see "The switch for notes and follow-ups". Version 0.4.0 added two verbs that let a person in, from card #11: `add_member`, which puts an account that exists straight into a charity, and `add_user`, which adds one person to several charities. So an agent is offered 28 verbs.
+**Version 0.5.0** adds the [research queue](../docs/agent-research.md). A connected agent can check supply, reserve one sponsor and return evidence for human review. The reader runs separately. Approving a contact and sending outreach remain in the app.
 
 A merge changes this folder only; the Worker at mcp.charitytooling.com runs what it was last deployed with. "Deploying a change", below, has the steps. `curl https://mcp.charitytooling.com/` names the version from 0.2.0 on, and from 0.3.0 says whether notes and follow-ups are read only or read and write; an answer with no version in it is 0.1.0.
 
@@ -43,6 +43,9 @@ Every one is limited to what the signed-in account may do. "Admin" means an admi
 | `list_notes` | A sponsor's notes, newest first, with who wrote each and who it was with | a member |
 | `list_follow_ups` | The follow-ups still to do in a charity: the account's own and those that belong to nobody, a teammate's, or everyone's | a member |
 | `list_donations` | The gifts recorded from a sponsor, with receipt numbers and totals | a member |
+| `research_status` | Team supply, demand, progress and pending reviews | a member |
+| `claim_research` | Reserve one eligible sponsor for 30 minutes. Behind the switch. | a member |
+| `finish_research` | Return a ticket with a sourced suggestion, no match or unavailable. Behind the switch. | assigned member |
 | `add_note` | Writes a note on a sponsor. Its first line says an agent wrote it. A call, email or meeting note also marks the sponsor as contacted and can lock the person in on it. Behind the switch. | a member |
 | `add_follow_up` | Sets a follow-up on a sponsor for a day, with an optional time and person. It belongs to the signed-in person. Behind the switch. | a member |
 | `complete_follow_up` | Marks a follow-up done: the person's own, or one that belongs to nobody. Behind the switch. | a member |
@@ -73,7 +76,7 @@ Left out on purpose, and done in the app:
 
 Whether an agent may write a rep's work at all is the owner's to answer: it was card #15's open question. **On 2026-12-10 the owner said yes,** so `REP_WORK_WRITES` in `wrangler.jsonc` is committed as `"on"`, and the Worker was deployed with it that day. `add_note`, `add_follow_up` and `complete_follow_up` are offered only while it reads `"on"`.
 
-- **On:** the three are offered to every approved agent. This is what a deploy of `main` gives.
+- **On:** the three and both research writes are offered to every approved agent. This is what a deploy of `main` gives.
 - **Off:** every verb about sponsors, notes, follow-ups and donations only reads. To go back to it, change `"on"` to `"off"` in `wrangler.jsonc`, merge that, and deploy; or, for one deploy without changing the file, `npx wrangler deploy --var REP_WORK_WRITES:off`. What was already written stays.
 
 The verbs that change a charity or its people are not behind the switch; they were switched on with the server.

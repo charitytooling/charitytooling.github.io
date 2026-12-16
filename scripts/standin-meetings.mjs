@@ -83,6 +83,12 @@ export async function meetingPreview(tables, newId, user, charity, address, line
         focus: 'grants', source_kind: 'website', observed_at: now(), source_url: 'https://example.test/team',
         email: slot === 4 ? 'maya@example.test' : null, office: '202-555-0101' };
     });
+    const researchId = newId();
+    tables.customers.push({ ...first, id: researchId, ein:'000000036', display_name:'North Lake Fund', customer_contacts:[] });
+    tables.research_findings = [{ id:newId(), customer_id:researchId, charity_id:charity, status:'pending',
+      source_kind:'website', source_url:'https://example.test/team', field:'contact', confidence:'low',
+      fetched_at:now(), created_at:now(), model:'research-agent', evidence:'Alex Lee, Director of Grants, alex@example.test',
+      proposed_value:{ name:'Alex Lee',title:'Director of Grants',email:'alex@example.test',role:'grants' } }];
     tables.bmf_orgs = tables.prepared_opportunities.map(({ein,name,city,state,assets,tax_period}) =>
       ({ein,name,city,state,assets,tax_period,status:'01'}));
   }
