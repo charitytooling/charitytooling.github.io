@@ -13,6 +13,62 @@ const errors = [];
 const shot = async name => {
   if (process.env.MACRO_SHOTS) await page.screenshot({ path: process.env.MACRO_SHOTS + '/' + name + '.png' });
 };
+// Tap where the rows were drawn, as a quick finger does. Choosing the first or
+// clearing the last must not move them, and the Insert button stays on screen.
+async function rowsStayPut(first, second) {
+  const box = name => button(name).boundingBox();
+  const inView = async name => {
+    const b = await box(name), { width, height } = page.viewportSize();
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, name + ' is off screen');
+  };
+  await button(first).evaluate(row => row.scrollIntoView({ block: 'start' }));
+  const rows = [await box(first), await box(second)];
+  const touch = i => page.touchscreen.tap(rows[i].x + 40, rows[i].y + 16);
+  const same = async when => {
+    for (const [i, name] of [first, second].entries()) {
+      assert.ok(Math.abs((await box(name)).y - rows[i].y) < 1, name + ' moved after ' + when);
+    }
+  };
+  const chosen = name => button(name).getAttribute('aria-pressed');
+  await touch(0);
+  await touch(1);
+  await page.waitForTimeout(100);
+  assert.deepEqual([await chosen(first), await chosen(second)], ['true', 'true'], 'A quick second tap missed ' + second);
+  await same('both were chosen');
+  await inView('Insert 2 macros');
+  await touch(1);
+  await button('Insert 1 macro').waitFor();
+  await same('one was chosen');
+  await inView('Insert 1 macro');
+  await touch(0);
+  await button('Insert macros').waitFor();
+  await same('the last was cleared');
+  assert.ok(await button('Insert macros').isDisabled());
+  await inView('Insert macros');
+}
+// A short and a scrolling list, at full height and in the room a phone keyboard
+// leaves. Starts and ends with Macros closed and the short list saved.
+async function checkRows() {
+  const size = page.viewportSize();
+  const saved = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('ct.macros.v1.'));
+    return { key, list: localStorage.getItem(key) };
+  });
+  const long = JSON.stringify([...JSON.parse(saved.list),
+    ...Array.from({ length: 12 }, (_, i) => ({ id: 'extra-' + i, name: 'Extra ' + i, text: 'Thank you for reading with us.' }))]);
+  for (const list of [saved.list, long]) {
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [saved.key, list]);
+    for (const height of [780, 420]) {
+      await page.setViewportSize({ width: 320, height });
+      await tap('Macros');
+      await rowsStayPut('Introduction', 'Our work');
+      await page.keyboard.press('Escape');
+      await button('Insert macros').waitFor({ state: 'hidden' });
+    }
+  }
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [saved.key, saved.list]);
+  await page.setViewportSize(size);
+}
 page.setDefaultTimeout(6000);
 page.on('pageerror', error => errors.push(error.message));
 try {
@@ -48,20 +104,16 @@ try {
   assert.ok((await body.inputValue()).startsWith(intro + '\n\n' + fact));
   assert.equal(await subject.inputValue(), 'A reading partnership');
   await shot('macro-draft');
+  await checkRows();
 
   await page.waitForLoadState('networkidle');
   await page.goto(origin + '/preview?case=channels');
   await tap('Reply by text');
   const words = page.locator('#text-words');
   await words.fill('Thanks!');
+  await checkRows();
   await tap('Macros');
-  // Choosing one must not move the others out from under the next tap.
-  const rowTop = async () => (await button('Introduction').boundingBox()).y;
-  const before = await rowTop();
-  assert.ok(await button('Insert macros').isDisabled());
   await tap('Our work');
-  await button('Insert 1 macro').waitFor();
-  assert.ok(Math.abs(await rowTop() - before) < 1, 'The macro list moved');
   await tap('Introduction');
   await tap('Insert 2 macros');
   const expected = 'Thanks! ' + fact + ' ' + intro.replace('Alex', 'Lee');
@@ -79,6 +131,7 @@ try {
   await tap('Edit Our work');
   await page.getByLabel('Wording').fill('{{charity.people_helped}}');
   await tap('Save macro');
+  await rowsStayPut('Our work', 'Introduction');
   await tap('Our work');
   assert.ok(await button('Insert 1 macro').isDisabled());
   await tap('Edit Our work');

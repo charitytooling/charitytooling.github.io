@@ -3,19 +3,19 @@ name: "Personal outreach macros"
 title: Personal outreach macros
 number: 46
 phase: 4
-group: building
-stage: Tested locally
-status: Tested with fictional recipients. Awaiting review.
+group: review
+stage: Deployed
+status: Merged in PR #409 and on the live site since December 16. Signed-in use not checked yet.
 summary: >
   A rep can assemble a personalized email or text from frequently used snippets.
-next: Try the same introduction and charity fact with two people on a phone. Review browser-only storage.
+next: Sign in on a phone and try the same introduction and charity fact with two people. Review browser-only storage.
 size: M
 blocker: none
 ---
 
 # Personal outreach macros (#46)
 
-On branch `codex/ct-outreach-macros` from `0973676`, with `main` merged in at `5b4b9dc`, the email and text composers share the macro library with **Settings → My macros**. A rep can write, edit and delete snippets. The saved wording keeps field names. Current values appear in the preview and in the editable draft. Removing a macro leaves existing messages alone.
+Merged in PR #409 as `f6067fc` and deployed to the website on December 16, 2026. The email and text composers share the macro library with **Settings → My macros**. A rep can write, edit and delete snippets. The saved wording keeps field names. Current values appear in the preview and in the editable draft. Removing a macro leaves existing messages alone.
 
 ## Review on a phone
 
@@ -26,6 +26,6 @@ On branch `codex/ct-outreach-macros` from `0973676`, with `main` merged in at `5
 
 ## Evidence and limits
 
-The macro script checks cover missing and forbidden fields, signatures, account and charity separation, conflicting tabs, corrupted storage and failed saves. The phone walkthrough uses fictional records in Chromium and WebKit and blocks outgoing messages. A physical phone and real delivery remain untested.
+The macro script checks cover missing and forbidden fields, signatures, account and charity separation, conflicting tabs, corrupted storage and failed saves. The phone walkthrough uses fictional records in Chromium and WebKit and blocks outgoing messages. In Safari on an iPhone 17 Pro simulator with iOS 26.4, creating macros, inserting them in both orders, the missing-fact block and separate charity lists also passed. Signed-in use on the live site, a physical phone and real sends remain unchecked.
 
 This first version saves snippets per rep and charity in local browser storage. Anyone with access to the browser's stored data can read the wording. Avoid confidential details. Clearing site data removes the library. There is no synchronization, model training or automatic sending. No database or service change is required. See [rep assistance](rep-assistance.md) for the proposed next step.
