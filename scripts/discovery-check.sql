@@ -28,13 +28,18 @@ insert into public.research_findings(customer_id,field,proposed_value,source_kin
 insert into public.research_findings(customer_id,field,proposed_value,source_kind,source_url,confidence,fetched_at)
  select id,'fit','{"restriction":"By invitation only"}','website','https://example.test/apply','high',now()
  from public.customers where ein='100000008';
+-- When the home state has no named email, a DAF sponsor with grants may
+-- still qualify. Neither unrelated foundations nor DAFs without grants do.
+update public.bmf_orgs set state='WI',is_daf_sponsor=ein<>'100000023' where ein>='100000009';
+insert into public.daf_history(ein,year,grants)
+ select ein,2024,4000 from public.bmf_orgs where ein between '100000009' and '100000022';
 set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 do $$ begin
  assert not has_table_privilege('anon','public.prepared_contacts','select');
  assert not exists(select from private.discovery_candidates where ein <= '100000005' and email is not null);
  assert not exists(select from private.discovery_candidates where ein in ('100000006','100000007'));
  assert private.prepare_mornings(((now() at time zone 'UTC')::date + time '12:00') at time zone 'UTC')=10;
- assert (select count(email)=10 and count(distinct ein)=10 and min(ein)>'100000008' from public.prepared_contacts);
+ assert (select count(email)=10 and count(distinct ein)=10 and min(ein)>'100000008' and max(ein)<='100000022' from public.prepared_contacts);
  assert not exists(select from public.customer_contacts);
 end $$;
 set local role authenticated;
