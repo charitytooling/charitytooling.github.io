@@ -55,7 +55,13 @@ try {
   const words = page.locator('#text-words');
   await words.fill('Thanks!');
   await tap('Macros');
+  // Choosing one must not move the others out from under the next tap.
+  const rowTop = async () => (await button('Introduction').boundingBox()).y;
+  const before = await rowTop();
+  assert.ok(await button('Insert macros').isDisabled());
   await tap('Our work');
+  await button('Insert 1 macro').waitFor();
+  assert.ok(Math.abs(await rowTop() - before) < 1, 'The macro list moved');
   await tap('Introduction');
   await tap('Insert 2 macros');
   const expected = 'Thanks! ' + fact + ' ' + intro.replace('Alex', 'Lee');

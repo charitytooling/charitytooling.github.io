@@ -158,11 +158,13 @@ function MacroLibrary({ storageKey, draft, disabled, close }: {
             <button type="button" className={action + ' min-w-11'} aria-label={'Edit ' + m.name} onClick={() => edit(m)}>Edit</button>
           </div>;
         })}
-        {draft && selected.length > 0 && <div className="sticky bottom-0 space-y-2 border-t border-ink-200 bg-white py-2 dark:border-ink-700 dark:bg-ink-900">
+        {/* Shown before anything is chosen, so the first choice does not grow the
+            sheet and move the rows out from under the next tap. */}
+        {draft && items.length > 0 && <div className="sticky bottom-0 space-y-2 border-t border-ink-200 bg-white py-2 dark:border-ink-700 dark:bg-ink-900">
           <p role="status" className="text-sm">{problem || (tooLong ? 'This would exceed ' + TEXT_MAX_CHARS + ' characters. Choose less text.' :
-            selectedItems.map(m => m.name).join(' → '))}</p>
-          <button type="button" className="btn-primary w-full" disabled={!!problem || tooLong || disabled}
-            onClick={() => { draft.onInsert(next); close(); }}>Insert {selected.length} {selected.length === 1 ? 'macro' : 'macros'}</button>
+            selectedItems.map(m => m.name).join(' → ') || 'No macros selected')}</p>
+          <button type="button" className="btn-primary w-full" disabled={!selected.length || !!problem || tooLong || disabled}
+            onClick={() => { draft.onInsert(next); close(); }}>{!selected.length ? 'Insert macros' : 'Insert ' + selected.length + (selected.length === 1 ? ' macro' : ' macros')}</button>
         </div>}
       </>}
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
