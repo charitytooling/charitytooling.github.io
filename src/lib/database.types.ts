@@ -1116,6 +1116,19 @@ export interface Database {
       };
     };
     Views: {
+      prepared_contacts: {
+        Row: {
+          charity_id: string; rep_id: string; for_day: string; slot: number; ein: string;
+          customer_id: string; contact_id: string | null; finding_id: string | null;
+          full_name: string; title: string | null; email: string | null; phone: string | null;
+          office: string | null; office_source: string | null;
+          focus: 'donor_services' | 'grants' | 'executive' | 'saved';
+          source_kind: 'website' | 'filing' | 'saved'; source_url: string | null;
+          observed_at: string; confidence: 'high' | 'medium' | 'saved';
+          relevance: number; priority: number;
+        };
+        Relationships: [];
+      };
       daf_metrics: {
         Row: {
           ein: string;
@@ -1145,6 +1158,11 @@ export interface Database {
       };
     };
     Functions: {
+      accept_prepared_contact: {
+        Args: { p_charity: string; p_day: string; p_customer: string; p_finding: string;
+          p_email: string; p_name: string; p_title: string };
+        Returns: string;
+      };
       save_outreach_follow_up: {
         Args: {
           p_rep: string; p_charity: string; p_sponsor: string; p_person: string | null;

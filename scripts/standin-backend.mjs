@@ -460,6 +460,18 @@ const rpc = {
   search_bmf: (p) => searchBmf(p),
   charity_access_state: () => ({ state: 'member', note: null, requested_at: null }),
   approach_signals: () => [],
+  accept_prepared_contact: p => {
+    const match = tables.prepared_contacts.find(c => c.finding_id === p.p_finding && c.email === p.p_email &&
+      c.customer_id === p.p_customer && c.charity_id === p.p_charity && c.full_name === p.p_name &&
+      c.title === p.p_title && c.for_day === p.p_day);
+    if (!match) return null;
+    const id = newId();
+    tables.customers.find(c => c.id === match.customer_id).customer_contacts.push({
+      id, charity_id: match.charity_id, customer_id: match.customer_id, email: match.email,
+      first_name: 'Maya', last_name: 'Nguyen', title: match.title, is_primary: true });
+    Object.assign(match, { contact_id: id, finding_id: null, source_kind: 'saved', source_url: null });
+    return JSON.stringify(id);
+  },
   list_charity_members: ({ c_id }) => preview?.members(c_id) ?? [],
   save_outreach_follow_up: (p) => JSON.stringify(preview?.saveTask(p) ?? null),
   can_leave_charity: () => false,

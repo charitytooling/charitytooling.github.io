@@ -74,6 +74,15 @@ export async function meetingPreview(tables, newId, user, charity, address, line
           opening + '\n\nWould you have 15 minutes for a conversation next week?',
       };
     });
+    tables.prepared_contacts = [4,5].map(slot => {
+      const { ein, name } = tables.prepared_opportunities[slot-1];
+      const id = newId();
+      tables.customers.push({ ...first, id, ein, display_name: name, customer_contacts: [] });
+      return { charity_id: charity, rep_id: user, for_day: day, slot, ein, customer_id: id,
+        finding_id: newId(), full_name: slot === 4 ? 'Maya Nguyen' : 'Morgan Chen', title: 'Grants Director',
+        focus: 'grants', source_kind: 'website', observed_at: now(), source_url: 'https://example.test/team',
+        email: slot === 4 ? 'maya@example.test' : null, office: '202-555-0101' };
+    });
     tables.bmf_orgs = tables.prepared_opportunities.map(({ein,name,city,state,assets,tax_period}) =>
       ({ein,name,city,state,assets,tax_period,status:'01'}));
   }

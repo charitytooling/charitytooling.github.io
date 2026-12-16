@@ -52,3 +52,27 @@ export async function pass(row: Opportunity) {
     .eq('slot', row.slot).eq('ein', row.ein).select('passed').single();
   if (error) throw error;
 }
+
+export type Match = Database['public']['Views']['prepared_contacts']['Row'];
+
+export function usePreparedContacts({ charity, rep, day }: Scope) {
+  return useQuery({
+    queryKey: ['prepared-contacts', charity, rep, day], gcTime: 0, retry: false, refetchInterval: 120000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('prepared_contacts').select('*')
+        .eq('charity_id', charity).eq('rep_id', rep).eq('for_day', day);
+      if (error) throw error;
+      return data.filter(c => c.charity_id === charity && c.rep_id === rep && c.for_day === day);
+    },
+  });
+}
+
+export async function acceptMatch(match: Match) {
+  if (!match.email || !match.finding_id || !match.title) throw new Error('No current email suggestion');
+  const { data, error } = await supabase.rpc('accept_prepared_contact', {
+    p_charity: match.charity_id, p_day: match.for_day, p_customer: match.customer_id,
+    p_finding: match.finding_id, p_email: match.email, p_name: match.full_name, p_title: match.title,
+  });
+  if (error || !data) throw error ?? new Error('Contact not saved');
+  return data;
+}
